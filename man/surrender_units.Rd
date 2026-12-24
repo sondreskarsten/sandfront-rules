@@ -39,6 +39,7 @@ Other raiders and prisoners:
 \code{\link{raider_limits}()},
 \code{\link{raider_values}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{voluntary_surrender}()}
 }
 \concept{raiders and prisoners}

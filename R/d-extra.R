@@ -865,7 +865,7 @@ monthly_truck_losses <- function(state, side = "axis") {
 #'
 #' @returns A tibble with `hex`, `side` (the captor), `points`, `guards` and
 #'   `escaping`, the points that would get away.
-#' @family prisoners
+#' @family raiders and prisoners
 #' @export
 #' @examples
 #' stranded_prisoners(game_new())

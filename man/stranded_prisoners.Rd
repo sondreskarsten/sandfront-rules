@@ -24,4 +24,16 @@ rule is one of conduct: the engine can show the cases, not judge the intent.
 \examples{
 stranded_prisoners(game_new())
 }
-\concept{prisoners}
+\seealso{
+Other raiders and prisoners: 
+\code{\link{form_raiders}()},
+\code{\link{march_prisoners}()},
+\code{\link{prisoner_care}()},
+\code{\link{raid}()},
+\code{\link{raider_limits}()},
+\code{\link{raider_values}()},
+\code{\link{send_patrol}()},
+\code{\link{surrender_units}()},
+\code{\link{voluntary_surrender}()}
+}
+\concept{raiders and prisoners}

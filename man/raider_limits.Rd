@@ -116,6 +116,7 @@ Other raiders and prisoners:
 \code{\link{raid}()},
 \code{\link{raider_values}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{surrender_units}()},
 \code{\link{voluntary_surrender}()}
 }

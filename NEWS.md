@@ -1,3 +1,20 @@
+# sandfront (development version)
+
+## Documentation
+
+* `README.Rmd` is the source of `README.md`; its examples are run when it is knit.
+* New vignettes: `vignette("sandfront")` on the rulebook tables, rule functions and state actions, and
+  `vignette("unclear-rules")` on open points, rulings and coverage.
+* `_pkgdown.yml` groups the reference pages by subject.
+* `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
+
+## Speed
+
+* What follows from a game state (formation membership, capability point allowance, mover, formation
+  size, zones of control) is worked out for the whole table at once. A stage of `simulate_game()` takes
+  about a fifth to a third of the time; seeded games give the same result as 0.3.1. The game state,
+  the exported functions and their arguments are unchanged.
+
 # sandfront 0.3.1
 
 Review against the play-through video "The 1,500 Hour Board Game" (603 claims, three council rounds),

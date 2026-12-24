@@ -186,6 +186,11 @@
 #' @source Map sheets A to E of the 1979 game, read from scans; `data-raw/maps.R`
 #'   and the text files in `data-raw/maps/`; reports in `audit/`.
 #' @family map
+#' @examples
+#' dplyr::count(map_hexes, section, terrain)
+#' dplyr::count(map_sides, feature)
+#' dplyr::count(map_routes, type, state)
+#' map_hexes[map_hexes$doubt, c("hex", "terrain")]
 "map_hexes"
 
 #' @rdname map_hexes
