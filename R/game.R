@@ -310,35 +310,7 @@ unit_share <- function(state, id) {
 unit_cpa <- function(state, unit) {
   local_rulings(state)
   id <- find_unit(state, unit)
-  if (length(id) == 1) return(fact_of(state, id, "cpa"))
-  parts <- with_attached(state, id)
-  own <- map_dbl(parts, \(part) {
-    row <- unit_of(state, part)
-    # 31.0, item 1: the Rommel counter has an allowance of 60
-    if (row$name == "Rommel" && row$side == "axis") return(60)
-    points <- c(light = row$light, medium = row$medium, heavy = row$heavy)
-    if (row$category == "raider") return(raider_limits(str_extract(row$name, "LRDG|Almasy|Layforce|SAS"))$cpa)
-    if (row$category == "truck") return(if (points[["medium"]] + points[["heavy"]] > 0) 30 else 40)
-    table <- filter(state$strength, .data$unit_id == part, .data$toe > 0)
-    if (nrow(table) == 0) {
-      type <- unit_types[unit_types$nation == row$nation & unit_types$id_code %in% row$id_code, ]
-      return(if (nrow(type) == 1) as.numeric(type$cpa) else if (row$category == "sgsu") 30 else Inf)
-    }
-    on_foot <- table$class %in% c("infantry", "engineer", "construction") & table$cpa <= 10 | table$cpa == 0
-    if (any(on_foot)) {
-      guns <- all(table$cpa[on_foot] == 0)
-      room <- sum(points * if (guns) c(0, 1, 1) else c(0.5, 1, 2))
-      if (room >= sum(table$toe[on_foot])) {
-        used <- names(points)[points > 0]
-        carried <- min(map_dbl(used, \(type) truck_cpa(type, 1, if (guns) "guns" else "infantry")), na.rm = TRUE)
-        return(min(c(carried, table$cpa[!on_foot])))
-      }
-    }
-    min(table$cpa)
-  })
-  slowest <- min(own)
-  cpa <- if (is.finite(slowest)) slowest else 30
-  if (with_rommel(state, id)) cpa + 5 else cpa
+  fact_of(state, id, "cpa")
 }
 
 #' @rdname game_units
@@ -346,13 +318,7 @@ unit_cpa <- function(state, unit) {
 unit_mover <- function(state, unit) {
   local_rulings(state)
   id <- find_unit(state, unit)
-  if (length(id) == 1) return(fact_of(state, id, "mover"))
-  parts <- with_attached(state, id)
-  rows <- state$units[match(parts, state$units$unit_id), ]
-  if (unit_cpa(state, id) <= 10) return("foot")
-  if (any(rows$category == "truck")) return(if (sum(rows$medium + rows$heavy) > 0) "truck" else "light truck")
-  if (sum(rows$light) > 0 && any(rows$category %in% c("infantry", "engineer"))) return("light truck")
-  if (all(rows$category == "recce")) "recce" else "motorized"
+  fact_of(state, id, "mover")
 }
 
 strength_in <- function(state, id) state$strength[state$strength$unit_id %in% id, ]

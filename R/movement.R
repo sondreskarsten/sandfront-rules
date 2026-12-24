@@ -69,7 +69,9 @@ controlled_hexes <- function(state, side = "axis") {
 }
 
 zone_edges <- function(state, side) {
-  seen <- list(state = state[names(state) != "log"], side = side, rulings = active_rulings())
+  seen <- list(units = unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "stacking", "attached_to", "cohesion", "light", "medium", "heavy", "active")],
+               strength = state$strength, led = unit_facts(state)$led, map = state$map, weather = state$weather, logistics = state$options$logistics,
+               supplies = if (isTRUE(state$options$logistics)) state$supplies, side = side, rulings = active_rulings())
   for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$edges)
   units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
   blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
@@ -85,11 +87,10 @@ zone_edges <- function(state, side) {
     if (!exerts_zoc(sum(pmax(able$stacking, inside)[top]), points, max(able$cohesion), armed)) return(NULL)
     movers <- unique(map_chr(able$unit_id, \(id) unit_mover(state, id)))
     from <- hex_id(here)
-    keep(map_near(state$map, here, index), \(there) {
-      sides <- side_features(state$map, from, there, index)
-      !any(sides %in% blocked) &&
-        any(map_lgl(movers, \(m) hex_distance(from, there) == 1 && path_step(state$map, from, there, m, state$weather, index = index)$allowed))
-    })
+    ways <- map(movers, \(m) steps_from(state$map, from, m, state$weather, NULL, FALSE, 20, index))
+    open <- unique(unlist(map(ways, \(way) way$to[is.finite(way$cp)])))
+    near <- map_near(state$map, here, index)
+    near[near %in% open & !map_lgl(near, \(there) any(side_features(state$map, from, there, index) %in% blocked))]
   })
   edges <- list(from = rep(names(reached), lengths(reached)), to = unlist(reached, use.names = FALSE))
   zone_cache$kept <- head(c(list(list(seen = seen, edges = edges)), zone_cache$kept), 6)

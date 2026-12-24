@@ -111,7 +111,7 @@ derive_units <- function(units, strength, led = character()) {
     .default = "motorized"
   )
   split <- unique(units$hex[over[units$hex[over] != units$hex[member]]])
-  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = size, split = split)
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = size, split = split, led = led)
 }
 
 fact_of <- function(state, id, fact) {

@@ -197,6 +197,22 @@ cached_step_cost <- function(...) {
   step_cache[[key]]
 }
 
+steps_from <- function(map, from, mover, weather, mines, engineers, cpa, index) {
+  find <- function() {
+    to <- map_near(map, from, index)
+    to <- to[hex_distance(rep(from, length(to)), to) == 1]
+    steps <- map(to, \(there) path_step(map, from, there, mover, weather, mines, engineers, cpa, index = index))
+    cp <- map_dbl(steps, "cp")
+    cp[!map_lgl(steps, "allowed")] <- Inf
+    list(to = to, cp = cp)
+  }
+  if (!is.null(mines) || !index$plain || !simple_hex(from)) return(find())
+  key <- paste(from, paste(mover, collapse = "+"), paste(weather$kind, collapse = "+"), paste(weather$sections, collapse = "+"), paste(engineers, collapse = "+"),
+               cost_rulings(), sep = "|")
+  if (is.null(index$ways[[key]])) index$ways[[key]] <- find()
+  index$ways[[key]]
+}
+
 spread <- function(map, from, budget = Inf, target = NULL, avoid = character(), stop_at = character(), mover = "motorized",
                    weather = list(kind = "normal", sections = LETTERS[1:5]), minefields = NULL, engineers = FALSE, cpa = 20) {
   from <- hex_id(from)
@@ -205,25 +221,23 @@ spread <- function(map, from, budget = Inf, target = NULL, avoid = character(), 
   index <- map_index(map)
   mines <- mined_hexes(minefields)
   cost <- set_names(0, from)
+  open <- cost
   previous <- character()
-  done <- character()
   repeat {
-    open <- cost[setdiff(names(cost), done)]
-    if (length(open) == 0) break
-    here <- names(open)[which.min(open)]
-    done <- c(done, here)
+    at <- which.min(open)
+    if (length(at) == 0 || open[[at]] == Inf) break
+    here <- names(open)[at]
+    open[at] <- Inf
     if (identical(here, target)) break
     if (here %in% stop_at && here != from) next
-    nearby <- map_near(map, here, index) |> setdiff(c(avoid, done))
-    for (there in nearby) {
-      step <- if (hex_distance(here, there) != 1) far_step else path_step(map, here, there, mover, weather, mines, engineers, cpa, index = index)
-      if (!step$allowed) next
-      total <- cost[[here]] + step$cp
-      if (total <= budget + 1e-9 && (is.na(cost[there]) || total < cost[[there]])) {
-        cost[there] <- total
-        previous[there] <- here
-      }
-    }
+    ways <- steps_from(map, here, mover, weather, mines, engineers, cpa, index)
+    total <- cost[[here]] + ways$cp
+    old <- cost[ways$to]
+    better <- which(is.finite(total) & total <= budget + 1e-9 & (is.na(old) | total < old) & !ways$to %in% avoid)
+    there <- ways$to[better]
+    cost[there] <- total[better]
+    open[there] <- total[better]
+    previous[there] <- here
   }
   list(cost = cost, previous = previous)
 }
