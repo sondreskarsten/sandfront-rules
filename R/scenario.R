@@ -965,8 +965,9 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' some of its units, in a hex of its area; units given several hexes may be
 #' divided among them within the stacking limits (59.2), divisions that must keep
 #' apart do (61.41), and a unit that starts attached to a formation goes to its
-#' hex (62.41). `setup_attach()` attaches or detaches units of one hex without
-#' cost (59.2). `setup_trucks()` moves first line trucks between units of one hex,
+#' hex (62.41). With `parent` the units start attached to a unit of their side
+#' that already stands in the hex, before the stacking limit is checked (59.2).
+#' `setup_attach()` attaches or detaches units of one hex without cost (59.2). `setup_trucks()` moves first line trucks between units of one hex,
 #' or hands out a pool of them (59.42, 61.43); the set-up keeps first line trucks
 #' apart from the second and third line trucks for supplies and for the air
 #' facilities (59.41). `place_setup_trucks()` places a
@@ -1070,7 +1071,7 @@ count_free_site <- function(state, pool, hex) {
 
 #' @rdname setup_pools
 #' @export
-place_setup <- function(state, entry = 1, hex = "C2002", units = NULL) {
+place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = NULL) {
   local_rulings(state)
   require_rule(setup_is_open(state), "59.2", "The set-up is over once play has begun.")
   line <- state$setup[entry, ]
@@ -1093,6 +1094,12 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL) {
   }
   state <- put_entry(state, line, hex, ids)
   if (area$kind == "with") state <- set_units(state, ids, attached_to = hosts$unit_id[1])
+  if (!is.null(parent)) {
+    head <- unit_of(state, parent)
+    require_rule(head$hex == hex && head$side == line$side, "59.2", "Only units set up in one hex may be organized together.")
+    loose <- filter(state$units, .data$unit_id %in% ids, is.na(.data$attached_to), .data$unit_id != head$unit_id)$unit_id
+    state <- set_units(state, loose, attached_to = head$unit_id)
+  }
   over <- overstacked(state)
   require_rule(!hex %in% over$hex, "59.2", paste("Units are divided among their hexes within the stacking limit;", hex, "would be over it."))
   if (all(line$units[[1]] %in% state$units$unit_id)) state$setup$placed[entry] <- TRUE
@@ -1733,6 +1740,148 @@ stage_events <- function(state) {
     set_mark("game", "42 RTR joined", 1, "game") |>
     note("62.32", "42 RTR takes on 7 Matilda points")
 }
+setup_candidates <- function(state, entry, strict = TRUE) {
+  line <- state$setup[entry, ]
+  area <- setup_area(line$at)
+  near <- switch(
+    area$kind,
+    hex = ,
+    hexes = area$hexes,
+    within = unique(unlist(map(area$centre, \(centre) hex_ring(centre, area$radius)))),
+    between = hex_ring(area$ends[1], hex_distance(area$ends[1], area$ends[2]) + 2),
+    triangle = hex_ring(area$corners[1], max(hex_distance(area$corners[1], area$corners[-1])) + 1),
+    maps = state$map$hexes$hex,
+    with = unique(filter(state$units, .data$side == line$side, .data$stacking >= 5, .data$nation == "Italian", on_map(.data$hex),
+                         !str_detect(coalesce(order_of_battle$sheet[match(.data$unit_id, order_of_battle$unit_id)], ""), "Armored|Tank"))$hex),
+    character()
+  )
+  foes <- unique(filter(state$units, .data$active, .data$side != line$side)$hex)
+  near <- setdiff(intersect(hex_id(near), state$map$hexes$hex), foes)
+  if (strict && area$kind == "between" && area$apart > 0 && length(near) > 0) {
+    same <- unlist(state$setup$units[state$setup$at %in% line$at & seq_len(nrow(state$setup)) != entry])
+    others <- unique(filter(state$units, .data$side == line$side, on_map(.data$hex), .data$unit_id %in% same)$hex)
+    if (length(others) > 0) near <- near[map_dbl(near, \(hex) min(hex_distance(rep(hex, length(others)), others))) > area$apart]
+  }
+  near[setup_hex_ok(area, near, state$map)]
+}
+
+setup_gather <- function(state, head) {
+  me <- unit_of(state, head)
+  own <- unlist(state$setup$units[map_lgl(state$setup$units, \(units) me$unit_id %in% units)])
+  mates <- filter(state$units, .data$hex == me$hex, is.na(.data$attached_to), .data$unit_id %in% own, .data$unit_id != me$unit_id)$unit_id
+  for (id in mates) state <- setup_attach(state, id, me$unit_id)
+  state
+}
+
+setup_fill <- function(state, entry, hexes, groups, sizes) {
+  placed <- tibble(entry = integer(), hex = character(), units = integer())
+  attempt <- function(game, hex, ids) tryCatch(place_setup(game, entry, hex, ids), rule_violation = function(refused) NULL)
+  for (hex in hexes) {
+    if (length(groups) == 0) break
+    room <- stacking_limit(state$map$hexes$terrain[match(hex, state$map$hexes$hex)]) - stack_points(state, hex)
+    take <- integer()
+    for (g in seq_along(groups)) {
+      if (sizes[g] <= room) {
+        take <- c(take, g)
+        room <- room - sizes[g]
+      }
+    }
+    if (length(take) == 0) next
+    after <- attempt(state, hex, unlist(groups[take]))
+    if (is.null(after) && length(take) > 1) {
+      fitted <- integer()
+      for (g in take) {
+        one <- attempt(state, hex, groups[[g]])
+        if (!is.null(one)) {
+          state <- one
+          fitted <- c(fitted, g)
+        }
+      }
+      take <- fitted
+    } else if (is.null(after)) {
+      take <- integer()
+    } else {
+      state <- after
+    }
+    if (length(take) == 0) next
+    placed <- bind_rows(placed, tibble(entry = entry, hex = hex, units = length(unlist(groups[take]))))
+    groups <- groups[-take]
+    sizes <- sizes[-take]
+  }
+  list(state = state, placed = placed, groups = groups, sizes = sizes)
+}
+
+place_free_setup <- function(state) {
+  waiting <- which(!state$setup$placed & lengths(state$setup$units) > 0)
+  made <- tibble(entry = integer(), hex = character(), units = integer(), loose = logical(), attached = logical())
+  choice <- map_int(waiting, \(entry) length(setup_candidates(state, entry)))
+  for (entry in waiting[order(state$setup$area[waiting] == "with", choice)]) {
+    line <- state$setup[entry, ]
+    area <- setup_area(line$at)
+    hexes <- setup_candidates(state, entry)
+    hexes <- hexes[sample.int(length(hexes))]
+    ids <- setdiff(line$units[[1]], state$units$unit_id)
+    lead <- intersect(c(line$unit_id, line$attached[[1]]), ids)
+    rest <- setdiff(ids, lead)
+    rows <- cached_units(ids, state$clock$turn)$units
+    weight <- function(unit) rows$stacking[match(unit, rows$unit_id)]
+    rest <- rest[order(-weight(rest))]
+    groups <- c(if (length(lead) > 0) list(lead), as.list(rest))
+    sizes <- map_dbl(groups, \(group) weight(group[1]))
+    if (area$kind == "with") {
+      hosts <- filter(state$units, .data$side == line$side, .data$hex %in% hexes, .data$stacking >= 5, .data$nation == "Italian")
+      for (hex in hexes) {
+        joined <- tryCatch(place_setup(setup_gather(state, hosts$unit_id[match(hex, hosts$hex)]), entry, hex), rule_violation = function(refused) NULL)
+        if (is.null(joined)) next
+        state <- joined
+        made <- bind_rows(made, tibble(entry = entry, hex = hex, units = length(ids), attached = TRUE))
+        break
+      }
+      next
+    }
+    if (str_detect(line$at, "about equally")) {
+      load <- stats::setNames(rep(0, length(hexes)), hexes)
+      for (g in seq_along(groups)) {
+        step <- setup_fill(state, entry, names(load)[order(load)], groups[g], sizes[g])
+        state <- step$state
+        made <- bind_rows(made, step$placed)
+        load[step$placed$hex] <- load[step$placed$hex] + sizes[g]
+      }
+      next
+    }
+    best <- list(state = state, placed = NULL, groups = groups, sizes = sizes, first = NULL, anchor = NA_character_)
+    for (start in seq_len(min(3, length(hexes)))) {
+      first <- setup_fill(state, entry, c(hexes[start], hexes[-start]), groups[1], sizes[1])
+      anchor <- c(first$placed$hex, hexes[start])[1]
+      near <- hexes[order(hex_distance(rep(anchor, length(hexes)), hexes))]
+      later <- setup_fill(first$state, entry, near, c(first$groups, groups[-1]), c(first$sizes, sizes[-1]))
+      if (length(later$groups) < length(best$groups)) best <- c(later, list(first = first$placed, anchor = anchor))
+      if (length(best$groups) == 0) break
+    }
+    state <- best$state
+    made <- bind_rows(made, best$first, best$placed)
+    if (length(best$groups) > 0 && area$kind == "between" && area$apart > 0) {
+      wider <- setup_candidates(state, entry, strict = FALSE)
+      wider <- wider[sample.int(length(wider))]
+      if (length(wider) > 0) {
+        wider <- wider[order(hex_distance(rep(coalesce(best$anchor, wider[1]), length(wider)), wider))]
+        best <- setup_fill(state, entry, wider, best$groups, best$sizes)
+        state <- best$state
+        made <- bind_rows(made, mutate(best$placed, loose = TRUE))
+      }
+    }
+    head <- filter(state$units, .data$unit_id %in% line$unit_id, .data$headquarters, on_map(.data$hex))
+    if (length(best$groups) == 0 || nrow(head) == 0) next
+    left <- unlist(best$groups)
+    gathered <- tryCatch(place_setup(setup_gather(state, head$unit_id), entry, head$hex, left, head$unit_id), rule_violation = function(refused) NULL)
+    if (is.null(gathered)) next
+    state <- gathered
+    made <- bind_rows(made, tibble(entry = entry, hex = head$hex, units = length(left), attached = TRUE))
+  }
+  made <- summarise(made, units = sum(.data$units), loose = any(.data$loose %in% TRUE), attached = any(.data$attached %in% TRUE), .by = c("entry", "hex"))
+  list(state = state, placement = mutate(made, side = state$setup$side[.data$entry], unit = state$setup$unit[.data$entry], at = state$setup$at[.data$entry], .after = "entry"))
+}
+
 #' Smoke test of a scenario
 #'
 #' `simulate_game()` sets up a scenario, plays a number of operations stages
@@ -1752,19 +1901,42 @@ stage_events <- function(state) {
 #' for them yet: the initiative of [scenario_initiative()], the hold on units in
 #' Cairo and Alexandria ([held_in_base()]) and [stage_events()].
 #'
+#' The set-up entries a scenario leaves to the player (no single printed hex) stay
+#' unplaced unless `place_free = TRUE`. Then each is placed with [place_setup()],
+#' which checks the area of the entry and the stacking limit (59.2), the distance
+#' between the divisions of 61.41 and the host of the units of 62.41. The hex is
+#' drawn at random, with the seed of the run, from the hexes of the entry's area
+#' that are on the map and hold no enemy unit; on `open_map()` the hexes of
+#' [map_hexes] stand in for the map. The entries with the fewest hexes to choose
+#' from go first. An entry is kept together: its first unit goes to the hex
+#' drawn, the others fill that hex and then the nearest hexes of the area as
+#' stacking allows. What does not fit starts attached to the headquarters of the
+#' entry in its hex, which 59.2 leaves free. Units listed "about equally" over
+#' several hexes are dealt out so that the stacking points even out. The
+#' divisions of 61.41 are first tried with every hex of one more than two hexes
+#' from every hex of another, and only if that fails with their headquarters
+#' alone that far apart, which is all [place_setup()] asks. The set-up rules name
+#' no terrain a unit may not start in, no distance from the enemy and no rule on
+#' who places first; the simulation asks only for a hex of the map without an
+#' enemy unit. Supplies, trucks, dumps and works that are placed freely are not
+#' placed.
+#'
 #' A long game can be played in pieces. A run stops at the end of an operations
 #' stage and carries the game, the checks so far, its settings and the state of
 #' the random number generator, so `simulate_game(resume = run, stages = n)` plays
 #' `n` more stages and ends where one uninterrupted run with the same seed ends.
 #' With `resume`, the scenario, seed, map, `moves`, `budget`, `max_units` and
-#' `combat` are those of the earlier run and the arguments are not read; `stages`
-#' counts the stages to add. With `file` the run is saved after every stage, so a
+#' `combat` are those of the earlier run and the arguments are not read, nor is
+#' `place_free`, as the set-up is over. `stages` always counts the stages to play
+#' in this call, so with `resume` it is the number to add and not the total; the
+#' total so far is the `stages` of the result. With `file` the run is saved after every stage, so a
 #' run that was cut off loses at most the stage it was in, and
 #' `simulate_game(resume = file, stages = n, file = file)` takes it up again.
 #'
 #' @param name Name of a scenario.
-#' @param stages Operations stages to play in this call; `Inf` plays to the last
-#'   stage of the scenario.
+#' @param stages Operations stages to play in this call, also with `resume`,
+#'   where they are added to those played before; `Inf` plays to the last stage
+#'   of the scenario.
 #' @param seed Seed of the random choices and of the dice.
 #' @param map A map such as [printed_map()], or `NULL` for `open_map()`.
 #' @param moves Units moved in each movement segment.
@@ -1772,13 +1944,18 @@ stage_events <- function(state) {
 #' @param combat Whether each side also tries one barrage and one close assault
 #'   in its half of a stage, chosen at random; a choice the rules refuse is
 #'   dropped.
-#' @param max_units Units played, half for each side, chosen at random from those
-#'   on the map; the rest are left out and counted in `not_played`. The sequence
-#'   of play takes minutes for each stage with some hundred units.
+#' @param max_units Units played, half for each side, chosen at random from the
+#'   unattached units of the side that stand on the map or in an off-map box such
+#'   as Tripoli; units attached to a chosen unit stay with it and the rest are
+#'   left out and counted in `not_played`. A unit in a box is played but the
+#'   simulation never moves it. The sequence of play takes minutes for each stage
+#'   with some hundred units.
 #' @param resume An earlier result of `simulate_game()`, or the path of a file
 #'   one was saved to, to play on from; `NULL` starts a new game.
 #' @param file Path of a file the run is saved to with [saveRDS()] after every
 #'   operations stage, or `NULL` to save nothing.
+#' @param place_free Whether the set-up entries without a printed hex are
+#'   placed at random before play; `FALSE` leaves them off the map.
 #' @param state A game.
 #' @param since An earlier state of the same game, to check the clock against.
 #' @param radius Hexes around each starting hex.
@@ -1787,8 +1964,11 @@ stage_events <- function(state) {
 #'   check and stage), `units` (how many units of each side stand on the map, in a
 #'   box, were set aside, left out or wait for free placement), `moves`,
 #'   `combats`, `stages` (played so far, over all pieces), `finished`, `result`
-#'   (the outcome of [victory()] once the last stage is played), `ok`, `settings`
-#'   and `rng` (the random number generator's state at the end of the last stage);
+#'   (the outcome of [victory()] once the last stage is played), `ok`, `settings`,
+#'   `rng` (the random number generator's state at the end of the last stage) and
+#'   `placement` (with `place_free`, one row for each entry and hex: the units
+#'   placed there, whether only the headquarters reading of 61.41 held and
+#'   whether they start attached; otherwise `NULL`);
 #'   `game_invariants()` a tibble; `open_map()` a map.
 #' @family scenarios
 #' @export
@@ -1805,21 +1985,28 @@ stage_events <- function(state) {
 #' more$stages
 #' }
 simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = NULL, moves = 3, budget = 4, max_units = Inf, combat = FALSE,
-                          resume = NULL, file = NULL) {
+                          resume = NULL, file = NULL, place_free = FALSE) {
   dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
   run <- if (is.character(resume)) readRDS(resume) else resume
   if (is.null(run)) {
     set.seed(seed)
-    run <- simulation_start(name, seed, map, moves, budget, max_units, combat)
+    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free)
   } else {
     assign(".Random.seed", run$rng, envir = globalenv())
   }
   simulation_play(run, stages, file)
 }
 
-simulation_start <- function(name, seed, map, moves, budget, max_units, combat) {
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free = FALSE) {
   state <- scenario_game(name, map %||% example_map(), strict = TRUE)
+  placement <- NULL
+  if (place_free) {
+    if (is.null(map)) state$map <- open_ground(map_hexes$hex)
+    free <- place_free_setup(state)
+    state <- free$state
+    placement <- free$placement
+  }
   if (is.null(map)) state$map <- open_map(state)
   local_rulings(state)
   inside <- state$units$hex %in% state$map$hexes$hex
@@ -1848,7 +2035,7 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat) 
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
   list(scenario = name, game = state, invariants = checks, units = units, moves = 0, combats = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
        settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat),
-       rng = get(".Random.seed", envir = globalenv()))
+       rng = get(".Random.seed", envir = globalenv()), placement = placement)
 }
 
 simulation_play <- function(run, stages = 1, file = NULL) {
@@ -2007,7 +2194,10 @@ open_map <- function(state, radius = 2) {
   starts <- unique(state$units$hex[on_map(state$units$hex)])
   if (length(starts) == 0) return(example_map())
   hexes <- unique(unlist(map(starts, \(h) c(h, unlist(map(seq_len(radius), \(r) hex_ring(h, r)))))))
-  hexes <- hexes[on_map(hexes)]
+  open_ground(hexes[on_map(hexes)])
+}
+
+open_ground <- function(hexes) {
   cities <- hex_id(unlist(locations$hex[locations$major_city %in% TRUE]))
   cities <- cities[nzchar(cities)]
   campaign_map(tibble(hex = hexes, terrain = if_else(hexes %in% cities, "major city", "clear"), place = if_else(hexes %in% cities, "major city", NA_character_),

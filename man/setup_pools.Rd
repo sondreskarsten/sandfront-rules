@@ -14,7 +14,7 @@
 \usage{
 setup_pools(state)
 
-place_setup(state, entry = 1, hex = "C2002", units = NULL)
+place_setup(state, entry = 1, hex = "C2002", units = NULL, parent = NULL)
 
 setup_attach(state, unit, parent, detach = FALSE)
 
@@ -88,8 +88,9 @@ Before the first step is played the owner places what the set-up leaves open.
 some of its units, in a hex of its area; units given several hexes may be
 divided among them within the stacking limits (59.2), divisions that must keep
 apart do (61.41), and a unit that starts attached to a formation goes to its
-hex (62.41). \code{setup_attach()} attaches or detaches units of one hex without
-cost (59.2). \code{setup_trucks()} moves first line trucks between units of one hex,
+hex (62.41). With \code{parent} the units start attached to a unit of their side
+that already stands in the hex, before the stacking limit is checked (59.2).
+\code{setup_attach()} attaches or detaches units of one hex without cost (59.2). \code{setup_trucks()} moves first line trucks between units of one hex,
 or hands out a pool of them (59.42, 61.43); the set-up keeps first line trucks
 apart from the second and third line trucks for supplies and for the air
 facilities (59.41). \code{place_setup_trucks()} places a

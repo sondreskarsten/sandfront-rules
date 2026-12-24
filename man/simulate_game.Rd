@@ -16,7 +16,8 @@ simulate_game(
   max_units = Inf,
   combat = FALSE,
   resume = NULL,
-  file = NULL
+  file = NULL,
+  place_free = FALSE
 )
 
 game_invariants(state, since = NULL)
@@ -26,8 +27,9 @@ open_map(state, radius = 2)
 \arguments{
 \item{name}{Name of a scenario.}
 
-\item{stages}{Operations stages to play in this call; \code{Inf} plays to the last
-stage of the scenario.}
+\item{stages}{Operations stages to play in this call, also with \code{resume},
+where they are added to those played before; \code{Inf} plays to the last stage
+of the scenario.}
 
 \item{seed}{Seed of the random choices and of the dice.}
 
@@ -37,9 +39,12 @@ stage of the scenario.}
 
 \item{budget}{Capability points a moving unit may spend at most.}
 
-\item{max_units}{Units played, half for each side, chosen at random from those
-on the map; the rest are left out and counted in \code{not_played}. The sequence
-of play takes minutes for each stage with some hundred units.}
+\item{max_units}{Units played, half for each side, chosen at random from the
+unattached units of the side that stand on the map or in an off-map box such
+as Tripoli; units attached to a chosen unit stay with it and the rest are
+left out and counted in \code{not_played}. A unit in a box is played but the
+simulation never moves it. The sequence of play takes minutes for each stage
+with some hundred units.}
 
 \item{combat}{Whether each side also tries one barrage and one close assault
 in its half of a stage, chosen at random; a choice the rules refuse is
@@ -50,6 +55,9 @@ one was saved to, to play on from; \code{NULL} starts a new game.}
 
 \item{file}{Path of a file the run is saved to with \code{\link[=saveRDS]{saveRDS()}} after every
 operations stage, or \code{NULL} to save nothing.}
+
+\item{place_free}{Whether the set-up entries without a printed hex are
+placed at random before play; \code{FALSE} leaves them off the map.}
 
 \item{state}{A game.}
 
@@ -62,8 +70,11 @@ operations stage, or \code{NULL} to save nothing.}
 check and stage), \code{units} (how many units of each side stand on the map, in a
 box, were set aside, left out or wait for free placement), \code{moves},
 \code{combats}, \code{stages} (played so far, over all pieces), \code{finished}, \code{result}
-(the outcome of \code{\link[=victory]{victory()}} once the last stage is played), \code{ok}, \code{settings}
-and \code{rng} (the random number generator's state at the end of the last stage);
+(the outcome of \code{\link[=victory]{victory()}} once the last stage is played), \code{ok}, \code{settings},
+\code{rng} (the random number generator's state at the end of the last stage) and
+\code{placement} (with \code{place_free}, one row for each entry and hex: the units
+placed there, whether only the headquarters reading of 61.41 held and
+whether they start attached; otherwise \code{NULL});
 \code{game_invariants()} a tibble; \code{open_map()} a map.
 }
 \description{
@@ -85,13 +96,35 @@ before play and counted in \code{units}. The scenario's own rules are applied wh
 for them yet: the initiative of \code{\link[=scenario_initiative]{scenario_initiative()}}, the hold on units in
 Cairo and Alexandria (\code{\link[=held_in_base]{held_in_base()}}) and \code{\link[=stage_events]{stage_events()}}.
 
+The set-up entries a scenario leaves to the player (no single printed hex) stay
+unplaced unless \code{place_free = TRUE}. Then each is placed with \code{\link[=place_setup]{place_setup()}},
+which checks the area of the entry and the stacking limit (59.2), the distance
+between the divisions of 61.41 and the host of the units of 62.41. The hex is
+drawn at random, with the seed of the run, from the hexes of the entry's area
+that are on the map and hold no enemy unit; on \code{open_map()} the hexes of
+\link{map_hexes} stand in for the map. The entries with the fewest hexes to choose
+from go first. An entry is kept together: its first unit goes to the hex
+drawn, the others fill that hex and then the nearest hexes of the area as
+stacking allows. What does not fit starts attached to the headquarters of the
+entry in its hex, which 59.2 leaves free. Units listed "about equally" over
+several hexes are dealt out so that the stacking points even out. The
+divisions of 61.41 are first tried with every hex of one more than two hexes
+from every hex of another, and only if that fails with their headquarters
+alone that far apart, which is all \code{\link[=place_setup]{place_setup()}} asks. The set-up rules name
+no terrain a unit may not start in, no distance from the enemy and no rule on
+who places first; the simulation asks only for a hex of the map without an
+enemy unit. Supplies, trucks, dumps and works that are placed freely are not
+placed.
+
 A long game can be played in pieces. A run stops at the end of an operations
 stage and carries the game, the checks so far, its settings and the state of
 the random number generator, so \code{simulate_game(resume = run, stages = n)} plays
 \code{n} more stages and ends where one uninterrupted run with the same seed ends.
 With \code{resume}, the scenario, seed, map, \code{moves}, \code{budget}, \code{max_units} and
-\code{combat} are those of the earlier run and the arguments are not read; \code{stages}
-counts the stages to add. With \code{file} the run is saved after every stage, so a
+\code{combat} are those of the earlier run and the arguments are not read, nor is
+\code{place_free}, as the set-up is over. \code{stages} always counts the stages to play
+in this call, so with \code{resume} it is the number to add and not the total; the
+total so far is the \code{stages} of the result. With \code{file} the run is saved after every stage, so a
 run that was cut off loses at most the stage it was in, and
 \code{simulate_game(resume = file, stages = n, file = file)} takes it up again.
 }
