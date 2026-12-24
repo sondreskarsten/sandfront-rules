@@ -192,3 +192,10 @@ edges the slope bands at B5329-B5628 and B5826.
    `-` = none). A column 34 and B column 01 are the same hexes: A4934/B4901, A5534/B5501.
 3. Decide: A5534/B5501 desert or heavy vegetation; whether a core under a quarter of the hex makes it
    mountain; the terrain of coast strips under slope ink; B5416; whether B5703/B5804 are playable land.
+
+## Orchestrator note: the half hexes at the right edge of sheet A
+
+Even rows of sheet A have a column 34 in `A_hex.txt`: the half hex at the edge of the paper, read as clear in 27 of 28
+rows. The joined map took it for the first column of sheet B, which gave a stripe of clear hexes along the seam (18 hexes
+differed from the reading of sheet B). `maps.R` now drops column 34 in even rows, so sheet B gives those hexes, as sheets
+B to E already did.

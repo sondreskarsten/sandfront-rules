@@ -25,7 +25,7 @@ read_hexes <- function(section = "A") {
   tibble(row = as.integer(str_sub(body, 1, 2)), cells = str_remove_all(str_sub(body, 4), " ")) |>
     mutate(code = str_split(.data$cells, "")) |>
     unnest_longer("code", indices_to = "column") |>
-    filter(.data$code != ".") |>
+    filter(.data$code != ".", .data$column < 34 | .data$row %% 2 == 1) |>
     transmute(section = section, row = .data$row, column = .data$column, code = .data$code)
 }
 

@@ -151,3 +151,8 @@ test_that("61.8: villages printed in Egypt count towards the two of a strategic 
   for (hex in spots) game <- add_custom_unit(game, paste("At", hex), "German", hex, strength_of("Pz III H", 6))
   expect_equal(victory(game)$level, "strategic")
 })
+
+test_that("the first column of sheet B is read from sheet B, not from the paper edge of sheet A", {
+  seam <- map_hexes[map_hexes$hex %in% c("B0201", "B0401", "B0601", "B1001"), ]
+  expect_equal(unique(seam$terrain), "desert")
+})
