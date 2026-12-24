@@ -21,7 +21,7 @@
 #' hex_distance("C4807", "C4321")
 #' hex_neighbours("C4807")
 #' hex_same("A4834", "B4801")
-hex_xy <- function(hex = "C4807") tibble(x = hex_column(hex), y = hex_row(hex))
+hex_xy <- function(hex = "C4807") tibble::new_tibble(list(x = hex_column(hex), y = hex_row(hex)), nrow = length(hex))
 
 hex_column <- function(hex) 33 * (match(substr(hex, 1, 1), LETTERS) - 1) + as.integer(substr(hex, 4, 5))
 

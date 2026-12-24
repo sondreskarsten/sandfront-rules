@@ -64,10 +64,12 @@ combat_units <- function(state, side = NULL, hex = NULL) {
 #' @export
 controlled_hexes <- function(state, side = "axis") {
   local_rulings(state)
+  seen <- list(state = state[names(state) != "log"], side = side, rulings = active_rulings())
+  for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$hexes)
   units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
   blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
   index <- map_index(state$map)
-  map(split(units, units$hex), \(stack) {
+  hexes <- map(split(units, units$hex), \(stack) {
     here <- stack$hex[1]
     able <- filter(stack, .data$cohesion > -26)
     if (nrow(able) == 0) return(NULL)
@@ -87,7 +89,11 @@ controlled_hexes <- function(state, side = "axis") {
     unlist() |>
     unique() |>
     as.character()
+  zone_cache$kept <- head(c(list(list(seen = seen, hexes = hexes)), zone_cache$kept), 6)
+  hexes
 }
+
+zone_cache <- new.env(parent = emptyenv())
 
 #' @rdname exerts_zoc
 #' @export

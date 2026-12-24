@@ -147,8 +147,8 @@ path_cost <- function(map = example_map(), path = c("C2001", "C2002"), mover = "
     if (apart[i]) return(far_step)
     path_step(map, from[i], to[i], mover, weather, mines, engineers, cpa, off_road, index)
   })
-  tibble(from = from, to = to, cp = map_dbl(steps, "cp"), breakdown = map_dbl(steps, "breakdown"),
-         allowed = map_lgl(steps, "allowed"), case = map_chr(steps, "case"))
+  tibble::new_tibble(list(from = from, to = to, cp = map_dbl(steps, "cp"), breakdown = map_dbl(steps, "breakdown"),
+                          allowed = map_lgl(steps, "allowed"), case = map_chr(steps, "case")), nrow = length(to))
 }
 
 far_step <- list(cp = NA_real_, breakdown = NA_real_, allowed = FALSE, case = "8.13")
@@ -170,14 +170,24 @@ path_step <- function(map, from, to, mover = "motorized", weather = list(kind = 
 map_step <- function(map, from, to, mover, weather, mine, engineers, cpa, free, index) {
   ground <- hex_terrain(map, to)
   route <- if (free) "none" else best_route(map, from, to, index)
-  cached_step_cost(ground, side_features(map, from, to, index), route, mover, weather_at(weather, to, ground), mine, engineers, cpa,
+  cached_step_cost(ground, side_features(map, from, to, index), route, mover, cached_weather_at(weather, to, ground), mine, engineers, cpa,
                    map$hexes$terrain[map_row(map, from, index)] %|NA|% "clear")
+}
+
+weather_cache <- new.env(parent = emptyenv())
+
+cached_weather_at <- function(weather, hex, terrain) {
+  plain <- is.character(weather$kind) && length(weather$kind) == 1 && is.character(weather$sections) && simple_hex(hex) && simple_hex(terrain)
+  if (!plain) return(weather_at(weather, hex, terrain))
+  key <- paste(weather$kind, paste(weather$sections, collapse = "+"), hex, terrain, sep = "|")
+  if (is.null(weather_cache[[key]])) weather_cache[[key]] <- weather_at(weather, hex, terrain)
+  weather_cache[[key]]
 }
 
 step_cache <- new.env(parent = emptyenv())
 
 cached_step_cost <- function(...) {
-  key <- paste(map_chr(list(...), \(x) paste(x, collapse = "+")), collapse = "|")
+  key <- paste(vapply(list(...), paste, character(1), collapse = "+"), collapse = "|")
   if (is.null(step_cache[[key]])) step_cache[[key]] <- step_cost(...)
   step_cache[[key]]
 }

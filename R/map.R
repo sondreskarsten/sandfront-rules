@@ -124,12 +124,14 @@ map_near <- function(map, hex, index = map_index(map)) {
 
 side_features <- function(map, a, b, index = map_index(map)) {
   if (!(index$plain && simple_hex(a) && simple_hex(b))) {
-    found <- filter(map$sides, (.data$from == a & .data$to == b) | (.data$from == b & .data$to == a))
-    return(case_when(
-      found$feature %in% c("slope", "escarpment") & found$from == a ~ paste("down", found$feature),
-      found$feature %in% c("slope", "escarpment") ~ paste("up", found$feature),
-      .default = found$feature
-    ))
+    found <- map$sides |>
+      filter((.data$from == a & .data$to == b) | (.data$from == b & .data$to == a)) |>
+      transmute(feature = case_when(
+        .data$feature %in% c("slope", "escarpment") & .data$from == a ~ paste("down", .data$feature),
+        .data$feature %in% c("slope", "escarpment") ~ paste("up", .data$feature),
+        .default = .data$feature
+      ))
+    return(found$feature)
   }
   index$features[[paste(a, b, sep = "|")]] %||% character()
 }
@@ -211,7 +213,8 @@ hex_terrain <- function(map = example_map(), hex = "C2003") {
 #' @rdname campaign_map
 #' @export
 hexside <- function(map = example_map(), from = "C2004", to = "C2005") {
-  tibble(feature = side_features(map, hex_id(from), hex_id(to)))
+  feature <- side_features(map, hex_id(from), hex_id(to))
+  tibble::new_tibble(list(feature = feature), nrow = length(feature))
 }
 
 #' @rdname campaign_map
