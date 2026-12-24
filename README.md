@@ -52,14 +52,15 @@ readings stay defensible the choice is a ruling: `rulings()` lists them,
 ## Limits
 
 * `printed_map()` is the game map of sections A to E, read from the scans of the
-  map sheets by colour and not checked hex by hex. All 36 named places fall on a
+  map sheets with the printed terrain key: terrain and hexsides by colour, then
+  corrected by eye; places, roads, railroads, tracks and the rivers of sheet E
+  traced by eye. Roads are one connected network; the railroad is in three
+  pieces, as the sheets print it with gaps. All named places fall on a
   land hex and all 13 ports on a coastal hex. A hex with several terrains gets
   the largest terrain other than clear that covers a quarter of its land; this
-  rule is the package's, the rulebook gives none. No hex is read as heavy
-  vegetation or swamp, villages, birs and oases are not marked, and nearly
-  every river hexside is read as a major river. Routes are incomplete: the
-  roads come out in 66 separate pieces and the railroad in 30, so they are not
-  a connected network yet. See
+  rule is the package's, the rulebook gives none. The hexes where the reading
+  stayed uncertain are marked in `map_hexes$doubt`, and `audit/` holds the
+  reading notes of each sheet. See
   `?map_hexes`. `example_map()` and `open_map()` are made-up maps for tests.
 * `simulate_game()` plays whole scenarios with random moves and combat; it
   checks that the engine keeps its invariants, not that play is sensible.

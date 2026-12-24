@@ -121,12 +121,12 @@ test_that("62.41: Trieste is dealt out about equally and the two tank battalions
   expect_true(all(hex_of(game, game$setup$units[[trento]]) %in% c("C4606", "C4706")))
 })
 
-test_that("59.11: free placement is off unless asked for, and a run with it has no entry left waiting", {
+test_that("59.11: free placement is on by default and leaves no entry waiting", {
   skip_on_cran()
-  plain <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8)
+  plain <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, place_free = FALSE)
   expect_null(plain$placement)
   expect_gt(sum(plain$units$entries_free), 0)
-  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, place_free = TRUE)
+  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8)
   expect_equal(sum(run$units$entries_free), 0)
   expect_gt(sum(run$units$on_map), sum(plain$units$on_map))
   expect_equal(sum(run$placement$units), sum(run$units$on_map) - sum(plain$units$on_map))

@@ -114,3 +114,26 @@ test_that("64.73, 64.74: with no listed place held the unused replacement points
   expect_equal(counted$points, c(axis = 300, commonwealth = 200))
   expect_equal(counted[c("winner", "level")], list(winner = "axis", level = "marginal"))
 })
+
+test_that("62.8: a combat unit of any strength scores a place, elsewhere it needs a strength point", {
+  crusader <- end_state("Operation Crusader") |> at("German", "C4807", toe = 0.5)
+  expect_equal(victory(crusader)$points[["axis"]], 6)
+  campaign <- end_state("The Italian Campaign") |> at("German", "C4807", toe = 0.5)
+  expect_equal(victory(campaign)$points[["axis"]], 0)
+})
+
+test_that("64.72: with no Axis unit left on the map the Commonwealth wins the campaign at once", {
+  game <- end_state("Full campaign", 40)
+  expect_equal(outcome(at(game, "Commonwealth", "C4807")), list(winner = "commonwealth", level = "automatic"))
+  expect_false(victory(at(game, "German", "C4807"))$level == "automatic")
+  expect_false(victory(at(end_state("Full campaign", 20), "Commonwealth", "C4807"))$level == "automatic")
+})
+
+test_that("64.72: in the logistics game an Axis unit needs a dump within 60 truck movement points", {
+  game <- game_new(example_map(), turn = 40, strict = FALSE, logistics = TRUE)
+  game$options$scenario <- "Full campaign"
+  game <- at(game, "German", "C2002")
+  expect_equal(victory(game)$level, "automatic")
+  expect_false(victory(add_dump(game, "C2004", "axis", stores = 5))$level == "automatic")
+  expect_false(victory(game, axis_supply_line = TRUE)$level == "automatic")
+})

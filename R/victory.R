@@ -2,7 +2,8 @@
 #'
 #' `holds()` tells whether a side holds a place: an active combat unit with a close
 #' assault rating outside parentheses and at least one strength point stands in one
-#' of its hexes, or in all of them (60.82, 62.8, 64.73). `victory_table()` gives
+#' of its hexes, or in all of them (60.82, 64.73). The points of 62.8 also go to a
+#' unit of less than one strength point. `victory_table()` gives
 #' the victory point table of a scenario (60.82, 62.8, 63.92, 64.73),
 #' `victory_points()` scores it for both sides and `victory()` gives the result of
 #' the scenario of the game (60.81, 60.82, 61.8, 62.8, 63.91, 63.92, 64.7, 64.71,
@@ -31,7 +32,10 @@
 #' @param unused_replacements,withdrawal_points Points of 64.74 and 64.75 for the
 #'   Axis and the Commonwealth.
 #' @param axis_supply_line Whether any Axis combat unit can trace a line of supply
-#'   (60.82, 64.72).
+#'   (60.82, 64.72). `NULL` works it out as far as the game holds it: no Axis
+#'   combat unit on the map or in Tripoli is no line, and in a campaign with the
+#'   logistics game a unit needs a dump within 60 truck movement points. The leg
+#'   from that dump back to Tobruk or Tripoli is not traced.
 #' @param hex Hex to trace from.
 #' @param max_mp Truck movement points allowed.
 #'
@@ -47,16 +51,20 @@
 #' victory(game)$winner
 holds <- function(state, place = "Tobruk", side = "axis", all_hexes = FALSE) {
   local_rulings(state)
+  garrisoned(state, place, side, all_hexes)
+}
+
+garrisoned <- function(state, place, side, all_hexes = FALSE, least = 1) {
   hexes <- place_hexes(place)
   if (length(hexes) == 0) return(FALSE)
-  held <- map_lgl(hexes, \(hex) has_unit(state, hex, side))
+  held <- map_lgl(hexes, \(hex) has_unit(state, hex, side, least))
   if (all_hexes) all(held) else any(held)
 }
 
-has_unit <- function(state, hex, side = "axis") {
+has_unit <- function(state, hex, side = "axis", least = 1) {
   units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
   if (nrow(units) == 0) return(FALSE)
-  table <- filter(strength_in(state, units$unit_id), .data$toe >= 1)
+  table <- filter(strength_in(state, units$unit_id), .data$toe > 0, .data$toe >= least)
   any(coalesce(table$close_assault_defense, 0) > 0 & !table$close_assault_defense_paren %in% TRUE)
 }
 
@@ -101,12 +109,13 @@ victory_points <- function(state, in_supply = NULL) {
   table <- victory_table(state$options$scenario)
   if (nrow(table) == 0) return(tibble(place = character(), side = character(), points = numeric(), held = logical(), known = logical()))
   needs <- switch(table$case[1], `62.8` = c(4, 3, 0, 0), `63.92` = c(1, 2, 20, 0), `64.73` = c(1, 3, 20, 1), c(0, 0, 0, 0))
+  least <- if (table$case[1] == "62.8") 0 else 1
   map(seq_len(nrow(table)), \(i) {
     place <- table$place[i]
     known <- length(table$hexes[[i]]) > 0
     whole <- str_detect(place, "both hexes")
     map(c("axis", "commonwealth"), \(side) {
-      held <- known && holds(state, place, side, whole) && !isFALSE(unname(in_supply[place])) &&
+      held <- known && garrisoned(state, place, side, whole, least) && !isFALSE(unname(in_supply[place])) &&
         (all(needs == 0) || place_supplied(state, place, side, needs[1], needs[2], needs[3], needs[4]))
       tibble(place = place, side = side, points = table[[side]][i], held = held, known = known)
     }) |> list_rbind()
@@ -126,6 +135,13 @@ supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   reach <- reachable_hexes(state$map, hex, max_mp, foes, enemy_controlled(state, side), "truck", state$weather, minefields_for(state, side), cpa = 30)
   any(dumps %in% reach$hex)
+}
+
+axis_in_supply <- function(state) {
+  units <- filter(state$units, .data$active, .data$side == "axis", !.data$category %in% non_combat, .data$hex == "Tripoli" | on_map(.data$hex))
+  if (nrow(units) == 0) return(FALSE)
+  if (!state$options$logistics || state$options$scenario %in% "The Italian Campaign" || "Tripoli" %in% units$hex) return(TRUE)
+  any(map_lgl(unique(units$hex), \(hex) supply_line(state, hex, "axis", 60)))
 }
 
 #' @rdname holds
@@ -206,8 +222,9 @@ may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_tu
 
 #' @rdname holds
 #' @export
-victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = 0, axis_supply_line = TRUE) {
+victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = 0, axis_supply_line = NULL) {
   local_rulings(state)
+  axis_supply_line <- axis_supply_line %||% axis_in_supply(state)
   scenario <- state$options$scenario
   case <- scenario_list()$victory[match(scenario, scenario_list()$name)]
   has <- \(places, side, hexes = places) all(map2_lgl(places, hexes, \(p, h) holds(state, h, side) && !isFALSE(unname(in_supply[p]))))

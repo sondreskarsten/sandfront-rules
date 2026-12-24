@@ -245,7 +245,7 @@ blow_dump <- function(roll = roll_d6(), extra_thirds = 0, division = FALSE, stac
 #' @export
 captured_supplies <- function(ammunition = 0, stores = 0, fuel = 0) {
   half <- stores / 2
-  if (half %% 1 != 0) half <- if (ruling("F60") == "A") ceiling(half) else floor(half)
+  if (is.finite(half) && half %% 1 != 0) half <- if (ruling("F60") == "A") ceiling(half) else floor(half)
   tibble(ammunition = ceiling_safe(ammunition / 3), stores = half, fuel = fuel)
 }
 

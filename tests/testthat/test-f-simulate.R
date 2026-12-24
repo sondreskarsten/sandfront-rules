@@ -81,3 +81,15 @@ test_that("59.2: the open map gives every starting hex clear ground around it", 
   expect_true(all(open$hexes$terrain %in% c("clear", "major city")))
   expect_equal(unique(open$hexes$region), "open map, not the game map")
 })
+
+test_that("9.33: a random move goes off a full road instead of over it", {
+  game <- game_new(example_map(), strict = FALSE)
+  road <- example_map()$routes
+  hex <- road$to[road$type == "road"][1]
+  from <- road$from[road$type == "road"][1]
+  for (i in 1:3) game <- add_custom_unit(game, paste("Block", i), "German", hex, strength_of("Pz III H", 6), stacking = 2)
+  game <- add_custom_unit(game, "Mover", "German", from, strength_of("Pz III H", 6))
+  expect_equal(sandfront:::crowded_roads(game, "Mover", hex), hex)
+  expect_error(move_unit(game, "Mover", c(from, hex)), class = "rule_violation")
+  expect_no_error(move_unit(game, "Mover", c(from, hex), off_road = hex))
+})

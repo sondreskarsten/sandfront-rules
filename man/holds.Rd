@@ -24,7 +24,7 @@ victory(
   in_supply = NULL,
   unused_replacements = c(axis = 0, commonwealth = 0),
   withdrawal_points = 0,
-  axis_supply_line = TRUE
+  axis_supply_line = NULL
 )
 }
 \arguments{
@@ -48,7 +48,10 @@ victory(
 Axis and the Commonwealth.}
 
 \item{axis_supply_line}{Whether any Axis combat unit can trace a line of supply
-(60.82, 64.72).}
+(60.82, 64.72). \code{NULL} works it out as far as the game holds it: no Axis
+combat unit on the map or in Tripoli is no line, and in a campaign with the
+logistics game a unit needs a dump within 60 truck movement points. The leg
+from that dump back to Tobruk or Tripoli is not traced.}
 }
 \value{
 \code{holds()} and \code{supply_line()} a logical, \code{victory_table()} and
@@ -58,7 +61,8 @@ Axis and the Commonwealth.}
 \description{
 \code{holds()} tells whether a side holds a place: an active combat unit with a close
 assault rating outside parentheses and at least one strength point stands in one
-of its hexes, or in all of them (60.82, 62.8, 64.73). \code{victory_table()} gives
+of its hexes, or in all of them (60.82, 64.73). The points of 62.8 also go to a
+unit of less than one strength point. \code{victory_table()} gives
 the victory point table of a scenario (60.82, 62.8, 63.92, 64.73),
 \code{victory_points()} scores it for both sides and \code{victory()} gives the result of
 the scenario of the game (60.81, 60.82, 61.8, 62.8, 63.91, 63.92, 64.7, 64.71,

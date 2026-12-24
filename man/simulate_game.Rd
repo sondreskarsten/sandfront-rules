@@ -10,14 +10,14 @@ simulate_game(
   name = "Graziani's Offensive",
   stages = 1,
   seed = 1,
-  map = NULL,
+  map = printed_map(),
   moves = 3,
   budget = 4,
   max_units = Inf,
   combat = FALSE,
   resume = NULL,
   file = NULL,
-  place_free = FALSE
+  place_free = TRUE
 )
 
 game_invariants(state, since = NULL)
@@ -80,24 +80,24 @@ whether they start attached; otherwise \code{NULL});
 \description{
 \code{simulate_game()} sets up a scenario, plays a number of operations stages
 through the whole sequence of play and moves randomly chosen units of the
-phasing side to randomly chosen hexes that \code{\link[=legal_moves]{legal_moves()}} allows. Only movement
-is played. After every stage and at the end it checks the invariants of
+phasing side to randomly chosen hexes that \code{\link[=legal_moves]{legal_moves()}} allows. Barrages and
+close assaults are played with \code{combat = TRUE}. After every stage and at the end it checks the invariants of
 \code{game_invariants()}: unit numbers are unique, no strength below zero, no
 supplies below zero, every unit in a hex of the map or in a named box, no hex
 with units of both sides, the clock ahead of where it was, and every case in
 the log known to \link{rules} or a section number.
 }
 \details{
-With \code{map = NULL} the game is played on \code{open_map()}: clear terrain around the
-starting hexes, with the major cities of \link{locations}, which is not the game
-map but is quick. \code{map = printed_map()} plays on the terrain read from the map
-sheets. With any other map the units that start outside it are set aside
+The game is played on \code{\link[=printed_map]{printed_map()}}, the terrain read from the map sheets.
+\code{map = NULL} plays on \code{open_map()} instead: clear terrain around the starting
+hexes, with the major cities of \link{locations}, in patches that need not join.
+With any other map the units that start outside it are set aside
 before play and counted in \code{units}. The scenario's own rules are applied where the sequence has no call
 for them yet: the initiative of \code{\link[=scenario_initiative]{scenario_initiative()}}, the hold on units in
 Cairo and Alexandria (\code{\link[=held_in_base]{held_in_base()}}) and \code{\link[=stage_events]{stage_events()}}.
 
-The set-up entries a scenario leaves to the player (no single printed hex) stay
-unplaced unless \code{place_free = TRUE}. Then each is placed with \code{\link[=place_setup]{place_setup()}},
+The set-up entries a scenario leaves to the player (no single printed hex) are
+placed at random; \code{place_free = FALSE} leaves them off the map. Each is placed with \code{\link[=place_setup]{place_setup()}},
 which checks the area of the entry and the stacking limit (59.2), the distance
 between the divisions of 61.41 and the host of the units of 62.41. The hex is
 drawn at random, with the seed of the run, from the hexes of the entry's area

@@ -476,3 +476,7 @@ test_that("57.0: Cairo holds unlimited supplies for the Commonwealth", {
   after <- sandfront:::spend_stores(game)
   expect_equal(stock(after, "E1730", "commonwealth")$water, Inf)
 })
+
+test_that("51.16: a dump without a limit stays without one when it is captured", {
+  expect_equal(captured_supplies(Inf, Inf, Inf), tibble::tibble(ammunition = Inf, stores = Inf, fuel = Inf))
+})

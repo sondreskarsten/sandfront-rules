@@ -280,13 +280,8 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   ids <- with_attached(state, me$unit_id)
   routes <- map2_chr(head(path, -1), tail(path, -1), \(a, b) if (b %in% off_road) "none" else route_between(state$map, a, b))
   if (mover != "foot") {
-    own <- stack_points(state, me$hex, road = TRUE, units = ids)
-    for (there in tail(path, -1)[routes %in% c("road", "track")]) {
-      others <- filter(state$units, .data$active, .data$hex == .env$there, .data$side == me$side, !.data$unit_id %in% ids)
-      on_road <- others$unit_id[get_mark(state, others$unit_id, "off road") == 0]
-      room <- length(on_road) == 0 || road_room(stack_points(state, there, road = TRUE, units = on_road), own)
-      require_rule(room, "9.33", paste0("The road or track in ", there, " is full; ", me$name, " must go round off the road."))
-    }
+    full <- crowded_roads(state, me$unit_id, tail(path, -1)[routes %in% c("road", "track")])
+    require_rule(length(full) == 0, "9.33", paste0("The road or track in ", full[1], " is full; ", me$name, " must go round off the road."))
   }
   mines <- minefields_for(state, me$side)
   cost <- path_cost(state$map, path, mover, state$weather, mines, engineers, cpa, off_road)
@@ -530,6 +525,17 @@ legal_moves <- function(state, unit, budget = NULL) {
   found <- reachable_hexes(state$map, me$hex, (budget %||% (cpa - me$cp_spent)) - breaking, foes, hostile, unit_mover(state, me$unit_id),
                            state$weather, minefields_for(state, me$side), cpa = cpa)
   mutate(found, cp = .data$cp + if_else(.data$hex == me$hex, 0, breaking))
+}
+
+crowded_roads <- function(state, unit, hexes) {
+  me <- unit_of(state, unit)
+  ids <- with_attached(state, me$unit_id)
+  own <- stack_points(state, me$hex, road = TRUE, units = ids)
+  keep(hexes, \(there) {
+    others <- filter(state$units, .data$active, .data$hex == .env$there, .data$side == me$side, !.data$unit_id %in% ids)
+    on_road <- others$unit_id[get_mark(state, others$unit_id, "off road") == 0]
+    length(on_road) > 0 && !road_room(stack_points(state, there, road = TRUE, units = on_road), own)
+  })
 }
 
 #' Breakdown, reserve and organization in a game

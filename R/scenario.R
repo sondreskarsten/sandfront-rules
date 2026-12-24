@@ -1885,23 +1885,23 @@ place_free_setup <- function(state) {
 #'
 #' `simulate_game()` sets up a scenario, plays a number of operations stages
 #' through the whole sequence of play and moves randomly chosen units of the
-#' phasing side to randomly chosen hexes that [legal_moves()] allows. Only movement
-#' is played. After every stage and at the end it checks the invariants of
+#' phasing side to randomly chosen hexes that [legal_moves()] allows. Barrages and
+#' close assaults are played with `combat = TRUE`. After every stage and at the end it checks the invariants of
 #' `game_invariants()`: unit numbers are unique, no strength below zero, no
 #' supplies below zero, every unit in a hex of the map or in a named box, no hex
 #' with units of both sides, the clock ahead of where it was, and every case in
 #' the log known to [rules] or a section number.
 #'
-#' With `map = NULL` the game is played on `open_map()`: clear terrain around the
-#' starting hexes, with the major cities of [locations], which is not the game
-#' map but is quick. `map = printed_map()` plays on the terrain read from the map
-#' sheets. With any other map the units that start outside it are set aside
+#' The game is played on [printed_map()], the terrain read from the map sheets.
+#' `map = NULL` plays on `open_map()` instead: clear terrain around the starting
+#' hexes, with the major cities of [locations], in patches that need not join.
+#' With any other map the units that start outside it are set aside
 #' before play and counted in `units`. The scenario's own rules are applied where the sequence has no call
 #' for them yet: the initiative of [scenario_initiative()], the hold on units in
 #' Cairo and Alexandria ([held_in_base()]) and [stage_events()].
 #'
-#' The set-up entries a scenario leaves to the player (no single printed hex) stay
-#' unplaced unless `place_free = TRUE`. Then each is placed with [place_setup()],
+#' The set-up entries a scenario leaves to the player (no single printed hex) are
+#' placed at random; `place_free = FALSE` leaves them off the map. Each is placed with [place_setup()],
 #' which checks the area of the entry and the stacking limit (59.2), the distance
 #' between the divisions of 61.41 and the host of the units of 62.41. The hex is
 #' drawn at random, with the seed of the run, from the hexes of the entry's area
@@ -1983,8 +1983,8 @@ place_free_setup <- function(state) {
 #' more <- simulate_game(resume = run, stages = 1)
 #' more$stages
 #' }
-simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = NULL, moves = 3, budget = 4, max_units = Inf, combat = FALSE,
-                          resume = NULL, file = NULL, place_free = FALSE) {
+simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = 4, max_units = Inf, combat = FALSE,
+                          resume = NULL, file = NULL, place_free = TRUE) {
   dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
   run <- if (is.character(resume)) readRDS(resume) else resume
@@ -2156,7 +2156,12 @@ random_moves <- function(state, side, moves, budget) {
     if (is.null(path) || length(path) < 2) next
     if (me$hex %in% zones && path[2] %in% hostile) next
     if (me$side == "commonwealth" && any(hex_xy(path)$x < west)) next
-    after <- move_unit(state, id, path)
+    aside <- if (unit_mover(state, id) == "foot") character() else crowded_roads(state, id, path[-1])
+    if (length(aside) > 0) {
+      around <- path_cost(state$map, path, unit_mover(state, id), state$weather, minefields_for(state, me$side), cpa = cpa, off_road = aside)
+      if (!all(around$allowed) || sum(around$cp) > points) next
+    }
+    after <- move_unit(state, id, path, off_road = aside)
     if (nrow(overstacked(after)) > 0) next
     state <- after
   }
