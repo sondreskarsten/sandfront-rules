@@ -1,0 +1,270 @@
+#' Replacement points
+#'
+#' Replacement points are strength points of a class: infantry, gun, tank or
+#' recce (20.0, 20.2). `replacement_limits()` lists what the Axis pool (20.6,
+#' 20.61, 20.66) or Commonwealth production (20.7, 20.71, 20.78) allows for a
+#' game-turn: the total, the most for each period (20.23, 20.24) and the
+#' shipping tonnage of a point. `replacement_tons()` is the tonnage that Axis
+#' points take from the shipping of a game-turn, where they go before supplies
+#' (20.62, 20.64); the Commonwealth has no such limit (20.75).
+#' `infantry_and_trucks()` rolls for Commonwealth infantry and trucks (20.73).
+#' `replacement_lead()` gives the turns between planning and arrival (20.21,
+#' 20.63, and 20.72 with its errata). `split_by_stage()` spreads the points of a
+#' game-turn as evenly as can be over its operations stages (20.74).
+#' `replacement_need()` tells the points one strength point needs (20.3); an
+#' upgraded Commonwealth infantry battalion needs one infantry point and not two
+#' (20.77). `replacement_fits()` tells whether points of a class rebuild a unit:
+#' infantry points go to infantry, headquarters and engineers, guns to units of
+#' their kind and to infantry with heavy weapons, tanks to any tank unit and to
+#' recce units, recce points to recce units (19.64, 19.65).
+#' `replacement_battalions()` counts five points as a battalion (20.43, 20.45).
+#' `rebuild_cp()` is the cost of absorbing points for the unit and its parent
+#' (19.68, 20.48).
+#'
+#' @param nation `"Commonwealth"`, `"German"`, `"Italian"` or `"trucks"` for Axis
+#'   trucks.
+#' @param turn Game-turn: arrival for the Axis, planning for the Commonwealth.
+#' @param truck_rolls Three dice for light, medium and heavy trucks.
+#' @param infantry_roll Sum of two dice.
+#' @param unit A line of chart 20.3.
+#' @param points Replacement strength points.
+#' @param item Item of the pool, as [replacement_limits()] names it.
+#' @param stages Operations stages of the game-turn.
+#' @param upgraded Whether the battalion was upgraded under 20.77.
+#' @param class Class of the points: `"infantry"`, `"tank"`, `"recce"`,
+#'   `"artillery"`, `"anti-tank"` or `"anti-air"`.
+#' @param category Category of the unit.
+#'
+#' @returns `replacement_limits()` and `infantry_and_trucks()` tibbles,
+#'   `replacement_need()` a text, `replacement_fits()` a logical, the others
+#'   numbers.
+#' @family reinforcements
+#' @export
+#' @examples
+#' replacement_limits("German", turn = 60)
+#' replacement_tons("Italian", "Infantry", 10, turn = 10)
+#' infantry_and_trucks(35, truck_rolls = c(3, 4, 5), infantry_roll = 5)
+#' split_by_stage(20)
+#' replacement_need("tank")
+#' replacement_fits("tank", "infantry")
+#' replacement_battalions(12)
+#' rebuild_cp(5)
+replacement_limits <- function(nation = "German", turn = 60) {
+  lines <- switch(
+    nation,
+    Commonwealth = charts[["20.78"]]$C_equipment,
+    trucks = charts[["20.66"]]$trucks,
+    charts[["20.66"]][[str_to_lower(nation)]]
+  )
+  map(lines, \(line) {
+    totals <- map(line$periods, "number")
+    open <- detect_index(line$periods, \(p) p$first_turn <= turn && (p$last_turn %||% Inf) >= turn)
+    if (open == 0) return(NULL)
+    period <- line$periods[[open]]
+    total <- period$number
+    if (is.character(total)) total <- last(keep(totals[seq_len(open)], is.numeric))
+    tibble(item = line$item, total = as.numeric(total), max = as.numeric(period$max %||% NA), per = period$max_per,
+           tons = as.numeric(line$tons %||% NA))
+  }) |>
+    list_rbind()
+}
+
+#' @rdname replacement_limits
+#' @export
+infantry_and_trucks <- function(turn = 1, truck_rolls = roll_d6(3), infantry_roll = roll_2d6()) {
+  production <- charts[["20.78"]]
+  trucks <- if (turn <= 107) {
+    table <- production$A_trucks[[if (turn <= 30) "turns_1_30" else "turns_31_107"]]
+    map_dbl(1:3, \(i) as.numeric(table[[truck_rolls[i]]][[i]]))
+  } else c(0, 0, 0)
+  span <- if (turn < 3 || turn > 107) NA else c("turns_3_30", "turns_31_46", "turns_47_102", "turns_103_107")[findInterval(turn, c(3, 31, 47, 103))]
+  infantry <- if (is.na(span)) 0 else as.numeric(production$B_infantry[[span]][[infantry_roll - 1]])
+  tibble(light = trucks[1], medium = trucks[2], heavy = trucks[3], infantry = infantry, arrives_turn = turn + 4)
+}
+
+#' @rdname replacement_limits
+#' @export
+replacement_lead <- function(nation = "German") if (nation == "Commonwealth") 4 else 2
+
+#' @rdname replacement_limits
+#' @export
+replacement_need <- function(unit = "other infantry", upgraded = FALSE) {
+  row <- detect(charts[["20.3"]]$rows, \(r) r[[1]] == unit)
+  if (is.null(row)) abort(paste0("Chart 20.3 has no line for ", unit, "."))
+  if (upgraded) "1 infantry" else row[[2]]
+}
+
+#' @rdname replacement_limits
+#' @export
+replacement_tons <- function(nation = "Italian", item = "Infantry", points = 1, turn = 10) {
+  line <- filter(replacement_limits(nation, turn), .data$item == .env$item)
+  if (nrow(line) == 0 || nation == "Commonwealth") 0 else points * coalesce(line$tons[1], 0)
+}
+
+#' @rdname replacement_limits
+#' @export
+split_by_stage <- function(points = 20, stages = 3) points %/% stages + as.numeric(seq_len(stages) <= points %% stages)
+
+#' @rdname replacement_limits
+#' @export
+replacement_fits <- function(class = "infantry", category = "infantry") {
+  case_when(
+    category == "headquarters" ~ TRUE,
+    class == "infantry" ~ category %in% c("infantry", "engineer"),
+    class == "tank" ~ category %in% c("tank", "recce"),
+    class == "recce" ~ category == "recce",
+    category == "infantry" ~ TRUE,
+    class %in% c("artillery", "gun") ~ category == "artillery",
+    .default = class == category
+  )
+}
+
+#' @rdname replacement_limits
+#' @export
+replacement_battalions <- function(points = 5) points / 5
+
+#' @rdname replacement_limits
+#' @export
+rebuild_cp <- function(points = 2) ceiling(points / 2)
+
+#' Upgrades and withdrawals
+#'
+#' `upgrade_recce()` lists the points that upgrade an early recce unit and the new
+#' ratings (20.5, 20.53, 20.54). `recce_upgrade_ok()` tells whether a unit may be
+#' upgraded: an armored recce or armored car unit with an anti-armor rating of 0,
+#' not a Commonwealth recce unit of an infantry division (20.51; the German
+#' code is printed unreadably and is taken as ff, the code the unit chart dates,
+#' or gg), with one point
+#' of a permitted tank (20.52, 20.53) and not before the game-turn of ruling F26
+#' (20.55). `upgrade_recce_unit()` does it in a game with trained tank points in
+#' the hex: the point fills a gap, or brings no strength if the unit is full
+#' (20.52). `upgrade_infantry_cost()` is the price of better ratings for
+#' Commonwealth infantry from July 1942, one infantry point for each strength
+#' point of a battalion rated 1/2, all at once (20.77). `withdrawal_ok()` tests
+#' a unit that must be withdrawn: it is in Cairo or Alexandria at 75% or more,
+#' and is eliminated otherwise (20.8, 20.82, 20.83, 20.85).
+#' `withdrawal_choice()` picks among units of a type: those at 75% or more, or
+#' the strongest if there is none (20.81, 20.82). `voluntary_withdrawal_points()`
+#' scores a battalion withdrawn by choice (64.75). `benghazi_diversion_ok()`
+#' tests the Axis reinforcements that land at Benghazi and not at Tripoli: one
+#' battalion or two companies with up to ten truck points, while no Commonwealth
+#' combat unit is at or west of Mersa Matruh, the port is at level three or
+#' better and the stacking limit holds (20.15). `arrival_place()` names where
+#' reinforcements and replacement points come in: Commonwealth units in Cairo,
+#' Layforce and the tanks of the Tiger convoy in Alexandria, returning units and
+#' points of the production in Cairo or Alexandria (20.14, 20.76), Axis units in
+#' Tripoli (20.15).
+#'
+#' @param nation Nation.
+#' @param toe,max_toe Strength and maximum strength.
+#' @param turn Game-turn.
+#' @param in_base Whether the unit is in Cairo or Alexandria.
+#' @param weeks Game-turns since the withdrawal.
+#' @param returned Whether the battalion came back.
+#' @param id_code Letter code of the unit type.
+#' @param anti_armor Anti-armor rating of the unit.
+#' @param tank Model of the tank point.
+#' @param infantry_division Whether the unit is assigned to an infantry division.
+#' @param state A game.
+#' @param unit,replacement Unit numbers or names of the recce unit and the tank
+#'   points.
+#' @param attack,defence Close assault ratings of the battalion.
+#' @param share Strength of each unit as a share of its maximum.
+#' @param battalions,companies,truck_points What is diverted.
+#' @param commonwealth_west Whether a Commonwealth land combat unit is at or west
+#'   of Mersa Matruh.
+#' @param port_level Efficiency level of Benghazi.
+#' @param stacking_ok Whether the units fit the stacking limit there.
+#' @param what `"unit"`, `"Layforce"`, `"Tiger convoy"`, `"returning unit"` or
+#'   `"production"`.
+#'
+#' @returns A tibble, numbers or a logical; `upgrade_recce_unit()` a game.
+#' @family reinforcements
+#' @export
+#' @examples
+#' upgrade_recce("German")
+#' recce_upgrade_ok("German", "gg", tank = "Pz II", turn = 40)
+#' upgrade_infantry_cost(6, turn = 92)
+#' withdrawal_choice(c(0.5, 0.8, 0.9))
+#' voluntary_withdrawal_points(weeks = 9)
+#' benghazi_diversion_ok(battalions = 1, truck_points = 10)
+#' arrival_place("Commonwealth", "Tiger convoy")
+upgrade_recce <- function(nation = "German") {
+  tibble(points = list(switch(nation, Commonwealth = "Stuart M3", German = "Pz II", Italian = c("M11/39", "L 6/40", "Autoblinda 41"))),
+         anti_armor = 1, close_assault_attack = 3)
+}
+
+#' @rdname upgrade_recce
+#' @export
+upgrade_infantry_cost <- function(toe = 6, turn = 92, attack = 1, defence = 2) {
+  if (turn >= date_turn(1942, 7, 1) && attack == 1 && defence == 2) toe else NA_real_
+}
+
+#' @rdname upgrade_recce
+#' @export
+recce_upgrade_ok <- function(nation = "German", id_code = "gg", anti_armor = 0, tank = "Pz II", infantry_division = FALSE, turn = 40) {
+  codes <- list(Commonwealth = c("hh", "jj", "kk", "ll", "mm", "nn", "pp", "qq", "rr", "ss", "tt"), German = c("ff", "gg"), Italian = "ww")
+  allowed <- unlist(upgrade_recce(nation)$points)
+  light <- nation == "Italian" && str_detect(tank, "(?i)recce|armou?red car")
+  id_code %in% codes[[nation]] && anti_armor == 0 && !(nation == "Commonwealth" && infantry_division) &&
+    (str_remove_all(tank, " ") %in% str_remove_all(allowed, " ") || light) && turn >= as.numeric(ruling("F26"))
+}
+
+#' @rdname upgrade_recce
+#' @export
+upgrade_recce_unit <- function(state, unit, replacement) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  from <- unit_of(state, replacement)
+  require_step(state, "reorganization", me$side)
+  require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
+  source <- strength_in(state, from$unit_id) |> filter(.data$toe > 0)
+  own <- which(state$strength$unit_id == me$unit_id & state$strength$class %in% c("recce", "tank"))
+  parent <- state$units[match(me$assigned_to, state$units$unit_id), ]
+  division <- me$nation == "Commonwealth" && parent$stacking %in% 5:9 && !str_detect(parent$name %|NA|% "", "(?i)armou?r")
+  code <- if (is.na(me$id_code)) upgrade_codes(me$nation)[1] else me$id_code
+  fits <- me$category == "recce" && nrow(source) > 0 && length(own) > 0 &&
+    recce_upgrade_ok(me$nation, code, min(coalesce(state$strength$anti_armor[own], 0)), source$model[1], division, state$clock$turn)
+  require_rule(fits, "20.51", paste(me$name, "may not be upgraded with these points."))
+  require_rule(from$training >= training_stages("tank"), "20.43", "The points need training.")
+  have <- sum(strength_in(state, me$unit_id)$toe)
+  state$strength$anti_armor[own] <- 1
+  state$strength$close_assault_attack[own] <- 3
+  if (have < me$max_toe) state$strength$toe[own[1]] <- state$strength$toe[own[1]] + 1
+  state |>
+    lose_toe(from$unit_id, 1) |>
+    note("20.52", me$name, " is upgraded with one point of ", source$model[1])
+}
+
+upgrade_codes <- function(nation) switch(nation, Commonwealth = "hh", German = "ff", "ww")
+
+#' @rdname upgrade_recce
+#' @export
+withdrawal_choice <- function(share = c(0.5, 0.8)) {
+  ready <- which(share >= 0.75)
+  if (length(ready) > 0) ready else which.max(share)
+}
+
+#' @rdname upgrade_recce
+#' @export
+benghazi_diversion_ok <- function(battalions = 1, companies = 0, truck_points = 0, commonwealth_west = FALSE, port_level = 3,
+                                  stacking_ok = TRUE) {
+  small <- (battalions == 1 && companies == 0) || (battalions == 0 && companies <= 2)
+  small && truck_points <= 10 && !commonwealth_west && port_level >= 3 && stacking_ok
+}
+
+#' @rdname upgrade_recce
+#' @export
+withdrawal_ok <- function(toe = 6, max_toe = 8, in_base = TRUE) in_base && toe >= 0.75 * max_toe
+
+#' @rdname upgrade_recce
+#' @export
+voluntary_withdrawal_points <- function(weeks = 1, returned = FALSE) if (returned) -2 else min(3, 0.5 * weeks)
+
+#' @rdname upgrade_recce
+#' @export
+arrival_place <- function(nation = "Commonwealth", what = c("unit", "Layforce", "Tiger convoy", "returning unit", "production")) {
+  what <- arg_match(what)
+  if (nation != "Commonwealth") return("Tripoli")
+  switch(what, unit = "Cairo", Layforce = , `Tiger convoy` = "Alexandria", c("Cairo", "Alexandria"))
+}

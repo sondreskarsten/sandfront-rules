@@ -1,0 +1,265 @@
+#' Ship repair, coastal guns and the raid on Alexandria in a game
+#'
+#' `repair_ship()` counts a stage of repair for a damaged ship in Alexandria; the
+#' sixth stage in a row gives back one gun rating point and the flak that goes with
+#' it (30.13, 30.36, 30.37). `fire_at_ships()` lets artillery with a vulnerability
+#' of six or more, or emplaced guns, fire at ships in its own hex: the raw barrage
+#' points, halved unless emplaced, are read as bomb points on chart 41.5, and the
+#' guns fire at nothing else that stage (30.31, 30.35). The San Giorgio, a ship of
+#' type `"SG"` that never moves, fires its gun rating at Commonwealth ships in its
+#' hex or the next (30.17, 30.39). `plan_chariot_raid()` writes down the raid on
+#' Alexandria (30.4, 30.41, 30.42) and `chariot_attack()` makes it seven stages
+#' later, in the mission completion segment (30.43), with one die on chart 30.46
+#' (30.44), once in a campaign game (30.45). The damage goes to the ships in
+#' Alexandria in the order given.
+#'
+#' @param state A game.
+#' @param ship Name of a ship, or of the ships hit by the raid.
+#' @param units Firing units, by number or name, or `"San Giorgio"`.
+#' @param roll Two dice, 11 to 66; one die for the raid.
+#' @param dice Damage dice of the raid.
+#' @param campaign Whether the campaign game is played.
+#'
+#' @returns A game.
+#' @family ports and convoys
+#' @export
+#' @examples
+#' game <- game_new(example_map(), turn = 45, strict = FALSE) |>
+#'   add_ship("Queen Elizabeth", "BB", 6, 12) |>
+#'   plan_chariot_raid()
+#' game$marks
+plan_chariot_raid <- function(state, campaign = TRUE) {
+  local_rulings(state)
+  require_rule(campaign, "30.45", "The raid is made only in the campaign game.")
+  require_rule(state$clock$turn >= date_turn(1941, 7, 1), "30.41", "The raid may be planned from July 1941.")
+  require_rule(get_mark(state, "chariot raid", "planned") == 0, "30.45", "The raid is made once in a game.")
+  set_mark(state, "chariot raid", "planned", stage_index(state), "game") |>
+    note("30.42", "the raid on Alexandria is planned for the seventh operations stage from now")
+}
+
+#' @rdname plan_chariot_raid
+#' @export
+chariot_attack <- function(state, ship = NULL, roll = roll_d6(), dice = roll_d6(3)) {
+  local_rulings(state)
+  require_step(state, "air missions")
+  planned <- get_mark(state, "chariot raid", "planned")
+  require_rule(planned > 0 && get_mark(state, "chariot raid", "made") == 0, "30.45", "No raid is planned, or it was made.")
+  require_rule(stage_index(state) - planned == 7, "30.42", "The raid takes place in the seventh operations stage after it was planned.")
+  damage <- chariot_raid(roll, dice)
+  state <- set_mark(state, "chariot raid", "made", 1, "game") |>
+    note("30.44", "the raid on Alexandria, roll ", roll, ": ", damage, " damage points")
+  names <- ship %||% state$ships$ship[state$ships$hex == "Alexandria"]
+  for (name in names) {
+    row <- match(name, state$ships$ship)
+    if (damage <= 0 || is.na(row) || state$ships$hex[row] != "Alexandria") next
+    part <- min(damage, state$ships$current[row])
+    damage <- damage - part
+    state <- hit_ship(state, name, part)
+  }
+  state
+}
+
+#' @rdname plan_chariot_raid
+#' @export
+repair_ship <- function(state, ship) {
+  local_rulings(state)
+  require_step(state, "fleet")
+  row <- ship_row(state, ship)
+  mine <- state$ships[row, ]
+  require_rule(mine$hex == "Alexandria", "30.37", paste(ship, "is repaired in Alexandria."))
+  require_rule(mine$current < mine$gun && mine$current > 0, "30.36", paste(ship, "needs no repair."))
+  require_rule(get_mark(state, ship, "repaired now") == 0, "30.37", paste(ship, "was worked on this stage."))
+  done <- get_mark(state, ship, "repair stages") + 1
+  state <- set_mark(state, ship, "repaired now", 1, "stage")
+  if (ship_repair(done) < 1) return(set_mark(state, ship, "repair stages", done, "game") |> note("30.37", ship, ": repair stage ", done, " of 6"))
+  full <- get_mark(state, ship, "full flak", mine$aa)
+  state$ships$current[row] <- mine$current + 1
+  state$ships$aa[row] <- round_half_up(full * (mine$current + 1) / mine$gun)
+  set_mark(state, ship, "repair stages", 0, "game") |> note("30.37", ship, " regains a gun rating point")
+}
+
+#' @rdname plan_chariot_raid
+#' @export
+fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
+  local_rulings(state)
+  require_step(state, "barrage")
+  row <- ship_row(state, ship)
+  mark <- state$ships[row, ]
+  if (identical(units, "San Giorgio")) {
+    gun <- state$ships[ship_row(state, "San Giorgio"), ]
+    require_rule(mark$type != "SG" && !gun$fired, "30.39", "The San Giorgio fires once a stage at Commonwealth ships.")
+    near <- gun$hex == mark$hex || (on_map(gun$hex) && on_map(mark$hex) && hex_distance(gun$hex, mark$hex) == 1)
+    require_rule(near, "30.17", "The San Giorgio fires into its own and adjacent hexes.")
+    points <- gun$current
+    state$ships$fired[ship_row(state, "San Giorgio")] <- TRUE
+  } else {
+    ids <- map_int(units, \(u) find_unit(state, u))
+    crews <- state$units[match(ids, state$units$unit_id), ]
+    require_rule(all(crews$hex == mark$hex) && all(crews$side == "axis") && all(crews$active), "30.35", "Guns fire at ships in their own hex.")
+    require_rule(all(get_mark(state, ids, "fired at ships") == 0) && all(map_dbl(ids, \(id) fired_toe(state, id)) == 0), "30.35",
+                 "Guns that fire at ships fire at nothing else that stage.")
+    table <- filter(strength_in(state, ids), .data$toe > 0, coalesce(.data$barrage, 0) > 0)
+    able <- coastal_fire_ok(table$vulnerability, table$cpa)
+    require_rule(nrow(table) > 0 && all(able), "30.35", "Only guns with a vulnerability of six or more, or emplaced guns, fire at ships.")
+    points <- sum(map_dbl(seq_len(nrow(table)), \(i) coastal_battery(table$toe[i] * table$barrage[i], coalesce(table$vulnerability[i], 0), table$cpa[i] %in% 0)))
+    state <- set_mark(state, ids, "fired at ships", 1, "stage")
+  }
+  damage <- bombard("fleet", points, "bombs", 0, FALSE, roll)
+  state <- note(state, "30.35", points, " points fire at ", ship, ", roll ", roll, ": ", damage, " damage")
+  if (damage > 0) hit_ship(state, ship, min(damage, mark$current)) else state
+}
+
+#' Malta and the convoy lanes in a game
+#'
+#' `malta_raid()` commits the Axis to an availability level for the game-turn and
+#' rolls on chart 44.42 (44.1, 44.2, 44.21 to 44.25, 44.4), which adds planes kept
+#' in Italy and Sicily outside the game (44.22): one raid a game-turn (44.24), each
+#' level no more often than chart 44.41 allows (44.23), level 1 standing for no
+#' raid (44.25). The planes the table gives are recorded for each type, and
+#' planes from Africa join only up to those numbers (44.26, 44.27), see
+#' [malta_from_africa()]. `cancel_malta_raid()` calls the raid off after the roll;
+#' the level stays used and no map planes may fly (44.29). Malta is never invaded
+#' (44.0, 44.3). `rebuild_air_facility()` rolls on chart 44.5 once a game-turn for
+#' a field on Malta, up to its standard level and without supplies (44.12, 44.13);
+#' with `facility = "off-map"` the one roll for all Commonwealth off-map fields
+#' is recorded (36.5). `move_on_malta()` shifts planes between the fields of Malta
+#' without a flight, before missions are given (44.11, 44.15, 44.17).
+#' `send_malta_flak()` turns a flak replacement point into flak points of a field,
+#' one point a month and 48 at most on the island (44.18).
+#' `reconnoitre_lane()` resolves the search of a convoy lane in the naval convoy
+#' stage (42.5, 42.51 to 42.56, 42.55)
+#' and `bomb_convoy()` the attack on a convoy that was found (41.6, 41.64 to 41.68,
+#' 41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63, 41.65).
+#'
+#' @param state A game.
+#' @param level Availability level 1 to 4.
+#' @param based Named numbers of Axis planes in Italy and Sicily by type.
+#' @param roll Dice: the sum of two for the Malta table, one die for building, two
+#'   dice (11 to 66) for the lanes.
+#' @param scenario Name of the scenario on chart 44.41.
+#' @param facility Name of the field.
+#' @param standard Standard level of the field.
+#' @param squadron,with Squadrons.
+#' @param to Field on Malta.
+#' @param light,heavy Replacement points sent.
+#' @param lane Convoy lane, 1 to 6.
+#'
+#' @returns A game.
+#' @family aircraft
+#' @export
+#' @examples
+#' game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   malta_raid(3, c("S.M. 79 Sparviero" = 12), roll = 6)
+#' game_log(game)
+malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2d6(), scenario = "Campaign Game (64.0, either)") {
+  local_rulings(state)
+  require_step(state, c("air planning", "malta raid"))
+  require_rule(get_mark(state, "Malta", "raid level") == 0, "44.24", "The Axis raids Malta once a game-turn.")
+  used <- get_mark(state, "Malta", paste("level", level, "used"))
+  require_rule(used < malta_commitment(scenario, level), "44.23", paste("Level", level, "has been used", used, "game-turns."))
+  planes <- malta_planes(level, based, roll)
+  state <- set_mark(state, "Malta", "raid level", level, "turn") |>
+    add_count("Malta", paste("level", level, "used"), 1, "game")
+  for (i in seq_len(nrow(planes))) state <- set_mark(state, "Malta", paste("raid", planes$plane[i]), planes$in_play[i] + planes$outside[i], "turn")
+  note(state, "44.25", "Malta level ", level, ", roll ", roll, ": ", sum(planes$in_play), " planes in play and ", sum(planes$outside), " from outside the game")
+}
+
+#' @rdname malta_raid
+#' @export
+cancel_malta_raid <- function(state) {
+  local_rulings(state)
+  require_rule(get_mark(state, "Malta", "raid level") > 0, "44.29", "No raid was rolled for.")
+  state$marks <- filter(state$marks, !(.data$subject == "Malta" & str_starts(.data$mark, "raid ") & .data$mark != "raid level"))
+  set_mark(state, "Malta", "raid cancelled", 1, "turn") |> note("44.29", "the raid on Malta is called off; the level counts as used")
+}
+
+#' @rdname malta_raid
+#' @export
+rebuild_air_facility <- function(state, facility = "Luqa", standard = 6, roll = roll_d6()) {
+  local_rulings(state)
+  require_rule(get_mark(state, facility, "rebuilt") == 0, if (facility == "off-map") "36.5" else "44.13", paste(facility, "was rolled for this game-turn."))
+  state <- set_mark(state, facility, "rebuilt", 1, "turn")
+  if (facility == "off-map") {
+    levels <- charts[["44.5"]]$levels_built_or_repaired[[roll]]
+    return(set_mark(state, facility, "levels to build", levels, "turn") |> note("36.5", levels, " levels may be rebuilt at the Commonwealth off-map fields"))
+  }
+  row <- which(state$works$hex == facility & state$works$kind %in% air_facilities)
+  require_rule(length(row) == 1, "44.12", paste(facility, "is no air facility on Malta; none may be built."))
+  after <- rebuild_malta(state$works$level[row], min(standard, state$works$max_level[row]), roll)
+  state$works$level[row] <- after
+  note(state, "44.13", facility, " is at level ", after, " (roll ", roll, ")")
+}
+
+#' @rdname malta_raid
+#' @export
+move_on_malta <- function(state, squadron, to) {
+  local_rulings(state)
+  rows <- planes_of(state, squadron)
+  require_rule(all(base_region(state$planes$base[rows]) == "Malta") && base_region(to) == "Malta", "44.15", "Only between fields on Malta do planes move without a flight.")
+  require_rule(get_mark(state, squadron, "role") == 0, "44.15", "Planes change fields before missions are given.")
+  field <- facility_at(state, to)
+  if (!is.null(field)) {
+    there <- sum(state$planes$count[state$planes$base == to])
+    require_rule(there + sum(state$planes$count[rows]) <= malta_plane_capacity(field$level), "44.14", paste(to, "handles", malta_plane_capacity(field$level), "planes."))
+  }
+  state$planes$base[rows] <- to
+  note(state, "44.15", squadron, " moves to ", to)
+}
+
+#' @rdname malta_raid
+#' @export
+send_malta_flak <- function(state, facility = "Luqa", light = 0, heavy = 0) {
+  local_rulings(state)
+  date <- turn_date(state$clock$turn)
+  month <- paste("flak sent", date$year, date$month)
+  require_rule(get_mark(state, "Malta", month) == 0, "44.18", "One flak replacement point a month goes to Malta.")
+  have <- get_mark(state, "Malta", "flak points")
+  total <- malta_flak(have, light, heavy)
+  state |>
+    set_mark("Malta", month, 1, "game") |>
+    set_mark("Malta", "flak points", total, "game") |>
+    add_count(facility, "flak points", total - have, "game") |>
+    note("44.18", total - have, " flak points go to ", facility, "; Malta has ", total)
+}
+
+lane_rows <- function(state, squadron, lane, missions) {
+  rows <- flying_rows(state, squadron)
+  rows[state$planes$target[rows] == paste("lane", lane) & state$planes$mission[rows] %in% missions]
+}
+
+#' @rdname malta_raid
+#' @export
+reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66()) {
+  local_rulings(state)
+  require_step(state, "convoy resolution")
+  rows <- lane_rows(state, squadron, lane, "convoy reconnaissance")
+  require_rule(length(rows) > 0, "42.52", paste(paste(squadron, collapse = ", "), "has no planes searching lane", lane))
+  planes <- sum(state$planes$count[rows])
+  found <- reconnoitre_convoy(planes, roll)
+  convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
+  if (found) state$convoys$spotted[convoy] <- TRUE
+  state <- set_mark(state, paste("lane", lane), "searched", as.numeric(found), "turn")
+  size <- if (found && length(convoy) > 0) paste0(": a convoy, ", paste(convoy_size_answers(sum(state$convoys$tons[convoy])), collapse = " or ")) else if (found) ": no convoy" else ""
+  note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
+}
+
+#' @rdname malta_raid
+#' @export
+bomb_convoy <- function(state, squadron, lane = 2, roll = roll_d66(), with = NULL) {
+  local_rulings(state)
+  require_step(state, "convoy resolution")
+  rows <- lane_rows(state, c(squadron, with), lane, "bomb")
+  require_rule(length(rows) > 0, "41.62", paste("No bombers are over lane", lane))
+  require_rule(all(state$planes$side[rows] == "commonwealth"), "41.62", "Only the Commonwealth bombs convoys.")
+  convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
+  require_rule(length(convoy) > 0 && all(state$convoys$spotted[convoy]), "41.64", paste("No convoy was located in lane", lane))
+  spec <- map2(state$planes$plane[rows], state$planes$configuration[rows], plane_spec) |> list_rbind()
+  counts <- state$planes$count[rows]
+  fish <- coalesce(as.numeric(spec$torpedo), 0) > 0
+  loads <- counts * pmax(coalesce(as.numeric(spec$bombload), 0), coalesce(as.numeric(spec$torpedo), 0))
+  points <- bomb_points(loads, FALSE, 0, sum(counts[fish]) / sum(counts))
+  percent <- if (points > 0) bombard("axis convoy", points, "bombs", 0, FALSE, roll) else 0
+  state$planes$armed[rows] <- FALSE
+  state$convoys$lost_percent[convoy] <- pmin(100, state$convoys$lost_percent[convoy] + percent)
+  note(state, "41.66", points, " bomb points on the convoy in lane ", lane, ", roll ", roll, ": ", percent, "% of each cargo is lost (41.67)")
+}

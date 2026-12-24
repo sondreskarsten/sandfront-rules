@@ -1,0 +1,206 @@
+#' Rules, errata and charts
+#'
+#' `rule()` returns numbered cases with everything recorded about them. A section
+#' number returns the whole section, a case its sub-cases too. `rule_errata()`
+#' returns the 1979 errata and the rulebook's own addenda for a case. `chart()`
+#' returns a chart as it was printed.
+#'
+#' @param id Case or section number, such as `"15.4"` or `"15"`, or a chart number.
+#' @param exact Return only the case itself.
+#'
+#' @returns `rule()` and `rule_errata()` return a tibble, `chart()` a list.
+#' @family rulebook
+#' @export
+#' @examples
+#' rule("15.4")
+#' rule_errata("8.17")
+#' chart("15.89")$rows[[1]]
+rule <- function(id = "1", exact = FALSE) {
+  if (exact) return(filter(rules, .data$id == .env$id))
+  if (!str_detect(id, "\\.")) return(filter(rules, .data$section == as.integer(.env$id)))
+  stem <- str_remove(id, "0$")
+  if (str_detect(id, "\\.0$")) return(filter(rules, .data$id == .env$id))
+  filter(rules, str_starts(.data$id, stringr::fixed(stem)))
+}
+
+#' @rdname rule
+#' @export
+rule_errata <- function(id = "8.17") {
+  bind_rows(
+    errata |> mutate(source = "errata 1979"),
+    addenda |> mutate(source = "rulebook addenda")
+  ) |>
+    filter(.data$id == .env$id)
+}
+
+#' @rdname rule
+#' @export
+chart <- function(id = "8.37") {
+  id <- coalesce(chart_aliases$chart[match(id, chart_aliases$alias)], id)
+  if (!id %in% names(charts)) abort(paste0("There is no chart ", id, "."))
+  charts[[id]]
+}
+
+rule_violation <- function(case, message) {
+  abort(paste0("[", case, "] ", message), class = "rule_violation", case = case)
+}
+
+require_rule <- function(ok, case, message) {
+  if (!isTRUE(all(ok))) rule_violation(case, message)
+  invisible(TRUE)
+}
+
+#' Look up a chart
+#'
+#' `chart_column()` finds the column that a value falls in and shifts it.
+#' `chart_result()` reads the cell for a roll. Shifts are in columns, negative to
+#' the left. With `clamp = FALSE` a shift past the first column gives `0`, which
+#' stands for no effect.
+#'
+#' @param chart Chart number.
+#' @param value Value that selects the column.
+#' @param shift Columns to shift.
+#' @param clamp Whether to stop at the first column.
+#' @param part Part of the chart, see `chart_results$part`.
+#' @param column Column number.
+#' @param roll Dice roll.
+#'
+#' @returns `chart_column()` returns column numbers, `chart_result()` a character
+#'   vector with `NA` where the chart has no entry.
+#' @family dice and charts
+#' @export
+#' @examples
+#' chart_column("12.6", 12, shift = -2)
+#' chart_result("12.6", "infantry", 4, 65)
+chart_column <- function(chart = "12.6", value = 1, shift = 0, clamp = FALSE) {
+  columns <- filter(chart_columns, .data$chart == .env$chart)
+  base <- map_int(value, \(v) {
+    hit <- columns$column[columns$from <= v & columns$to >= v]
+    if (length(hit) == 0) 0L else hit[[1]]
+  })
+  shifted <- pmin(base + shift, max(columns$column))
+  lowest <- if (clamp) 1 else 0
+  if_else(base == 0L, 0, pmax(shifted, lowest))
+}
+
+#' @rdname chart_column
+#' @export
+chart_result <- function(chart = "12.6", part = "infantry", column = 1, roll = roll_d66()) {
+  cells <- filter(chart_results, .data$chart == .env$chart, .data$part == .env$part)
+  map2_chr(column, roll, \(k, r) {
+    hit <- cells$result[cells$column == k & cells$low <= r & cells$high >= r]
+    if (length(hit) == 0) NA_character_ else hit[[1]]
+  })
+}
+
+#' Rulings on open points
+#'
+#' Where the rulebook contradicts itself, the package follows the reading that the
+#' documentation supports best and records it in [open_points] with its evidence.
+#' Every such reading can be changed. `rulings()` lists the points with their
+#' options, `set_rulings()` records other choices in a game and `ruling()` returns
+#' the choice in force. `local_rulings()` puts choices in force until the calling
+#' function ends, which is how the rule functions that take no game are tried
+#' with another reading. A function that reaches a point without a reading stops
+#' with an error of class `ruling_needed`.
+#'
+#' @param state A game, or `NULL` for the readings of the package.
+#' @param ... Named choices such as `F13 = "A"`. Where the ruling is a number,
+#'   give the number.
+#' @param flag Name of the point.
+#' @param open Return only points without a choice.
+#' @param choices A game or a named list of choices.
+#' @param frame The environment whose end restores the previous choices.
+#'
+#' @returns `rulings()` returns a tibble, `set_rulings()` the game, `ruling()` the
+#'   choice and `local_rulings()` the previous choices, invisibly.
+#' @family rulebook
+#' @export
+#' @examples
+#' rulings()[, c("flag", "question", "choice", "status")]
+#' game <- set_rulings(game_new(), F13 = "A")
+#' rulings(game)$choice[rulings(game)$flag == "F13"]
+#' ruling("F13")
+#' with_a <- function() {
+#'   local_rulings(list(F108 = "A"))
+#'   may_abort(maneuver = 45, best_enemy = 30, enemy_fighters = 6)
+#' }
+#' with_a()
+rulings <- function(state = NULL, open = FALSE) {
+  chosen <- if (is.null(state)) active_rulings() else as.list(state$rulings)
+  out <- open_points |>
+    filter(!is.na(.data$question)) |>
+    mutate(choice = map2_chr(.data$flag, .data$default, \(f, d) as.character(chosen[[f]] %||% d)))
+  if (open) filter(out, is.na(.data$choice)) else out
+}
+
+#' @rdname rulings
+#' @export
+set_rulings <- function(state, ...) {
+  choices <- list(...)
+  known <- filter(open_points, !is.na(.data$question))
+  unknown <- setdiff(names(choices), known$flag)
+  if (length(unknown) > 0) abort(paste0("Not an open point: ", paste(unknown, collapse = ", "), "."), class = "unknown_ruling")
+  iwalk(choices, \(choice, name) {
+    row <- filter(known, .data$flag == name)
+    letters_ok <- c("A", "B", "C")[!is.na(c(row$a, row$b, row$c))]
+    if (length(letters_ok) > 1 && !choice %in% letters_ok) {
+      abort(paste0(name, " takes one of ", paste(letters_ok, collapse = ", "), "."), class = "unknown_ruling")
+    }
+  })
+  state$rulings <- utils::modifyList(as.list(state$rulings), choices)
+  state
+}
+
+#' @rdname rulings
+#' @export
+ruling <- function(flag = "F9") {
+  row <- filter(open_points, .data$flag == .env$flag, !is.na(.data$question))
+  if (nrow(row) == 0) abort(paste0("There is no open point ", flag, "."), class = "unknown_ruling")
+  choice <- as.character(active_rulings()[[flag]] %||% row$default)
+  if (!is.na(choice)) return(choice)
+  options <- c(A = row$a, B = row$b, C = row$c)
+  options <- options[!is.na(options)]
+  abort(
+    c(paste0("Ruling ", flag, " is needed: ", row$question),
+      set_names(paste0(names(options), ": ", options), rep("*", length(options))),
+      i = paste0("Set it with set_rulings(state, ", flag, " = ...).")),
+    class = "ruling_needed", flag = flag
+  )
+}
+
+#' @rdname rulings
+#' @export
+local_rulings <- function(choices = list(), frame = parent.frame()) {
+  if (inherits(choices, "sandfront_game")) choices <- as.list(choices$rulings)
+  rlang::local_options(sandfront.rulings = utils::modifyList(active_rulings(), as.list(choices)), .frame = frame)
+}
+
+active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
+
+#' Rule coverage
+#'
+#' `coverage()` shows which functions carry out a rule case, from the case numbers
+#' written in their documentation and code. `coverage_ledger()` does the same for
+#' every printed sentence of [sentences]: a sentence that states a rule is `cited`
+#' when a function names its case and `open` when none does.
+#'
+#' @param id Case or section number. `NULL` returns everything.
+#'
+#' @returns A tibble.
+#' @family rulebook
+#' @export
+#' @examples
+#' coverage("15.4")
+#' dplyr::count(coverage_ledger("15"), disposition)
+coverage <- function(id = NULL) {
+  if (is.null(id)) return(rule_coverage)
+  semi_join(rule_coverage, rule(id), by = "id")
+}
+
+#' @rdname coverage
+#' @export
+coverage_ledger <- function(id = NULL) {
+  if (is.null(id)) return(sentences)
+  semi_join(sentences, rule(id), by = c("rule_id" = "id"))
+}

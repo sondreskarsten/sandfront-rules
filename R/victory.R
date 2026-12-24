@@ -1,0 +1,264 @@
+#' Victory
+#'
+#' `holds()` tells whether a side holds a place: an active combat unit with a close
+#' assault rating outside parentheses and at least one strength point stands in one
+#' of its hexes, or in all of them (60.82, 62.8, 64.73). `victory_table()` gives
+#' the victory point table of a scenario (60.82, 62.8, 63.92, 64.73),
+#' `victory_points()` scores it for both sides and `victory()` gives the result of
+#' the scenario of the game (60.81, 60.82, 61.8, 62.8, 63.91, 63.92, 64.7, 64.71,
+#' 64.72, 64.73, 64.76).
+#'
+#' The supply conditions of the victory cases are checked against the supplies in
+#' the hex when the logistics game is played: stores for the turns named,
+#' ammunition for the shots named, fuel for 20 capability points and, in the
+#' campaign, water for a week. A line of supply back to a base (60.81, 60.82,
+#' 64.71, 64.72) depends on the roads of the printed maps; `supply_line()` traces
+#' its first leg, from a hex to a dump of the side within a number of truck
+#' movement points over the map of the game, and `in_supply` and
+#' `axis_supply_line` tell `victory()` the rest. Without a Commonwealth or Italian
+#' condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
+#' F70. `track_capitals()` is called at the end of a game-turn in the campaign and
+#' counts the turns in a row at whose end the Axis holds every hex of Alexandria
+#' and Cairo, which wins outright after one full game-turn (64.71).
+#'
+#' @param state A game started with [scenario_game()].
+#' @param place Name of a place in [locations] or the scenarios, or a hex.
+#' @param side Side.
+#' @param all_hexes Whether every hex of the place must be held.
+#' @param name Name of a scenario.
+#' @param in_supply Named logical vector by place; places left out count as supplied.
+#' @param unused_replacements,withdrawal_points Points of 64.74 and 64.75 for the
+#'   Axis and the Commonwealth.
+#' @param axis_supply_line Whether any Axis combat unit can trace a line of supply
+#'   (60.82, 64.72).
+#' @param hex Hex to trace from.
+#' @param max_mp Truck movement points allowed.
+#'
+#' @returns `holds()` and `supply_line()` a logical, `victory_table()` and
+#'   `victory_points()` a tibble, `victory()` a list with `winner`, `level` and
+#'   `points`, `track_capitals()` a game.
+#' @family game state
+#' @export
+#' @examples
+#' victory_table("Operation Crusader")
+#' game <- scenario_game("The Italian Campaign")
+#' victory_points(game)
+#' victory(game)$winner
+holds <- function(state, place = "Tobruk", side = "axis", all_hexes = FALSE) {
+  local_rulings(state)
+  hexes <- place_hexes(place)
+  if (length(hexes) == 0) return(FALSE)
+  held <- map_lgl(hexes, \(hex) {
+    units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
+    if (nrow(units) == 0) return(FALSE)
+    table <- filter(strength_in(state, units$unit_id), .data$toe >= 1)
+    any(coalesce(table$close_assault_defense, 0) > 0 & !table$close_assault_defense_paren %in% TRUE)
+  })
+  if (all_hexes) all(held) else any(held)
+}
+
+place_hexes <- function(place) hexes_of(place)
+
+place_supplied <- function(state, place, side, turns = 1, shots = 1, fuel_cp = 20, water_weeks = 0) {
+  if (!state$options$logistics) return(TRUE)
+  all(map_lgl(place_hexes(place), \(hex) {
+    units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
+    if (nrow(units) == 0) return(TRUE)
+    table <- strength_in(state, units$unit_id)
+    have <- stock(state, hex, side)
+    shot <- if_else(coalesce(table$barrage, 0) > 0, ammunition_use(table$toe, "barrage"), ammunition_use(table$toe, "assault", table$class))
+    thirst <- water_weeks * water_use(sum(units$category == "infantry"), sum(table$toe[table$fuel_rate > 0]))
+    have$stores >= sum(stores_use(table$toe)) * turns && have$ammunition >= sum(shot) * shots &&
+      have$fuel >= fuel_use(table, fuel_cp, sum(units$light + units$medium + units$heavy)) && have$water >= thirst
+  }))
+}
+
+#' @rdname holds
+#' @export
+victory_table <- function(name = "The Italian Campaign") {
+  listed <- scenario_list()
+  group <- scenarios[[listed$group[match(name, listed$name)]]]
+  table <- group$victory_points
+  empty <- tibble(case = character(), place = character(), hexes = list(), axis = numeric(), commonwealth = numeric())
+  if (is.null(table) || !listed$victory[match(name, listed$name)] %in% c(table$case, "64.7")) return(empty)
+  sides <- unlist(table$columns)
+  places <- setdiff(names(table), c("case", "columns"))
+  value <- function(place, side) {
+    column <- match(side, if_else(sides == "italian", "axis", sides))
+    if (is.na(column)) 0 else as.numeric(table[[place]][[column]])
+  }
+  tibble(case = table$case, place = places, hexes = map(places, place_hexes), axis = map_dbl(places, \(p) value(p, "axis")),
+         commonwealth = map_dbl(places, \(p) value(p, "commonwealth")))
+}
+
+#' @rdname holds
+#' @export
+victory_points <- function(state, in_supply = NULL) {
+  local_rulings(state)
+  table <- victory_table(state$options$scenario)
+  if (nrow(table) == 0) return(tibble(place = character(), side = character(), points = numeric(), held = logical(), known = logical()))
+  needs <- switch(table$case[1], `62.8` = c(4, 3, 0, 0), `63.92` = c(1, 2, 20, 0), `64.73` = c(1, 3, 20, 1), c(0, 0, 0, 0))
+  map(seq_len(nrow(table)), \(i) {
+    place <- table$place[i]
+    known <- length(table$hexes[[i]]) > 0
+    whole <- str_detect(place, "both hexes")
+    map(c("axis", "commonwealth"), \(side) {
+      held <- known && holds(state, place, side, whole) && !isFALSE(unname(in_supply[place])) &&
+        (all(needs == 0) || place_supplied(state, place, side, needs[1], needs[2], needs[3], needs[4]))
+      tibble(place = place, side = side, points = table[[side]][i], held = held, known = known)
+    }) |> list_rbind()
+  }) |>
+    list_rbind()
+}
+
+#' @rdname holds
+#' @export
+supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
+  local_rulings(state)
+  hex <- hex_id(hex)
+  dumps <- unique(state$supplies$hex[state$supplies$side == side & state$supplies$kind %in% c("dump", "supply unit") & is.na(state$supplies$holder)])
+  if (hex %in% dumps) return(TRUE)
+  dumps <- intersect(dumps, state$map$hexes$hex)
+  if (!hex %in% state$map$hexes$hex || length(dumps) == 0) return(FALSE)
+  foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
+  reach <- reachable_hexes(state$map, hex, max_mp, foes, enemy_controlled(state, side), "truck", state$weather, minefields_for(state, side), cpa = 30)
+  any(dumps %in% reach$hex)
+}
+
+#' @rdname holds
+#' @export
+track_capitals <- function(state) {
+  local_rulings(state)
+  both <- holds(state, "Alexandria", "axis", TRUE) && holds(state, "Cairo", "axis", TRUE)
+  turns <- if (both) get_mark(state, "axis", "capitals held") + 1 else 0
+  state <- set_mark(state, "axis", "capitals held", turns, "game")
+  if (both) note(state, "64.71", "the Axis holds Alexandria and Cairo at the end of ", turns, " game-turns in a row") else state
+}
+
+#' Victory levels and points
+#'
+#' `crusader_level()` turns the difference of points into the level of 62.8,
+#' `retreat_level()` the Axis points into that of 63.92 and `campaign_level()` the
+#' ratio of the larger to the smaller total into that of 64.76: even is a draw, up
+#' to one and a half to one marginal, up to two and a half to one decisive, more
+#' smashing. `replacement_victory_points()` gives a point for each replacement
+#' point of the production charts left unused, without planes, trucks and
+#' Commonwealth infantry (64.74). `withdrawal_victory_points()` gives the
+#' Commonwealth half a point a week, at most three, for each battalion withdrawn
+#' by choice, and takes two for each that returns; `may_withdraw_again()` is the
+#' six months a returned unit waits (64.75).
+#'
+#' @param difference Points of the leader less those of the other side.
+#' @param points Axis points.
+#' @param axis,commonwealth Totals.
+#' @param available,used Replacement points listed and used.
+#' @param item Kind of item.
+#' @param side Side.
+#' @param weeks Weeks each withdrawn battalion has been away.
+#' @param returns Battalions that came back.
+#' @param turn,returned_turn Game-turn now and that of the return.
+#'
+#' @returns Levels as text, points as numbers, a logical.
+#' @family game state
+#' @export
+#' @examples
+#' crusader_level(7)
+#' retreat_level(4)
+#' campaign_level(300, 150)
+#' replacement_victory_points(35, 18, "Crusader I", "commonwealth")
+#' withdrawal_victory_points(c(2, 10), returns = 1)
+crusader_level <- function(difference = 0) {
+  gap <- abs(difference)
+  case_when(gap >= 10 ~ "strategic", gap >= 6 ~ "decisive", gap >= 1 ~ "tactical", .default = "draw")
+}
+
+#' @rdname crusader_level
+#' @export
+retreat_level <- function(points = 0) {
+  case_when(points >= 10 ~ "strategic", points >= 4 ~ "substantive", points >= 1 ~ "marginal", .default = "victory")
+}
+
+#' @rdname crusader_level
+#' @export
+campaign_level <- function(axis = 0, commonwealth = 0) {
+  if (axis == commonwealth) return("draw")
+  ratio <- if (min(axis, commonwealth) <= 0) Inf else max(axis, commonwealth) / min(axis, commonwealth)
+  if (ratio <= 1.5) "marginal" else if (ratio <= 2.5) "decisive" else "smashing"
+}
+
+#' @rdname crusader_level
+#' @export
+replacement_victory_points <- function(available = 0, used = 0, item = "tank", side = "axis") {
+  counted <- !str_detect(str_to_lower(item), "plane|truck|aircraft") & !(side == "commonwealth" & str_detect(str_to_lower(item), "infantry"))
+  sum(pmax(0, available - used) * counted)
+}
+
+#' @rdname crusader_level
+#' @export
+withdrawal_victory_points <- function(weeks = 0, returns = 0) sum(pmin(3, 0.5 * weeks)) - 2 * returns
+
+#' @rdname crusader_level
+#' @export
+may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_turn >= 24
+
+#' @rdname holds
+#' @export
+victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = 0, axis_supply_line = TRUE) {
+  local_rulings(state)
+  scenario <- state$options$scenario
+  case <- scenario_list()$victory[match(scenario, scenario_list()$name)]
+  has <- \(places, side) all(map_lgl(places, \(p) holds(state, p, side) && !isFALSE(unname(in_supply[p]))))
+  score <- victory_points(state, in_supply)
+  total <- \(side) sum(score$points[score$held & score$side == side])
+  result <- function(winner, level, points = NULL) list(scenario = scenario, case = case, winner = winner, level = level, points = points)
+  if (case == "60.81") {
+    if (has("Alexandria", "axis") || has("Cairo", "axis")) return(result("axis", "strategic"))
+    if (has("Tobruk", "commonwealth")) return(result("commonwealth", "strategic"))
+    if (has(c("Mersa Matruh", "Siwa"), "axis")) return(result("axis", "decisive"))
+    if (has(c("Bardia", "Fort Maddalena", "Sidi Omar", "Sollum", "Siwa"), "commonwealth")) return(result("commonwealth", "decisive"))
+    if (has(c("Sidi Barrani", "Sollum", "Fort Maddalena", "Giarabub"), "axis")) return(result("axis", "tactical"))
+    if (has(c("Sollum", "Halfaya Pass", "Siwa"), "commonwealth")) return(result("commonwealth", "tactical"))
+    return(result(NA_character_, "none"))
+  }
+  if (case == "60.82") {
+    points <- c(axis = total("axis"), commonwealth = total("commonwealth"))
+    if (!axis_supply_line) return(result("commonwealth", "strategic", points))
+    winner <- if (points[[1]] == points[[2]]) NA_character_ else names(which.max(points))
+    return(result(winner, if (is.na(winner)) "draw" else "victory", points))
+  }
+  if (case == "61.8") {
+    if (has("Tobruk", "commonwealth")) return(result("commonwealth", if (has(c("Bardia", "Benghazi"), "commonwealth")) "smashing" else "victory"))
+    if (!has("Tobruk", "axis")) return(result(NA_character_, "none"))
+    towns <- locations$place[map_lgl(locations$hex, \(h) length(unlist(h)) > 0 && all(nzchar(unlist(h))) && in_country(hex_id(unlist(h)[1]), "Egypt"))]
+    egypt <- sum(map_lgl(setdiff(towns, "Halfaya Pass"), \(p) has(p, "axis")))
+    if (has(c("Benghazi", "Bardia"), "axis") && egypt >= 2) return(result("axis", "strategic"))
+    if (has("Bardia", "axis")) return(result("axis", "decisive"))
+    return(result(if (ruling("F70") == "A") "axis" else "commonwealth", "victory"))
+  }
+  if (case == "62.8") {
+    points <- c(axis = total("axis"), commonwealth = total("commonwealth"))
+    gap <- points[[1]] - points[[2]]
+    return(result(if (gap == 0) NA_character_ else names(which.max(points)), crusader_level(gap), points))
+  }
+  if (case == "63.91") {
+    brigade <- sum(filter(state$units, .data$active, .data$side == "axis", .data$hex %in% place_hexes("Alexandria"))$stacking) >= 2
+    if (brigade) return(result("axis", "strategic"))
+    toe <- function(side, section) {
+      units <- filter(state$units, .data$active, .data$side == .env$side, str_sub(.data$hex, 1, 1) == section, on_map(.data$hex),
+                      !str_detect(.data$name, "Layforce|SAS|Special Service|Special Air Service"))
+      sum(strength_in(state, units$unit_id)$toe)
+    }
+    points <- c(axis = toe("axis", "E"), commonwealth = toe("commonwealth", "D"))
+    return(result(if (points[[1]] == points[[2]]) NA_character_ else names(which.max(points)), if (points[[1]] == points[[2]]) "draw" else "tactical", points))
+  }
+  if (case == "63.92") {
+    points <- total("axis")
+    return(result(if (points >= 1) "axis" else "commonwealth", retreat_level(points), c(axis = points)))
+  }
+  if (get_mark(state, "axis", "capitals held") >= 2) return(result("axis", "outright"))
+  if (!axis_supply_line && state$clock$turn >= 35) return(result("commonwealth", "automatic"))
+  points <- c(axis = total("axis") + unused_replacements[["axis"]],
+              commonwealth = total("commonwealth") + unused_replacements[["commonwealth"]] + withdrawal_points)
+  level <- campaign_level(points[[1]], points[[2]])
+  result(if (level == "draw") NA_character_ else names(which.max(points)), level, points)
+}

@@ -1,0 +1,940 @@
+#' Zones of control
+#'
+#' The six hexes around a hex are the zone of control of the units in it (10.0).
+#' `exerts_zoc()` applies the conditions of section 10.1: more than one stacking
+#' point in the hex, in one unit or several (10.11), at least ten raw defensive
+#' close assault points whatever the size (10.15), cohesion above -26 (10.14) and
+#' ammunition. `controlled_hexes()` lists the hexes a side controls in a game.
+#' Truck convoys, headquarters without attached combat units, ground support
+#' units, planes, ships and markers exert nothing (10.11, 10.12, 10.13). Zones do
+#' not cross all-sea, major river, lake or escarpment hexsides and do not reach
+#' into a hex that the units could not enter from where they are (10.21), so a
+#' unit may pass next to an enemy whose zone does not reach it (10.25). A hex may
+#' be controlled by both sides, and more units in a zone change nothing (10.27,
+#' 10.28). `enemy_controlled()` leaves out hexes with a friendly combat unit,
+#' which cancels the enemy zone for movement; a side's own zones never bind it
+#' (10.26). `exerts_zoc_into()` answers the question the other player may ask
+#' when a unit starts in or enters a hex (10.16). `must_attack()` tells whether
+#' a unit in an enemy zone has the duty to attack: only units of the phasing
+#' player (errata to 10.3), and not artillery, anti-tank, anti-aircraft and
+#' non-combat units or pinned units (10.32). `duty_met()` tells whether a hex
+#' has been dealt with: by a barrage, by a holding off barrage (10.33), by a
+#' close assault, which needs no minimum of points (10.35), or by a probe with a
+#' basic differential of -4 or better (10.31).
+#'
+#' @param stacking Total stacking points of the combat units in the hex.
+#' @param raw_defence Raw defensive close assault points in the hex.
+#' @param cohesion Best cohesion of the units.
+#' @param ammunition Whether they have ammunition.
+#' @param state A game.
+#' @param side Side that exerts, or for `enemy_controlled()` the side that moves.
+#' @param hex Hex name.
+#' @param category Category of the unit.
+#' @param pinned Whether it is pinned.
+#' @param phasing Whether it belongs to the phasing player.
+#' @param barraged,held_off,assaulted Whether the hex was barraged, held off by a
+#'   barrage or close assaulted.
+#' @param probe_differential Basic differential of a probe against the hex, or `NA`.
+#'
+#' @returns A logical or hex names.
+#' @family movement
+#' @export
+#' @examples
+#' exerts_zoc(stacking = 2, raw_defence = 24)
+#' must_attack("artillery")
+#' duty_met(probe_differential = -5)
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Brigade", "German", "C2008", strength_of("Pz III H", 9), stacking = 2)
+#' controlled_hexes(game, "axis")
+#' exerts_zoc_into(game, "C2007", "axis")
+exerts_zoc <- function(stacking = 2, raw_defence = 10, cohesion = 0, ammunition = TRUE) {
+  stacking > 1 && raw_defence >= 10 && cohesion > -26 && ammunition
+}
+
+non_combat <- c("truck", "sgsu", "engineer", "construction", "headquarters", "replacement", "tank recovery", "raider")
+
+combat_units <- function(state, side = NULL, hex = NULL) {
+  units <- filter(state$units, .data$active, !.data$category %in% non_combat | map_lgl(.data$unit_id, \(id) length(with_attached(state, id)) > 1))
+  if (!is.null(side)) units <- filter(units, .data$side == .env$side)
+  if (!is.null(hex)) units <- filter(units, .data$hex %in% .env$hex)
+  units
+}
+
+#' @rdname exerts_zoc
+#' @export
+controlled_hexes <- function(state, side = "axis") {
+  local_rulings(state)
+  units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
+  blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
+  map(split(units, units$hex), \(stack) {
+    here <- stack$hex[1]
+    able <- filter(stack, .data$cohesion > -26)
+    if (nrow(able) == 0) return(NULL)
+    armed <- !state$options$logistics || stock(state, here, side)$ammunition > 0
+    points <- raw_points(strength_in(state, able$unit_id), "close_assault_defense")
+    top <- !able$attached_to %in% able$unit_id
+    inside <- map_dbl(able$unit_id, \(id) sum(able$stacking[able$attached_to %in% id]))
+    if (!exerts_zoc(sum(pmax(able$stacking, inside)[top]), points, max(able$cohesion), armed)) return(NULL)
+    movers <- unique(map_chr(able$unit_id, \(id) unit_mover(state, id)))
+    keep(intersect(hex_neighbours(here), state$map$hexes$hex), \(there) {
+      sides <- hexside(state$map, here, there)$feature
+      !any(sides %in% blocked) &&
+        any(map_lgl(movers, \(m) path_cost(state$map, c(here, there), m, weather = state$weather)$allowed))
+    })
+  }) |>
+    unlist() |>
+    unique() |>
+    as.character()
+}
+
+#' @rdname exerts_zoc
+#' @export
+enemy_controlled <- function(state, side = "axis") {
+  local_rulings(state)
+  setdiff(controlled_hexes(state, other_side(side)), unique(combat_units(state, side)$hex))
+}
+
+#' @rdname exerts_zoc
+#' @export
+exerts_zoc_into <- function(state, hex = "C2002", side = "axis") {
+  local_rulings(state)
+  hex_id(hex) %in% controlled_hexes(state, side)
+}
+
+#' @rdname exerts_zoc
+#' @export
+must_attack <- function(category = "infantry", pinned = FALSE, phasing = TRUE) {
+  phasing & !pinned & !category %in% c(non_combat, "artillery", "anti-tank", "anti-air")
+}
+
+#' @rdname exerts_zoc
+#' @export
+duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, probe_differential = NA) {
+  barraged | held_off | assaulted | (!is.na(probe_differential) & probe_differential >= -4)
+}
+
+#' Movement in a game
+#'
+#' `move_unit()` moves a unit and all that is attached to it along a path of hexes
+#' that touch each other (8.0, 8.13). It charges capability points, breakdown
+#' points, disorganization and fuel, and stops the game with a `rule_violation` if
+#' a rule forbids the move.
+#'
+#' Units move by choice only in a movement segment, or as a retreat before
+#' assault (8.11); truck convoys and replacement points move in the truck convoy
+#' movement phase instead and never past their allowance (8.18, 8.98, 20.42,
+#' 20.46). A unit may move and fight as often as its player wants and may spend
+#' more than its allowance at the price of cohesion (8.16, 8.2, 8.21, 8.22), but
+#' a unit on foot spends at most 150% of it in its own part of the stage (8.17)
+#' and a unit that ended a segment more than two hexes from the enemy does not
+#' move again in that phase unless it comes from reserve (8.23, 18.25). No unit
+#' enters an enemy-occupied hex (8.13) and no Commonwealth unit goes west of
+#' Marble Arch (8.19).
+#'
+#' Entering an enemy zone of control costs nothing (10.22) but ends the move
+#' (8.14, 10.0, 10.23): the unit stays until the next movement segment. A unit
+#' that starts in contact pays 2 points and an engaged unit 4 to break off (8.15,
+#' 8.24, 8.61, 8.62, 8.63, 8.64, 8.65, 8.66), and when the last unit has broken
+#' off, the enemy is no longer engaged (8.67); the status belongs to the units
+#' that were in the hex and not to units that enter later (8.68). No unit goes
+#' from one enemy-controlled hex straight into another (8.15, 10.24), except into
+#' a hex that the enemy has just left by reaction or retreat before assault
+#' (10.24). Truck convoys, replacement points and other non-combat units never
+#' enter an enemy zone unless a friendly combat unit is there (10.29, 20.42), and
+#' a non-combat unit without strength that an enemy zone reaches during the
+#' enemy's movement is captured (10.29). A unit at cohesion -26 or worse
+#' surrenders when an enemy combat unit moves next to it (6.26).
+#'
+#' A motorized unit on a road or track may not pass or join friendly units on it
+#' if more than five stacking points would be there; it may go round through the
+#' terrain of the hex, which is given in `off_road` (8.34, 9.33). A unit that
+#' entered a hex off the road does not count against units on the road.
+#'
+#' A unit in Reserve I moves one hex and not into an enemy zone, a unit in
+#' Reserve II not at all (18.22). After release from Reserve I a unit does not
+#' choose to spend more than its allowance in the stage, after Reserve II not
+#' more than half of it (18.23, 18.24).
+#'
+#' A combat unit of battalion size or more that moves next to broken down enemy
+#' vehicles captures them, unless they are stacked with combat units,
+#' headquarters or engineers of their side, lie in a hex their side controls, or
+#' cannot be reached over the hexside (21.51, 21.52, 21.53, 21.54).
+#' `tow_captured()` places vehicles captured in this segment up to three hexes
+#' away at no cost, as a medium truck would move and not through enemy units or
+#' zones of control (21.55, 21.64).
+#'
+#' `react()` is movement of a non-phasing unit next to which an enemy combat unit
+#' has moved (8.5, 8.51). It costs points but nothing for breaking off, and may
+#' be done any number of times (8.52). Units on foot never react, and neither do
+#' ground support units and truck convoys that are not stacked with a friendly
+#' combat unit; a unit is held when the enemy is six or more points faster and
+#' announces a close assault, when it is already in another enemy zone or when
+#' it is engaged (8.53). A battalion does not hold a division and a company not
+#' a brigade; sizes are those of stacking points, shells one lower (8.54, 9.28).
+#' A reacting unit never enters an enemy zone (8.55). An attached unit pays the
+#' point for detachment and reacts with what is attached to it, but not if that
+#' turns its parent into a shell that is then held (8.56, 19.43).
+#' `retreat_before_assault()` is the movement of section 13. `fall_back()` is the
+#' retreat of a unit that can neither assault nor hold off the enemy in whose
+#' zone it stands: three hexes away without doubling back and not through enemy
+#' zones, for all the points and three disorganization points, or one hex where
+#' the terrain bars the assault, as ruling F13 says; with no path given the unit
+#' surrenders (10.36). `legal_moves()` lists the hexes within reach in one
+#' segment.
+#'
+#' @param state A game.
+#' @param unit Unit number or name.
+#' @param path Hex names; the first may be left out if it is the unit's hex.
+#' @param engineers Whether engineers go along through minefields.
+#' @param off_road Hexes of the path entered without the use of a road or track.
+#' @param rolls One die for each unit at risk in an enemy minefield the path enters (26.25); rolled if left out.
+#' @param approached_by Unit that moved adjacent.
+#' @param close_assault_declared Whether its owner announces a close assault (8.53).
+#' @param budget Capability points; the rest of the allowance if left out.
+#' @param barred Whether the terrain bars the unit from assaulting (15.34).
+#' @param hex,model Hex and model of captured vehicles.
+#'
+#' @returns A game, or a tibble for `legal_moves()`.
+#' @family movement
+#' @export
+#' @examples
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))
+#' legal_moves(game, "1 Test", budget = 1)
+#' moved <- move_unit(game, "1 Test", c("C2003", "C2004"))
+#' game_log(moved)
+move_unit <- function(state, unit, path, engineers = FALSE, off_road = character(), rolls = NULL) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  convoy <- me$category %in% c("truck", "replacement", "sgsu")
+  if (me$air_pinned) {
+    held <- bombed_unit(state, me)
+    require_rule(held$cpa > 0, "41.91", paste(me$name, "is pinned from the air."))
+  }
+  require_step(state, if (convoy) "truck convoy" else "movement", me$side)
+  require_released(state, me$unit_id)
+  cpa <- unit_cpa(state, me$unit_id)
+  mover <- unit_mover(state, me$unit_id)
+  if (!convoy && state$options$strict) {
+    require_rule(!me$halted, "19.44", paste(me$name, "stopped when the detachment was made."))
+    require_rule(me$near_enemy || me$released || me$reserve == 1 || !me$moved_now, "8.23", paste(me$name, "is not within two hexes of an enemy."))
+    require_rule(get_mark(state, me$unit_id, "stopped") == 0, "10.23", paste(me$name, "entered an enemy zone of control in this segment."))
+  }
+  require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II."))
+  require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
+  path <- full_path(me, path)
+  if (me$reserve == 1) {
+    require_rule(length(path) == 2 && !path[2] %in% enemy_controlled(state, me$side), "18.22", "A unit in Reserve I moves one hex, not into an enemy zone of control.")
+  }
+  breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
+  from_reserve <- get_mark(state, me$unit_id, "released from")
+  limit <- if (convoy) cpa else movement_limit(cpa, mover != "foot", from_reserve)
+  if (me$air_pinned) {
+    limit <- min(limit, held$cpa)
+    require_rule(held$may_enter_zoc || !any(path[-1] %in% enemy_controlled(state, me$side)), "41.91", paste(me$name, "is pinned from the air."))
+  }
+  walk_path(state, me, path, mover, cpa, breaking, limit, engineers, convoy, off_road = off_road,
+            limit_case = if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else "8.17", rolls = rolls)
+}
+
+bombed_unit <- function(state, me) {
+  part <- current_step(state)$player %|NA|% "A"
+  player <- if (me$side %in% state$clock$player_a) "A" else "B"
+  air_pin(unit_cpa(state, me$unit_id), player, part)
+}
+
+enemy_controlled_from <- function(state, me) controlled_hexes(state, other_side(me$side))
+
+full_path <- function(me, path) {
+  path <- hex_id(path)
+  if (path[1] == me$hex) path else c(me$hex, path)
+}
+
+walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, engineers = FALSE, convoy = FALSE, case = "8.0",
+                      off_road = character(), limit_case = "8.17", rolls = NULL) {
+  require_rule(collapsed_may("move", me$cohesion), "8.17", paste(me$name, "is at cohesion -26 or worse."))
+  foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+  require_rule(!any(path[-1] %in% foes), "8.13", "The path enters an enemy-occupied hex.")
+  if (me$side == "commonwealth") {
+    west <- hex_xy("A2109")$x
+    require_rule(all(hex_xy(path)$x >= west), "8.19", "Commonwealth land units may not go west of Marble Arch.")
+  }
+  off_road <- hex_id(off_road)
+  hostile <- enemy_controlled(state, me$side)
+  steps <- length(path)
+  raider <- me$category == "raider"
+  vacated <- steps == 2 && get_mark(state, path[2], "vacated") > 0
+  if (steps > 2 && !raider) require_rule(!any(path[2:(steps - 1)] %in% hostile), "8.14", "The path goes on after entering an enemy zone of control.")
+  if (!raider && !vacated && path[1] %in% enemy_controlled_from(state, me)) require_rule(!path[2] %in% hostile, "8.15", "A unit may not go from one enemy zone of control straight into another.")
+  if (me$category %in% non_combat && !raider) {
+    require_rule(!any(path[-1] %in% hostile), if (me$category == "replacement") "20.42" else "10.29", paste(me$name, "may not enter an enemy zone of control."))
+  }
+  ids <- with_attached(state, me$unit_id)
+  routes <- map2_chr(head(path, -1), tail(path, -1), \(a, b) if (b %in% off_road) "none" else route_between(state$map, a, b))
+  if (mover != "foot") {
+    own <- stack_points(state, me$hex, road = TRUE, units = ids)
+    for (there in tail(path, -1)[routes %in% c("road", "track")]) {
+      others <- filter(state$units, .data$active, .data$hex == .env$there, .data$side == me$side, !.data$unit_id %in% ids)
+      on_road <- others$unit_id[get_mark(state, others$unit_id, "off road") == 0]
+      room <- length(on_road) == 0 || road_room(stack_points(state, there, road = TRUE, units = on_road), own)
+      require_rule(room, "9.33", paste0("The road or track in ", there, " is full; ", me$name, " must go round off the road."))
+    }
+  }
+  mines <- minefields_for(state, me$side)
+  cost <- path_cost(state$map, path, mover, state$weather, mines, engineers, cpa, off_road)
+  if (!all(cost$allowed)) {
+    bad <- cost[which(!cost$allowed)[1], ]
+    rule_violation(bad$case, paste0(me$name, " cannot go from ", bad$from, " to ", bad$to, "."))
+  }
+  moving <- sum(cost$cp)
+  spend <- moving + breaking
+  require_rule(me$cp_spent + spend <= limit + 1e-9, if (me$category == "replacement") "20.42" else if (convoy) "53.22" else limit_case,
+               paste0(me$name, " would spend ", me$cp_spent + spend, " points; the limit is ", limit, "."))
+  storm <- weather_at(state$weather, path[-1], hex_terrain(state$map, path[-1])) == "sandstorm"
+  state <- burn_fuel(state, me, ids, moving)
+  state <- spend_cp(state, ids, spend, cpa)
+  rows <- match(ids, state$units$unit_id)
+  state$units$hex[rows] <- tail(path, 1)
+  state$units$cp_moved[rows] <- state$units$cp_moved[rows] + moving
+  state$units$bp[rows] <- state$units$bp[rows] + sum(cost$breakdown)
+  state$units$engaged[rows] <- FALSE
+  state$units$moved_now[rows] <- TRUE
+  for (id in ids[rep(any(storm), length(ids))]) {
+    state <- state |>
+      set_mark(id, "storm cp", get_mark(state, id, "storm cp") + sum(cost$cp[storm]), "stage") |>
+      set_mark(id, "storm bp", get_mark(state, id, "storm bp") + sum(cost$breakdown[storm]), "stage")
+  }
+  if (steps > 1) state <- set_mark(state, ids, "off road", as.numeric(!tail(routes, 1) %in% c("road", "track")), "game")
+  if (tail(path, 1) %in% hostile) state <- set_mark(state, ids, "stopped", 1, "segment")
+  state <- carry_cargo(state, ids, tail(path, 1))
+  state <- note(state, case, me$name, " goes from ", path[1], " to ", tail(path, 1), " for ", spend, " points")
+  for (field in path[-1][path[-1] %in% mines$hex[mines$kind == "enemy"]]) {
+    state$units$hex[rows] <- field
+    state <- enter_minefield(state, me$unit_id, engineers, rolls)
+    state$units$hex[rows] <- tail(path, 1)
+  }
+  after_move(state, me, path[1], tail(path, 1), mover)
+}
+
+after_move <- function(state, me, from, to, mover) {
+  ids <- with_attached(state, me$unit_id)
+  if (me$engaged) state <- release_engaged(state, from, me$side)
+  if (me$category %in% non_combat && length(ids) == 1) return(state)
+  near <- filter(state$units, .data$active, .data$side != me$side, .data$hex %in% hex_neighbours(to))
+  gone <- near$unit_id[is_collapsed(near$cohesion)]
+  if (length(gone) > 0) {
+    state <- surrender_units(state, gone, me$side) |>
+      note("6.26", paste(near$name[near$unit_id %in% gone], collapse = ", "), " at cohesion -26 or worse surrender to ", me$name)
+  }
+  state <- capture_helpless(state, me, to)
+  capture_broken_down(state, me, to, mover)
+}
+
+release_engaged <- function(state, hex, side) {
+  around <- hex_neighbours(hex)
+  foes <- filter(state$units, .data$active, .data$side != .env$side, .data$engaged, .data$hex %in% .env$around)
+  for (i in seq_len(nrow(foes))) {
+    beside <- hex_neighbours(foes$hex[i])
+    still <- filter(state$units, .data$active, .data$side == .env$side, .data$engaged, .data$hex %in% .env$beside)
+    if (nrow(still) == 0) {
+      state <- set_units(state, foes$unit_id[i], engaged = FALSE) |>
+        note("8.67", foes$name[i], " is no longer engaged")
+    }
+  }
+  state
+}
+
+capture_helpless <- function(state, me, to) {
+  if (!is_phasing(state, me$side)) return(state)
+  near <- filter(state$units, .data$active, .data$side != me$side, .data$hex %in% hex_neighbours(to), is.na(.data$attached_to),
+                 .data$category %in% setdiff(non_combat, "raider"))
+  near <- near[map_lgl(near$unit_id, \(id) length(with_attached(state, id)) == 1 && raw_points(strength_in(state, id), "close_assault_defense") == 0), ]
+  if (nrow(near) == 0) return(state)
+  guarded <- unique(combat_units(state, other_side(me$side))$hex)
+  taken <- filter(near, !.data$hex %in% guarded, .data$hex %in% controlled_hexes(state, me$side))
+  if (nrow(taken) == 0) return(state)
+  surrender_units(state, taken$unit_id, me$side) |>
+    note("10.29", paste(taken$name, collapse = ", "), " alone in an enemy zone of control: captured")
+}
+
+nation_side <- function(nation) if_else(nation == "Commonwealth", "commonwealth", "axis")
+
+capture_broken_down <- function(state, me, to, mover) {
+  rows <- which(state$vehicles$status == "broken down" & nation_side(state$vehicles$nation) != me$side &
+                  state$vehicles$hex %in% hex_neighbours(to))
+  if (length(rows) == 0) return(state)
+  owner <- other_side(me$side)
+  size <- effective_size(unit_size(me$stacking), unit_is_shell(state, me$unit_id))
+  theirs <- controlled_hexes(state, owner)
+  for (hex in unique(state$vehicles$hex[rows])) {
+    guards <- filter(state$units, .data$active, .data$side == .env$owner, .data$hex == .env$hex,
+                     !.data$category %in% c("truck", "sgsu", "replacement", "raider", "tank recovery"))
+    reachable <- path_cost(state$map, c(to, hex), mover, state$weather)$allowed
+    if (!reachable || !may_capture_vehicles(size, nrow(guards) > 0, hex %in% theirs)) next
+    here <- rows[state$vehicles$hex[rows] == hex]
+    state$vehicles$nation[here] <- me$nation
+    state <- set_mark(state, paste("vehicles", hex), "captured", me$unit_id, "segment") |>
+      note("21.52", me$name, " captures ", sum(state$vehicles$toe[here]), " broken down points in ", hex)
+  }
+  state
+}
+
+#' @rdname move_unit
+#' @export
+tow_captured <- function(state, unit, hex, model, path) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  hex <- hex_id(hex)
+  path <- hex_id(path)
+  if (path[1] != hex) path <- c(hex, path)
+  require_rule(get_mark(state, paste("vehicles", hex), "captured") == me$unit_id, "21.55", "Vehicles are placed only at the instant of their capture.")
+  rows <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == "broken down" &
+                  nation_side(state$vehicles$nation) == me$side)
+  require_rule(length(rows) > 0, "21.55", paste("There is no captured", model, "in", hex))
+  require_rule(length(path) <= 4, "21.55", "Captured vehicles are placed at most three hexes away.")
+  foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+  cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, me$side))
+  free <- all(cost$allowed) && !any(path[-1] %in% c(foes, enemy_controlled(state, me$side)))
+  require_rule(free, "21.55", "The path may not cross enemy units, enemy zones of control or terrain closed to vehicles.")
+  state$vehicles$hex[rows] <- tail(path, 1)
+  state <- set_mark(state, paste("vehicles", tail(path, 1)), "captured", me$unit_id, "segment")
+  note(state, "21.55", me$name, " places captured ", model, " in ", tail(path, 1))
+}
+
+spend_cp <- function(state, ids, cost, cpa = NULL) {
+  rows <- match(ids, state$units$unit_id)
+  allowance <- cpa %||% map_dbl(ids, \(id) unit_cpa(state, id))
+  dp <- disorganization(allowance, state$units$cp_spent[rows], cost)
+  state$units$cp_spent[rows] <- state$units$cp_spent[rows] + cost
+  state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp)
+  state
+}
+
+minefields_for <- function(state, side) {
+  fields <- filter(state$works, .data$kind == "minefield")
+  if (nrow(fields) == 0) NULL else transmute(fields, hex = .data$hex, kind = if_else(.data$side == .env$side, "friendly", "enemy"))
+}
+
+pins <- function(state, foe, me, declared) {
+  if (!declared || unit_cpa(state, foe$unit_id) - unit_cpa(state, me$unit_id) < 6) return(FALSE)
+  small <- unit_level(state, foe$unit_id)
+  large <- unit_level(state, me$unit_id)
+  !(small <= 1 && large >= 5 || small < 1 && large >= 2)
+}
+
+#' @rdname move_unit
+#' @export
+react <- function(state, unit, path, approached_by, close_assault_declared = FALSE) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  foe <- unit_of(state, approached_by)
+  require_rule(!me$side %in% phasing_side(state) && foe$side != me$side, "8.51", "Only non-phasing units react.")
+  near <- on_map(me$hex) && on_map(foe$hex) && hex_distance(me$hex, foe$hex) == 1
+  require_rule(near && nrow(combat_units(state, foe$side, foe$hex)) > 0, "8.51", "A reaction answers an enemy combat unit that moves adjacent.")
+  mover <- unit_mover(state, me$unit_id)
+  cpa <- unit_cpa(state, me$unit_id)
+  require_rule(mover != "foot", "8.53", paste(me$name, "is not motorized and may not react."))
+  escorted <- nrow(combat_units(state, me$side, me$hex)) > 0
+  require_rule(!me$category %in% c("truck", "sgsu") || escorted, "8.53", paste(me$name, "is not stacked with a friendly combat unit and may not react."))
+  require_rule(!pins(state, foe, me, close_assault_declared), "8.53", paste(me$name, "is pinned by a faster enemy that announces a close assault."))
+  require_rule(!me$engaged, "8.53", paste(me$name, "is engaged."))
+  before <- set_units(state, foe$unit_id, active = FALSE)
+  require_rule(!me$hex %in% enemy_controlled_from(before, me), "8.53", paste(me$name, "is already in an enemy zone of control."))
+  path <- full_path(me, path)
+  require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "8.55", "Reacting units may not enter an enemy zone of control.")
+  if (!is.na(me$attached_to)) {
+    over <- unit_of(state, me$attached_to)
+    apart <- set_units(state, me$unit_id, attached_to = NA_integer_)
+    lost <- pins(apart, foe, over, close_assault_declared) && !pins(state, foe, over, close_assault_declared)
+    require_rule(!lost, "8.56", paste(over$name, "would become a shell and be pinned."))
+    state <- apart |>
+      spend_cp(c(me$unit_id, over$unit_id), 1) |>
+      set_mark(me$unit_id, "detached from", over$unit_id, "segment") |>
+      note("8.56", me$name, " is detached from ", over$name, " to react")
+    me <- unit_of(state, me$unit_id)
+  }
+  walk_path(state, me, path, mover, cpa, case = "8.51") |>
+    mark_vacated(me$hex, me$side)
+}
+
+mark_vacated <- function(state, hex, side) {
+  left <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex)
+  if (nrow(left) > 0) state else set_mark(state, hex, "vacated", 1, "stage")
+}
+
+#' @rdname move_unit
+#' @export
+retreat_before_assault <- function(state, unit, path) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_step(state, "retreat")
+  require_rule(!me$side %in% phasing_side(state), "13.1", "Only non-phasing units retreat before assault.")
+  require_rule(!me$pinned, "13.1", paste(me$name, "is pinned."))
+  mover <- unit_mover(state, me$unit_id)
+  cpa <- unit_cpa(state, me$unit_id)
+  path <- full_path(me, path)
+  breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
+  adjacent <- any(combat_units(state, other_side(me$side))$hex %in% hex_neighbours(me$hex))
+  limit <- if (adjacent || length(path) == 2) Inf else me$cp_spent + 4
+  walk_path(state, me, path, mover, cpa, breaking, limit, case = "13.0") |>
+    set_units(with_attached(state, me$unit_id), retreated = TRUE) |>
+    mark_vacated(me$hex, me$side)
+}
+
+#' @rdname move_unit
+#' @export
+fall_back <- function(state, unit, path = NULL, barred = FALSE) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  ids <- with_attached(state, me$unit_id)
+  if (is.null(path)) {
+    return(surrender_units(state, ids, other_side(me$side)) |>
+             note("10.36", me$name, " cannot retreat without entering an enemy zone of control and surrenders"))
+  }
+  hexes <- switch(ruling("F13"), A = 1, B = 3, C = if (barred) 1 else 3)
+  path <- full_path(me, path)
+  away <- map_dbl(path, \(h) hex_distance(path[1], h))
+  require_rule(length(path) == hexes + 1 && all(diff(away) == 1), "10.36", paste("The retreat is", hexes, "hexes without doubling back."))
+  foes <- combat_units(state, other_side(me$side))
+  foes <- unique(foes$hex[on_map(foes$hex)])
+  pressing <- foes[map_lgl(foes, \(h) hex_distance(me$hex, h) == 1)]
+  clear <- all(map_lgl(pressing, \(h) hex_distance(tail(path, 1), h) >= hexes))
+  require_rule(clear, "10.36", paste("The retreat must end", hexes, "hexes from the enemy."))
+  require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "10.36", "The retreat may not pass through an enemy zone of control.")
+  breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
+  state <- walk_path(state, me, path, unit_mover(state, me$unit_id), unit_cpa(state, me$unit_id), breaking, case = "10.36")
+  if (hexes < 3) return(state)
+  rows <- match(ids, state$units$unit_id)
+  state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp = 3)
+  note(state, "10.36", me$name, " earns 3 disorganization points")
+}
+
+#' @rdname move_unit
+#' @export
+legal_moves <- function(state, unit, budget = NULL) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  cpa <- unit_cpa(state, me$unit_id)
+  hostile <- enemy_controlled(state, me$side)
+  breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
+  foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+  if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
+  found <- reachable_hexes(state$map, me$hex, (budget %||% (cpa - me$cp_spent)) - breaking, foes, hostile, unit_mover(state, me$unit_id),
+                           state$weather, minefields_for(state, me$side), cpa = cpa)
+  mutate(found, cp = .data$cp + if_else(.data$hex == me$hex, 0, breaking))
+}
+
+#' Breakdown, reserve and organization in a game
+#'
+#' `check_breakdowns()` rolls for the vehicles of a unit and of all that is
+#' attached to it when it has stopped (21.2, 21.23, 21.24): tanks, self-propelled
+#' guns, armored cars and truck points, each type with its own dice and its own
+#' rating, and units in different columns apart (21.0, 21.11, 21.12, 21.13,
+#' 21.14, 21.28, 21.29, 21.34, 21.36). The points of headquarters never break
+#' down (addenda to 21.11). Breakdown points come from all movement, also
+#' reaction and retreat, and build up over the stage (21.22, 21.25); a unit that
+#' was checked rolls again only in a higher column (21.26). Nothing is rolled in
+#' the boxes off the map (8.83, 21.15). Hot weather and a sandstorm that covered
+#' half of the movement shift a column (21.37). Vehicles that break down stay in
+#' the hex as broken down vehicles without an allowance (21.41, 21.42, 21.44).
+#'
+#' `set_reserve()` puts a unit of the phasing player into Reserve I in the
+#' reserve designation phase, and at no other time (18.1, 18.11, 18.12, 18.15,
+#' 18.21); it costs nothing (18.26). `release_reserve()` releases it in a reserve
+#' release segment: a unit that is not released in the first one goes to Reserve
+#' II and stays there until a later release or the end of the stage (18.13,
+#' 18.14, 18.23, 18.24). A released unit may move in the next movement segment
+#' wherever the enemy is (18.25). `reserve_limits()` lists what a unit may do in
+#' reserve and after release (18.22, 18.23, 18.24), and `reserve_assault_ok()`
+#' tells whether a unit of a game may still make an offensive close assault: one
+#' in the stage of its release (18.23, 18.24).
+#'
+#' `attach_unit()` and `detach_unit()` charge the points of 19.4. An assigned
+#' unit joins its parent at any time in the same hex for 1 point each (19.41), a
+#' unit that is not assigned only in the reorganization segment for 2 points
+#' each and within the limits of chart 19.5, where units that stand in for
+#' missing assigned units do not count (19.42, 19.45). A unit has one parent it is
+#' attached to (19.12, 19.13), a division headquarters has none (19.0), and what
+#' is attached to a unit comes with it (19.14, 19.46). Detaching costs 1 point
+#' each (19.43), for a unit that is not assigned only in the reorganization or
+#' movement segment, where one of the two then stops (19.44).
+#' `detach_together()` takes several units off a parent so that they end up
+#' attached to the first of them, for the points of the detachments alone
+#' (19.47). `absorb_replacements()` adds trained replacement points in the hex to
+#' a unit in the reorganization segment, also in an enemy zone of control (19.61,
+#' 19.68, 20.41, 20.43, 20.49): points of a class the unit can use (19.64, 19.65),
+#' never above the maximum of the unit (19.6) and never to a unit that was
+#' eliminated (19.62). `split_trucks()` attaches trucks of a convoy to a unit, or
+#' takes them off, in the organization phase; between a parent and a unit it has
+#' just detached it also works during movement and combat (8.96, 8.97, 8.56).
+#'
+#' @param state A game.
+#' @param unit,parent,convoy Unit numbers or names.
+#' @param units Unit numbers or names; the others end up attached to the first.
+#' @param halts Which of the two stops when a detachment is made during movement (19.44).
+#' @param rolls Two dice (11 to 66) for each vehicle type of each unit, trucks last.
+#' @param replacement Unit number or name of the replacement points.
+#' @param points Points to absorb; or light, medium and heavy truck points, negative
+#'   to take them off the unit.
+#' @param reserve Reserve status: 1 or 2.
+#' @param released Whether the unit has been released.
+#'
+#' @returns A game, a tibble for `reserve_limits()` or a logical for
+#'   `reserve_assault_ok()`.
+#' @family movement
+#' @export
+#' @examples
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>
+#'   move_unit("1 Test", c("C2102", "C2103"))
+#' check_breakdowns(game, "1 Test", rolls = 66)$vehicles
+#' reserve_limits(2, released = TRUE)
+#' reserve_assault_ok(game, "1 Test")
+check_breakdowns <- function(state, unit, rolls = NULL) {
+  local_rulings(state)
+  top <- unit_of(state, unit)
+  if (!on_map(top$hex)) return(state)
+  used <- 0
+  die <- function(k) if (is.null(rolls)) roll_d66() else rolls[(k - 1) %% length(rolls) + 1]
+  for (id in with_attached(state, top$unit_id)) {
+    me <- unit_of(state, id)
+    if (!needs_breakdown_check(me$bp, me$bp_checked)) next
+    kind <- weather_at(state$weather, me$hex)
+    rows <- if (me$headquarters) integer() else which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$toe > 0)
+    trucks <- c("light", "medium", "heavy")[c(me$light, me$medium, me$heavy) > 0]
+    storm_cp <- if (me$cp_moved > 0) get_mark(state, id, "storm cp") / me$cp_moved else as.numeric(kind == "sandstorm")
+    storm_bp <- if (me$bp > 0) get_mark(state, id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
+    stormy <- if (storm_cp >= 0.5 || storm_bp >= 0.5) "sandstorm" else kind
+    for (i in seq_along(rows)) {
+      row <- state$strength[rows[i], ]
+      used <- used + 1
+      down <- breakdown_check(me$bp, breakdown_shift(row$bar, stormy, storm_cp, storm_bp), row$toe, die(used))$lost
+      if (down == 0) next
+      state$strength$toe[rows[i]] <- row$toe - down
+      state <- drop_vehicles(state, me$hex, me$nation, row$model, "broken down", down)
+      state <- note(state, "21.3", me$name, " loses ", down, " ", row$model, " to breakdown")
+    }
+    for (i in seq_along(trucks)) {
+      held <- me[[trucks[i]]]
+      used <- used + 1
+      down <- breakdown_check(me$bp, breakdown_shift(-2, stormy, storm_cp, storm_bp), held, die(used))$lost
+      if (down == 0) next
+      state$units[[trucks[i]]][match(me$unit_id, state$units$unit_id)] <- held - down
+      state <- drop_vehicles(state, me$hex, me$nation, paste(trucks[i], "truck"), "broken down", down)
+      state <- note(state, "21.3", me$name, " loses ", down, " ", trucks[i], " truck points to breakdown")
+    }
+    state <- set_units(state, me$unit_id, bp_checked = me$bp)
+  }
+  state
+}
+
+drop_vehicles <- function(state, hex, nation, model, status, toe) {
+  if (toe > 0) {
+    state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = nation, model = model, status = status, toe = toe, towed_stage = FALSE, towed_phase = FALSE)) |>
+      summarise(toe = sum(.data$toe), .by = c("hex", "nation", "model", "status", "towed_stage", "towed_phase")) |>
+      select(all_of(names(state$vehicles)))
+  }
+  state
+}
+
+#' @rdname check_breakdowns
+#' @export
+set_reserve <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_step(state, "reserve", me$side)
+  require_rule(is_phasing(state, me$side), "18.11", "Only the phasing player places units in reserve.")
+  set_units(state, with_attached(state, me$unit_id), reserve = 1) |>
+    note("18.12", me$name, " goes into Reserve I")
+}
+
+#' @rdname check_breakdowns
+#' @export
+release_reserve <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_step(state, "release", me$side)
+  require_rule(me$reserve > 0, "18.13", paste(me$name, "is not in reserve."))
+  ids <- with_attached(state, me$unit_id)
+  set_units(state, ids, reserve = 0, released = TRUE) |>
+    set_mark(ids, "released from", me$reserve, "stage") |>
+    note(if (me$reserve == 1) "18.23" else "18.24", me$name, " is released from Reserve ", if (me$reserve == 1) "I" else "II")
+}
+
+#' @rdname check_breakdowns
+#' @export
+reserve_limits <- function(reserve = 1, released = FALSE) {
+  if (!released) return(tibble(hexes = if (reserve == 1) 1 else 0, enemy_zoc = FALSE, cpa_share = NA_real_, assaults = 0, extra_dp = 0))
+  tibble(hexes = Inf, enemy_zoc = TRUE, cpa_share = if (reserve == 1) 1 else 0.5, assaults = 1, extra_dp = if (reserve == 1) 0 else 1)
+}
+
+#' @rdname check_breakdowns
+#' @export
+reserve_assault_ok <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  me$reserve == 0 && (get_mark(state, me$unit_id, "released from") == 0 || me$assaults < 1)
+}
+
+formation_key <- function(unit) {
+  armor <- str_detect(unit$name, "(?i)armou?r|panzer|corazz|tank")
+  group <- str_detect(unit$name, "(?i)^KG |kampfgruppe|battle group|raggruppamento")
+  nation <- if (unit$nation == "Italian") "italian" else if (unit$side == "axis") "german" else "allied"
+  formation <- if (!unit$headquarters) "any battalion"
+  else if (group && nation != "allied") "battle group"
+  else if (unit$stacking >= 5) c(allied = if (armor) "armor division" else "infantry division",
+                                 german = if (armor) "armor division" else "infantry division",
+                                 italian = if (armor) "armor division or tank group" else "infantry division")[[nation]]
+  else c(allied = if (armor) "tank brigade" else "other brigade", german = "infantry or armor regiment", italian = "brigade or regiment")[[nation]]
+  list(side = nation, formation = formation)
+}
+
+#' @rdname check_breakdowns
+#' @export
+attach_unit <- function(state, unit, parent) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  over <- unit_of(state, parent)
+  require_rule(me$hex == over$hex && me$side == over$side, "19.41", "Both units must be in the same hex.")
+  require_rule(is.na(me$attached_to), "19.13", paste(me$name, "is attached already."))
+  require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
+  require_rule(!over$unit_id %in% with_attached(state, me$unit_id), "19.14", paste(over$name, "is attached to", me$name))
+  assigned <- me$assigned_to %in% over$unit_id
+  if (!assigned) {
+    require_step(state, "reorganization")
+    key <- formation_key(over)
+    room <- attachment_room(key$side, key$formation, state$clock$turn)
+    others <- filter(state$units, .data$active, .data$attached_to %in% over$unit_id, !.data$assigned_to %in% over$unit_id)
+    missing <- sum(state$units$assigned_to %in% over$unit_id & !state$units$active)
+    weight <- function(stacking) if_else(key$side == "german" & over$stacking >= 5 & stacking >= 2, 3, 1)
+    fits <- sum(weight(others$stacking)) + weight(me$stacking) <= room + missing && (over$headquarters || me$stacking < 1)
+    require_rule(fits, "19.42", paste(over$name, "may have", room, "units attached that are not assigned to it (chart 19.5)."))
+    kind_ok <- missing > 0 || attachment_kind_ok(me$category, others$category, key$side, key$formation, state$clock$turn)
+    require_rule(kind_ok, "19.42", paste(over$name, "may not have another", me$category, "unit attached (chart 19.5)."))
+  }
+  cost <- if (assigned) 1 else 2
+  state |>
+    spend_cp(c(me$unit_id, over$unit_id), cost) |>
+    set_units(me$unit_id, attached_to = over$unit_id) |>
+    note(if (assigned) "19.41" else "19.42", me$name, " is attached to ", over$name)
+}
+
+#' @rdname check_breakdowns
+#' @export
+detach_unit <- function(state, unit, halts = c("unit", "parent")) {
+  local_rulings(state)
+  halts <- arg_match(halts)
+  me <- unit_of(state, unit)
+  require_rule(!is.na(me$attached_to), "19.43", paste(me$name, "is not attached."))
+  over <- unit_of(state, me$attached_to)
+  if (!me$assigned_to %in% over$unit_id) require_step(state, c("reorganization", "movement"))
+  state <- state |>
+    spend_cp(c(me$unit_id, over$unit_id), 1) |>
+    set_units(me$unit_id, attached_to = NA_integer_) |>
+    set_mark(me$unit_id, "detached from", over$unit_id, "segment") |>
+    note("19.43", me$name, " is detached from ", over$name)
+  if (current_step(state)$key != "movement") return(state)
+  stops <- if (halts == "unit") me else over
+  state |>
+    set_units(stops$unit_id, halted = TRUE) |>
+    note("19.44", stops$name, " moves no further this segment")
+}
+
+#' @rdname check_breakdowns
+#' @export
+detach_together <- function(state, units, halts = c("unit", "parent")) {
+  local_rulings(state)
+  halts <- arg_match(halts)
+  ids <- find_unit(state, units)
+  rows <- state$units[match(ids, state$units$unit_id), ]
+  same <- length(ids) > 1 && !anyNA(rows$attached_to) && length(unique(rows$attached_to)) == 1
+  require_rule(same, "19.47", "The units must be attached to the same parent.")
+  for (id in ids) state <- detach_unit(state, id, halts)
+  state |>
+    set_units(ids[-1], attached_to = ids[1]) |>
+    note("19.47", paste(rows$name[-1], collapse = ", "), " stay attached to ", rows$name[1])
+}
+
+#' @rdname check_breakdowns
+#' @export
+absorb_replacements <- function(state, unit, replacement, points = 1) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  from <- unit_of(state, replacement)
+  require_step(state, "reorganization")
+  require_rule(me$active, "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
+  source <- strength_in(state, from$unit_id)
+  require_rule(replacement_fits(source$class[1], me$category), "19.64", paste(me$name, "cannot use", source$class[1], "points."))
+  need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
+  require_rule(from$training >= need, "20.43", paste("The points need", need, "stages of training."))
+  have <- sum(strength_in(state, me$unit_id)$toe)
+  require_rule(have + points <= me$max_toe, "19.61", paste(me$name, "has room for", me$max_toe - have, "points."))
+  require_rule(points <= source$toe[1], "20.41", "There are not that many points.")
+  row <- which(state$strength$unit_id == me$unit_id & state$strength$model == source$model[1])
+  state <- if (length(row) > 0) {
+    state$strength$toe[row[1]] <- state$strength$toe[row[1]] + points
+    state
+  } else {
+    state$strength <- bind_rows(state$strength, mutate(source[1, ], unit_id = me$unit_id, toe = points))
+    state
+  }
+  over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
+  state |>
+    spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
+    lose_toe(from$unit_id, points) |>
+    note("19.68", me$name, " absorbs ", points, " points")
+}
+
+#' @rdname check_breakdowns
+#' @export
+split_trucks <- function(state, unit, convoy, points = c(0, 1, 0)) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  from <- unit_of(state, convoy)
+  parted <- get_mark(state, me$unit_id, "detached from") == from$unit_id || get_mark(state, from$unit_id, "detached from") == me$unit_id
+  if (!parted) require_step(state, c("reorganization", "supply distribution", "construction", "training"))
+  require_rule(me$hex == from$hex, "8.97", "Trucks and unit must be in the same hex.")
+  require_rule(!me$category %in% c("truck", "replacement"), "8.96", "Trucks are attached to units with a historical designation.")
+  require_rule(all(points >= 0) || me$cohesion > -5, "8.97", paste(me$name, "may not detach trucks at cohesion -5 or worse."))
+  types <- c("light", "medium", "heavy")
+  held <- unlist(from[types]) - points
+  own <- unlist(me[types]) + points
+  require_rule(all(held >= 0) && all(own >= 0), "8.95", "There are not that many truck points.")
+  for (i in 1:3) {
+    state$units[[types[i]]][match(c(me$unit_id, from$unit_id), state$units$unit_id)] <- c(own[i], held[i])
+  }
+  note(state, "8.97", me$name, " has ", paste(own, types, collapse = ", "), " truck points")
+}
+
+#' Rail movement and the boxes off the map
+#'
+#' `rail_move()` carries one stack of Commonwealth units along the railroad in the
+#' Commonwealth rail movement phase (8.7, 8.71, 8.72). Once in a stage a stack may
+#' go east and once a stack may go west (8.74), with at most two stacking points
+#' (8.75). The units board and leave anywhere on the line (8.77), but they start
+#' on it, have spent no capability points in the stage and are not in an enemy
+#' zone of control, and the journey passes no enemy unit or zone (8.73). Hexes
+#' that are destroyed or not built carry no trains (8.47, 8.76), and no hex west
+#' of a rail hex that an Axis combat unit holds is used (8.78). A unit that went
+#' by rail earns no reorganization points in that stage (errata to 8.73): it gets
+#' the mark `by rail`. Supplies go by rail under 54.3, and the Axis under 54.4
+#' (errata to 8.71).
+#'
+#' `off_map_move()` moves an Axis unit one operations stage between the boxes of
+#' Tunis, Gabes, Tripoli and Tripolitania and the map, which it enters and
+#' leaves at hex A2802 (8.8, 8.81, 8.85). No Commonwealth land unit goes there
+#' (8.82). The distance is counted in stages by the allowance of the unit (8.84,
+#' chart 8.89), and in each of them the unit spends exactly its allowance, uses
+#' fuel and collects no breakdown points (8.83, 21.15). A unit that needs more
+#' than one stage waits in transit, where it may stay or turn back (8.84). A
+#' unit that enters the map goes to A2802, or to the next road hex east when
+#' more than five stacking points would be there (8.85). Units may leave a box
+#' in the stage in which they arrive (errata to 8.86). The boxes have no
+#' stacking limit, and supplies and water without end (8.87, 8.88).
+#' `in_transit()` tells where a unit off the map is.
+#'
+#' @param state A game.
+#' @param units,unit Unit numbers or names.
+#' @param path Rail hexes in order; the first is the hex of the units.
+#' @param to `"Tunis"`, `"Gabes"`, `"Tripoli"`, `"Tripolitania"` or `"Nofilia"`
+#'   for the map.
+#'
+#' @returns A game; `in_transit()` a tibble with `from`, `to`, `done` and `needed`.
+#' @family movement
+#' @export
+#' @examples
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>
+#'   add_custom_unit("Pz", "German", "Tripoli", strength_of("Pz III H", 5))
+#' rail_move(game, "1 Test", c("C2002", "C2003", "C2004"))$units$hex
+#' moved <- off_map_move(game, "Pz", "Tripolitania")
+#' moved$units$hex
+#' in_transit(off_map_move(game, "Pz", "Nofilia"), "Pz")
+rail_move <- function(state, units, path) {
+  local_rulings(state)
+  ids <- find_unit(state, units)
+  crew <- state$units[match(ids, state$units$unit_id), ]
+  require_rule(all(crew$side == "commonwealth"), "8.71", "Only the Commonwealth moves units on this railroad; the Axis uses it under 54.4.")
+  require_step(state, "rail", "commonwealth")
+  path <- hex_id(path)
+  require_rule(length(path) >= 2 && all(crew$hex == path[1]), "8.73", "The units must start on the first rail hex of the path.")
+  require_rule(all(crew$cp_spent == 0), "8.73", "Units that go by rail have spent no capability points in the stage.")
+  rails <- filter(state$map$routes, .data$type == "railroad", .data$state == "open")
+  torn <- state$works$hex[state$works$kind == "destroyed railroad"]
+  linked <- map2_lgl(head(path, -1), tail(path, -1), \(a, b) any((rails$from == a & rails$to == b) | (rails$from == b & rails$to == a)))
+  require_rule(all(linked) && !any(path %in% torn), "8.76", "The path is not a railroad that is built and intact.")
+  foes <- filter(state$units, .data$active, .data$side == "axis", on_map(.data$hex))
+  require_rule(!path[1] %in% controlled_hexes(state, "axis"), "8.73", "Units in an enemy zone of control do not go by rail.")
+  require_rule(!any(path[-1] %in% c(foes$hex, enemy_controlled(state, "commonwealth"))), "8.73", "Trains enter no enemy-occupied hex and no enemy zone of control.")
+  held <- intersect(combat_units(state, "axis")$hex, c(rails$from, rails$to))
+  barred <- length(held) > 0 && any(hex_xy(path)$x < max(hex_xy(held)$x))
+  require_rule(!barred, "8.78", "Rail hexes west of a rail hex held by an Axis combat unit are not used.")
+  east <- hex_xy(tail(path, 1))$x > hex_xy(path[1])$x
+  way <- paste("rail", if (east) "east" else "west")
+  require_rule(get_mark(state, "commonwealth", way) == 0, "8.74", paste("A stack has gone", if (east) "east" else "west", "by rail in this stage."))
+  all_ids <- with_attached(state, ids)
+  require_rule(stack_points(state, path[1], units = ids) <= 2, "8.75", "Rail movement carries at most two stacking points.")
+  state |>
+    set_units(all_ids, hex = tail(path, 1)) |>
+    carry_cargo(all_ids, tail(path, 1)) |>
+    set_mark("commonwealth", way, 1, "stage") |>
+    set_mark(all_ids, "by rail", 1, "stage") |>
+    note("8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
+}
+
+off_map_places <- c("Tunis", "Gabes", "Tripoli", "Tripolitania", "Nofilia")
+
+transit_of <- function(hex) {
+  parts <- str_match(hex, "^in transit from (.+) to (.+)$")
+  list(from = parts[, 2], to = parts[, 3])
+}
+
+#' @rdname rail_move
+#' @export
+off_map_move <- function(state, unit, to = "Tripolitania") {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  convoy <- me$category %in% c("truck", "replacement", "sgsu")
+  require_rule(me$side == "axis", "8.82", "Only Axis land units enter the boxes off the map.")
+  require_step(state, if (convoy) "truck convoy" else "movement", me$side)
+  require_rule(to %in% off_map_places, "8.81", paste(to, "is not a box off the map."))
+  ids <- with_attached(state, me$unit_id)
+  cpa <- unit_cpa(state, me$unit_id)
+  trip <- transit_of(me$hex)
+  moving <- !is.na(trip$from)
+  from <- if (moving) trip$from else if (on_map(me$hex)) "Nofilia" else me$hex
+  goal <- if (moving) trip$to else to
+  if (on_map(me$hex)) require_rule(me$hex == hex_id("A2802"), "8.85", "A unit leaves the map from hex A2802.")
+  require_rule(from %in% off_map_places && from != goal && to %in% c(from, goal), "8.84", paste(me$name, "is on its way from", from, "to", goal))
+  require_rule(me$cp_spent == 0 && collapsed_may("move", me$cohesion), if (on_map(me$hex)) "8.85" else "8.83",
+               "A stage of movement off the map takes exactly the allowance of the unit, from the start of the stage.")
+  needed <- off_map_stages(from, goal, cpa)
+  done <- get_mark(state, me$unit_id, "transit") + if (to == goal) 1 else -1
+  if (on_map(me$hex)) state <- burn_fuel(state, me, ids, cpa)
+  state <- spend_cp(state, ids, cpa, cpa)
+  rows <- match(ids, state$units$unit_id)
+  state$units$moved_now[rows] <- TRUE
+  place <- if (done >= needed) goal else if (done <= 0) from else paste("in transit from", from, "to", goal)
+  if (place == "Nofilia") {
+    own <- stack_points(state, me$hex, units = ids)
+    road <- hex_name(hex_xy("A2802")$x + 0:9, 28)
+    place <- detect(road, \(h) stack_points(state, h, side = "axis") + own <= 5) %||% road[1]
+  }
+  state$units$hex[rows] <- place
+  state |>
+    carry_cargo(ids, place) |>
+    set_mark(ids, "transit", if (place %in% c(from, goal) || on_map(place)) 0 else done, "game") |>
+    note("8.84", me$name, " moves off the map from ", from, " toward ", to, ": now in ", place)
+}
+
+#' @rdname rail_move
+#' @export
+in_transit <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  trip <- transit_of(me$hex)
+  if (is.na(trip$from)) return(tibble(from = character(), to = character(), done = numeric(), needed = numeric()))
+  tibble(from = trip$from, to = trip$to, done = get_mark(state, me$unit_id, "transit"),
+         needed = off_map_stages(trip$from, trip$to, unit_cpa(state, me$unit_id)))
+}

@@ -1,0 +1,1971 @@
+#' Scenarios
+#'
+#' `scenario_list()` lists the scenarios of sections 60 to 64 with their first and
+#' last stage (59.11, 59.12, 60.21, 60.22, 60.23, 61.1, 61.2, 62.2, 63.1, 63.2,
+#' 64.2). `scenario_setup()` reads the land set-up of a scenario as 59.2 tells: one
+#' row for each entry, with the units of [order_of_battle] it stands for after the
+#' parts marked det and less are taken out and those marked assg and att are added,
+#' the place or area it may stand in and its first line trucks (59.42).
+#' `scenario_game()` starts a game at the first stage of the scenario. It places
+#' every entry that the set-up fixes in one hex or box, the dumps with a place
+#' (59.51), the works, ports and repair facilities of the scenario
+#' ([scenario_conditions()]) and the changes of strength the scenario orders
+#' (60.41, 61.32, 61.41, 62.32, 62.42, 63.32, 63.41, 63.42). What the owner may place
+#' freely stays in `state$setup` with `placed` `FALSE` and in [setup_pools()], to
+#' be placed with [place_setup()], [place_setup_dump()], [place_setup_trucks()] and
+#' [place_setup_work()]. Hexes are those of the printed maps whatever map the game
+#' has. The whole set-up is in [scenarios].
+#'
+#' The campaign of 64.3 uses the set-up of section 60 from game-turn 1 and that of
+#' section 61 from game-turn 26.
+#'
+#' @param name Name of a scenario.
+#' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
+#' @param map A map, see [campaign_map()].
+#' @param logistics,air,strict See [game_new()].
+#'
+#' @returns A tibble; `scenario_game()` a game.
+#' @family game state
+#' @export
+#' @examples
+#' scenario_list()
+#' scenario_setup("Graziani's Offensive", "commonwealth")
+#' game <- scenario_game("Graziani's Offensive")
+#' table(game$setup$placed)
+scenario_list <- function() {
+  map(scenarios, \(group) {
+    map(group$scenarios, \(s) {
+      end <- if (is.numeric(unlist(s$end))) unlist(s$end) else c(if (ruling("F73") == "A") 110 else 111, if (ruling("F73") == "A") 3 else 1)
+      tibble(group = group$group, case = s$case, name = s$name, start_turn = s$start[[1]], start_stage = s$start[[2]],
+             end_turn = end[1], end_stage = end[2], victory = s$victory)
+    }) |> list_rbind()
+  }) |>
+    list_rbind() |>
+    filter(!duplicated(.data$name, fromLast = TRUE))
+}
+
+scenario_group <- function(name) {
+  listed <- scenario_list()
+  row <- match(name, listed$name)
+  if (is.na(row)) abort(paste0("Unknown scenario: ", name, ". See scenario_list()."))
+  group <- listed$group[row]
+  if (!is.null(scenarios[[group]]$axis)) return(scenarios[[group]])
+  scenarios[[if (listed$start_turn[row] == 1) 1 else 2]]
+}
+
+unit_key <- function(x, listed = FALSE) {
+  x <- str_replace_all(x, "\\((M|L)\\)", " \\1tank ")
+  x <- if (listed) str_remove(x, "\\s*[\\(\\[,].*$") else str_remove_all(x, "\\([^)]*\\)")
+  x <- x |>
+    str_to_lower() |>
+    str_replace_all("(\\d+)(st|nd|rd|th)\\b", "\\1") |>
+    str_replace_all("['\"]", "") |>
+    str_replace_all("new zealand", "nz") |>
+    str_replace_all("south african|s\\. african|south africa\\b", "sa") |>
+    str_replace_all("anti-tank|antitank", "at") |>
+    str_replace_all("anti-aircraft|anti-air", "aa") |>
+    str_replace_all("royal northumberland fusiliers", "rnf") |>
+    str_replace_all("medium field arty", "medium arty") |>
+    str_replace_all("libyan infantry hq", "libyan div") |>
+    str_replace_all("heavy weapons coys?", "schwinf coy") |>
+    str_replace_all("\\b(\\d)/(\\d)ar\\b", "\\1 \\2 arty rgpp") |>
+    str_replace_all("layforce", "a special service bde") |>
+    str_replace_all("ggff", "giovani fascisti") |>
+    str_replace_all("frontier force rfl", "ffr") |>
+    str_replace_all("sp arty", "articelere") |>
+    str_replace_all("(?<=[a-z])/(?=[a-z])", " ") |>
+    str_replace_all("[,.;:]", " ") |>
+    str_squish()
+  words <- c(hq = "", regt = "", regts = "", regiment = "", bn = "", bns = "", the = "", of = "", division = "div", brigade = "bde",
+             artillery = "arty", artiglieri = "arty", artiglierie = "arty", artigliera = "arty", artiglieria = "arty", rtr = "royal tank",
+             rha = "royal horse arty", ryl = "royal", hus = "hussars", gds = "guards", armoured = "armored", `in` = "indian",
+             australian = "aus", inf = "infantry", lt = "light", machinegun = "mg", cp = "corps", lib = "libyan", aufklarungs = "recce",
+             panzerjager = "pzjg", panzerjaeger = "pzjg", rifle = "schutzen", motor = "mtr", marines = "marine", french = "fr",
+             company = "coy", coys = "coy", koy = "coy", detachment = "det", raggruppamento = "rgpp", rgppmnto = "rgpp", genova = "genoa",
+             trivoli = "trivioli", yeomanry = "yeoman", foresters = "forresters", engineers = "engineer", scots = "scots", cav = "cavalry",
+             machinegewehr = "mg", fusilier = "fusiliers", middelandse = "middellandse", derby = "derbyshire", rajp = "rajputana",
+             baluchis = "baluch", sikh = "sikhs", bdes = "bde")
+  map_chr(str_split(x, " "), \(parts) {
+    swapped <- if_else(parts %in% names(words), unname(words[parts]), parts)
+    str_squish(paste(swapped[swapped != ""], collapse = " "))
+  }) |>
+    str_replace("^1 articelere", "i articelere") |>
+    str_replace("^2 articelere", "ii articelere")
+}
+
+oob_keys <- function() unit_key(order_of_battle$name)
+
+arrived_by <- function(id, turn, stage = 1) {
+  row <- match(id, order_of_battle$unit_id)
+  at <- order_of_battle$arrives_turn[row]
+  part <- coalesce(suppressWarnings(as.numeric(order_of_battle$arrives_stage[row])), 1)
+  is.na(at) | at < turn | (at == turn & part <= stage)
+}
+
+match_unit <- function(name, side, code = NA_character_, used = integer(), keys = oob_keys()) {
+  key <- unit_key(name, listed = TRUE)
+  extra <- c(Ar = "arty", AT = "at", AA = "aa")[code]
+  if (!is.na(extra) && !str_detect(key, paste0("\\b", extra, "\\b"))) key <- paste(key, extra)
+  open <- order_of_battle$side == side & !order_of_battle$unit_id %in% used & !order_of_battle$heading_only %in% TRUE
+  pick <- function(found) if (length(found) == 0) NA_integer_ else order_of_battle$unit_id[found[1]]
+  exact <- which(open & keys == key)
+  if (length(exact) > 0) return(pick(exact))
+  mine <- str_split_1(key, " ")
+  theirs <- str_split(keys, " ")
+  inside <- which(open & map_lgl(theirs, \(t) all(mine %in% t)))
+  if (length(mine) == 1 && length(inside) != 1) inside <- integer()
+  if (length(inside) > 0) {
+    surplus <- lengths(theirs[inside]) - length(mine)
+    best <- inside[surplus == min(surplus)]
+    if (length(best) == 1 || length(unique(keys[best])) == 1) return(pick(best))
+  }
+  around <- which(open & lengths(theirs) >= 2 & map_lgl(theirs, \(t) all(t %in% mine)))
+  if (length(around) > 0) {
+    surplus <- length(mine) - lengths(theirs[around])
+    best <- around[surplus == min(surplus)]
+    if (length(best) == 1) return(pick(best))
+  }
+  loose <- which(open & str_replace_all(keys, "/", " ") == str_replace_all(key, "/", " "))
+  pick(loose)
+}
+
+split_top <- function(x, sep = ";") {
+  chars <- str_split_1(x, "")
+  depth <- cumsum(chars %in% c("(", "[")) - cumsum(chars %in% c(")", "]"))
+  cut <- chars == sep & depth == 0
+  parts <- split(chars, cumsum(cut))
+  str_squish(map_chr(parts, \(p) paste(p[p != sep | seq_along(p) > 1], collapse = "")))
+}
+
+#' Notation of a set-up entry
+#'
+#' `setup_notation()` reads one entry of a scenario set-up by the conventions of
+#' 59.2: the kind of unit as the first item in the parentheses (I infantry, R
+#' recce, T tank, Ar artillery, AT anti-tank, AA anti-air, HQ headquarters counter
+#' only), the parent after it, and the lists that follow the words det (assigned
+#' units that stand elsewhere), less (assigned units the formation lacks), assg
+#' (units added, which may be detached), att (units attached but not assigned) and
+#' consists of (a roster that replaces the one of the unit sheet). `unit_abbreviation()`
+#' spells out the abbreviations of the set-ups.
+#'
+#' @param unit An entry of a set-up.
+#' @param x Abbreviations.
+#'
+#' @returns `setup_notation()` a list with `name`, `type`, `parent`, `det`, `less`,
+#'   `assg`, `att` and `consists`; `unit_abbreviation()` a character vector.
+#' @family scenarios
+#' @export
+#' @examples
+#' setup_notation("7 Support Group (7; det 11 Hus [R], 4 RHA; assg 1 Light AA, 60 Field Arty)")
+#' setup_notation("3 RHA (AT, 7 Spt/7)")$type
+#' unit_abbreviation(c("Cp", "CCNN", "Gaf"))
+setup_notation <- function(unit = "3 RHA (AT, 7 Spt/7)") {
+  name <- str_squish(str_remove(unit, "\\s*\\((?!M\\)|L\\)).*$"))
+  inside <- str_match(unit, "\\((?!M\\)|L\\))(.*)\\)\\s*$")[, 2]
+  out <- list(name = name, type = NA_character_, parent = NA_character_, det = character(), less = character(), assg = character(),
+              att = character(), consists = character())
+  if (is.na(inside)) return(out)
+  codes <- c(I = "infantry", R = "recce", T = "tank", Ar = "artillery", AT = "anti-tank", AA = "anti-air", HQ = "headquarters")
+  for (part in split_top(inside, ";")) {
+    word <- str_extract(part, "^(det|less|assg|att|consists of)\\b")
+    if (is.na(word)) {
+      items <- split_top(part, ",")
+      if (items[1] %in% names(codes)) {
+        out$type <- unname(codes[items[1]])
+        items <- items[-1]
+      }
+      items <- items[!str_detect(items, "^(printed|no parent|independent|see |TOE|now |LTC|in training)")]
+      if (length(items) > 0) out$parent <- items[1]
+      next
+    }
+    items <- split_top(str_squish(str_remove(part, paste0("^", word))), ",")
+    slot <- if (word == "consists of") "consists" else word
+    out[[slot]] <- c(out[[slot]], items)
+  }
+  out
+}
+
+#' @rdname setup_notation
+#' @export
+unit_abbreviation <- function(x = "Bde") {
+  known <- c(Div = "division", Bde = "brigade", Regt = "regiment", Bn = "battalion", Coy = "company", In = "Indian", Gds = "Guards",
+             RTR = "Royal Tank Regiment", RHA = "Royal Horse Artillery", Hus = "Hussars", SA = "South African", NZ = "New Zealand",
+             Cp = "corps", CLY = "County of London Yeomanry", Gaf = "garrison troops", GaF = "garrison troops", CCNN = "Blackshirts",
+             `*` = "no parent organization")
+  unname(known[x])
+}
+
+type_code <- function(unit) {
+  inside <- str_match(unit, "\\((?!M\\)|L\\))([A-Za-z]+)[,;\\)]")[, 2]
+  if_else(inside %in% c("I", "R", "T", "Ar", "AT", "AA", "HQ"), inside, NA_character_)
+}
+
+descendants <- function(id) {
+  repeat {
+    more <- order_of_battle$unit_id[order_of_battle$parent %in% order_of_battle$name[match(id, order_of_battle$unit_id)] &
+                                      order_of_battle$side %in% order_of_battle$side[match(id, order_of_battle$unit_id)]]
+    all <- union(id, more)
+    if (length(all) == length(id)) return(id)
+    id <- all
+  }
+}
+
+gazetteer <- function() {
+  text <- unname(unlist(scenarios))
+  text <- text[is.character(text)]
+  found <- stringr::str_match_all(text, "((?:[A-Z][a-z']+|Bir)(?: (?:[A-Z][a-z']+|el|al|es|er))*) ([A-E]\\d{4})")
+  found <- do.call(rbind, found)
+  listed <- tibble(place = found[, 2], hex = found[, 3]) |>
+    filter(!.data$place %in% c("Dump", "Group")) |>
+    distinct(.data$place, .keep_all = TRUE)
+  known <- tibble(place = locations$place, hexes = map(locations$hex, \(h) unlist(h)))
+  known <- filter(known, lengths(.data$hexes) > 0, map_lgl(.data$hexes, \(h) all(nzchar(h))))
+  bind_rows(known, tibble(place = listed$place, hexes = as.list(listed$hex))) |>
+    distinct(.data$place, .keep_all = TRUE)
+}
+
+hexes_of <- function(place) {
+  direct <- unlist(str_extract_all(place, "[A-E]\\d{4}"))
+  if (length(direct) > 0) return(hex_id(direct))
+  book <- gazetteer()
+  spelled <- c(Agedabia = "Agadabia", `Giarabub oasis` = "Giarabub", `El Alamein` = "El Alamein", Timimi = "Tmimi")
+  clean <- str_squish(str_remove(place, ",.*$"))
+  clean <- str_remove(clean, " box$| oasis$")
+  row <- match(clean, book$place)
+  if (is.na(row) && clean %in% names(spelled)) row <- match(spelled[[clean]], book$place)
+  if (is.na(row)) character() else hex_id(book$hexes[[row]])
+}
+
+boxes <- c("Tripoli", "Tripolitania", "Tunis", "Gabes", "Tunisia", "Italy", "Sicily", "Crete", "Malta", "Port Said", "Abu Seier", "Fayid",
+           "Kabrit", "Ismailia", "Deversoir", "Off-map")
+
+word_number <- function(x) {
+  words <- c(one = 1, two = 2, three = 3, four = 4, five = 5, six = 6)
+  if_else(x %in% names(words), unname(words[x]), suppressWarnings(as.numeric(x)))
+}
+
+#' Where a set-up entry may stand
+#'
+#' `setup_area()` reads the place of a set-up entry: one hex, a list of hexes the
+#' units may be divided among (59.2), an off-map box, all hexes within a distance
+#' of a place, a stretch between two places, a triangle, or whole maps.
+#' `setup_hex_ok()` tells whether a hex lies in the area. Libya and Egypt are told
+#' apart by the `region` of the map where it names them; without it maps A and B
+#' are Libya, D and E Egypt, and on map C the hexes numbered up to 20 across are
+#' Libya, which is where the set-ups of section 60 put the frontier posts.
+#'
+#' @param at The place as the set-up gives it.
+#' @param hex Hex names or boxes.
+#' @param map A map, used only for its regions.
+#'
+#' @returns `setup_area()` a list with `kind` and what the kind needs;
+#'   `setup_hex_ok()` a logical vector.
+#' @family scenarios
+#' @export
+#' @examples
+#' setup_area("within one hex of El Agheila A1816, not east of it")$kind
+#' setup_hex_ok("within one hex of El Agheila A1816, not east of it", c("A1815", "A1817", "A2020"))
+#' setup_hex_ok("anywhere on map D or E", c("D3714", "C4807"))
+setup_area <- function(at = "Tobruk C4807") {
+  if (is.na(at)) return(list(kind = "unknown"))
+  bare <- str_squish(str_remove(at, ",? ?printed.*$"))
+  if (str_detect(at, "^\\d{4}, printed without")) return(list(kind = "hex", hexes = hex_id(paste0("E", str_extract(at, "^\\d{4}")))))
+  if (str_detect(at, "^printed [A-E]\\d{4}")) return(list(kind = "hex", hexes = hex_id(str_extract(at, "[A-E]\\d{4}"))))
+  if (str_remove(bare, " box$") %in% boxes) return(list(kind = "box", hexes = str_remove(bare, " box$")))
+  near <- str_match(at, "^within (\\w+) hex(?:es)? of ([^,]+)")
+  if (!is.na(near[, 1])) {
+    return(list(kind = "within", centre = hexes_of(near[, 3]), radius = word_number(near[, 2]), not_east = str_detect(at, "not east")))
+  }
+  if (str_detect(at, "triangle")) return(list(kind = "triangle", corners = map_chr(split_top(str_remove(at, "^.*triangle "), ","), \(p) hexes_of(p)[1])))
+  between <- str_match(at, "between (.+?) and ([^,]+)")
+  if (!is.na(between[, 1])) {
+    apart <- word_number(str_match(at, "at least (\\w+) hex")[, 2])
+    return(list(kind = "between", ends = c(hexes_of(between[, 2])[1], hexes_of(between[, 3])[1]), apart = coalesce(apart, 0)))
+  }
+  if (str_detect(at, "^attached to")) return(list(kind = "with", what = str_remove(at, "^attached to ")))
+  if (str_detect(at, "^(anywhere|map|maps)")) {
+    letters <- unlist(str_extract_all(coalesce(str_extract(at, "maps? .*$"), ""), "\\b[A-E]\\b"))
+    if (str_detect(at, "[A-E] to [A-E]")) letters <- LETTERS[match(letters[1], LETTERS):match(letters[2], LETTERS)]
+    country <- if (str_detect(at, "Libya")) "Libya" else if (str_detect(at, "Egypt")) "Egypt" else NA_character_
+    return(list(kind = "maps", maps = if (length(letters) == 0) LETTERS[1:5] else letters, country = country))
+  }
+  parts <- str_split_1(str_remove_all(bare, "^(about equally over|any) | hex$"), ", | and/or | and ")
+  hexes <- unique(unlist(map(parts, hexes_of)))
+  if (length(hexes) == 0) return(list(kind = "unknown"))
+  list(kind = if (length(hexes) == 1) "hex" else "hexes", hexes = hexes)
+}
+
+in_country <- function(hex, country = "Libya", map = NULL) {
+  region <- if (is.null(map)) rep(NA_character_, length(hex)) else map$hexes$region[match(hex, map$hexes$hex)]
+  section <- str_sub(hex, 1, 1)
+  across <- suppressWarnings(as.numeric(str_sub(hex, 4, 5)))
+  up <- suppressWarnings(as.numeric(str_sub(hex, 2, 3)))
+  guess <- case_when(hex %in% c("Tripoli", "Tripolitania") ~ "Libya", section %in% c("A", "B") ~ "Libya", section %in% c("D", "E") ~ "Egypt",
+                     section == "C" & (across <= 20 | (up >= 42 & across <= 22)) ~ "Libya", section == "C" ~ "Egypt", .default = NA_character_)
+  coalesce(if_else(region %in% c("Libya", "Egypt"), region, NA_character_), guess) == country
+}
+
+in_triangle <- function(hex, corners) {
+  p <- hex_xy(hex)
+  k <- hex_xy(corners)
+  cross <- function(i, j) (k$x[j] - k$x[i]) * (p$y - k$y[i]) - (k$y[j] - k$y[i]) * (p$x - k$x[i])
+  a <- cross(1, 2)
+  b <- cross(2, 3)
+  c <- cross(3, 1)
+  (a >= 0 & b >= 0 & c >= 0) | (a <= 0 & b <= 0 & c <= 0)
+}
+
+#' @rdname setup_area
+#' @export
+setup_hex_ok <- function(at = "Tobruk C4807", hex = "C4807", map = NULL) {
+  area <- if (is.list(at)) at else setup_area(at)
+  real <- str_detect(hex, "^[A-E]\\d{4}$")
+  hex <- hex_id(hex)
+  switch(
+    area$kind,
+    hex = ,
+    hexes = ,
+    box = hex %in% area$hexes,
+    within = real & map_lgl(hex, \(h) {
+      if (!str_detect(h, "^[A-E]\\d{4}$")) return(FALSE)
+      close <- any(map_dbl(area$centre, \(c) hex_distance(h, c)) <= area$radius)
+      close && (!area$not_east || hex_xy(h)$x <= max(hex_xy(area$centre)$x))
+    }),
+    between = real & map_lgl(hex, \(h) {
+      if (!str_detect(h, "^[A-E]\\d{4}$")) return(FALSE)
+      hex_distance(h, area$ends[1]) + hex_distance(h, area$ends[2]) <= hex_distance(area$ends[1], area$ends[2]) + 2
+    }),
+    triangle = real & map_lgl(hex, \(h) str_detect(h, "^[A-E]\\d{4}$") && in_triangle(h, area$corners)),
+    maps = (real & str_sub(hex, 1, 1) %in% area$maps | hex %in% c("Tripoli", "Tripolitania") & area$country %in% "Libya") &
+      (is.na(area$country) | in_country(hex, area$country, map)),
+    with = real,
+    rep(FALSE, length(hex))
+  )
+}
+entry_units <- function(unit, side, at, turn, stage, used, keys) {
+  bare <- str_squish(str_remove(unit, "\\s*\\((?!M\\)|L\\)).*$"))
+  none <- list(ids = integer(), missing = character())
+  if (str_detect(unit, "^all German land units")) {
+    ids <- order_of_battle$unit_id[order_of_battle$nation == "German" & !order_of_battle$heading_only %in% TRUE & !is.na(order_of_battle$arrives_turn)]
+    ids <- ids[arrived_by(ids, turn, stage - 1) & !str_detect(order_of_battle$name[match(ids, order_of_battle$unit_id)], "Oasis")]
+    return(list(ids = setdiff(ids, used), missing = character(), whole = TRUE))
+  }
+  if (str_detect(unit, "^all other unassigned German")) {
+    loose <- order_of_battle$nation == "German" & !order_of_battle$heading_only %in% TRUE &
+      order_of_battle$sheet %in% c("Non-Divisional Artillery Units", "Unassigned Anti-Air Units")
+    ids <- order_of_battle$unit_id[loose]
+    return(list(ids = setdiff(ids[arrived_by(ids, turn, stage)], used), missing = character(), whole = TRUE))
+  }
+  if (str_detect(bare, "^\\d+ CCNN Div$")) {
+    ids <- order_of_battle$unit_id[order_of_battle$side == side & !order_of_battle$heading_only %in% TRUE &
+                                     str_detect(order_of_battle$sheet, paste0("^", str_extract(bare, "^\\d+"), "(st|nd|rd|th) CCNN"))]
+    if (length(setdiff(ids, used)) > 0) return(list(ids = setdiff(ids, used), missing = character(), whole = TRUE))
+  }
+  if (str_detect(unit, "Oasis")) {
+    all <- order_of_battle$unit_id[str_detect(order_of_battle$name, "Oasis Koy")]
+    numbers <- as.numeric(unlist(str_extract_all(bare, "\\d+")))
+    wanted <- if (length(numbers) > 0) all[numbers] else head(setdiff(all[arrived_by(all, turn, stage)], used), if (str_detect(unit, "four")) 4 else 1)
+    return(list(ids = setdiff(wanted, used), missing = character(), whole = TRUE))
+  }
+  several <- str_match(bare, "^(.+) and (\\S+) (.+)$")
+  if (!is.na(several[, 1]) && !str_detect(bare, "&")) {
+    names <- paste(c(str_split_1(several[, 2], ", "), several[, 3]), several[, 4])
+    found <- integer()
+    for (one in names) found <- c(found, match_unit(one, side, type_code(unit), c(used, found), keys))
+    if (!anyNA(found)) return(list(ids = found, missing = character()))
+  }
+  found <- match_unit(bare, side, type_code(unit), used, keys)
+  if (!is.na(found)) return(list(ids = found, missing = character()))
+  if (str_detect(bare, "Garrison")) {
+    town <- str_remove(bare, " Garrison$")
+    hex <- hexes_of(at)
+    sheet <- order_of_battle$side == side & !order_of_battle$heading_only %in% TRUE & !is.na(order_of_battle$stacking_points) &
+      (str_detect(order_of_battle$sheet, paste0(town, ".*Garrison")) |
+         (order_of_battle$sheet %in% "Minor Garrison Units" & length(hex) > 0 & str_detect(coalesce(order_of_battle$note, ""), paste0("garrison at (", paste(c(hex, "-"), collapse = "|"), ")"))))
+    ids <- setdiff(order_of_battle$unit_id[sheet %in% TRUE], used)
+    if (length(ids) > 0) return(list(ids = ids, missing = character(), whole = TRUE, garrison = TRUE))
+  }
+  list(ids = integer(), missing = bare)
+}
+
+item_units <- function(items, side, used, keys) {
+  found <- integer()
+  missing <- character()
+  for (item in items) {
+    clean <- item |>
+      str_remove_all("\\[[^\\]]*\\]|\\((?!M\\)|L\\))[^\\)]*\\)") |>
+      str_remove("( in (its|their) places?| for the .*|, which starts detached| which starts detached| of \\d+ .*)$") |>
+      str_remove("^and ") |>
+      str_squish()
+    if (str_detect(clean, "^(all|its|so |which|printed|\\d+ .* at TOE|.* has \\d)") || clean == "") next
+    several <- str_match(clean, "^(.+) and (\\S+) (.+)$")
+    names <- if (str_detect(clean, "&")) {
+      clean
+    } else if (!is.na(several[, 1])) {
+      paste(c(str_split_1(several[, 2], ", "), several[, 3]), several[, 4])
+    } else {
+      str_split_1(clean, " and ")
+    }
+    for (one in names) {
+      id <- match_unit(one, side, NA_character_, c(used, found), keys)
+      if (is.na(id)) missing <- c(missing, one) else found <- c(found, id)
+    }
+  }
+  list(ids = found, missing = missing)
+}
+
+#' @rdname scenario_list
+#' @export
+scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
+  group <- scenario_group(name)
+  listed <- scenario_list()
+  start <- listed[match(name, listed$name), ]
+  keys <- oob_keys()
+  lines <- map(c("axis", "commonwealth"), \(s) {
+    imap(group[[s]]$land, \(entry, i) {
+      at <- entry$at %||% NA_character_
+      zone <- setup_area(at)
+      tibble(side = s, line = i, at = at, area = zone$kind, hex = if (zone$kind %in% c("hex", "box")) zone$hexes[1] else NA_character_,
+             unit = unlist(entry$units), light = entry$first_line_trucks$light %||% 0, medium = entry$first_line_trucks$medium %||% 0,
+             heavy = entry$first_line_trucks$heavy %||% 0)
+    }) |> list_rbind()
+  }) |>
+    list_rbind()
+  doubled <- str_detect(lines$unit, "printed twice")
+  lines <- lines[!doubled, ]
+  first <- !duplicated(paste(lines$side, lines$line))
+  lines$light[!first] <- 0
+  lines$medium[!first] <- 0
+  lines$heavy[!first] <- 0
+  n <- nrow(lines)
+  main <- vector("list", n)
+  missing <- vector("list", n)
+  whole <- logical(n)
+  garrison <- logical(n)
+  used <- integer()
+  for (i in seq_len(n)) {
+    found <- entry_units(lines$unit[i], lines$side[i], lines$at[i], start$start_turn, start$start_stage, used, keys)
+    main[[i]] <- found$ids
+    missing[[i]] <- found$missing
+    whole[i] <- isTRUE(found$whole)
+    garrison[i] <- isTRUE(found$garrison)
+    used <- c(used, found$ids)
+  }
+  mains <- unlist(main)
+  inside <- vector("list", n)
+  added <- vector("list", n)
+  attached <- vector("list", n)
+  qualified <- logical(n)
+  for (i in seq_len(n)) {
+    inside[[i]] <- integer()
+    added[[i]] <- integer()
+    attached[[i]] <- integer()
+    if (length(main[[i]]) == 0 || whole[i]) next
+    notation <- setup_notation(lines$unit[i])
+    qualified[i] <- length(c(notation$det, notation$less, notation$assg, notation$att, notation$consists)) > 0
+    own <- setdiff(descendants(main[[i]]), main[[i]])
+    own <- own[arrived_by(own, start$start_turn, start$start_stage)]
+    gone <- item_units(c(notation$det, notation$less), lines$side[i], integer(), keys)
+    except <- stringr::str_subset(notation$det, "^all except ")
+    if (length(except) > 0) {
+      kept <- item_units(str_remove(except, "^all except "), lines$side[i], integer(), keys)
+      own <- intersect(own, descendants(kept$ids))
+      gone$missing <- c(gone$missing, kept$missing)
+    }
+    if (length(notation$consists) > 0) {
+      roster <- item_units(notation$consists, lines$side[i], main[[i]], keys)
+      own <- setdiff(descendants(roster$ids), main[[i]])
+      gone$missing <- c(gone$missing, roster$missing)
+    }
+    own <- setdiff(own, descendants(gone$ids))
+    more <- item_units(notation$assg, lines$side[i], main[[i]], keys)
+    with <- item_units(notation$att, lines$side[i], c(main[[i]], more$ids), keys)
+    inside[[i]] <- own
+    added[[i]] <- setdiff(c(descendants(more$ids), descendants(with$ids)), mains)
+    attached[[i]] <- setdiff(with$ids, mains)
+    missing[[i]] <- c(missing[[i]], gone$missing, more$missing, with$missing)
+  }
+  claimed <- unlist(added)
+  taken <- integer()
+  units <- vector("list", n)
+  for (i in seq_len(n)) {
+    below <- intersect(setdiff(mains, main[[i]]), inside[[i]])
+    implicit <- setdiff(inside[[i]], c(descendants(below), claimed, taken))
+    explicit <- setdiff(added[[i]], taken)
+    units[[i]] <- unique(c(main[[i]], implicit, explicit))
+    taken <- c(taken, units[[i]])
+  }
+  out <- lines |>
+    mutate(unit_id = map_int(main, \(m) if (length(m) == 0) NA_integer_ else m[1]), units = units, attached = attached,
+           qualified = qualified, garrison = garrison, unresolved = map_chr(missing, \(m) paste(m, collapse = "; ")), .after = "unit") |>
+    dplyr::relocate("light", "medium", "heavy", .after = dplyr::last_col())
+  if (is.null(side)) out else filter(out, .data$side %in% .env$side)
+}
+
+tank_model <- function(model) {
+  key <- str_to_lower(str_remove_all(model, "[^A-Za-z0-9]"))
+  known <- c(mkvilight = "Mark VI Light", a9 = "A9 Cruiser", a10 = "A10 Cruiser", a13 = "A13 Cruiser", matilda = "Matilda Mk.II",
+             valentine = "Valentine Mk.II", stuart = "Stuart M3", crusaderi = "Crusader Mk.I", crusaderii = "Crusader Mk.II",
+             crusaderiii = "Crusader Mk.III", grant = "Grant M3", sherman = "Sherman", churchill = "Churchill II", scorpion = "Scorpion",
+             pzii = "Pz II", pziiie = "Pz III E", pziiih = "Pz III H", pziiijspecial = "Pz III J (Special)", pzivd = "Pz IV D",
+             pzive = "Pz IV E", pzivf2special = "Pz IV F2 (Special)", pzivf2 = "Pz IV F2 (Special)", m1340 = "M 13/40",
+             m1340captured = "M 13/40", cv33 = "CV 33 (L3/35)", l6 = "L 6/40")
+  unname(known[key])
+}
+
+model_nation <- function(model) weapons$nation[match(model, weapons$weapon)]
+
+unit_cache <- new.env(parent = emptyenv())
+
+cached_units <- function(ids, turn) {
+  chosen <- active_rulings()
+  key <- paste(turn, paste(names(chosen), unlist(chosen), collapse = ","))
+  store <- unit_cache[[key]] %||% list(units = NULL, strength = NULL)
+  fresh <- setdiff(ids, store$units$unit_id)
+  if (length(fresh) > 0) {
+    made <- suppressWarnings(add_units(game_new(example_map(), turn, 1, strict = FALSE), fresh, "Off-map"))
+    store <- list(units = bind_rows(store$units, made$units), strength = bind_rows(store$strength, made$strength))
+    assign(key, store, envir = unit_cache)
+  }
+  list(units = store$units[match(ids, store$units$unit_id), ], strength = store$strength[store$strength$unit_id %in% ids, ])
+}
+
+put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
+  ids <- setdiff(ids, state$units$unit_id)
+  if (length(ids) == 0) return(state)
+  rows <- cached_units(ids, state$clock$turn)
+  rows$units$hex <- hex_id(hex)
+  state$units <- bind_rows(state$units, rows$units)
+  state$strength <- bind_rows(state$strength, rows$strength)
+  main <- entry$unit_id
+  if (main %in% ids) state <- set_units(state, main, light = entry$light, medium = entry$medium, heavy = entry$heavy)
+  joined <- intersect(entry$attached[[1]], ids)
+  if (length(joined) > 0 && main %in% state$units$unit_id) state <- set_units(state, joined, attached_to = main)
+  if (entry$garrison) state <- set_units(state, ids, garrison = hex_id(hex))
+  if (state$options$setup_group %in% 2 && entry$side == "commonwealth" && str_detect(entry$at, "Alexandria|Cairo")) {
+    state <- set_mark(state, ids, "held in base", 1, "game")
+  }
+  state
+}
+
+set_tanks <- function(state, unit_id, models) {
+  if (!unit_id %in% state$units$unit_id) return(state)
+  models <- models[!is.na(tank_model(names(models)))]
+  if (length(models) == 0) return(state)
+  rows <- imap(models, \(toe, model) strength_of(tank_model(model), as.numeric(toe), model_nation(tank_model(model)), state$clock$turn)) |>
+    list_rbind() |>
+    mutate(unit_id = .env$unit_id, .before = 1)
+  state$strength <- bind_rows(filter(state$strength, !(.data$unit_id == .env$unit_id & .data$class == "tank")), rows)
+  set_units(state, unit_id, max_toe = max(unit_of(state, unit_id)$max_toe, sum(strength_in(state, unit_id)$toe)))
+}
+
+start_strengths <- function(state, group) {
+  keys <- oob_keys()
+  number <- group$group
+  for (side in c("axis", "commonwealth")) {
+    for (unit in names(group[[side]]$tanks)) {
+      models <- group[[side]]$tanks[[unit]]
+      id <- match_unit(unit, side, NA_character_, integer(), keys)
+      if (is.na(id) || !is.list(models)) next
+      state <- set_tanks(state, id, models[names(models) != "note"])
+    }
+    parked <- group[[side]]$broken_down
+    for (place in setdiff(names(parked), "note")) {
+      hex <- c(hexes_of(place), place)[1]
+      for (model in names(parked[[place]])) {
+        if (is.na(tank_model(model))) next
+        state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = if (side == "axis") model_nation(tank_model(model)) else "Commonwealth",
+                                                           model = tank_model(model), status = "broken down", toe = as.numeric(parked[[place]][[model]]),
+                                                           towed_stage = FALSE, towed_phase = FALSE))
+      }
+    }
+  }
+  if (number == 2) {
+    lost <- order_of_battle$unit_id[str_detect(order_of_battle$name, "^(I|II|III)/8[56] Infantry Bn$")]
+    state$units <- filter(state$units, !.data$unit_id %in% lost)
+    state$strength <- filter(state$strength, !.data$unit_id %in% lost)
+    weak <- order_of_battle$unit_id[order_of_battle$name %in% c("60th Machinegun Bn", "42nd Artillery Regt")]
+    for (id in intersect(weak, state$units$unit_id)) {
+      rows <- which(state$strength$unit_id == id)
+      state$strength$toe[rows] <- c(1, rep(0, length(rows) - 1))
+      state$strength <- state$strength[!(state$strength$unit_id == id & state$strength$toe == 0), ]
+    }
+    armored <- descendants(order_of_battle$unit_id[order_of_battle$name == "7th Armored Div HQ"])
+    tanks <- filter(state$units, .data$unit_id %in% armored, .data$category == "tank")
+    for (id in tanks$unit_id) {
+      rows <- which(state$strength$unit_id == id & state$strength$class == "tank")
+      if (length(rows) == 0) next
+      state$vehicles <- bind_rows(state$vehicles, tibble(hex = unit_of(state, id)$hex, nation = "Commonwealth", model = state$strength$model[rows],
+                                                         status = "broken down", toe = state$strength$toe[rows], towed_stage = FALSE, towed_phase = FALSE))
+      state <- set_mark(state, id, "tanks to repair", sum(state$strength$toe[rows]), "game")
+      state$strength$toe[rows] <- 0
+    }
+  }
+  if (number == 3) {
+    for (unit in c("III(M) Tank Bn", "LII(M) Tank Bn")) {
+      id <- order_of_battle$unit_id[match(unit, order_of_battle$name)]
+      if (id %in% state$units$unit_id) state <- set_units(state, id, light = 2, medium = 6)
+    }
+  }
+  if (number == 4) {
+    foot <- filter(state$units, .data$side == "axis", .data$category == "infantry")$unit_id
+    rows <- which(state$strength$unit_id %in% foot & state$strength$class == "infantry")
+    state$strength$toe[rows] <- reduced_toe(state$strength$toe[rows])
+    hussars <- order_of_battle$unit_id[match("8th Hussars", order_of_battle$name)]
+    if (hussars %in% state$units$unit_id) state <- set_units(state, hussars, max_toe = 10)
+  }
+  state
+}
+
+place_supply <- function(state, side, hex, entry, logistics) {
+  if (logistics) return(add_dump(state, hex, side, entry$ammo %||% 0, entry$fuel %||% 0, entry$stores %||% 0, entry$water %||% 0))
+  count <- entry$supply_units %||% 1
+  state <- add_dump(state, hex, side, count * (entry$ammo_each %||% 0), count * (entry$fuel_each %||% 0), kind = "supply unit")
+  set_mark(state, paste(side, hex), "supply units", get_mark(state, paste(side, hex), "supply units") + count, "game")
+}
+
+start_supplies <- function(state, group) {
+  logistics <- state$options$logistics
+  for (side in c("axis", "commonwealth")) {
+    listed <- if (logistics) group[[side]]$supply$dumps else group[[side]]$abstract_supply$units
+    if (!is.list(listed)) next
+    for (entry in listed) {
+      area <- setup_area(entry$at %||% NA_character_)
+      if (!area$kind %in% c("hex", "hexes", "box") || str_detect(entry$at, "^(Dump|Group|map|other)")) next
+      state <- place_supply(state, side, area$hexes[1], entry, logistics)
+    }
+  }
+  for (hex in c(hexes_of("Alexandria"), hexes_of("Cairo"))) {
+    state <- add_dump(state, hex, "commonwealth", Inf, Inf, Inf, Inf)
+  }
+  state
+}
+
+#' @rdname scenario_list
+#' @export
+scenario_game <- function(name = "Graziani's Offensive", map = example_map(), logistics = FALSE, air = FALSE, strict = TRUE) {
+  listed <- scenario_list()
+  row <- match(name, listed$name)
+  group <- scenario_group(name)
+  setup <- scenario_setup(name)
+  state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict)
+  state$options$scenario <- name
+  state$options$group <- listed$group[row]
+  state$options$setup_group <- group$group
+  state$options$start <- c(listed$start_turn[row], listed$start_stage[row])
+  state$options$end <- c(listed$end_turn[row], listed$end_stage[row])
+  setup$placed <- FALSE
+  cached_units(unique(unlist(setup$units)), state$clock$turn)
+  for (i in which(setup$area %in% c("hex", "box") & lengths(setup$units) > 0)) {
+    state <- put_entry(state, setup[i, ], setup$hex[i])
+    setup$placed[i] <- TRUE
+  }
+  state$setup <- setup
+  state <- start_strengths(state, group)
+  state <- start_supplies(state, group)
+  state <- start_works(state, group)
+  state$setup_pools <- setup_pool_table(group, logistics, air)
+  state <- set_mark(state, "game", "setup open", 1, "segment")
+  note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
+}
+#' Strength changes of the scenarios
+#'
+#' `reduced_toe()` cuts strength points to a fraction and rounds up, as 63.41 does
+#' with the Axis infantry at El Alamein. `alamein_upgrades()` gives what the
+#' Commonwealth (63.31) and the Axis (63.48) may change before play without
+#' spending replacement points: 6-pounder points for infantry battalions by their
+#' capability point allowance, the share of anti-tank units that may change guns,
+#' and the fixed strengths of the Axis units named. `upgrade_share()` counts the
+#' units of such a share, rounded up.
+#'
+#' @param toe Strength points.
+#' @param fraction Fraction kept.
+#' @param side `"commonwealth"` or `"axis"`.
+#' @param cpa Capability point allowance of an infantry battalion.
+#' @param units Number of units.
+#' @param percent Share that may change.
+#'
+#' @returns Numbers; `alamein_upgrades()` a tibble.
+#' @family scenarios
+#' @export
+#' @examples
+#' reduced_toe(c(6, 7, 10))
+#' infantry_six_pounders(c(10, 20))
+#' upgrade_share(11)
+#' alamein_upgrades("axis")
+reduced_toe <- function(toe = 6, fraction = 2 / 3) ceiling(toe * fraction - 1e-9)
+
+#' @rdname reduced_toe
+#' @export
+infantry_six_pounders <- function(cpa = 10) if_else(cpa > 10, 2, 1)
+
+#' @rdname reduced_toe
+#' @export
+upgrade_share <- function(units = 10, percent = 40) ceiling(units * percent / 100 - 1e-9)
+
+#' @rdname reduced_toe
+#' @export
+alamein_upgrades <- function(side = "commonwealth") {
+  if (side == "commonwealth") {
+    return(tribble(
+      ~case, ~unit, ~change, ~toe,
+      "63.31", "infantry battalion on foot", "add 6-pounder anti-tank guns", 1,
+      "63.31", "motorized infantry battalion", "add 6-pounder anti-tank guns", 2,
+      "63.31", "40% of the anti-tank units, rounded up", "2-pounders become 6-pounders", NA,
+      "63.31", "armored car units", "upgrade as by replacement, free", NA,
+      "63.31", "artillery with 18-pounders or 18/25-pounders", "become 25-pounders", NA
+    ))
+  }
+  tribble(
+    ~case, ~unit, ~change, ~toe,
+    "63.48", "armored car and armored recce units", "upgrade as by replacement, free", NA,
+    "63.48", "two of the Pistoia, Pavia, Bologna and Brescia divisions", "90mm anti-aircraft guns for the 75mm ones", 2,
+    "63.48", "605th SP Panzerjaeger Bn", "Marder self-propelled anti-tank guns", 6,
+    "63.48", "anti-tank guns of 15th and 21st Panzer", "3.7cm become 5cm", NA,
+    "63.48", "5cm guns of 15th and 21st Panzer and 90th Light", "become 7.62cm Pak (R)", NA,
+    "63.48", "four Italian headquarters of brigade size", "anti-tank battery of Italian guns", 4,
+    "63.48", "two German headquarters of brigade size", "anti-tank battery of 2.8cm guns", 4,
+    "63.48", "divisional Italian artillery", "75/27 for the 75/18", NA,
+    "63.48", "self-propelled artillery of Littorio and Ariete", "Semovente 75/18", 4,
+    "63.48", "III/220 and IV/220 Artillery Bn", "15cm K18 and 15cm sFH18, each", 3,
+    "63.48", "coastal battalions 149, 526 and 533", "15cm sIG33, 17cm K18, 21cm Mrs18", 3
+  )
+}
+
+#' Conditions at the start of a scenario
+#'
+#' `scenario_conditions()` lists what stands on the map when a scenario begins:
+#' where the railroad and the pipeline end, which roads are built, the levels of
+#' the ports, fortifications, minefields and repair facilities (60.33, 60.44, 60.5,
+#' 60.7, 61.33, 61.36, 61.6, 62.33, 62.43, 62.5, 63.33, 63.35, 63.45, 63.71, 63.72,
+#' 63.73, 63.74, 63.75). [scenario_game()] builds those with a hex; routes belong
+#' to the map and are only listed. The level of Tobruk in the first two groups is
+#' ruling F69.
+#'
+#' @param name Name of a scenario.
+#'
+#' @returns A tibble with `case`, `what`, `side`, `where` and `value`.
+#' @family scenarios
+#' @export
+#' @examples
+#' scenario_conditions("Operation Crusader")
+scenario_conditions <- function(name = "Graziani's Offensive") {
+  group <- scenario_group(name)
+  number <- group$group
+  facts <- switch(
+    as.character(number),
+    `1` = tribble(
+      ~case, ~what, ~side, ~where, ~value,
+      "60.7", "railroad ends", NA, "D3714", NA,
+      "60.7", "pipeline", NA, "railroad hexes only", NA,
+      "60.7", "minefields", NA, "none", 0,
+      "60.7", "fortifications", NA, "none", 0
+    ),
+    `2` = tribble(
+      ~case, ~what, ~side, ~where, ~value,
+      "61.6", "railroad ends", NA, "D3714", NA,
+      "61.6", "pipeline", NA, "railroad hexes only", NA,
+      "61.6", "minefields", NA, "none", 0,
+      "61.6", "roads built", NA, "Sollum C4021 to Sidi Barrani C4131 and the net round Tobruk", NA,
+      "61.6", "fortifications to place", "commonwealth", "within two hexes of Tobruk", 4
+    ),
+    `3` = tribble(
+      ~case, ~what, ~side, ~where, ~value,
+      "62.5", "minefields", NA, "none", 0,
+      "62.5", "fortification", "axis", "adjacent to Bardia C4321", 1,
+      "62.5", "fortification", "commonwealth", "adjacent to Tobruk C4807", 2,
+      "62.5", "railroad ends", NA, "C3430", NA,
+      "62.5", "pipeline ends", NA, "C3029", NA,
+      "62.5", "roads built", NA, "all, the Siwa track only to D2001", NA
+    ),
+    `4` = tribble(
+      ~case, ~what, ~side, ~where, ~value,
+      "63.71", "roads built", NA, "all", NA,
+      "63.72", "railroad", NA, "all built; destroyed in the three hexes west of El Alamein E3002", NA,
+      "63.73", "pipeline", NA, "railroad hexes only; Axis water from Tobruk, Commonwealth water from Alexandria", NA,
+      "63.75", "fortification", "axis", "adjacent to Tobruk C4807", 1,
+      "63.75", "fortifications to place", "axis", "adjacent to Bardia C4321", 3
+    )
+  )
+  ports <- setdiff(names(charts[["55.3"]]$rows), "all others")
+  harbours <- tibble(case = c("60.7", "61.6", "62.5", "63.74")[number], what = "port level", side = NA_character_, where = ports,
+                     value = map_dbl(ports, \(p) starting_port_level(p, number)))
+  shops <- map(c("axis", "commonwealth"), \(side) {
+    listed <- group[[side]]$repair_facilities
+    tibble(case = c("60.33", "61.36", "62.5", "63.45")[number], what = "repair facility", side = side,
+           where = c(unlist(listed$major), unlist(listed$temporary)), value = rep(c(2, 1), c(length(listed$major), length(listed$temporary))))
+  }) |> list_rbind()
+  if (number == 1) shops$case[shops$side == "commonwealth"] <- "60.44"
+  if (number == 4) shops$case[shops$side == "commonwealth"] <- "63.35"
+  bind_rows(mutate(facts, side = as.character(.data$side), value = as.numeric(.data$value)), harbours, shops)
+}
+
+air_facility_list <- function(group) {
+  kinds <- c(airfields = "airfield", landing_strips = "landing strip", flying_boat_basins = "flying boat basin", alighting_areas = "alighting area")
+  read <- function(listed, side) {
+    imap(kinds, \(kind, key) {
+      names <- unlist(listed[[key]])
+      if (length(names) == 0) return(tibble(kind = character(), name = character(), hex = character(), side = character(), off_map = logical()))
+      tibble(kind = kind, name = names, hex = str_extract(names, "(?<!\\()[A-E]\\d{4}(?!\\))"), side = side, off_map = str_detect(names, "off-map"))
+    }) |> list_rbind()
+  }
+  if (!is.null(group$air_facilities)) {
+    both <- read(group$air_facilities, NA_character_)
+    return(mutate(both, side = if_else(is.na(.data$hex), NA_character_, if_else(in_country(coalesce(.data$hex, "E0000"), "Egypt"), "commonwealth", "axis"))))
+  }
+  bind_rows(read(group$axis$air_facilities, "axis"), read(group$commonwealth$air_facilities, "commonwealth"))
+}
+
+add_work <- function(state, hex, kind, level, side, max_level = level) {
+  state$works <- bind_rows(state$works, tibble(hex = hex_id(hex), kind = kind, level = level, max_level = max_level, side = side))
+  state
+}
+
+start_works <- function(state, group) {
+  facts <- scenario_conditions(state$options$scenario)
+  harbours <- filter(facts, .data$what == "port level")
+  full <- map_dbl(harbours$where, \(p) port_spec(p)$level)
+  state$ports <- tibble(port = harbours$where, level = harbours$value, blocked = pmax(0, full - harbours$value), bombed = FALSE)
+  shops <- filter(facts, .data$what == "repair facility")
+  for (i in seq_len(nrow(shops))) {
+    hex <- hexes_of(shops$where[i])
+    if (length(hex) > 0) state <- add_work(state, hex[1], "repair facility", shops$value[i], shops$side[i])
+  }
+  forts <- filter(facts, .data$what == "fortification")
+  for (i in seq_len(nrow(forts))) {
+    centre <- str_extract(forts$where[i], "[A-E]\\d{4}")
+    around <- hex_neighbours(centre)
+    if (centre %in% state$map$hexes$hex) around <- intersect(around, state$map$hexes$hex)
+    for (hex in around) state <- add_work(state, hex, "fortification", forts$value[i], forts$side[i])
+  }
+  fields <- air_facility_list(group)
+  fields <- filter(fields, !is.na(.data$hex), !.data$off_map, !is.na(.data$side))
+  top <- c(airfield = 6, `landing strip` = 1, `flying boat basin` = 3, `alighting area` = 1)
+  for (i in seq_len(nrow(fields))) state <- add_work(state, fields$hex[i], fields$kind[i], 1, fields$side[i], top[[fields$kind[i]]])
+  state
+}
+
+pool_row <- function(side, pool, kind, case, area = NA_character_, real = 0, dummy = 0, amounts = NULL, trucks = NULL, max_pct = NA, min_pct = NA,
+                     min_each = NA, away = NA, special = NA_character_, level = NA) {
+  pick <- function(x, key) as.numeric(x[[key]] %||% 0)
+  tibble(side = side, pool = pool, kind = kind, case = case, area = area, real = real, dummy = dummy,
+         ammunition = pick(amounts, "ammo"), fuel = pick(amounts, "fuel"), stores = pick(amounts, "stores"), water = pick(amounts, "water"),
+         light = pick(trucks, "light"), medium = pick(trucks, "medium"), heavy = pick(trucks, "heavy"), max_pct = as.numeric(max_pct),
+         min_pct = as.numeric(min_pct), min_each = as.numeric(min_each), away = as.numeric(away), special = as.character(special), level = as.numeric(level))
+}
+
+truck_area <- function(label) {
+  case_when(
+    str_detect(label, "air facilit") ~ "air facility",
+    str_detect(label, "^any purpose|^anywhere \\(|^other$") ~ "anywhere on maps A to E",
+    str_detect(label, "^maps? ") ~ paste("anywhere on", label),
+    str_detect(label, "Alexandria or Cairo") ~ "Alexandria and/or Cairo",
+    .default = label
+  )
+}
+
+setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
+  number <- group$group
+  rows <- list()
+  add <- function(...) rows[[length(rows) + 1]] <<- pool_row(...)
+  cases <- list(trucks = c(axis = c("60.33", "61.43", "62.44", "63.44")[number], commonwealth = c("60.43", "61.35", "62.34", "63.34")[number]),
+                supply = c(axis = c("60.34", "61.44", "62.45", "63.45")[number], commonwealth = c("60.44", "61.36", "62.35", "63.35")[number]))
+  for (side in c("axis", "commonwealth")) {
+    convoys <- group[[side]]$trucks_2nd_3rd_line
+    if (!air && !is.null(group[[side]]$trucks_air_abstracted)) {
+      lump <- group[[side]]$trucks_air_abstracted
+      convoys <- if (is.list(lump[[1]])) lump else list(`any purpose` = lump)
+    }
+    for (label in names(convoys)) {
+      if (!is.list(convoys[[label]]) || is.null(convoys[[label]]$medium)) next
+      airfield <- str_detect(label, "air facilit")
+      if (airfield && !air) next
+      add(side, paste("trucks:", label), "trucks", if (!air && number == 2) "61.71" else cases$trucks[[side]], truck_area(label), trucks = convoys[[label]],
+          special = if (airfield) "air facility" else NA)
+    }
+    lump <- group[[side]]$supply$airfields_total %||% group[[side]]$supply$air_facilities_total
+    if (logistics && air && !is.null(lump)) add(side, "air facilities", "supplies", cases$supply[[side]], "air facility", amounts = lump, special = "air facility")
+  }
+  if (number == 2) add("axis", "first line trucks", "first line", "61.43", NA, trucks = group$axis$trucks_first_line_italian_pool)
+  dumps <- function(side) group[[side]]$supply$dumps
+  named <- function(side, label) detect(dumps(side), \(d) d$at == label)
+  if (logistics && number == 1) {
+    add("axis", "Dump 1", "dump", "60.34", "anywhere on map C in Libya", real = 1, amounts = named("axis", "Dump 1"), away = 5)
+    add("axis", "Dump 2", "dump", "60.34", "anywhere on map C in Libya", real = 1, amounts = named("axis", "Dump 2"), away = 5)
+    add("axis", "dummy dumps", "dump", "60.34", "anywhere on map C in Libya", dummy = 2, away = 5)
+    add("commonwealth", "Dump I", "dump", "60.44", "anywhere on map C or D in Egypt", real = 1, amounts = named("commonwealth", "Dump I"))
+    add("commonwealth", "dummy dumps", "dump", "60.44", "anywhere on map C or D in Egypt", dummy = 1)
+  }
+  if (logistics && number == 2) {
+    pool <- group$commonwealth$supply$pool
+    add("commonwealth", "dumps", "dump", "61.36", paste(unlist(pool$at), collapse = ", "), real = pool$active_dumps, dummy = pool$dummies, amounts = pool,
+        max_pct = pool$max_pct_per_dump, min_each = pool$min_each_per_active_dump)
+    pool <- group$axis$supply$pool
+    add("axis", "dumps", "dump", "61.44", "between El Agheila A1816 and Nofilia A2703", real = pool$active_dumps, dummy = pool$dummies, amounts = pool,
+        max_pct = pool$max_pct_per_dump)
+  }
+  if (logistics && number == 3) {
+    pool <- group$commonwealth$supply$pool
+    add("commonwealth", "dumps", "dump", "62.35", "Oxford Circus C3532, Bir al Sheferzen C3419, Sidi Suleiman C3721", real = pool$active_dumps,
+        dummy = pool$dumps - pool$active_dumps, amounts = pool, min_pct = pool$min_pct_per_active_dump, special = "or maps: D 2, C 1")
+    pool <- group$axis$supply$pool
+    add("axis", "dumps", "dump", "62.45", "Gazala B4933, Rotunda Segnali B4432", real = pool$active_dumps %||% 3, dummy = (pool$dumps %||% 5) - (pool$active_dumps %||% 3),
+        amounts = list(ammo = pool$ammo %||% 700, fuel = pool$fuel %||% 1350, stores = pool$stores %||% 150, water = pool$water %||% 400),
+        min_pct = pool$min_pct_per_active_dump %||% 20, special = "or maps: B 3")
+  }
+  if (logistics && number == 4) {
+    supply <- group$commonwealth$supply
+    totals <- if (air) supply else supply$air_abstracted
+    add("commonwealth", "front line dumps", "dump", if (air) "63.35" else "63.81", "anywhere on map D or E", real = 5, amounts = totals$front_line_total, special = "front")
+    add("commonwealth", "other dumps", "dump", if (air) "63.35" else "63.81", "anywhere on map E", real = supply$dumps, dummy = supply$dummies,
+        amounts = totals$other_total, special = "behind front")
+    axis <- group$axis$supply
+    add("axis", "map D dumps", "dump", "63.45", "anywhere on map D", real = 5, dummy = axis$pool$dummies, amounts = detect(axis$dumps, \(d) d$at == "map D dumps"),
+        max_pct = axis$pool$max_pct_per_dump)
+    add("axis", "other dumps", "dump", "63.45", "anywhere on maps A to C", real = axis$pool$dumps - axis$pool$dummies, dummy = axis$pool$dummies,
+        amounts = detect(axis$dumps, \(d) d$at == "other dumps"), max_pct = axis$pool$max_pct_per_dump)
+  }
+  if (number == 2) {
+    add("commonwealth", "fortifications", "fortification", "61.6", "within two hexes of Tobruk C4807", real = 4, level = 1)
+    add("commonwealth", "landing strips", "landing strip", "61.33", "anywhere on maps A to E", real = 3, level = 1)
+    add("axis", "airfield", "airfield", "61.42", "anywhere on map A", real = 1, level = 1, special = "west of A1816")
+    add("axis", "landing strip", "landing strip", "61.42", "anywhere on map A", real = 1, level = 1, special = "west of A1816")
+  }
+  if (number == 3) {
+    add("commonwealth", "flying boat basin", "flying boat basin", "62.33", "anywhere on map D or E", real = 1, level = 1)
+    add("commonwealth", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
+    add("axis", "landing strips", "landing strip", "62.43", "anywhere on maps A to C", real = 3, level = 1)
+    add("axis", "flying boat basin", "flying boat basin", "62.43", "anywhere on map A or B", real = 1, level = 1)
+    add("axis", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
+  }
+  if (number == 4) {
+    add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
+    add("commonwealth", "landing strips", "landing strip", "63.33", "anywhere on map E", real = 3, level = 1, away = 6)
+    add("commonwealth", "flying boat basin", "flying boat basin", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
+    add("commonwealth", "alighting area", "alighting area", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
+    add("axis", "airfields", "airfield", "63.43", "anywhere on maps A to D", real = 9, level = 1)
+    add("axis", "landing strips", "landing strip", "63.43", "anywhere on maps A to D", real = 8, level = 1)
+    add("axis", "flying boat basin", "flying boat basin", "63.43", "anywhere on maps A to D", real = 1, level = 1)
+    add("axis", "alighting area", "alighting area", "63.43", "anywhere on maps A to D", real = 1, level = 1)
+    add("axis", "fortifications", "fortification", "63.75", "within one hex of Bardia C4321", real = 3, level = 1)
+    mines <- group$minefields
+    listed <- function(side) paste(stringr::str_subset(unlist(mines[[side]]$hexes), "^[A-E]\\d{4}$"), collapse = ", ")
+    add("commonwealth", "minefields", "minefield", "63.76", listed("commonwealth"), real = mines$commonwealth$real, dummy = mines$commonwealth$dummy, special = "or maps: E 5")
+    add("axis", "minefields", "minefield", "63.77", listed("axis"), real = mines$axis$real, dummy = mines$axis$dummy)
+    add("axis", "minefields near Tobruk", "minefield", "63.77", "within three hexes of Tobruk C4807", real = 5, dummy = 2)
+    add("axis", "minefields in the rear", "minefield", "63.77", "anywhere on maps A to C", real = 2, dummy = 2, special = "not near Tobruk")
+  }
+  list_rbind(rows)
+}
+
+#' Free placement at the start of a scenario
+#'
+#' Before the first step is played the owner places what the set-up leaves open.
+#' `setup_pools()` lists it. `place_setup()` puts an entry of `state$setup`, or
+#' some of its units, in a hex of its area; units given several hexes may be
+#' divided among them within the stacking limits (59.2), divisions that must keep
+#' apart do (61.41), and a unit that starts attached to a formation goes to its
+#' hex (62.41). `setup_attach()` attaches or detaches units of one hex without
+#' cost (59.2). `setup_trucks()` moves first line trucks between units of one hex,
+#' or hands out a pool of them (59.42, 61.43); the set-up keeps first line trucks
+#' apart from the second and third line trucks for supplies and for the air
+#' facilities (59.41). `place_setup_trucks()` places a
+#' convoy of second and third line trucks: on an air facility if they are listed
+#' for the air facilities (59.43), otherwise with a friendly combat unit, at a dump,
+#' in a major city, village or oasis, or for the Axis in a box (59.44); it may
+#' start loaded with any supplies its trucks can carry, on top of the listed
+#' supplies (59.45, 61.36, 63.35). `place_setup_dump()` places a dump, a dummy or
+#' supplies of a pool: only in the area, never more than the share one dump may
+#' hold nor less than a real dump must hold (61.36, 61.44, 62.35, 62.45, 63.35,
+#' 63.45, 63.81), dummies never with an air facility (59.53), air facility supplies
+#' only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
+#' and Axis dumps of 60.34 not within four hexes of the Commonwealth.
+#' `place_setup_work()` places fortifications, air facilities, repair facilities
+#' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
+#' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
+#' minefield could be built. `setup_open_items()` lists what must still be done,
+#' and `require_setup_complete()` stops play until all dumps are placed (61.36).
+#' All of them stop with a rule violation once play has begun (59.2).
+#'
+#' @param state A game started with [scenario_game()].
+#' @param entry Row number of `state$setup`.
+#' @param hex Hex name or box.
+#' @param units Unit numbers of the entry to place; all that are left if `NULL`.
+#' @param unit,parent,from,to Unit numbers or names; `from` may be `"pool"` for the
+#'   pool of first line trucks.
+#' @param detach Whether to detach.
+#' @param points Light, medium and heavy truck points.
+#' @param side Side.
+#' @param pool Name of a pool in `setup_pools()`.
+#' @param ammunition,fuel,stores,water Supply points.
+#' @param dummy Whether a dummy is placed.
+#' @param load Supplies the convoy starts with: `ammunition`, `fuel`, `stores`, `water`.
+#'
+#' @returns A game; `setup_pools()` and `setup_open_items()` tibbles.
+#' @family scenarios
+#' @export
+#' @examples
+#' game <- scenario_game("Graziani's Offensive", logistics = TRUE)
+#' setup_pools(game)[, c("side", "pool", "kind", "area", "real", "dummy")]
+#' game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
+#' stock(game, "C4510", "axis")
+#' setup_open_items(game)
+setup_pools <- function(state) {
+  local_rulings(state)
+  state$setup_pools
+}
+
+setup_is_open <- function(state) get_mark(state, "game", "setup open") == 1
+
+pool_of <- function(state, side, pool) {
+  row <- which(state$setup_pools$side == side & state$setup_pools$pool == pool)
+  if (length(row) != 1) abort(paste0("There is no pool ", pool, " for ", side, ". See setup_pools()."))
+  row
+}
+
+air_facility_at <- function(state, hex, side) {
+  any(state$works$hex == hex & state$works$side %in% side & state$works$kind %in% c("airfield", "landing strip", "flying boat basin", "alighting area"))
+}
+
+front_line <- function(state) {
+  axis <- unique(filter(state$units, .data$active, .data$side == "axis", on_map(.data$hex))$hex)
+  near <- unique(unlist(map(axis, \(h) {
+    around <- hex_neighbours(h)
+    around[hex_xy(around)$x > hex_xy(h)$x]
+  })))
+  union(setdiff(near, axis), hex_id(c("E3002", "E2805", "E2403")))
+}
+
+pool_hex_ok <- function(state, pool, hex) {
+  areas <- str_split_1(pool$area, "(?<=\\d), (?=[A-Z])")
+  inside <- if (all(str_detect(areas, "[A-E]\\d{4}$")) && length(areas) > 1) hex %in% unlist(map(areas, hexes_of)) else setup_hex_ok(pool$area, hex, state$map)
+  special <- pool$special
+  if (special %in% "air facility") inside <- on_map(hex) && air_facility_at(state, hex, pool$side)
+  extra <- str_match(special, "^or maps: (.*)$")[, 2]
+  if (!is.na(extra) && !inside) {
+    allowed <- stringr::str_match_all(extra, "([A-E]) (\\d+)")[[1]]
+    section <- str_sub(hex, 1, 1)
+    limit <- as.numeric(allowed[match(section, allowed[, 2]), 3])
+    taken <- get_mark(state, paste(pool$side, pool$pool, section), "free sites")
+    inside <- on_map(hex) && !is.na(limit) && taken < limit
+  }
+  foes <- unique(filter(state$units, .data$active, .data$side != pool$side, on_map(.data$hex))$hex)
+  far <- is.na(pool$away) || !on_map(hex) || length(foes) == 0 || min(map_dbl(foes, \(f) hex_distance(hex, f))) >= pool$away
+  where <- case_when(
+    special %in% "front" ~ hex %in% front_line(state),
+    special %in% "behind front" ~ on_map(hex) && min(map_dbl(front_line(state), \(f) hex_distance(hex, f))) > 1,
+    special %in% "west of A1816" ~ on_map(hex) && hex_xy(hex)$x < hex_xy("A1816")$x,
+    special %in% "not near Tobruk" ~ on_map(hex) && hex_distance(hex, "C4807") > 5,
+    special %in% "village" ~ !hex %in% state$map$hexes$hex || state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% c("village", "major city"),
+    .default = TRUE
+  )
+  isTRUE(inside) && far && isTRUE(where)
+}
+
+count_free_site <- function(state, pool, hex) {
+  if (!str_detect(coalesce(pool$special, ""), "^or maps") || setup_hex_ok(pool$area, hex) || hex %in% unlist(map(str_split_1(pool$area, ", "), hexes_of))) return(state)
+  key <- paste(pool$side, pool$pool, str_sub(hex, 1, 1))
+  set_mark(state, key, "free sites", get_mark(state, key, "free sites") + 1, "game")
+}
+
+#' @rdname setup_pools
+#' @export
+place_setup <- function(state, entry = 1, hex = "C2002", units = NULL) {
+  local_rulings(state)
+  require_rule(setup_is_open(state), "59.2", "The set-up is over once play has begun.")
+  line <- state$setup[entry, ]
+  left <- setdiff(line$units[[1]], state$units$unit_id)
+  ids <- units %||% left
+  require_rule(length(ids) > 0 && all(ids %in% left), "59.2", "These units are not waiting to be placed in this entry.")
+  hex <- hex_id(hex)
+  area <- setup_area(line$at)
+  if (area$kind == "with") {
+    hosts <- filter(state$units, .data$side == line$side, .data$hex == .env$hex, .data$stacking >= 5, .data$nation == "Italian")
+    require_rule(nrow(hosts) > 0, "62.41", "The unit starts attached to an Italian infantry division and goes to its hex.")
+  } else {
+    require_rule(setup_hex_ok(area, hex, state$map), "59.2", paste0(hex, " is outside the area of this entry: ", line$at, "."))
+  }
+  if (area$kind == "between" && area$apart > 0) {
+    others <- filter(state$units, .data$side == line$side, .data$stacking >= 5, on_map(.data$hex), .data$hex != .env$hex,
+                     .data$unit_id %in% unlist(state$setup$units[state$setup$at == line$at]))
+    close <- nrow(others) > 0 && min(map_dbl(others$hex, \(h) hex_distance(hex, h))) <= area$apart
+    require_rule(!close, "61.41", paste("The divisions set up more than", area$apart, "hexes apart."))
+  }
+  state <- put_entry(state, line, hex, ids)
+  if (area$kind == "with") state <- set_units(state, ids, attached_to = hosts$unit_id[1])
+  over <- overstacked(state)
+  require_rule(!hex %in% over$hex, "59.2", paste("Units are divided among their hexes within the stacking limit;", hex, "would be over it."))
+  if (all(line$units[[1]] %in% state$units$unit_id)) state$setup$placed[entry] <- TRUE
+  note(state, "59.2", line$unit, " sets up in ", hex)
+}
+
+#' @rdname setup_pools
+#' @export
+setup_attach <- function(state, unit, parent, detach = FALSE) {
+  local_rulings(state)
+  require_rule(setup_is_open(state), "59.2", "Free attachment ends when play begins.")
+  me <- unit_of(state, unit)
+  if (detach) {
+    return(note(set_units(state, me$unit_id, attached_to = NA_integer_), "59.2", me$name, " starts detached"))
+  }
+  over <- unit_of(state, parent)
+  require_rule(me$hex == over$hex && me$side == over$side, "59.2", "Only units set up in one hex may be organized together.")
+  state |>
+    set_units(me$unit_id, attached_to = over$unit_id) |>
+    note("59.2", me$name, " starts attached to ", over$name)
+}
+
+#' @rdname setup_pools
+#' @export
+setup_trucks <- function(state, from = "pool", to, points = c(0, 1, 0)) {
+  local_rulings(state)
+  require_rule(setup_is_open(state), "59.42", "First line trucks are divided before play begins.")
+  types <- c("light", "medium", "heavy")
+  taker <- unit_of(state, to)
+  require_rule(!taker$category %in% c("truck", "sgsu"), "59.42", "First line trucks go to units, not to convoys.")
+  if (identical(from, "pool")) {
+    row <- which(state$setup_pools$side == taker$side & state$setup_pools$kind == "first line")
+    require_rule(length(row) == 1, "59.42", "This side has no pool of first line trucks.")
+    require_rule(taker$nation == "Italian", "61.43", "The pooled first line trucks are Italian.")
+    left <- unlist(state$setup_pools[row, types]) - points
+    require_rule(all(left >= 0) && all(points >= 0), "61.43", "The pool does not hold that many truck points.")
+    state$setup_pools[row, types] <- as.list(left)
+  } else {
+    giver <- unit_of(state, from)
+    require_rule(giver$hex == taker$hex && giver$side == taker$side, "59.42", "First line trucks stay with the units of the hex they are listed in.")
+    left <- unlist(giver[types]) - points
+    require_rule(all(left >= 0) && all(points >= 0), "59.42", paste(giver$name, "does not have that many truck points."))
+    state <- set_units(state, giver$unit_id, light = left[[1]], medium = left[[2]], heavy = left[[3]])
+  }
+  have <- unlist(taker[types]) + points
+  state |>
+    set_units(taker$unit_id, light = have[[1]], medium = have[[2]], heavy = have[[3]]) |>
+    note(if (identical(from, "pool")) "61.43" else "59.42", taker$name, " starts with ", paste(have, types, collapse = ", "), " truck points")
+}
+
+#' @rdname setup_pools
+#' @export
+place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", hex = "Tripoli", points = c(0, 1, 0),
+                               load = c(ammunition = 0, fuel = 0, stores = 0, water = 0)) {
+  local_rulings(state)
+  row <- pool_of(state, side, pool)
+  spec <- state$setup_pools[row, ]
+  require_rule(setup_is_open(state), spec$case, "Convoys are placed before play begins.")
+  require_rule(spec$kind == "trucks", spec$case, "This pool holds no second or third line trucks.")
+  hex <- hex_id(hex)
+  types <- c("light", "medium", "heavy")
+  left <- unlist(spec[types]) - points
+  require_rule(all(points >= 0) && sum(points) > 0 && all(left >= 0), spec$case, "The pool does not hold that many truck points.")
+  if (spec$special %in% "air facility") {
+    require_rule(on_map(hex) && air_facility_at(state, hex, side), "59.43", "Trucks listed for the air facilities start on an air facility.")
+  } else {
+    off_map <- side == "axis" && hex %in% boxes && str_detect(spec$area, "^anywhere on maps A to E")
+    require_rule(off_map || pool_hex_ok(state, spec, hex), spec$case, paste0(hex, " is outside the area of these trucks: ", spec$area, "."))
+    company <- nrow(combat_units(state, side, hex)) > 0
+    dump <- any(state$supplies$hex == hex & state$supplies$side == side & is.na(state$supplies$holder))
+    town <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% c("major city", "village", "oasis") || hex %in% unlist(gazetteer()$hexes)
+    box <- side == "axis" && hex %in% boxes
+    require_rule(company || dump || town || box, "59.44", "Supply trucks start with a friendly combat unit, at a dump, in a city, village or oasis, or for the Axis off the map.")
+  }
+  if (spec$case == "62.34" && on_map(hex) && hex_distance(hex, "C4807") <= 5) {
+    near <- filter(state$units, .data$side == side, .data$category == "truck", on_map(.data$hex))
+    near <- near[map_dbl(near$hex, \(h) hex_distance(h, "C4807")) <= 5, ]
+    total <- c(sum(near$light), sum(near$medium), sum(near$heavy)) + points
+    require_rule(all(total <= c(10, 20, 10)), "62.34", "At most 10 light, 20 medium and 10 heavy truck points start within five hexes of Tobruk.")
+  }
+  load <- utils::modifyList(list(ammunition = 0, fuel = 0, stores = 0, water = 0), as.list(load))
+  share <- cargo_share(points, load$ammunition, load$fuel, load$stores, load$water)
+  require_rule(share <= 1 + 1e-9, "59.45", paste0("The load is ", round(100 * share), "% of what these trucks carry."))
+  state$setup_pools[row, types] <- as.list(left)
+  state <- add_custom_unit(state, paste(side, "convoy", nrow(state$units) + 1), if (side == "axis") "Italian" else "Commonwealth", hex, trucks = points)
+  id <- max(state$units$unit_id)
+  if (sum(unlist(load)) > 0) state <- put_supplies(state, hex, side, "cargo", as.character(id), load$ammunition, load$fuel, load$stores, load$water)
+  note(state, if (sum(unlist(load)) > 0) "59.45" else spec$case, "a convoy of ", paste(points, types, collapse = ", "), " truck points starts in ", hex)
+}
+
+#' @rdname setup_pools
+#' @export
+place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510", ammunition = NULL, fuel = NULL, stores = NULL, water = NULL,
+                             dummy = FALSE) {
+  local_rulings(state)
+  row <- pool_of(state, side, pool)
+  spec <- state$setup_pools[row, ]
+  kinds <- c("ammunition", "fuel", "stores", "water")
+  require_rule(setup_is_open(state), spec$case, "Dumps are placed before play begins.")
+  require_rule(spec$kind %in% c("dump", "supplies"), spec$case, "This pool holds no supplies.")
+  hex <- hex_id(hex)
+  require_rule(pool_hex_ok(state, spec, hex), if (spec$special %in% "air facility") "59.52" else spec$case,
+               paste0(hex, " is not a place for this pool: ", spec$area, "."))
+  if (dummy) {
+    require_rule(spec$dummy >= 1, spec$case, "No dummy dump is left in this pool.")
+    require_rule(!air_facility_at(state, hex, c("axis", "commonwealth")), "59.53", "A dummy dump may not share a hex with an air facility.")
+    state <- count_free_site(state, spec, hex)
+    state$setup_pools$dummy[row] <- spec$dummy - 1
+    return(note(add_dump(state, hex, side, kind = "dummy"), "59.53", "a dummy dump starts in ", hex))
+  }
+  total <- get_mark(state, paste(side, pool, kinds), "pool total", unlist(spec[kinds]))
+  whole <- spec$kind == "dump" && spec$real == 1 && is.na(spec$max_pct) && is.na(spec$min_pct)
+  given <- list(ammunition, fuel, stores, water)
+  amounts <- map2_dbl(given, unlist(spec[kinds]), \(x, rest) x %||% if (whole) rest else 0)
+  names(amounts) <- kinds
+  require_rule(all(amounts >= 0) && all(amounts <= unlist(spec[kinds]) + 1e-9), spec$case, "The pool does not hold that much.")
+  if (spec$kind == "dump") {
+    require_rule(spec$real >= 1, spec$case, "No dump is left in this pool.")
+    if (whole) require_rule(all(amounts == unlist(spec[kinds])), spec$case, "This dump is placed with all its supplies.")
+    if (!is.na(spec$max_pct)) {
+      held <- unlist(stock(state, hex, side)[kinds])
+      require_rule(all(held + amounts <= total * spec$max_pct / 100 + 1e-9), spec$case, paste0("No dump may hold more than ", spec$max_pct, "% of any kind of supply."))
+    }
+    if (!is.na(spec$min_pct)) require_rule(all(amounts >= total * spec$min_pct / 100 - 1e-9), spec$case, paste0("An active dump gets at least ", spec$min_pct, "% of each kind."))
+    if (!is.na(spec$min_each)) require_rule(all(amounts[total > 0] >= spec$min_each), spec$case, paste("A real dump holds at least", spec$min_each, "points of each kind."))
+    if (spec$special %in% "front") {
+      require_rule(get_mark(state, "commonwealth", "front dumps") < 5, "63.35", "At most five dumps stand on the front line.")
+      state <- set_mark(state, "commonwealth", "front dumps", get_mark(state, "commonwealth", "front dumps") + 1, "game")
+    }
+    state <- count_free_site(state, spec, hex)
+    state$setup_pools$real[row] <- spec$real - 1
+  }
+  for (i in seq_along(kinds)) state <- set_mark(state, paste(side, pool, kinds[i]), "pool total", total[[i]], "game")
+  state$setup_pools[row, kinds] <- as.list(unlist(spec[kinds]) - amounts)
+  state |>
+    add_dump(hex, side, amounts[["ammunition"]], amounts[["fuel"]], amounts[["stores"]], amounts[["water"]]) |>
+    note(spec$case, side, " supplies start in ", hex, ": ", paste(amounts, kinds, collapse = ", "))
+}
+
+#' @rdname setup_pools
+#' @export
+place_setup_work <- function(state, side = "commonwealth", pool = "fortifications", hex = "C4806", dummy = FALSE) {
+  local_rulings(state)
+  row <- pool_of(state, side, pool)
+  spec <- state$setup_pools[row, ]
+  require_rule(setup_is_open(state), spec$case, "Works are placed before play begins.")
+  require_rule(!spec$kind %in% c("dump", "supplies", "trucks", "first line"), spec$case, "This pool holds no works.")
+  hex <- hex_id(hex)
+  require_rule(pool_hex_ok(state, spec, hex), spec$case, paste0(hex, " is not a place for this pool: ", spec$area, "."))
+  require_rule(if (dummy) spec$dummy >= 1 else spec$real >= 1, spec$case, "Nothing of that kind is left in this pool.")
+  kind <- if (dummy) paste("dummy", spec$kind) else spec$kind
+  require_rule(!any(state$works$hex == hex & state$works$kind %in% c(spec$kind, paste("dummy", spec$kind))), spec$case, paste("There is one in", hex, "already."))
+  if (spec$kind == "minefield" && hex %in% state$map$hexes$hex) {
+    place <- state$map$hexes[match(hex, state$map$hexes$hex), ]
+    require_rule(construction_site_ok(kind, place$terrain, place$place, place$coastal), "63.77", paste("No minefield can be built in", hex))
+  }
+  if (spec$kind == "airfield" && spec$case == "63.33") {
+    require_rule(!hex %in% state$map$hexes$hex || !state$map$hexes$name[match(hex, state$map$hexes$hex)] %in% "Qattara Depression", "63.33",
+                 "No air facility is placed in the Qattara Depression.")
+  }
+  state <- count_free_site(state, spec, hex)
+  state$setup_pools[[if (dummy) "dummy" else "real"]][row] <- spec[[if (dummy) "dummy" else "real"]] - 1
+  top <- c(airfield = 6, `landing strip` = 1, `flying boat basin` = 3, `alighting area` = 1)
+  level <- coalesce(spec$level, if (dummy) 0 else 1)
+  state |>
+    add_work(hex, kind, level, side, if (spec$kind %in% names(top)) top[[spec$kind]] else max(level, 1)) |>
+    note(spec$case, "a ", kind, " of ", side, " starts in ", hex)
+}
+
+#' @rdname setup_pools
+#' @export
+setup_open_items <- function(state) {
+  local_rulings(state)
+  waiting <- state$setup[!state$setup$placed & lengths(state$setup$units) > 0, ]
+  pools <- state$setup_pools
+  kinds <- c("ammunition", "fuel", "stores", "water")
+  must <- filter(pools, .data$kind == "dump", .data$case %in% c("61.36", "60.34", "60.44"), .data$real + .data$dummy > 0)
+  bind_rows(
+    tibble(case = "59.2", side = waiting$side, item = waiting$unit, where = waiting$at, required = TRUE),
+    tibble(case = must$case, side = must$side, item = paste0(must$pool, ": ", must$real, " dumps and ", must$dummy, " dummies"), where = must$area, required = TRUE),
+    pools |>
+      filter(!(.data$pool %in% must$pool & .data$side %in% must$side), .data$real + .data$dummy + rowSums(dplyr::pick(all_of(kinds))) + .data$light + .data$medium + .data$heavy > 0) |>
+      transmute(case = .data$case, side = .data$side, item = .data$pool, where = .data$area, required = FALSE)
+  )
+}
+
+#' @rdname setup_pools
+#' @export
+require_setup_complete <- function(state) {
+  local_rulings(state)
+  open <- filter(setup_open_items(state), .data$required, .data$case != "59.2")
+  require_rule(nrow(open) == 0, c(open$case, "59.2")[1], paste("Still to place:", paste(open$item, collapse = "; ")))
+  invisible(state)
+}
+#' Motorization points and starting loads
+#'
+#' When the logistics game is not played, trucks become motorization points and
+#' supplies become supply units (59.61, 59.62). `motorization_points()` counts the
+#' points of a set-up: by 59.63 a medium or heavy truck point is one, light trucks
+#' none, so 10 light, 25 medium and 10 heavy give 35. The scenarios bring points
+#' in during play at the rate of medium trucks alone when the air game is not
+#' played either (60.92, 61.72, 62.62, 63.82) and of medium and heavy trucks when
+#' it is (60.93, 61.73, 62.63, 63.83); `motorization_rate()` gives that.
+#' `starting_supply_units()` gives what unattached points in a hex may carry at
+#' the start: a regular supply unit for each full 30, and at an air facility a
+#' depot for each full 50 first (59.66); points left over carry nothing, and the
+#' Tripoli and Tunisia boxes count as hexes. `attached_point_load()` is the load
+#' of attached points that carry no men or guns, 1 ammunition or 3 fuel a point.
+#' `loaded_points_may_detach()` tells whether such points may leave their unit
+#' while loaded: only to stay with another combat unit of the same parent.
+#' `setup_motorization()` counts the points of a game hex by hex, with the trucks
+#' of air facilities left out when the air game is not played (59.63, 59.64).
+#'
+#' @param light,medium,heavy Truck points.
+#' @param air Whether the air game is played.
+#' @param points Motorization points.
+#' @param air_facility Whether the points stand at an air facility.
+#' @param load `"ammunition"` or `"fuel"`.
+#' @param loaded Whether the points still carry their starting supplies.
+#' @param same_parent Whether they go to a combat unit of the same parent.
+#' @param state A game.
+#'
+#' @returns Numbers, a tibble or a logical.
+#' @family scenarios
+#' @export
+#' @examples
+#' motorization_points(10, 25, 10)
+#' motorization_rate(medium = 40, heavy = 10, air = FALSE)
+#' starting_supply_units(80, air_facility = TRUE)
+#' starting_supply_units(100)
+#' attached_point_load(4, "fuel")
+motorization_points <- function(light = 0, medium = 0, heavy = 0) medium + heavy + 0 * light
+
+#' @rdname motorization_points
+#' @export
+motorization_rate <- function(medium = 0, heavy = 0, air = FALSE) if (air) medium + heavy else medium
+
+#' @rdname motorization_points
+#' @export
+starting_supply_units <- function(points = 100, air_facility = FALSE) {
+  depots <- if (air_facility) points %/% 50 else 0
+  tibble(depots = depots, regular = (points - 50 * depots) %/% 30, spare = (points - 50 * depots) %% 30)
+}
+
+#' @rdname motorization_points
+#' @export
+attached_point_load <- function(points = 1, load = c("ammunition", "fuel")) points * c(ammunition = 1, fuel = 3)[[match.arg(load)]]
+
+#' @rdname motorization_points
+#' @export
+loaded_points_may_detach <- function(loaded = TRUE, same_parent = FALSE) !loaded || same_parent
+
+#' @rdname motorization_points
+#' @export
+setup_motorization <- function(state) {
+  local_rulings(state)
+  units <- filter(state$units, .data$active)
+  if (nrow(units) == 0) return(tibble(side = character(), hex = character(), attached = numeric(), unattached = numeric()))
+  at_field <- map2_lgl(units$hex, units$side, \(h, s) air_facility_at(state, h, s))
+  convoy <- units$category == "truck"
+  counted <- !(convoy & at_field & !state$options$air)
+  units |>
+    mutate(points = motorization_points(.data$light, .data$medium, .data$heavy) * .env$counted, convoy = .env$convoy) |>
+    summarise(attached = sum(.data$points[!.data$convoy]), unattached = sum(.data$points[.data$convoy]), .by = c("side", "hex")) |>
+    filter(.data$attached + .data$unattached > 0)
+}
+
+stage_number <- function(turn, stage) 3 * (turn - 1) + stage
+
+clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$clock$stage, 1), 3))
+
+#' Special rules of the scenarios
+#'
+#' `scenario_rules()` lists the special rules of a scenario that open, close or
+#' limit an action, each with the stages it lasts. `scenario_allows()` answers for
+#' a game whether an action is open now, and `require_scenario()` stops with the
+#' case if it is not. The actions are:
+#'
+#' * `"refit"`: no Italian refitting before the second stage (60.32); planes not
+#'   refitted are not readied in the first stage of El Alamein (63.43).
+#' * `"plane maintenance"`: none in the first stage of any scenario (59.36).
+#' * `"fleet"`: Commonwealth warships stay in port until game-turn 2 (60.45, where
+#'   the errata keep the first paragraph only) or game-turn 27 (61.37).
+#' * `"replacements"`: none for the Commonwealth before November 1940 (60.47) nor
+#'   for March 1941 (61.38), none before game-turn 105 at El Alamein (63.38) and
+#'   none at all in the Last Chance (63.38, 63.47).
+#' * `"reinforcements"`: none in the Last Chance (63.47); otherwise by the track
+#'   (60.37, 60.47, 61.38, 61.45, 62.38, 63.38).
+#' * `"axis convoy"`: none in the first game-turn of the Desert Fox (61.44).
+#' * `"malta attack"`: only in the Long Retreat among the El Alamein scenarios
+#'   (63.46); at the first availability level in the Italian scenarios (60.36).
+#' * `"malta construction"`: from October 1940 (60.46) or the second game-turn of
+#'   the scenario (61.34).
+#' * `"repair"`: the vehicles broken down in Alexandria wait until the second
+#'   stage of Crusader (62.32).
+#' * `"flotilla"`: the Italian 10th Light Flotilla raids Alexandria from December
+#'   1941 in Crusader (62.37) and not at all at El Alamein (63.5).
+#' * `"raid on rommel"`: not at El Alamein (63.5); free in the campaign (64.51).
+#'
+#' `convoy_lanes_allowed()` gives the lanes the Italian player may plan at the
+#' start (60.37). `scenario_initiative()` gives the side that holds the initiative
+#' without a roll: the Italians in game-turn 1 (60.6), the Axis to the end of
+#' game-turn 27 (61.5), the Commonwealth in the first stage of Crusader (62.7) and
+#' the Axis in the first stage of El Alamein (63.6), unless the players choose to
+#' roll; the campaign follows its starting point (64.4). `apply_scenario_initiative()`
+#' sets it in a game. `scenario_over()` tells whether the last stage has been
+#' played (60.22, 60.23, 61.2, 62.2, 63.2, 64.2).
+#'
+#' @param name Name of a scenario.
+#' @param state A game started with [scenario_game()].
+#' @param action One of the actions above.
+#' @param side Side, or nation for `"refit"`.
+#' @param turn,stage Game-turn and operations stage; those of the game if `NULL`.
+#' @param roll_instead Whether the players roll in the first stage of Crusader or
+#'   El Alamein (62.7, 63.6).
+#'
+#' @returns A tibble, logicals, lane numbers, a side or a game.
+#' @family scenarios
+#' @export
+#' @examples
+#' scenario_rules("The Race for Tobruk")
+#' game <- scenario_game("Graziani's Offensive")
+#' scenario_allows(game, "fleet")
+#' scenario_initiative(game)
+#' scenario_over(game)
+scenario_rules <- function(name = "Graziani's Offensive") {
+  listed <- scenario_list()
+  row <- listed[match(name, listed$name), ]
+  group <- scenario_group(name)$group
+  first <- stage_number(row$start_turn, row$start_stage)
+  last <- stage_number(row$end_turn, row$end_stage)
+  rule <- function(case, action, side, from, to) tibble(case = case, action = action, side = side, closed_from = from, closed_to = to)
+  common <- rule("59.36", "plane maintenance", NA, first, first)
+  own <- switch(
+    as.character(group),
+    `1` = bind_rows(
+      rule("60.32", "refit", "Italian", first, first),
+      rule("60.45", "fleet", "commonwealth", first, stage_number(1, 3)),
+      rule("60.47", "replacements", "commonwealth", first, stage_number(date_turn(1940, 11, 1), 1) - 1),
+      rule("60.46", "malta construction", "commonwealth", first, stage_number(date_turn(1940, 10, 1), 1) - 1)
+    ),
+    `2` = bind_rows(
+      rule("61.37", "fleet", "commonwealth", first, stage_number(26, 3)),
+      rule("61.38", "replacements", "commonwealth", first, stage_number(date_turn(1941, 4, 1), 1) - 1),
+      rule("61.44", "axis convoy", "axis", first, stage_number(26, 3)),
+      rule("61.34", "malta construction", "commonwealth", first, stage_number(26, 3))
+    ),
+    `3` = bind_rows(
+      rule("62.32", "repair", "commonwealth", first, first),
+      rule("62.37", "flotilla", "axis", first, stage_number(date_turn(1941, 12, 1), 1) - 1)
+    ),
+    `4` = bind_rows(
+      rule("63.43", "refit", "German", first, first),
+      rule("63.5", "flotilla", "axis", first, last),
+      rule("63.5", "raid on rommel", "commonwealth", first, last),
+      rule("63.38", "replacements", "commonwealth", first, if (name == "The Last Chance") last else stage_number(105, 1) - 1),
+      if (name == "The Last Chance") bind_rows(rule("63.47", "replacements", "axis", first, last), rule("63.47", "reinforcements", "axis", first, last),
+                                                 rule("63.38", "reinforcements", "commonwealth", first, last), rule("63.46", "malta attack", "axis", first, last))
+    )
+  )
+  bind_rows(common, own) |> mutate(side = as.character(.data$side))
+}
+
+#' @rdname scenario_rules
+#' @export
+scenario_allows <- function(state, action = "fleet", side = NULL, turn = NULL, stage = NULL) {
+  local_rulings(state)
+  if (is.na(state$options$scenario)) return(TRUE)
+  now <- if (is.null(turn)) clock_stage(state) else stage_number(turn, stage %||% 1)
+  closed <- filter(scenario_rules(state$options$scenario), .data$action == .env$action, is.null(.env$side) | is.na(.data$side) | .data$side %in% .env$side,
+                   .data$closed_from <= .env$now, .data$closed_to >= .env$now)
+  nrow(closed) == 0
+}
+
+#' @rdname scenario_rules
+#' @export
+require_scenario <- function(state, action = "fleet", side = NULL) {
+  local_rulings(state)
+  if (is.na(state$options$scenario)) return(invisible(state))
+  now <- clock_stage(state)
+  closed <- filter(scenario_rules(state$options$scenario), .data$action == .env$action, is.null(.env$side) | is.na(.data$side) | .data$side %in% .env$side,
+                   .data$closed_from <= .env$now, .data$closed_to >= .env$now)
+  require_rule(nrow(closed) == 0, c(closed$case, "59.12")[1], paste0("The scenario does not allow ", action, " in this stage."))
+  invisible(state)
+}
+
+#' @rdname scenario_rules
+#' @export
+convoy_lanes_allowed <- function(name = "Graziani's Offensive", turn = 1) {
+  group <- scenario_group(name)$group
+  if (group == 1 && turn <= date_turn(1940, 9, 4)) return(c(2, 3, 6))
+  if (group == 2 && turn == 26) return(numeric())
+  as.numeric(convoy_lanes(turn))
+}
+
+#' @rdname scenario_rules
+#' @export
+scenario_initiative <- function(state, roll_instead = FALSE) {
+  local_rulings(state)
+  if (is.na(state$options$scenario)) return(NA_character_)
+  group <- state$options$setup_group %||% state$options$group
+  turn <- state$clock$turn
+  first <- clock_stage(state) == stage_number(state$options$start[1], state$options$start[2])
+  if (group == 1 && turn == 1) return("axis")
+  if (group == 2 && turn <= 27) return("axis")
+  if (group == 3 && first && !roll_instead) return("commonwealth")
+  if (group == 4 && first && !roll_instead) return("axis")
+  NA_character_
+}
+
+#' @rdname scenario_rules
+#' @export
+apply_scenario_initiative <- function(state, roll_instead = FALSE) {
+  local_rulings(state)
+  side <- scenario_initiative(state, roll_instead)
+  if (is.na(side)) return(state)
+  group <- state$options$setup_group %||% state$options$group
+  state$clock$initiative <- side
+  note(state, c("60.6", "61.5", "62.7", "63.6")[group], side, " holds the initiative by the scenario")
+}
+
+#' @rdname scenario_rules
+#' @export
+scenario_over <- function(state) {
+  local_rulings(state)
+  if (is.null(state$options$end)) return(FALSE)
+  state$clock$turn > state$options$end[1] || (state$clock$turn == state$options$end[1] && state$clock$stage > state$options$end[2])
+}
+
+#' Replacements and forces the scenarios change
+#'
+#' `scenario_replacement_points()` changes a listed number of replacement points:
+#' to 10% rounded up for the Commonwealth (63.38) and to 5% rounded down for the
+#' Axis (63.47) in the Long Retreat, where infantry and truck production stay as
+#' listed. `tripoli_release()` gives the Axis points that may leave Tripoli: a
+#' quarter in the stage after game-turn 105, stage 3, if the Axis holds Tobruk,
+#' Bardia or Mersa Matruh then, and a quarter of all points, by kind and rounded
+#' up, in game-turn 108, stage 1 (63.47). `share_in_italy_ok()` limits the Axis
+#' air force in Italy and Sicily to a tenth (63.46). `short_campaign_pool()`
+#' adjusts the production of the campaign that starts with Rommel: the German
+#' chart and the Commonwealth truck and infantry tables stay, Axis truck
+#' production is cut to fixed totals, the Italian points that could be planned
+#' through game-turn 24 are halved and rounded up except 60 light tank points,
+#' and nine Commonwealth items are reduced to fixed numbers (64.53, 64.54).
+#' `scenario_extras()` lists forces and limits that have no counter in a game:
+#' the armored cars of 60.31, the fleet (60.45, 61.37, 62.37, 63.36), Malta
+#' (60.46, 61.34, 62.36, 63.37), pilots and ground support units as the scenario
+#' lists them (59.31, 60.32, 60.42,
+#' 61.33, 61.42, 62.33, 62.43, 63.33, 63.43), coastal shipping (59.54, 60.35,
+#' 62.46, 63.45) and what must be planned before play (60.37, 61.44, 62.47, 63.38).
+#'
+#' @param name Name of a scenario.
+#' @param side Side.
+#' @param listed Points listed in the production chart.
+#' @param item Kind of item, as the chart names it.
+#' @param points Points in Tripoli.
+#' @param turn,stage Game-turn and stage.
+#' @param holds_port Whether the Axis held Tobruk, Bardia or Mersa Matruh at the
+#'   end of game-turn 105.
+#' @param in_italy,total Planes in Italy and Sicily and in all.
+#' @param nation Nation.
+#' @param through_turn_24 Whether the points could be planned through game-turn 24.
+#'
+#' @returns Numbers, a logical or a tibble.
+#' @family scenarios
+#' @export
+#' @examples
+#' scenario_replacement_points("The Long Retreat", "commonwealth", 35)
+#' scenario_replacement_points("The Long Retreat", "axis", 35)
+#' tripoli_release(c(9, 4), turn = 106, stage = 1, holds_port = TRUE)
+#' share_in_italy_ok(12, 100)
+#' short_campaign_pool("Matilda", 60)
+#' scenario_extras("Graziani's Offensive")
+scenario_replacement_points <- function(name = "The Long Retreat", side = "commonwealth", listed = 10, item = "tank") {
+  group <- scenario_group(name)$group
+  if (name == "The Last Chance") return(0 * listed)
+  if (group != 4 || str_detect(item, stringr::regex("infantry|truck", ignore_case = TRUE))) return(listed)
+  if (side == "commonwealth") ceiling(listed * 0.1 - 1e-9) else floor(listed * 0.05 + 1e-9)
+}
+
+#' @rdname scenario_replacement_points
+#' @export
+tripoli_release <- function(points = 0, turn = 106, stage = 1, holds_port = FALSE) {
+  if (turn == 108 && stage == 1) return(ceiling(points * 0.25 - 1e-9))
+  if (turn == 106 && stage == 1 && holds_port) return(floor(points * 0.25 + 1e-9))
+  0 * points
+}
+
+#' @rdname scenario_replacement_points
+#' @export
+share_in_italy_ok <- function(in_italy = 0, total = 100) in_italy <= 0.1 * total + 1e-9
+
+#' @rdname scenario_replacement_points
+#' @export
+short_campaign_pool <- function(item = "Matilda", listed = 0, nation = "Commonwealth", through_turn_24 = TRUE) {
+  changes <- scenarios[[5]]$short_campaign_adjustments
+  if (nation == "Commonwealth") {
+    fixed <- changes$commonwealth_production_reduced_to
+    return(if (item %in% names(fixed)) min(listed, as.numeric(fixed[[item]])) else listed)
+  }
+  trucks <- changes$axis_trucks
+  if (item %in% paste(names(trucks), "trucks")) return(as.numeric(trucks[[str_remove(item, " trucks")]]))
+  if (nation == "Italian" && through_turn_24) {
+    if (str_detect(item, "CV")) return(max(60, ceiling(listed / 2)))
+    return(ceiling(listed / 2))
+  }
+  listed
+}
+
+#' @rdname scenario_replacement_points
+#' @export
+scenario_extras <- function(name = "Graziani's Offensive") {
+  group <- scenario_group(name)
+  number <- group$group
+  flat <- function(x) if (is.null(x)) NA_character_ else paste(names(unlist(x)), unlist(x), collapse = "; ")
+  rows <- function(case, side, what, value) tibble(case = case, side = side, what = what, value = value)
+  cases <- function(...) c(...)[number]
+  out <- map(c("axis", "commonwealth"), \(side) {
+    own <- group[[side]]
+    axis <- side == "axis"
+    bind_rows(
+      rows(if (axis) cases("60.32", "61.42", "62.43", "63.43") else cases("60.42", "61.33", "62.33", "63.33"), side, "pilots", flat(own$air$pilots)),
+      rows(if (axis) cases("60.32", "61.42", "62.43", "63.43") else cases("60.42", "61.33", "62.33", "63.33"), side, "ground support units", flat(own$air$sgsu)),
+      if (!axis) rows(cases("60.45", "61.37", "62.37", "63.36"), side, "fleet", flat(own$fleet)),
+      if (!axis) rows(cases("60.46", "61.34", "62.36", "63.37"), side, "Malta", flat(own$malta[setdiff(names(own$malta), "planes_total_refitted")])),
+      if (axis) rows(cases("60.35", "59.54", "62.46", "63.45"), side, "coastal shipping", c("all, empty, in Tripoli", "all, empty", "all, empty, at ports of maps A to C", "all, empty, at ports from Tobruk to Tripoli")[number])
+    )
+  }) |> list_rbind()
+  planned <- switch(
+    as.character(number),
+    `1` = bind_rows(rows("60.37", "axis", "plan before play", "convoys for the rest of September 1940, lanes 2, 3 and 6"),
+                    rows("60.31", "axis", "Autoblinda 40", "2 points, each to a different unit or as trained replacements in Tobruk"),
+                    rows("60.36", "axis", "Malta", "strategic attacks at availability level I")),
+    `2` = rows("61.44", "axis", "plan before play", "convoys for game-turns 27 and 28; none in game-turn 26"),
+    `3` = rows("62.47", "axis", "plan before play", "replacements for all stages of November 1941"),
+    `4` = bind_rows(rows("63.38", "commonwealth", "plan before play", "replacements for game-turns 105 and 106"),
+                    rows("63.46", "axis", "Italy and Sicily", "at most a tenth of the air force"))
+  )
+  filter(bind_rows(out, planned), !is.na(.data$value))
+}
+
+#' Release from Cairo and Alexandria
+#'
+#' In the scenarios that begin with Rommel's arrival the Commonwealth units in
+#' Cairo and Alexandria are held back (61.38). None moves in game-turn 26. After
+#' that one battalion may be released in each operations stage; the 22nd Guards
+#' Brigade counts as one battalion and headquarters are free. The tank battalions
+#' of the 7th Armored Division start with all tanks broken down (61.32) and are
+#' released one in a stage, each when three quarters of its tanks are repaired.
+#' From the first stage of April 1941 one battalion of that division that is not
+#' a tank battalion may go as well, and the 18th Australian Brigade moves on top
+#' of all this. `release_from_base()` releases a unit, `held_in_base()` tells
+#' whether units are still held and `require_released()` stops a move of a unit
+#' that is. `stage_events()` does what a scenario fixes for the start of a stage:
+#' the tanks that join 42 RTR in game-turn 58 (62.32).
+#'
+#' @param state A game started with [scenario_game()].
+#' @param unit Unit number or name.
+#' @param units Unit numbers.
+#'
+#' @returns A game; `held_in_base()` a logical vector.
+#' @family scenarios
+#' @export
+#' @examples
+#' game <- scenario_game("The Race for Tobruk")
+#' sum(held_in_base(game, game$units$unit_id))
+release_from_base <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_rule(get_mark(state, me$unit_id, "held in base") == 1, "61.38", paste(me$name, "is not held in Cairo or Alexandria."))
+  require_rule(state$clock$turn > 26, "61.38", "No unit in Cairo or Alexandria moves in game-turn 26.")
+  family <- descendants(me$unit_id)
+  guards <- str_detect(me$name, "22nd Guards Bde")
+  ids <- if (guards) intersect(family, state$units$unit_id) else me$unit_id
+  if (me$headquarters && !guards) {
+    return(note(set_mark(state, ids, "held in base", 0, "game"), "61.38", me$name, " is free to leave"))
+  }
+  armored <- descendants(order_of_battle$unit_id[order_of_battle$name == "7th Armored Div HQ"])
+  australians <- descendants(order_of_battle$unit_id[order_of_battle$name == "18th Aus Infantry Bde HQ"])
+  slot <- if (me$unit_id %in% australians) {
+    "free"
+  } else if (me$unit_id %in% armored && me$category == "tank") {
+    "tank release"
+  } else if (me$unit_id %in% armored && state$clock$turn >= date_turn(1941, 4, 1) && get_mark(state, "commonwealth", "division release") == 0) {
+    "division release"
+  } else {
+    "battalion release"
+  }
+  if (slot == "tank release") {
+    need <- get_mark(state, me$unit_id, "tanks to repair")
+    have <- sum(strength_in(state, me$unit_id)$toe)
+    require_rule(need == 0 || have >= 0.75 * need - 1e-9, "61.38", paste0(me$name, " has ", have, " of ", need, " tank points repaired; three quarters are needed."))
+  }
+  if (slot != "free") {
+    require_rule(get_mark(state, "commonwealth", slot) == 0, "61.38", "Only one battalion of this kind is released in an operations stage.")
+    state <- set_mark(state, "commonwealth", slot, 1, "stage")
+  }
+  state |>
+    set_mark(ids, "held in base", 0, "game") |>
+    note("61.38", me$name, " is released from its base")
+}
+
+#' @rdname release_from_base
+#' @export
+held_in_base <- function(state, units) {
+  local_rulings(state)
+  get_mark(state, units, "held in base") == 1
+}
+
+#' @rdname release_from_base
+#' @export
+require_released <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_rule(!held_in_base(state, me$unit_id), "61.38", paste(me$name, "is held in Cairo or Alexandria until it is released."))
+  invisible(state)
+}
+
+#' @rdname release_from_base
+#' @export
+stage_events <- function(state) {
+  local_rulings(state)
+  if (!state$options$setup_group %in% 3 || state$clock$turn != 58 || get_mark(state, "game", "42 RTR joined") == 1) return(state)
+  id <- order_of_battle$unit_id[match("42nd Royal Tank Regt", order_of_battle$name)]
+  if (!id %in% state$units$unit_id) return(state)
+  me <- unit_of(state, id)
+  if (state$clock$stage == 1 && me$cp_moved > 0) return(state)
+  row <- which(state$strength$unit_id == id & state$strength$model == "Matilda Mk.II")
+  state <- if (length(row) > 0) {
+    state$strength$toe[row[1]] <- state$strength$toe[row[1]] + 7
+    state
+  } else {
+    state$strength <- bind_rows(state$strength, mutate(strength_of("Matilda Mk.II", 7, "Commonwealth", state$clock$turn), unit_id = id, .before = 1))
+    state
+  }
+  state |>
+    set_units(id, max_toe = max(me$max_toe, sum(strength_in(state, id)$toe))) |>
+    set_mark("game", "42 RTR joined", 1, "game") |>
+    note("62.32", "42 RTR takes on 7 Matilda points")
+}
+#' Smoke test of a scenario
+#'
+#' `simulate_game()` sets up a scenario, plays a number of operations stages
+#' through the whole sequence of play and moves randomly chosen units of the
+#' phasing side to randomly chosen hexes that [legal_moves()] allows. Only movement
+#' is played. After every stage and at the end it checks the invariants of
+#' `game_invariants()`: unit numbers are unique, no strength below zero, no
+#' supplies below zero, every unit in a hex of the map or in a named box, no hex
+#' with units of both sides, the clock ahead of where it was, and every case in
+#' the log known to [rules] or a section number.
+#'
+#' With `map = NULL` the game is played on `open_map()`: clear terrain around the
+#' starting hexes, with the major cities of [locations], which is not the game
+#' map but is quick. `map = printed_map()` plays on the terrain read from the map
+#' sheets. With any other map the units that start outside it are set aside
+#' before play and counted in `units`. The scenario's own rules are applied where the sequence has no call
+#' for them yet: the initiative of [scenario_initiative()], the hold on units in
+#' Cairo and Alexandria ([held_in_base()]) and [stage_events()].
+#'
+#' @param name Name of a scenario.
+#' @param stages Operations stages to play; `Inf` plays to the last stage of the
+#'   scenario.
+#' @param seed Seed of the random choices and of the dice.
+#' @param map A map such as [printed_map()], or `NULL` for `open_map()`.
+#' @param moves Units moved in each movement segment.
+#' @param budget Capability points a moving unit may spend at most.
+#' @param combat Whether each side also tries one barrage and one close assault
+#'   in its half of a stage, chosen at random; a choice the rules refuse is
+#'   dropped.
+#' @param max_units Units played, half for each side, chosen at random from those
+#'   on the map; the rest are left out and counted in `not_played`. The sequence
+#'   of play takes minutes for each stage with some hundred units.
+#' @param state A game.
+#' @param since An earlier state of the same game, to check the clock against.
+#' @param radius Hexes around each starting hex.
+#'
+#' @returns `simulate_game()` a list with `game`, `invariants` (one row for each
+#'   check and stage), `units` (how many units of each side stand on the map, in a
+#'   box, were set aside, left out or wait for free placement), `moves`,
+#'   `combats`, `stages`, `finished`, `result` (the outcome of [victory()] once
+#'   the last stage is played) and `ok`;
+#'   `game_invariants()` a tibble; `open_map()` a map.
+#' @family scenarios
+#' @export
+#' @examples
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))
+#' game_invariants(game)
+#' open_map(game, radius = 1)
+#' \donttest{
+#' run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
+#' run$ok
+#' run$units
+#' }
+simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = NULL, moves = 3, budget = 4, max_units = Inf, combat = FALSE) {
+  dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
+  on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
+  set.seed(seed)
+  state <- scenario_game(name, map %||% example_map(), strict = TRUE)
+  if (is.null(map)) state$map <- open_map(state)
+  local_rulings(state)
+  inside <- state$units$hex %in% state$map$hexes$hex
+  boxed <- state$units$hex %in% boxes
+  waiting <- state$setup[!state$setup$placed, ]
+  units <- map(c("axis", "commonwealth"), \(side) {
+    mine <- state$units$side == side
+    tibble(side = side, on_map = sum(mine & inside), in_box = sum(mine & boxed), set_aside = sum(mine & !inside & !boxed),
+           entries = sum(state$setup$side == side), entries_placed = sum(state$setup$placed & state$setup$side == side),
+           entries_free = sum(waiting$side == side & lengths(waiting$units) > 0), entries_unmatched = sum(state$setup$side == side & lengths(state$setup$units) == 0))
+  }) |> list_rbind()
+  gone <- state$units$unit_id[!inside & !boxed]
+  for (side in c("axis", "commonwealth")) {
+    free <- state$units$unit_id[state$units$side == side & is.na(state$units$attached_to) & !state$units$unit_id %in% gone]
+    share <- floor(max_units / 2)
+    if (length(free) > share) {
+      stay <- free[sample.int(length(free), share)]
+      gone <- c(gone, setdiff(state$units$unit_id[state$units$side == side], with_attached(state, stay)))
+    }
+  }
+  units$not_played <- map_int(units$side, \(side) sum(state$units$side == side & state$units$unit_id %in% gone)) - units$set_aside
+  state$units <- filter(state$units, !.data$unit_id %in% gone)
+  state$strength <- filter(state$strength, !.data$unit_id %in% gone)
+  state <- thin_stacks(state)
+  state <- apply_scenario_initiative(state)
+  steps <- sequence_of_play(state$options$logistics, state$options$air)
+  key <- function(game) steps$key[game$clock$step]
+  phasing <- function(game) {
+    player <- steps$player[game$clock$step]
+    first <- game$clock$player_a
+    if (is.na(player) || is.na(first)) NA_character_ else if (player == "A") first else other_side(first)
+  }
+  stamp <- function(found, game) mutate(found, turn = game$clock$turn, stage = game$clock$stage, .before = 1)
+  checks <- stamp(game_invariants(state), state)
+  played <- 0
+  moved <- 0
+  fought <- 0
+  last <- state$options$end
+  repeat {
+    if (key(state) == "movement" && !is.na(phasing(state))) {
+      before <- nrow(state$log)
+      state <- random_moves(state, phasing(state), moves, budget)
+      moved <- moved + nrow(state$log) - before
+    }
+    if (combat && key(state) %in% c("barrage", "assault") && !is.na(phasing(state))) {
+      before <- nrow(state$log)
+      state <- random_combat(state, phasing(state), key(state))
+      fought <- fought + as.numeric(nrow(state$log) > before)
+    }
+    if (key(state) == "stage end") {
+      played <- played + 1
+      if (played >= stages || (state$clock$turn == last[1] && state$clock$stage == last[2])) break
+    }
+    earlier <- state
+    state <- advance(state)
+    if (key(state) %in% c("initiative", "declaration")) state <- apply_scenario_initiative(state)
+    if (key(state) == "stage end") {
+      state <- stage_events(state)
+      checks <- bind_rows(checks, stamp(game_invariants(state, earlier), state))
+    } else if (!clock_ahead(state, earlier)) {
+      checks <- bind_rows(checks, tibble(turn = state$clock$turn, stage = state$clock$stage, check = "clock moves forward", ok = FALSE, detail = key(state)))
+    }
+  }
+  finished <- state$clock$turn == last[1] && state$clock$stage == last[2]
+  list(scenario = name, game = state, invariants = checks, units = units, moves = moved, combats = fought, stages = played, finished = finished,
+       result = if (finished) victory(state) else NULL, ok = all(checks$ok))
+}
+
+random_combat <- function(state, side, key) {
+  mine <- filter(combat_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$reserve == 0)
+  foes <- filter(state$units, .data$active, .data$side != .env$side, on_map(.data$hex))
+  if (nrow(mine) == 0 || nrow(foes) == 0) return(state)
+  pairs <- map(seq_len(nrow(mine)), \(i) tibble(unit = mine$unit_id[i], target = foes$unit_id[foes$hex %in% hex_neighbours(mine$hex[i])])) |>
+    list_rbind()
+  if (nrow(pairs) == 0) return(state)
+  pick <- pairs[sample.int(nrow(pairs), 1), ]
+  hex <- foes$hex[match(pick$target, foes$unit_id)]
+  tryCatch(
+    if (key == "barrage") fire_barrage(state, pick$unit, pick$target) else close_assault(state, pick$unit, hex),
+    rule_violation = function(refused) state
+  )
+}
+
+clock_ahead <- function(state, since) {
+  state$clock$turn > since$clock$turn || (state$clock$turn == since$clock$turn && state$clock$step > since$clock$step)
+}
+
+thin_stacks <- function(state) {
+  over <- overstacked(state)
+  for (hex in over$hex) {
+    repeat {
+      here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
+      if (!hex %in% overstacked(state)$hex || nrow(here) <= 1) break
+      spare <- here$unit_id[which.max(here$stacking)]
+      around <- intersect(hex_neighbours(hex), state$map$hexes$hex)
+      foes <- unique(filter(state$units, .data$side != here$side[1])$hex)
+      room <- setdiff(around, c(foes, overstacked(state)$hex))
+      if (length(room) == 0) break
+      load <- map_dbl(room, \(h) sum(state$units$stacking[state$units$hex == h]))
+      state <- set_units(state, with_attached(state, spare), hex = room[which.min(load)])
+      state <- note(state, "59.2", unit_of(state, spare)$name, " sets up beside ", hex, " to keep the stacking limit")
+    }
+  }
+  state
+}
+
+random_moves <- function(state, side, moves, budget) {
+  held <- held_in_base(state, state$units$unit_id)
+  ready <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% state$map$hexes$hex, is.na(.data$attached_to), !.data$pinned,
+                  !.data$air_pinned, .data$reserve == 0, !.data$halted, !.data$moved_now, .data$cohesion > -26, !.env$held,
+                  !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
+  if (nrow(ready) == 0) return(state)
+  chosen <- ready$unit_id[sample.int(nrow(ready), min(moves, nrow(ready)))]
+  west <- hex_xy("A2109")$x
+  for (id in chosen) {
+    me <- unit_of(state, id)
+    if (any(held_in_base(state, with_attached(state, id)))) next
+    cpa <- unit_cpa(state, id)
+    points <- min(budget, cpa - me$cp_spent)
+    if (points <= 0) next
+    foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+    foes_near <- foes[on_map(foes)]
+    near <- length(foes_near) > 0 && min(map_dbl(foes_near, \(f) hex_distance(me$hex, f))) <= points + 2
+    zones <- if (near) controlled_hexes(state, other_side(me$side)) else character()
+    hostile <- setdiff(zones, unique(combat_units(state, me$side)$hex))
+    reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% foes)
+    if (me$side == "commonwealth") reach <- reach[hex_xy(reach$hex)$x >= west, ]
+    if (nrow(reach) == 0) next
+    target <- reach$hex[sample.int(nrow(reach), 1)]
+    avoid <- if (me$category %in% non_combat) c(foes, hostile) else foes
+    path <- cheapest_path(state$map, me$hex, target, points, avoid, hostile, unit_mover(state, id), state$weather, minefields_for(state, me$side), cpa = cpa)
+    if (is.null(path) || length(path) < 2) next
+    if (me$hex %in% zones && path[2] %in% hostile) next
+    if (me$side == "commonwealth" && any(hex_xy(path)$x < west)) next
+    after <- move_unit(state, id, path)
+    if (nrow(overstacked(after)) > 0) next
+    state <- after
+  }
+  state
+}
+
+#' @rdname simulate_game
+#' @export
+game_invariants <- function(state, since = NULL) {
+  local_rulings(state)
+  both <- state$units |>
+    filter(.data$active, on_map(.data$hex)) |>
+    summarise(sides = dplyr::n_distinct(.data$side), .by = "hex") |>
+    filter(.data$sides > 1)
+  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% boxes
+  stock <- unlist(state$supplies[c("ammunition", "fuel", "stores", "water")])
+  sections <- as.character(unique(rules$section))
+  known <- state$log$case %in% c(rules$id, names(charts), sentences$rule_id) | str_remove(state$log$case, "\\.0$") %in% sections
+  tribble(
+    ~check, ~ok, ~detail,
+    "unit numbers are unique", !anyDuplicated(state$units$unit_id), paste(state$units$unit_id[duplicated(state$units$unit_id)], collapse = ", "),
+    "no strength below zero", all(state$strength$toe >= 0), paste(unique(state$strength$unit_id[state$strength$toe < 0]), collapse = ", "),
+    "no supplies below zero", all(stock >= 0), paste(state$supplies$hex[rowSums(state$supplies[c("ammunition", "fuel", "stores", "water")] < 0) > 0], collapse = ", "),
+    "units on the map or in a box", all(placed), paste(head(unique(state$units$hex[!placed]), 10), collapse = ", "),
+    "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
+    "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
+    "logged cases are known", all(known), paste(unique(state$log$case[!known]), collapse = ", ")
+  )
+}
+
+#' @rdname simulate_game
+#' @export
+open_map <- function(state, radius = 2) {
+  starts <- unique(state$units$hex[on_map(state$units$hex)])
+  if (length(starts) == 0) return(example_map())
+  hexes <- unique(unlist(map(starts, \(h) c(h, unlist(map(seq_len(radius), \(r) hex_ring(h, r)))))))
+  hexes <- hexes[on_map(hexes)]
+  cities <- hex_id(unlist(locations$hex[locations$major_city %in% TRUE]))
+  cities <- cities[nzchar(cities)]
+  campaign_map(tibble(hex = hexes, terrain = if_else(hexes %in% cities, "major city", "clear"), place = if_else(hexes %in% cities, "major city", NA_character_),
+                      region = "open map, not the game map"))
+}

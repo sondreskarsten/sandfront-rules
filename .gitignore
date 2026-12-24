@@ -1,0 +1,3 @@
+.Rproj.user
+*.Rcheck
+tests/testthat/testthat-problems.rds

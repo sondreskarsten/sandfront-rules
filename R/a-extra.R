@@ -1,0 +1,174 @@
+#' Stacking values and shells
+#'
+#' Stacking is more than one unit in a hex; each unit is worth the stacking points
+#' on its counter and each terrain holds a maximum (9.0, 9.11, 9.14).
+#' `stacking_value()` gives what a counter counts: a headquarters without attached
+#' combat units counts 0 and its printed number when it stands for its formation,
+#' which for a full division is 5 whatever its units add up to (9.12, 9.13, 9.21,
+#' 9.25); a garrison in its own place and a gun unit listed with 0+ that is not
+#' carried by trucks count 0 (9.16). Markers and planes have no value (9.15).
+#' Sizes are read from the stacking points and not from the name of a unit (9.22,
+#' 9.23); artillery counts 1 (9.24). `free_anti_air()` is the number of pure
+#' anti-aircraft units that stack free of charge (9.16) and `zero_point_limit()`
+#' the number of units worth 0 that a hex takes besides the rest (9.25).
+#' `road_room()` tells whether a motorized unit may pass or join friendly units
+#' on a road or track, where five points fit (9.33). `formation_is_shell()`
+#' applies the thresholds for formations: a division with half or less of its
+#' brigades, a brigade with fewer than two thirds of its battalions, a brigade of
+#' two battalions unless both are there and one is no shell (9.26); attached
+#' shells do not count (9.27). A shell counts one size lower (9.28).
+#'
+#' @param stacking Printed stacking points.
+#' @param headquarters Whether the counter is a headquarters.
+#' @param attached Combat units attached to it.
+#' @param garrison_here Whether it is a garrison in the place it garrisons.
+#' @param unmotorized_guns Whether it is a gun unit listed with 0+ without trucks.
+#' @param place `"major city"`, `"airfield"`, `"landing strip"` or `"other"`.
+#' @param major_city Whether the hex is a major city.
+#' @param on_road Stacking points of friendly units on the road or track in the hex.
+#' @param entering Stacking points of the unit that comes by road or track.
+#' @param limit Points that fit on a road or track.
+#' @param size `"division"`, `"large brigade"` or `"brigade"`.
+#' @param allowed Units of the next lower size that the formation may have assigned.
+#' @param present Those attached to it now.
+#' @param shells Those of the attached that are shells themselves.
+#'
+#' @returns Numbers or logicals.
+#' @family units
+#' @export
+#' @examples
+#' stacking_value(c(5, 2, 1), headquarters = c(TRUE, TRUE, FALSE), attached = c(6, 0, 0))
+#' free_anti_air("airfield")
+#' zero_point_limit()
+#' road_room(on_road = 4, entering = 2)
+#' formation_is_shell("division", allowed = 3, present = 3, shells = 2)
+stacking_value <- function(stacking = 1, headquarters = FALSE, attached = 0, garrison_here = FALSE, unmotorized_guns = FALSE) {
+  if_else((headquarters & attached == 0) | garrison_here | unmotorized_guns, 0, stacking)
+}
+
+#' @rdname stacking_value
+#' @export
+free_anti_air <- function(place = "major city") {
+  unname(coalesce(c(`major city` = Inf, airfield = 3, `landing strip` = 1)[place], 0))
+}
+
+#' @rdname stacking_value
+#' @export
+zero_point_limit <- function(major_city = FALSE) if_else(major_city, Inf, 5)
+
+#' @rdname stacking_value
+#' @export
+road_room <- function(on_road = 0, entering = 1, limit = 5) on_road == 0 | on_road + entering <= limit
+
+#' @rdname stacking_value
+#' @export
+formation_is_shell <- function(size = "division", allowed = 3, present = 3, shells = 0) {
+  full <- present - shells
+  if (allowed == 0) return(FALSE)
+  if (size == "division") return(full / allowed <= 0.5 + 1e-9)
+  if (allowed <= 2) return(!(present >= allowed && full >= 1))
+  full / allowed < 2 / 3 - 1e-9
+}
+
+#' Stacking in a hex of a game
+#'
+#' `stack_points()` adds up the stacking points in a hex as the rules count them:
+#' only units that are not attached, because a parent stands for all that is with
+#' it (9.21); headquarters, garrisons and guns without their trucks as
+#' [stacking_value()] says (9.12, 9.16); the free anti-aircraft units of a major
+#' city, airfield or landing strip (9.16); replacement points at one point for
+#' five (20.43, 20.45); and no trucks, except that convoys count half a point
+#' for five truck points on a road or track (9.29). `stack_ok()` compares the
+#' total with the limit of the terrain and the units worth 0 with their limit of
+#' five outside major cities (9.14, 9.25, 9.31). Units pass through each other
+#' freely; the limit holds when movement has stopped (9.32) and at the end of a
+#' stage (9.3). `unit_is_shell()` tells whether a unit of a game is a shell
+#' (9.26, 9.27): anti-tank points in an infantry battalion are left out of the
+#' count (19.98). `unit_level()` is the size of a unit in stacking points, one
+#' size lower for a shell (9.28).
+#'
+#' @param state A game.
+#' @param hex Hex name.
+#' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
+#' @param road Whether the count is made for a road or track.
+#' @param units Unit numbers to count, or `NULL` for all in the hex.
+#' @param extra Stacking points that would come on top.
+#' @param unit Unit number or name.
+#'
+#' @returns A number, or a logical for `stack_ok()` and `unit_is_shell()`.
+#' @family game state
+#' @export
+#' @examples
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>
+#'   add_custom_unit("Convoy", "Commonwealth", "C2002", trucks = c(0, 12, 0))
+#' stack_points(game, "C2002")
+#' stack_points(game, "C2002", road = TRUE)
+#' stack_ok(game, "C2002")
+#' unit_is_shell(game, "1 Test")
+#' unit_level(game, "1 Test")
+stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = NULL) {
+  local_rulings(state)
+  hex <- hex_id(hex)
+  here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to) | !.data$attached_to %in% state$units$unit_id[state$units$active])
+  if (!is.null(side)) here <- filter(here, .data$side == .env$side)
+  if (!is.null(units)) here <- filter(here, .data$unit_id %in% .env$units)
+  if (nrow(here) == 0) return(0)
+  place <- state$map$hexes$place[match(hex, state$map$hexes$hex)]
+  fields <- state$works$kind[state$works$hex == hex]
+  free <- max(free_anti_air(c(place %|NA|% "other", fields, "other")))
+  with <- map_dbl(here$unit_id, \(id) length(with_attached(state, id)) - 1)
+  towed <- map_lgl(here$unit_id, \(id) {
+    table <- strength_in(state, id)
+    nrow(table) > 0 && all(table$cpa == 0) && unit_cpa(state, id) == 0
+  })
+  value <- stacking_value(here$stacking, here$headquarters, with, here$garrison %in% hex, towed)
+  value[here$category %in% c("truck", "sgsu", "replacement")] <- 0
+  flak <- which(here$category == "anti-air")
+  spared <- flak[order(-value[flak])][seq_len(min(length(flak), free))]
+  value[spared] <- 0
+  points <- sum(strength_in(state, here$unit_id[here$category == "replacement"])$toe)
+  trucks <- filter(here, .data$category == "truck")
+  sum(value) + ceiling(points / 5) + if (road) 0.5 * ceiling(sum(trucks$light + trucks$medium + trucks$heavy) / 5) else 0
+}
+
+#' @rdname stack_points
+#' @export
+stack_ok <- function(state, hex = "C2002", extra = 0) {
+  local_rulings(state)
+  hex <- hex_id(hex)
+  spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
+  if (is.na(spot$hex)) return(TRUE)
+  here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
+  small <- sum(here$stacking == 0 & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
+  stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
+}
+
+#' @rdname stack_points
+#' @export
+unit_is_shell <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  size <- unit_size(me$stacking)
+  if (size == "company") return(FALSE)
+  if (!(me$headquarters && me$stacking >= 2)) {
+    table <- strength_in(state, me$unit_id)
+    if (me$category == "infantry") table <- filter(table, .data$class != "anti-tank")
+    share <- if (me$max_toe == 0) 1 else sum(table$toe) / me$max_toe
+    return(is_shell(size, share, me$category))
+  }
+  lower <- filter(state$units, .data$assigned_to %in% me$unit_id, !.data$category %in% non_combat | .data$headquarters)
+  if (size == "division" && any(lower$stacking >= 2)) lower <- filter(lower, .data$stacking >= 2)
+  else lower <- filter(lower, .data$stacking >= 1)
+  if (nrow(lower) == 0) return(FALSE)
+  with <- filter(lower, .data$active, .data$attached_to %in% me$unit_id)
+  formation_is_shell(size, nrow(lower), nrow(with), sum(map_lgl(with$unit_id, \(id) unit_is_shell(state, id))))
+}
+
+#' @rdname stack_points
+#' @export
+unit_level <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  size_points(effective_size(unit_size(me$stacking), unit_is_shell(state, me$unit_id)))
+}

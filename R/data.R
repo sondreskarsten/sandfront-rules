@@ -1,0 +1,169 @@
+#' The rulebook as data
+#'
+#' The numbered cases, the 1979 errata, the rulebook's own addenda and every
+#' printed sentence, all in the package's own words with the original case numbers
+#' and values.
+#'
+#' * `rules`: one row for each of the 1,688 cases, with `id`, `section`, `title`,
+#'   `text`, `params` (values the case fixes), `refs`, `flags` and `erratum`.
+#' * `errata`: the errata of September 1979, with `id`, `kind`, `effect`, `text`
+#'   and `params`.
+#' * `addenda`: the addenda printed in the rulebook.
+#' * `sentences`: one row for each printed sentence, heading, chart note and
+#'   footnote. `sentence_id` is the case and a running number, `kind` tells what the
+#'   sentence is, `meaning` what it says, `values` what it fixes, `in_extraction`
+#'   whether `rules` carries it, `issue` what differs and `disposition` whether a
+#'   function names its case (`cited`, `open`) or why none needs to (`example`,
+#'   `reference`, `not a rule`).
+#' * `sentence_values`: the `values` of `sentences`, one row for each key.
+#' * `examples`: the printed examples, with the number of `figures` each fixes.
+#' * `rule_references`: one row for each reference from one case to another, with
+#'   `status` telling whether it is printed, used by the package, or both. A
+#'   reference used but not printed replaces a printed one that leads nowhere.
+#' * `rule_coverage`: the functions that name each case.
+#'
+#' @format Tibbles.
+#' @source The rulebook of 1979 and its errata of September 1979.
+#' @family rulebook data
+#' @examples
+#' rules[rules$id == "15.4", c("id", "text")]
+#' dplyr::count(sentences, kind)
+"rules"
+
+#' @rdname rules
+"errata"
+
+#' @rdname rules
+"addenda"
+
+#' @rdname rules
+"sentences"
+
+#' @rdname rules
+"sentence_values"
+
+#' @rdname rules
+"examples"
+
+#' @rdname rules
+"rule_references"
+
+#' @rdname rules
+"rule_coverage"
+
+#' Points the rulebook leaves unclear
+#'
+#' `open_points` lists every flagged point: `note` describes it, `question`, `a`,
+#' `b` and `c` give the readings where there is a choice, `default` the reading the
+#' package follows, `status` how well the documentation supports it (`verified`,
+#' `inferred` or `unverifiable`) and `basis` the passages it rests on.
+#' `resolutions` holds every point that was settled when the printed text was
+#' compared with the rules data, flagged or not, with the kind of gap
+#' (`allocation`) and the `evidence` grade.
+#'
+#' @format Tibbles.
+#' @source Comparison of the printed rulebook, its charts and the errata.
+#' @family rulebook data
+#' @examples
+#' dplyr::count(resolutions, evidence)
+"open_points"
+
+#' @rdname open_points
+"resolutions"
+
+#' Charts and tables
+#'
+#' `charts` holds the 77 charts as printed, by number. `chart_columns` and
+#' `chart_results` hold the charts that are read with a value and a roll, in the
+#' long form that [chart_column()] and [chart_result()] use. `chart_aliases` gives
+#' the other numbers under which the booklets print a chart. `terrain` is chart
+#' 8.37. `sequence_steps` is the sequence of play: each step with the games that
+#' use it and the printed sequences (5.2, 33.0, 48.0) that hold it.
+#'
+#' @format `charts` is a named list, the others are tibbles.
+#' @source The chart booklets of the game.
+#' @family rulebook data
+#' @examples
+#' names(charts)[1:5]
+#' sequence_steps[sequence_steps$game == "air", c("key", "printed")]
+"charts"
+
+#' @rdname charts
+"chart_columns"
+
+#' @rdname charts
+"chart_results"
+
+#' @rdname charts
+"chart_aliases"
+
+#' @rdname charts
+"terrain"
+
+#' @rdname charts
+"sequence_steps"
+
+#' Units, weapons, planes and scenarios
+#'
+#' `order_of_battle` holds the lines of the unit sheets, `unit_types` and
+#' `weapons` the ratings of unit types and weapon systems, `aircraft` the ratings
+#' of the planes, `reinforcements` the reinforcement tracks, `locations` the
+#' named places with their hexes and `scenarios` the set-ups of the scenarios.
+#'
+#' @format Tibbles; `scenarios` is a list.
+#' @source The unit sheets, charts and scenario sections of the game.
+#' @family rulebook data
+#' @examples
+#' order_of_battle[1:3, c("name", "nation", "arrives_turn")]
+"order_of_battle"
+
+#' @rdname order_of_battle
+"unit_types"
+
+#' @rdname order_of_battle
+"weapons"
+
+#' @rdname order_of_battle
+"aircraft"
+
+#' @rdname order_of_battle
+"reinforcements"
+
+#' @rdname order_of_battle
+"locations"
+
+#' @rdname order_of_battle
+"scenarios"
+
+#' The printed map
+#'
+#' Hex terrain, hexside features and routes of map sections A to E, read from the
+#' scans of the five map sheets by colour, not typed in by hand. [printed_map()]
+#' turns them into a map.
+#'
+#' The reading was checked against [locations]: all 36 named places fall on a land
+#' hex and all 13 ports on a hex read as coastal. It is not checked hex by hex.
+#' Known limits: a hex with several terrains gets the largest terrain other than
+#' clear that covers at least a quarter of its land, else clear; no hex is read as
+#' heavy vegetation or swamp; villages, birs and oases are not marked unless named
+#' in [locations]; nearly every river hexside is read as a major river. Routes are
+#' incomplete: the roads come out in 66 separate pieces and the railroad in 30, so
+#' they are not a connected network; dashed tracks have gaps, and routes inside
+#' rough and mountain hexes and inside the delta are the least reliable. The Malta inset of section A is left out. Sea hexes are not
+#' listed.
+#'
+#' @format `map_hexes`: one row per land hex with `hex`, `terrain`, `place`, `name`,
+#'   `coastal`, `region` (Libya for sections A and B, Egypt for D and E, unknown for
+#'   C), `section`, and `scan_terrain` and `scan_coastal` as read before places were
+#'   joined. `map_sides`: `from`, `to`, `feature`; for slopes and escarpments `from`
+#'   is the upper hex. `map_routes`: `from`, `to`, `type`, `state`.
+#' @source Map sheets A to E of the 1979 game, read from scans; `data-raw/maps.R`
+#'   and the text files in `data-raw/maps/`.
+#' @family map
+"map_hexes"
+
+#' @rdname map_hexes
+"map_sides"
+
+#' @rdname map_hexes
+"map_routes"

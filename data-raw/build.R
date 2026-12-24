@@ -1,0 +1,316 @@
+library(dplyr)
+library(purrr)
+library(tidyr)
+library(tibble)
+library(stringr)
+library(jsonlite)
+
+json_dir <- "data-raw/json"
+read_raw <- function(file, dir = json_dir) fromJSON(file.path(dir, file), simplifyVector = FALSE)
+`%||%` <- rlang::`%||%`
+
+value_of <- function(x) {
+  if (is.null(x)) return(NA_real_)
+  if (is.list(x)) return(suppressWarnings(as.numeric(x$value)))
+  if (identical(x, "0+")) return(0)
+  if (is.character(x)) return(as.numeric(str_extract(x, "^\\d+")))
+  as.numeric(x)
+}
+paren_of <- function(x) is.list(x)
+flag_of <- function(x) isTRUE(x)
+
+rating_names <- c("barrage", "vulnerability", "anti_armor", "armor_protection",
+                  "close_assault_attack", "close_assault_defense", "anti_air")
+
+rating_row <- function(x) {
+  values <- map(set_names(rating_names), \(r) value_of(x[[r]]))
+  parens <- map(set_names(rating_names, paste0(rating_names, "_paren")), \(r) paren_of(x[[r]]))
+  as_tibble(c(values, parens))
+}
+
+rule_files <- list.files(json_dir, "^rules_.*json$")
+rule_sources <- map(rule_files, read_raw)
+
+rules <- map(rule_sources, \(src) {
+  headings <- src$headings
+  map(src$rules, \(r) tibble(
+    id = r$id,
+    title = r$title %||% headings[[r$id]] %||% NA_character_,
+    text = r$text %||% NA_character_,
+    params = list(r$params),
+    refs = list(as.character(unlist(r$refs))),
+    flags = list(as.character(unlist(r$flags))),
+    erratum = r$erratum %||% NA_character_
+  )) |> list_rbind()
+}) |>
+  list_rbind() |>
+  mutate(section = as.integer(str_extract(id, "^\\d+")), .after = id) |>
+  arrange(section)
+
+errata <- read_raw("errata_1979.json")$errata |>
+  map(\(e) tibble(id = e$id, kind = e$kind %||% NA_character_, effect = e$effect %||% NA_character_,
+                  text = e$text, params = list(e$params))) |>
+  list_rbind()
+
+addenda <- read_raw("rulebook_addenda.json")$rules |>
+  map(\(e) tibble(id = e$id, kind = e$kind %||% NA_character_, text = e$text, params = list(e$params))) |>
+  list_rbind()
+
+rulings_options <- source("data-raw/rulings.R")$value
+
+flag_text <- c(map(rule_sources, "flags"),
+               map(c("tables_01.json", "units.json", "unit_types.json", "weapons.json", "aircraft.json",
+                     "reinforcements.json", "rulebook_addenda.json"), \(f) read_raw(f)$flags)) |>
+  list_flatten() |>
+  unlist()
+flag_text <- flag_text[!duplicated(names(flag_text))]
+flag_text <- c(flag_text,
+  F108 = "39.35 tells the player to subtract the aborting fighter's maneuver from the enemy fighter's and allows the abort at -10 or better. Read that way an inferior fighter may always abort. The package subtracts the other way round.",
+  F101 = "4.1 as recorded has hexrow 01xx cover hexrow 39xx of the previous section. The printed distances of chart 37.42 fit only if column xx01 covers column xx34, which the package uses. Needs confirmation.",
+  F102 = "8.33 and 8.42 let vehicles cross an escarpment only downwards and by track, while note 6 of chart 8.37 has a road cancel hexside costs. Needs a decision for roads that cross an escarpment.",
+  F103 = "Chart 8.37 shifts close assault against a level 2 fortification three columns. The worked example in 15.35 counts two. The package uses the chart. Needs confirmation.",
+  F106 = "32.21 doubles ammunition for the phasing side, which gives 2 for an assault. Chart 50.2 gives 1 for a phasing assault. Needs a decision.",
+  F107 = "Gun and flak ratings are printed on the ship counters. Only those of the Queen Elizabeth (6 and 12) and the gun rating of the Ajax (4) were extracted.",
+  F105 = "35.23 gives Commonwealth squadrons 18 ready and 6 reserve planes from July 1941, its chart from 1942. The errata prefers the chart for the first capacity and does not mention the date. Needs a decision.",
+  F104 = "14.35 sends a shift below column 1 to column 0. The note to chart 14.6 keeps column 0 for attacks with 1 to 4 raw points before terrain. The package uses 14.35. Needs confirmation.")
+
+open_points <- tibble(flag = names(flag_text), note = unname(flag_text)) |>
+  mutate(number = as.integer(str_remove(flag, "F"))) |>
+  arrange(number) |>
+  select(-number) |>
+  left_join(rulings_options, by = "flag")
+
+charts <- read_raw("tables_01.json")$tables
+charts <- set_names(charts, map_chr(charts, "id"))
+
+range_ends <- function(label) {
+  label <- as.character(label)
+  if (str_detect(label, "^<=")) return(c(-Inf, as.numeric(str_remove(label, "<="))))
+  if (str_detect(label, "^>=")) return(c(as.numeric(str_remove_all(label, ">=|\\+")), Inf))
+  if (str_detect(label, "\\.\\.")) return(as.numeric(str_remove(str_split_1(label, "\\.\\."), "\\+")))
+  if (str_detect(label, "^-\\d+-$")) return(c(-Inf, as.numeric(str_remove(label, "-$"))))
+  if (str_detect(label, "^\\d+\\+$")) return(c(as.numeric(str_remove(label, "\\+")), Inf))
+  if (str_detect(label, "^\\d+-\\d+$")) return(as.numeric(str_split_1(label, "-")))
+  rep(as.numeric(str_remove_all(label, "[+*]")), 2)
+}
+
+range_rows <- function(ranges) {
+  str_split_1(ranges, ",") |>
+    map(\(r) set_names(range_ends(str_trim(r)), c("low", "high")) |> as.list() |> as_tibble()) |>
+    list_rbind()
+}
+
+columns_tbl <- function(chart, labels) {
+  ends <- map(labels, range_ends)
+  tibble(chart = chart, column = seq_along(labels), label = as.character(labels),
+         from = map_dbl(ends, 1), to = map_dbl(ends, 2))
+}
+
+result_rows <- function(chart, part, column, results) {
+  imap(compact(results), \(ranges, result) {
+    range_rows(ranges) |> mutate(chart = chart, part = part, column = column, result = result, .before = 1)
+  }) |> list_rbind()
+}
+
+by_position <- function(chart, part, results) {
+  imap(results, \(cells, result) {
+    imap(cells, \(ranges, column) {
+      if (is.null(ranges)) return(NULL)
+      range_rows(ranges) |> mutate(chart = chart, part = part, column = column, result = result, .before = 1)
+    }) |> list_rbind()
+  }) |> list_rbind()
+}
+
+labels_15 <- unlist(charts[["15.79"]]$columns)
+labels_12 <- names(charts[["12.6"]]$results$infantry)
+labels_17 <- names(charts[["17.4"]]$results)
+labels_21 <- names(charts[["21.38"]]$results_percent)
+
+chart_columns <- bind_rows(
+  columns_tbl("12.6", labels_12),
+  columns_tbl("14.6", 0:16) |> mutate(to = if_else(column == 17L, Inf, to)),
+  columns_tbl("15.79", labels_15),
+  columns_tbl("17.4", labels_17),
+  columns_tbl("21.38", labels_21),
+  columns_tbl("40.4", unlist(charts[["40.4"]]$distance_hexes)),
+  columns_tbl("40.8", unlist(charts[["40.8"]]$columns)),
+  columns_tbl("41.5", unlist(charts[["41.5"]]$columns)),
+  columns_tbl("41.5 torpedo", unlist(charts[["41.5"]]$torpedo_points_columns)),
+  columns_tbl("41.5 barrage", unlist(compact(charts[["41.5"]]$barrage_points_columns))),
+  columns_tbl("41.52", unlist(charts[["41.52"]]$average_bombload_of_six_planes)),
+  columns_tbl("45.4", unlist(charts[["45.4"]]$maneuver_difference)),
+  columns_tbl("45.5", unlist(charts[["45.5"]]$difference)),
+  columns_tbl("46.3", unlist(charts[["46.3"]]$columns))
+)
+
+fifteen <- function(side, part, table) {
+  imap(table, \(results, label) {
+    if (is.list(results)) result_rows("15.79", paste(side, part), match(label, labels_15), results)
+    else result_rows("15.79", paste(side, part), match(label, labels_15), list(yes = results))
+  }) |> list_rbind()
+}
+
+a15 <- charts[["15.79"]]$attacker
+d15 <- charts[["15.79"]]$defender
+retreats <- c("1" = "retreat_1_hex", "2" = "retreat_2_hexes", "3" = "retreat_3_hexes")
+
+results <- bind_rows(
+  imap(charts[["12.6"]]$results, \(cols, class) {
+    imap(cols, \(res, label) result_rows("12.6", class, match(label, labels_12), res)) |> list_rbind()
+  }) |> list_rbind(),
+  fifteen("attacker", "loss", a15$loss_percent),
+  fifteen("attacker", "captured", a15$captured),
+  fifteen("attacker", "engaged", a15$engaged),
+  fifteen("defender", "loss", d15$loss_percent),
+  fifteen("defender", "captured", d15$captured),
+  imap(retreats, \(key, hexes) {
+    imap(d15[[key]], \(r, label) result_rows("15.79", "defender retreat", match(label, labels_15), set_names(list(r), hexes))) |>
+      list_rbind()
+  }) |> list_rbind(),
+  imap(charts[["17.4"]]$results, \(res, label) result_rows("17.4", "morale", match(label, labels_17), res)) |> list_rbind(),
+  imap(charts[["21.38"]]$results_percent, \(res, label) result_rows("21.38", "breakdown", match(label, labels_21), res)) |> list_rbind(),
+  imap(charts[["29.61"]]$results, \(res, season) result_rows("29.61", season, 1L, res)) |> list_rbind(),
+  by_position("40.8", "strafing", charts[["40.8"]]$results),
+  imap(charts[["41.5"]]$targets, \(res, target) by_position("41.5", target, res)) |> list_rbind(),
+  by_position("46.3", "other destroyed", charts[["46.3"]]$other_missions$destroyed),
+  by_position("46.3", "other aborted", charts[["46.3"]]$other_missions$aborted),
+  by_position("46.3", "fighter destroyed", charts[["46.3"]]$fighter_missions$destroyed)
+) |>
+  mutate(result = str_remove(result, "%$")) |>
+  mutate(low = if_else(chart == "15.79" & part == "defender loss" & column == 12 & result == "10", 34, low)) |>
+  arrange(chart, part, column, low)
+
+anti_armor_damage <- imap(charts[["14.6"]]$rows, \(cells, rolls) {
+  ends <- range_ends(rolls)
+  tibble(row = match(rolls, names(charts[["14.6"]]$rows)), low = ends[1], high = ends[2],
+         column = seq_along(cells), damage = unlist(cells))
+}) |> list_rbind()
+
+chart_results <- bind_rows(
+  results,
+  anti_armor_damage |> transmute(chart = "14.6", part = "damage", column, result = as.character(damage), low, high)
+)
+
+terrain <- charts[["8.37"]]$rows |>
+  map(\(r) tibble(
+    terrain = r$terrain,
+    cp_non_motorized = as.character(r$cp_non_motorized %||% NA),
+    cp_motorized = as.character(r$cp_motorized %||% NA),
+    breakdown = as.character(r$breakdown %||% NA),
+    barrage = as.character(r$barrage %||% NA),
+    anti_armor = as.character(r$anti_armor %||% NA),
+    close_assault = as.character(r$close_assault %||% NA),
+    stacking = as.numeric(r$stacking %||% NA)
+  )) |>
+  list_rbind() |>
+  mutate(kind = case_when(
+    terrain %in% c("clear", "gravel", "salt marsh", "heavy vegetation", "rough", "mountain", "delta", "desert", "major city", "swamp") ~ "hex",
+    terrain %in% c("ridge", "up slope", "down slope", "up escarpment", "down escarpment", "wadi", "major river", "minor river") ~ "hexside",
+    terrain %in% c("road", "track", "railroad") ~ "route",
+    .default = "feature"
+  ), .after = terrain)
+
+shift_value <- function(x) {
+  case_when(str_detect(x, "^L") ~ -parse_number_chr(x), str_detect(x, "^R") ~ parse_number_chr(x), x == "0" ~ 0, .default = NA)
+}
+parse_number_chr <- function(x) as.numeric(str_extract(x, "\\d+(\\.\\d+)?"))
+terrain <- terrain |>
+  mutate(across(c(barrage, anti_armor, close_assault), shift_value, .names = "{.col}_shift")) |>
+  mutate(across(c(cp_non_motorized, cp_motorized, breakdown), parse_number_chr, .names = "{.col}_value"))
+
+weapons <- read_raw("weapons.json")$weapons |>
+  map(\(w) bind_cols(
+    tibble(weapon = w$name, nation = w$nation, class = w$class, cpa = value_of(w$cpa), cpa_plus = identical(w$cpa, "0+")),
+    rating_row(w),
+    tibble(fuel_rate = value_of(w$fuel_rate), bar = value_of(w$breakdown_adjustment),
+           us_tank = flag_of(w$us_tank), airdroppable = flag_of(w$airdroppable),
+           anti_armor_before_turn_63 = value_of(w$anti_armor_before_turn_63))
+  )) |>
+  list_rbind()
+
+unit_types <- read_raw("unit_types.json")$unit_types |>
+  map(\(u) bind_cols(
+    tibble(nation = u$nation, id_code = u$id_code, type = u$type, cpa = value_of(u$cpa)),
+    rating_row(u),
+    tibble(max_toe = if (identical(u$max_toe, "9+3")) 12 else value_of(u$max_toe), max_toe_paren = paren_of(u$max_toe),
+           max_toe_us_tanks = value_of(u$max_toe_us_tanks_only),
+           assignable = list(map(u$assignable_toe, \(a) tibble(class = a$class, max = value_of(a$max))) |> list_rbind()),
+           historically_motorized = flag_of(u$historically_motorized), keeps_cpa = flag_of(u$keeps_cpa),
+           bar = value_of(u$breakdown_adjustment), vehicle = u$vehicle %||% NA_character_,
+           armor_only_when_trucked = flag_of(u$armor_protection_only_when_trucked),
+           at_augmentation_from_turn_75 = flag_of(u$anti_tank_augmentation_from_turn_75),
+           upgrade_from_turn = if (flag_of(u$upgrade_from_turn_39)) 39 else if (flag_of(u$upgrade_from_turn_87)) 87 else NA_real_,
+           hq_at_augmentation = flag_of(u$hq_anti_tank_augmentation))
+  )) |>
+  list_rbind()
+
+nation_group <- function(x) case_when(str_detect(x, "Ital") ~ "Italian", str_detect(x, "German") ~ "German", .default = "Commonwealth")
+
+unit_sheets <- read_raw("units.json")$sheets
+order_of_battle <- map(unit_sheets, \(s) {
+  map(s$units, \(u) {
+    arr <- u$arrives
+    tibble(
+      sheet = s$sheet, sheet_nation = s$nation, name = u$name, parent = u$parent %||% NA_character_,
+      counter = u$counter %||% NA_character_, id_code = u$id_code %||% NA_character_,
+      strength = u$toe$strength %||% NA_character_, toe = value_of(u$toe$toe), toe_paren = paren_of(u$toe$toe),
+      weapons = list(map(u$toe$weapons, \(w) tibble(count = value_of(w$count), weapon = w$weapon %||% NA_character_, unit_type = w$unit_type %||% NA_character_)) |> list_rbind()),
+      deployed = identical(arr, "D") || identical(arr, "deployed"),
+      arrives_turn = if (is.list(arr)) value_of(arr$turn) else NA_real_,
+      arrives_stage = if (is.list(arr)) value_of(arr$stage) else NA_real_,
+      stacking_points = value_of(u$stacking_points), stacking_paren = flag_of(u$stacking_parenthesized),
+      basic_morale = suppressWarnings(as.numeric(u$basic_morale %||% s$basic_morale)),
+      arrival_morale = suppressWarnings(as.numeric(u$arrival_morale %||% s$arrival_morale %||% NA)),
+      engineering = !is.null(u$engineering) && !identical(u$engineering, FALSE),
+      heading_only = flag_of(u$heading_only), details_on_other_sheet = !is.null(u$details_on_other_sheet) && !identical(u$details_on_other_sheet, FALSE),
+      note = paste(unlist(u$note) %||% NA_character_, collapse = " ")
+    )
+  }) |> list_rbind()
+}) |>
+  list_rbind() |>
+  mutate(unit_id = row_number(), nation = nation_group(sheet_nation), side = if_else(nation == "Commonwealth", "commonwealth", "axis"), .before = 1) |>
+  mutate(note = na_if(note, "NA"))
+
+aircraft <- read_raw("aircraft.json")$aircraft |>
+  map(\(a) imap(a$configurations, \(k, i) tibble(
+    plane = a$name, nation = a$nation, class = a$class, configuration = i,
+    range = value_of(k$range), tacair = value_of(k$tacair), may_initiate = flag_of(k$may_initiate_air_combat),
+    maneuver = value_of(k$maneuver),
+    bombload = value_of(k$bombload), fuel = value_of(k$fuel),
+    cap = as.character(k$missions$cap_or_strafe %||% NA), scramble = as.character(k$missions$scramble %||% NA),
+    bomb = as.character(k$missions$bomb %||% k$missions$strafe_or_bomb %||% NA),
+    strafe = as.character(k$missions$cap_or_strafe %||% k$missions$strafe_or_bomb %||% NA),
+    strafe_and_bomb = !is.null(k$missions$strafe_or_bomb),
+    reconnaissance = as.character(k$missions$reconnaissance %||% NA),
+    drop_tanks = flag_of(k$drop_tanks), torpedo = value_of(k$torpedo), transport_toe = value_of(k$transport$toe_points), transport_tons = value_of(k$transport$supply_tons)
+  )) |> list_rbind()) |>
+  list_rbind()
+
+unit_line <- function(units) map(units, \(u) tibble(unit = u$unit %||% NA_character_, detail = paste(unlist(u$detail) %||% NA_character_, collapse = "; "))) |> list_rbind()
+rein <- read_raw("reinforcements.json")
+reinforcements <- bind_rows(
+  map(c(rein$commonwealth, rein$errata_1979), \(r) tibble(side = "commonwealth", nation = "Commonwealth", turn = r$turn, stage = r$stage %||% NA, action = r$action %||% "arrive",
+                                    units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required))) |> list_rbind(),
+  map(rein$axis, \(r) tibble(side = "axis", nation = r$nation %||% NA_character_, turn = r$turn, stage = r$stage %||% NA, action = r$action %||% "arrive",
+                             units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required))) |> list_rbind()
+) |> arrange(turn, stage)
+
+locations <- read_raw("locations.json")$rows |>
+  map(\(r) tibble(place = r[[1]], hex = list(as.character(unlist(r[[2]]))), major_city = flag_of(r[[3]]), port = flag_of(r[[4]]),
+                  assigned_garrison = flag_of(r[[5]]), victory_condition = flag_of(r[[6]]))) |>
+  list_rbind()
+
+scenarios <- read_raw("scenarios.json")$groups
+
+
+save_data <- function(...) usethis::use_data(..., overwrite = TRUE, compress = "xz")
+source("data-raw/registry.R")
+
+save_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
+          order_of_battle, aircraft, reinforcements, locations, scenarios, sentences, sentence_values, examples,
+          rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps)
+
+usethis::use_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
+                  order_of_battle, aircraft, reinforcements, locations, scenarios, sentences, sentence_values, examples,
+                  rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps,
+                  internal = TRUE, overwrite = TRUE, compress = "xz")
