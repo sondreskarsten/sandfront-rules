@@ -8,7 +8,7 @@
 \format{
 Tibbles.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 114 rows and 6 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 115 rows and 6 columns.
 }
 \source{
 Comparison of the printed rulebook, its charts and the errata.
@@ -21,8 +21,26 @@ resolutions
 \description{
 \code{open_points} lists every flagged point: \code{note} describes it, \code{question}, \code{a},
 \code{b} and \code{c} give the readings where there is a choice, \code{default} the reading the
-package follows, \code{status} how well the documentation supports it (\code{verified},
-\code{inferred} or \code{unverifiable}) and \code{basis} the passages it rests on.
+package follows, \code{status} how well the documentation supports it and \code{basis}
+the passages it rests on. The values of \code{status}:
+}
+\details{
+\itemize{
+\item \code{verified}: an erratum, a chart value or the wording of a case settles the
+point.
+\item \code{inferred}: the documentation settles it by its order of authority (errata,
+chart values, numbered cases, outlines, chart notes, examples; the specific
+passage before the general one).
+\item \verb{ruling needed}: the print was read and is silent or bears both readings.
+The default is the literal wording where there is one; where there is none
+\code{default} is \code{NA}, no reading is preferred and \code{\link[=ruling]{ruling()}} stops until
+\code{\link[=set_rulings]{set_rulings()}} chooses one. A default is never a rule that players made up.
+\item \code{unverifiable}: the stored text does not settle the point and the passage
+could not be read in the print (a chart or drawing that only the page
+image shows).
+}
+
+Points without a \code{question} are notes on the data and have no readings.
 \code{resolutions} holds every point that was settled when the printed text was
 compared with the rules data, flagged or not, with the kind of gap
 (\code{allocation}) and the \code{evidence} grade.

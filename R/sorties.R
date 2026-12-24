@@ -42,13 +42,30 @@
 #' A bombing result against units counts battalion equivalents; tank and gun
 #' battalions count two (41.31). The targets are taken in the order of `units`.
 #' Strategic missions are those to a convoy lane, named `"lane 1"` to `"lane 6"`,
-#' and Axis raids on Malta (39.13).
+#' Axis raids on Malta (39.13) and Commonwealth patrols over Malta flown in the
+#' strategic air phase (chart 39.5). A lane must be in use (56.14) and its
+#' distance is read from chart 56.18, for planes on the map through Benghazi,
+#' Derna or Tobruk (41.62, 42.52). The Axis raids Malta only after
+#' [malta_raid()], with the planes the table gives (44.25, 44.27, 44.29), and its
+#' losses fall on the planes in play by their share of the raid (44.28). The raid
+#' bombs air facilities; ships at Valletta are left to land support missions
+#' (33.0 II.D, 44.21). Planes that search for convoys are not fought (42.54), and
+#' a convoy fires one flak point for each 1,000 tons in its lane (56.16).
+#' Planes are refitted by their own nation's line of the table (38.35), those of
+#' strategic missions in the strategic maintenance phase and the others in the
+#' tactical maintenance segment, where they also return (38.32).
+#'
+#' A pilot is one man in one plane (40.11, 40.16): `add_planes()` and
+#' [assign_pilot()] put him on the roster `state$pilots`, he flies with his
+#' squadron's planes and only his plane has his rating. A pilot shot down waits
+#' for the roll of [recover_planes()] (45.63, 45.66).
 #'
 #' In air combat the squadrons in `attacker` fight those in `defender`. Fighters
 #' fight fighters first (45.18); the side with more fighters in the hex attacks,
 #' the side with the initiative when they are equal (45.16). Planes on other
 #' missions are screened by their fighters and may be attacked only by the
-#' fighters the attacker has in excess (45.15, 45.31, 45.32). Fighters on
+#' fighters the attacker has in excess (45.15, 45.31, 45.32): `count` planes of
+#' the squadrons named, or as many as `pairing` has entries. Fighters on
 #' offensive patrol with an air zone reach into the six hexes around them (40.23,
 #' 45.11). At night nothing is fought unless a search found the bombers (39.44,
 #' 41.47).
@@ -95,6 +112,19 @@
 #' @param torpedo_roll Two dice for the planes that carry torpedoes against the
 #'   fleet (41.72).
 #' @param night Whether the mission is flown at night.
+#' @param pilots Numbers of the pilots in `state$pilots` who fly; the best free
+#'   pilots of the squadron if left out (35.24, 40.16).
+#' @param groups Target groups the flak fires at, in this order, named as in the
+#'   log (`"day other bomb"`, `"day fighter"`, `"night low"`); all if left out
+#'   (46.0, 46.27).
+#' @param density `"group"` counts the bombers and transports of the group
+#'   fired at for the density shift (note under chart 46.3, erratum 46.4),
+#'   `"hex"` all planes on other missions over the hex (46.0). If left out the
+#'   ruling on open point F115 decides: the group, or the hex under ruling B.
+#' @param allocation Under ruling B of open point F114 the flak points given to
+#'   each group fired at, in the order of `groups` (46.0); not used under the
+#'   default ruling, where all points fire at each group (46.27). A group is
+#'   fired at once in a step (46.0, 46.27).
 #'
 #' @returns A game.
 #' @family aircraft
@@ -128,7 +158,93 @@ add_planes <- function(state, plane = "Hurricane Mk. I", count = 12, base = "C20
     plane = plane, side = if (nation == "Commonwealth") "commonwealth" else "axis", nation = nation, squadron = squadron, base = base,
     count = count, refitted = refitted, fuelled = fuelled, armed = TRUE, mission = NA_character_, target = NA_character_, configuration = 1, pilot = pilot
   ))
+  if (pilot > 0 && plane_spec(plane, 1)$class == "fighter") state <- enroll_pilot(state, squadron, pilot)
   state
+}
+
+# Pilots are individuals who belong to a squadron (40.11, 35.24): `grounded` is
+# the last stage in which he does not fly, `flying` the hex of his mission and
+# `down` tells that his plane was shot down and no recovery roll was made yet.
+pilot_roster <- function(state) {
+  state$pilots %||% tibble(id = integer(), squadron = character(), rating = numeric(), grounded = numeric(), flying = character(),
+                           down = logical(), alive = logical())
+}
+
+enroll_pilot <- function(state, squadron, rating, grounded = 0) {
+  roster <- pilot_roster(state)
+  state$pilots <- bind_rows(roster, tibble(id = nrow(roster) + 1L, squadron = squadron, rating = rating, grounded = grounded,
+                                           flying = NA_character_, down = FALSE, alive = TRUE))
+  state
+}
+
+# A squadron row that carries a rating and has no pilot on the roster holds one pilot of that rating.
+legacy_pilot <- function(state, squadron) {
+  rows <- which(state$planes$squadron == squadron & state$planes$count > 0 & coalesce(state$planes$pilot, 0) > 0)
+  if (length(rows) == 0 || squadron %in% pilot_roster(state)$squadron) return(state)
+  if (plane_spec(state$planes$plane[rows[1]], 1)$class != "fighter") return(state)
+  enroll_pilot(state, squadron, max(state$planes$pilot[rows]), get_mark(state, squadron, "pilot grounded"))
+}
+
+board_pilots <- function(state, squadron, hex, count, ids = NULL) {
+  state <- legacy_pilot(state, squadron)
+  roster <- pilot_roster(state)
+  free <- which(roster$squadron == squadron & roster$alive & !roster$down & is.na(roster$flying) & roster$grounded < stage_index(state))
+  if (!is.null(ids)) {
+    require_rule(all(ids %in% roster$id[free]) && !anyDuplicated(ids) && length(ids) <= count, "35.24",
+                 paste("These pilots are not free to fly with", squadron))
+    pick <- match(ids, roster$id)
+  } else {
+    pick <- head(free[order(-roster$rating[free])], count)
+  }
+  if (length(pick) > 0) state$pilots$flying[pick] <- hex
+  state
+}
+
+pilots_in <- function(state, squadron, hex, taken = integer()) {
+  roster <- pilot_roster(state)
+  mine <- which(roster$squadron == squadron & roster$flying %in% hex & roster$alive & !roster$down & !roster$id %in% taken)
+  roster$id[mine[order(-roster$rating[mine])]]
+}
+
+pilots_down <- function(state, ids) {
+  ids <- ids[!is.na(ids)]
+  if (length(ids) == 0) return(state)
+  at <- match(ids, state$pilots$id)
+  state$pilots$down[at] <- TRUE
+  state$pilots$flying[at] <- NA_character_
+  note(state, "45.66", length(ids), " rated pilots of ", paste(unique(state$pilots$squadron[at]), collapse = ", "), " are shot down")
+}
+
+table_squadron <- function(squadron) str_starts(squadron, "Malta table ")
+
+# Losses of a raid on Malta fall on the planes in play by their share of the raid (44.28).
+malta_loss_share <- function(state, rows, shot, room) {
+  same <- list(state = state, lost = shot)
+  outside <- get_mark(state, "Malta", "raid sent outside")
+  if (outside == 0 || sum(shot) == 0) return(same)
+  flights <- state$planes[rows, ]
+  raid <- flights$side == "axis" & base_region(flights$target) == "Malta" & get_mark(state, flights$squadron, "role") == 2
+  if (!any(raid & shot > 0)) return(same)
+  real <- which(raid & !table_squadron(flights$squadron))
+  total <- get_mark(state, "Malta", "raid lost") + sum(shot[raid])
+  before <- get_mark(state, "Malta", "raid charged")
+  owed <- max(0, malta_losses(total, get_mark(state, "Malta", "raid sent in play"), outside) - before)
+  lost <- shot
+  lost[raid] <- 0
+  for (k in real) {
+    part <- min(owed, shot[k])
+    lost[k] <- part
+    owed <- owed - part
+  }
+  for (k in real) {
+    part <- min(owed, shot[k] + room[k] - lost[k])
+    lost[k] <- lost[k] + part
+    owed <- owed - part
+  }
+  state <- set_mark(state, "Malta", "raid lost", total, "turn") |>
+    set_mark("Malta", "raid charged", before + sum(lost[raid]), "turn") |>
+    note("44.28", sum(shot[raid]), " raiding planes are shot down over Malta, ", sum(lost[raid]), " of them planes in play")
+  list(state = state, lost = lost)
 }
 
 planes_of <- function(state, squadron, flying = FALSE) {
@@ -186,6 +302,12 @@ add_count <- function(state, subject, mark, n, until = "turn") {
 ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6(), refuel = TRUE, refit = TRUE, arm = TRUE) {
   local_rulings(state)
   require_step(state, c("air maintenance", "strategic maintenance"))
+  if (state$options$strict) {
+    flew <- get_mark(state, squadron, "role")
+    now <- current_step(state)$key
+    require_rule(!(flew == 2 && now == "air maintenance"), "38.32", paste(squadron, "flew a strategic mission and is readied in the strategic maintenance phase."))
+    require_rule(!(flew == 1 && now == "strategic maintenance"), "38.32", paste(squadron, "flew land support missions and is readied in the tactical maintenance segment."))
+  }
   row <- planes_of(state, squadron)[1]
   mine <- state$planes[row, ]
   spec <- plane_spec(mine$plane, mine$configuration)
@@ -213,7 +335,7 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   limit <- sum(squadron_capacity(crew_nation, state$clock$turn))
   room <- function(mark) if (is.null(crew)) limit else max(0, limit - get_mark(state, crew$unit_id, mark))
   waiting <- if (refit) min(room("refitted"), mine$count - mine$refitted) else 0
-  mended <- min(waiting, refit_squadron(waiting, crew_nation, other_squadron, roll))
+  mended <- min(waiting, refit_squadron(waiting, plane_spec(mine$plane, 1)$nation, other_squadron, roll))
   thirsty <- if (refuel) min(room("refuelled"), mine$count - mine$fuelled) else 0
   arming <- arm && !mine$armed
   bombs <- coalesce(as.numeric(spec$bombload), 0) > 0 || coalesce(as.numeric(spec$torpedo), 0) > 0
@@ -241,7 +363,8 @@ mission_cases <- c(`CAP-O` = "40.21", `CAP-D` = "40.21", strafe = "40.51", bomb 
 
 #' @rdname add_planes
 #' @export
-fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, configuration = 1, distance = NULL, night = FALSE, aim = NULL) {
+fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, configuration = 1, distance = NULL, night = FALSE, aim = NULL,
+                        pilots = NULL) {
   local_rulings(state)
   hex <- hex_id(hex)
   row <- planes_of(state, squadron)[1]
@@ -253,8 +376,18 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   require_rule(mission %in% names(mission_cases), "39.11", paste(mission, "is no mission."))
   require_rule(mission_capable(mine$plane, mission, configuration), mission_cases[[mission]], paste(mine$plane, "may not fly this mission:", mission))
   if (night) require_rule(mission_capable(mine$plane, mission, configuration, night = TRUE), "39.42", paste(mine$plane, "may not fly this mission at night."))
-  strategic <- str_detect(hex, "^lane ") || (mine$side == "axis" && base_region(hex) == "Malta" && !identical(aim, "fleet"))
+  lane <- str_detect(hex, "^lane ")
+  over_malta <- base_region(hex) == "Malta"
+  patrol_in_raid <- over_malta && mine$side == "commonwealth" && mission %in% c("CAP-O", "CAP-D") && current_step(state)$key %in% c("air planning", "malta raid")
+  strategic <- lane || (mine$side == "axis" && over_malta && !identical(aim, "fleet")) || patrol_in_raid
+  malta_raiding <- strategic && !lane && mine$side == "axis"
+  extra <- table_squadron(squadron)
+  require_rule(!extra || malta_raiding, "44.22", "The planes of the availability table fly only in the raid on Malta.")
   require_step(state, if (strategic) c("air planning", "malta raid", "convoy resolution") else "air assignment")
+  if (malta_raiding) {
+    require_rule(get_mark(state, "Malta", "raid level") > 0, "44.25", "The Axis rolls on the availability table before it raids Malta; see malta_raid().")
+    require_rule(get_mark(state, "Malta", "raid cancelled") == 0, "44.29", "The raid on Malta was called off; no planes may raid.")
+  }
   if (strategic) require_rule(!mission %in% c("transfer", "transport", "airdrop"), "42.15", "Transfers and transports are flown in operations stages.")
   if (mission %in% c("CAP-O", "CAP-D") && str_detect(hex, "^lane ")) {
     require_rule(convoy_cap_ok(mine$side, base_region(mine$base)), "40.24", paste("Planes based in", base_region(mine$base), "fly no patrol over convoys."))
@@ -268,7 +401,30 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   ready <- max(0, min(if (transfer) mine$fuelled else min(mine$fuelled, mine$refitted), mine$count - mending))
   count <- count %||% ready
   require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", ready, "planes ready."))
-  if (!transfer) {
+  if (malta_raiding && !extra) {
+    boxed <- base_region(mine$base) %in% c("Sicily", "Italy")
+    raid_tally <- paste("raid flown", if (boxed) "box" else "africa", mine$plane)
+    sent <- get_mark(state, "Malta", raid_tally) + count
+    if (boxed) {
+      share <- get_mark(state, "Malta", paste("raid in play", mine$plane))
+      require_rule(sent <= share, "44.25", paste("The availability table lets", share, mine$plane, "based in Italy and Sicily raid Malta."))
+    } else {
+      given <- get_mark(state, "Malta", paste("raid", mine$plane))
+      require_rule(malta_from_africa(set_names(given, mine$plane), set_names(sent, mine$plane)) == sent, "44.27",
+                   paste("The availability table gave", given, mine$plane, "; no more of them join from Africa."))
+    }
+  }
+  if (lane) {
+    number <- as.numeric(str_extract(hex, "\\d+"))
+    require_rule(number %in% convoy_lanes(state$clock$turn)$lane, "56.14", paste(hex, "is not in use in this game-turn."))
+    from <- base_region(mine$base)
+    charted <- if (on_map(mine$base)) lane_distance(number, "Africa", rally_legs(mine$base)) else if (from %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(number, from) else NA
+    if (!is.na(charted)) {
+      require_rule(is.finite(charted), "41.61", paste("Chart 56.18 gives no air distance from", from, "to", hex))
+      distance <- charted
+    }
+  }
+  if (!transfer && !extra) {
     aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
     limit <- squadron_capacity(mine$nation, state$clock$turn)[["ready"]]
     require_rule(aloft + count <= limit, "37.24", paste(squadron, "flies", limit, "planes at a time; the others are its reserve."))
@@ -315,6 +471,11 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   }
   state <- set_mark(state, squadron, "role", if (strategic) 2 else 1, "turn")
   state <- set_mark(state, squadron, paste("flew from", mine$base), 1, "stage")
+  if (malta_raiding) {
+    if (!extra) state <- add_count(state, "Malta", raid_tally, count, "turn")
+    state <- add_count(state, "Malta", if (extra) "raid sent outside" else "raid sent in play", count, "turn")
+  }
+  if (!transfer && spec$class == "fighter") state <- board_pilots(state, squadron, hex, count, pilots)
   state$planes$count[row] <- mine$count - count
   state$planes$refitted[row] <- max(0, mine$refitted - count)
   state$planes$fuelled[row] <- max(0, mine$fuelled - count)
@@ -329,11 +490,16 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   note(state, "37.13", count, " ", mine$plane, " of ", squadron, " fly to ", hex, " (", mission, if (night) ", night" else "", ")")
 }
 
-resolve_air_combat <- function(state, a, d, rolls = NULL, night = FALSE, pairing = NULL, met = FALSE) {
+resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, night = FALSE, pairing = NULL, met = FALSE, count = NULL, a = NULL, d = NULL) {
+  # 45.11: squadrons by name, as in every other air action; rows of state$planes still work (`a` and `d` are the old names)
+  a <- if (is.character(attacker)) flying_rows(state, attacker) else attacker
+  d <- if (is.character(defender)) flying_rows(state, defender) else defender
+  require_rule(length(a) > 0 && length(d) > 0, "45.11", "These squadrons have no planes in the air.")
   one <- state$planes[a, ]
   two <- state$planes[d, ]
   hex <- two$target[1]
   require_rule(all(one$side != two$side[1]) && all(two$side == two$side[1]) && all(two$target == hex), "45.11", "Planes fight enemy planes in one hex.")
+  require_rule(!any(c(one$mission, two$mission) == "convoy reconnaissance"), "42.54", "Planes that search for convoys are not attacked in air combat.")
   dark <- night || any(flight_mark(state, d, "night") > 0)
   zone <- map_lgl(seq_along(a), \(i) {
     if (met || one$target[i] == hex) return(TRUE)
@@ -353,28 +519,50 @@ resolve_air_combat <- function(state, a, d, rolls = NULL, night = FALSE, pairing
     require_rule(all(starts(one)), "45.12", "Only fighters on a fighter mission start air combat.")
     cover <- foes[map_lgl(foes, \(r) escort_ok(base_region(two$base[1]), base_region(state$planes$base[r])))]
     escort <- sum(state$planes$count[cover])
+    # 45.32: a part of the squadrons attacks, the planes in excess; `count` names how many, or the pairing has one entry for each
+    if (is.null(count) && !is.null(pairing) && length(pairing) < sum(one$count)) count <- length(pairing)
+    if (!is.null(count)) {
+      require_rule(count >= 1 && count <= sum(one$count), "45.32", paste("The squadrons named have", sum(one$count), "planes in the hex."))
+      part <- pmin(one$count, pmax(0, count - cumsum(c(0, head(one$count, -1)))))
+      a <- a[part > 0]
+      one <- mutate(one, count = .env$part)[part > 0, ]
+    }
+    # 45.25, 45.32#1, #6: the second round is one round; a fighter that attacked screened planes in it has fired
+    used_key <- paste(hex, one$side[1])
+    used <- get_mark(state, used_key, "attacked screened planes")
     if (escort > 0) {
       free <- screened_attackers(sum(state$planes$count[own]), escort)
-      require_rule(sum(one$count) <= free, "45.32", paste("Only", free, "fighters in excess may attack the screened planes."))
+      require_rule(sum(one$count) <= free, "45.32", paste("Only", free, "fighters in excess may attack the screened planes; name them with `count`."))
+      require_rule(sum(one$count) + used <= free, "45.32",
+                   paste("Of the", free, "fighters in excess", used, "have attacked the screened planes in this round; a fighter attacks once in it (45.25)."))
+      if (!is.null(count)) state <- note(state, "45.32", sum(one$count), " of the ", free, " fighters in excess attack the screened planes over ", hex)
+    } else {
+      require_rule(sum(one$count) + used <= sum(state$planes$count[own]), "45.25",
+                   paste("Of the", sum(state$planes$count[own]), "fighters in the hex", used, "have attacked the screened planes in this round; a fighter attacks once in it."))
     }
+    state <- set_mark(state, used_key, "attacked screened planes", used + sum(one$count), "segment")
   } else {
     more <- sum(state$planes$count[own])
     fewer <- sum(state$planes$count[foes])
     lead <- state$clock$initiative
     require_rule(more > fewer || (more == fewer && (is.na(lead) || lead == one$side[1])), "45.16", "The side with more fighters in the hex is the attacker.")
   }
+  seated <- integer()
   cards <- function(p, rows, defending) {
     map(seq_len(nrow(p)), \(i) {
       spec <- plane_spec(p$plane[i], p$configuration[i])
-      grounded <- get_mark(state, p$squadron[i], "pilot grounded") >= stage_index(state)
+      crew <- if (spec$class == "fighter") head(pilots_in(state, p$squadron[i], p$target[i], seated), p$count[i]) else integer()
+      seated <<- c(seated, crew)
+      crew <- c(crew, rep(NA_integer_, p$count[i] - length(crew)))
       mates <- which(!is.na(state$planes$mission) & state$planes$target %in% p$target[i] & state$planes$side == p$side[i] &
                        state$planes$mission %in% p$mission[i])
       bombers <- sum(state$planes$count[mates][map_chr(state$planes$plane[mates], plane_kind) %in% c("bomber", "dive-bomber", "flying boat", "fighter-bomber")])
       kind <- plane_kind(p$plane[i])
       bonus <- if (!defending || spec$class == "fighter" || kind == "transport") 0 else formation_bonus(bombers, kind == "dive-bomber", dark)
-      tibble(row = rows[i], tacair = coalesce(as.numeric(spec$tacair), 0), pilot = if (spec$class == "fighter" && !grounded) p$pilot[i] else 0,
+      tibble(row = rows[i], tacair = coalesce(as.numeric(spec$tacair), 0), pilot = 0,
              maneuver = plane_maneuver(p$plane[i], p$configuration[i], dark), fighter = spec$class == "fighter" && !p$mission[i] %in% c("bomb", "strafe and bomb"),
-             armed = p$armed[i], bonus = bonus, dive = kind == "dive-bomber")[rep(1, p$count[i]), ]
+             armed = p$armed[i], bonus = bonus, dive = kind == "dive-bomber")[rep(1, p$count[i]), ] |>
+        mutate(pilot = coalesce(pilot_roster(state)$rating[match(crew, pilot_roster(state)$id)], 0), pilot_id = crew)
     }) |>
       list_rbind()
   }
@@ -384,19 +572,22 @@ resolve_air_combat <- function(state, a, d, rolls = NULL, night = FALSE, pairing
   result <- air_battle(hunters, prey, pairing, screened, rolls %||% roll_d66(2 * nrow(hunters) + nrow(prey)))
   down_a <- result$shot_down[result$side == "attacker"]
   down_d <- result$shot_down[result$side == "defender"]
-  for (r in a) {
-    lost <- sum(down_a[hunters$row == r])
+  rows <- c(a, d)
+  seats <- bind_rows(hunters, prey)
+  downs <- c(down_a, down_d)
+  shot <- map_dbl(rows, \(r) sum(downs[seats$row == r]))
+  shared <- malta_loss_share(state, rows, shot, state$planes$count[rows] - shot)
+  state <- shared$state
+  for (k in seq_along(rows)) {
+    r <- rows[k]
+    lost <- shared$lost[k]
     state$planes$count[r] <- state$planes$count[r] - lost
     if (plane_spec(state$planes$plane[r], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[r], "shot down", lost)
-  }
-  for (r in d) {
-    lost <- sum(down_d[prey$row == r])
-    state$planes$count[r] <- state$planes$count[r] - lost
-    if (plane_spec(state$planes$plane[r], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[r], "shot down", lost)
+    state <- pilots_down(state, head(seats$pilot_id[seats$row == r & downs], lost))
   }
   state <- set_mark(state, flight_key(c(one$squadron, two$squadron), c(one$target, two$target)), "acted", 1, "stage")
-  note(state, "45.5", paste(unique(one$squadron), collapse = ", "), " loses ", sum(down_a), " and ", paste(unique(two$squadron), collapse = ", "), " ",
-       sum(down_d), " planes over ", hex)
+  note(state, "45.5", paste(unique(one$squadron), collapse = ", "), " loses ", sum(shared$lost[seq_along(a)]), " and ", paste(unique(two$squadron), collapse = ", "), " ",
+       sum(shared$lost[-seq_along(a)]), " planes over ", hex)
 }
 
 flying_rows <- function(state, squadron) {
@@ -406,21 +597,29 @@ flying_rows <- function(state, squadron) {
 
 #' @rdname add_planes
 #' @export
-fight_planes <- function(state, attacker, defender, rolls = NULL, night = FALSE, pairing = NULL) {
+fight_planes <- function(state, attacker, defender, rolls = NULL, night = FALSE, pairing = NULL, count = NULL) {
   local_rulings(state)
   require_step(state, c("air combat", "malta raid", "convoy resolution"))
-  resolve_air_combat(state, flying_rows(state, attacker), flying_rows(state, defender), rolls, night, pairing)
+  resolve_air_combat(state, flying_rows(state, attacker), flying_rows(state, defender), rolls, night, pairing, count = count)
 }
 
 #' @rdname add_planes
 #' @export
-fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, heavy = NULL) {
+fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, heavy = NULL, groups = NULL, density = NULL, allocation = NULL) {
   local_rulings(state)
+  # F115: erratum 46.4 withdraws the chart for the note under 46.3, which counts the group; 46.0#26 is the other reading
+  density <- density %||% if (ruling("F115") == "B") "hex" else "group"
+  density <- arg_match(density, c("hex", "group"))
   require_step(state, c("flak", "malta raid", "convoy resolution"))
   hex <- hex_id(hex)
   guns <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side)
   place <- facility_at(state, hex)
   ships <- if (side == "commonwealth") sum(state$ships$aa[state$ships$hex == hex]) else 0
+  if (side == "axis" && str_detect(hex, "^lane ")) {
+    sailing <- state$convoys$turn == state$clock$turn & state$convoys$lane == as.numeric(str_extract(hex, "\\d+"))
+    ships <- convoy_flak(sum(state$convoys$tons[sailing]))
+    if (ships > 0) state <- note(state, "56.16", "the convoy in ", hex, " has ", ships, " flak points")
+  }
   over <- which(!is.na(state$planes$mission) & state$planes$target %in% hex & state$planes$side != side & state$planes$count > 0)
   cover <- sum(state$planes$count[over][state$planes$mission[over] == "flak suppression"])
   group <- flak_group(state$planes$mission[over], state$planes$plane[over])
@@ -431,6 +630,23 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
   if (length(over) == 0) return(state)
   key <- paste(if_else(dark, "night", "day"), group, if_else(group == "other", state$planes$mission[over], ""))
   kinds <- sort(unique(key))
+  if (!is.null(groups)) {
+    require_rule(all(groups %in% str_squish(kinds)) && !anyDuplicated(groups), "46.25",
+                 paste("The target groups over", hex, "are:", paste(str_squish(kinds), collapse = ", ")))
+    kinds <- kinds[match(groups, str_squish(kinds))]
+  }
+  # 46.0#11, #12, 46.27: the groups are attacked in any order, one attack each
+  shot_at <- get_mark(state, paste(hex, side, str_squish(kinds)), "flak fired") > 0
+  require_rule(!any(shot_at) || (is.null(groups) && !all(shot_at)), "46.27",
+               paste("The flak in", hex, "has fired at this target group in this step:", paste(str_squish(kinds[shot_at]), collapse = ", ")))
+  kinds <- kinds[!shot_at]
+  # F114: all points at each group (46.27#1), or each point given to one group (46.0#14)
+  divided <- ruling("F114") == "B"
+  if (divided && length(kinds) > 1) {
+    require_rule(is.numeric(allocation) && length(allocation) == length(kinds) && all(allocation >= 0), "46.0",
+                 "Under ruling F114 B each flak point fires at one group: give `allocation`, the points for each group fired at.")
+  }
+  allotted <- 0
   rolls <- rolls %||% roll_d66(2 * length(kinds))
   fired <- integer()
   for (i in seq_along(kinds)) {
@@ -442,19 +658,40 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     points <- flak_points(strength_in(state, crews$unit_id), if (is.null(place)) NA else place$kind, kind == "low") + ships + boxed
     big <- filter(strength_in(state, crews$unit_id), .data$class == "anti-air", str_detect(.data$model, "Heavy"))
     fixed <- heavy %||% (raw_points(big, "anti_air") + boxed)
+    if (divided && !is.null(allocation)) {
+      require_rule(allocation[i] <= points && allotted + allocation[i] <= max(points, allotted), "46.0",
+                   paste("The flak in", hex, "has", points, "points for", str_squish(kinds[i]), "and", allotted, "are given to other groups (F114 B)."))
+      allotted <- allotted + allocation[i]
+      points <- allocation[i]
+    }
     left <- max(min(points, fixed), suppress_flak(points, cover))
-    others <- sum(state$planes$count[over][group == "other" & dark == by_night])
+    heavies <- map_chr(state$planes$plane[rows], plane_kind) %in% c("bomber", "dive-bomber", "flying boat", "transport")
+    others <- if (density == "group") sum(state$planes$count[rows][heavies]) else sum(state$planes$count[over][group == "other" & dark == by_night])
     hit <- flak(left, flak_table(kind), sum(state$planes$count[rows]), rolls[2 * i - 1:0], by_night, overhead = others)
     gone <- c(destroyed = hit$destroyed, aborted = hit$aborted)
+    shot <- rep(0, length(rows))
+    held <- state$planes$count[rows]
     for (row in rows) for (what in names(gone)) {
       part <- min(gone[[what]], state$planes$count[row])
       gone[[what]] <- gone[[what]] - part
       state$planes$count[row] <- state$planes$count[row] - part
-      if (what == "destroyed" && plane_spec(state$planes$plane[row], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[row], "shot down", part)
+      if (what == "destroyed") shot[match(row, rows)] <- part
       if (what == "aborted" && part > 0) state$planes <- bind_rows(state$planes, mutate(state$planes[row, ], count = .env$part, mission = "aborted", armed = FALSE))
+    }
+    shared <- malta_loss_share(state, rows, shot, state$planes$count[rows])
+    state <- shared$state
+    state$planes$count[rows] <- state$planes$count[rows] + shot - shared$lost
+    for (k in seq_along(rows)) {
+      if (plane_spec(state$planes$plane[rows[k]], 1)$class != "fighter") next
+      state <- add_count(state, state$planes$squadron[rows[k]], "shot down", shared$lost[k])
+      crew <- pilots_in(state, state$planes$squadron[rows[k]], hex)
+      if (length(crew) == 0 || shared$lost[k] == 0) next
+      struck <- if (shared$lost[k] >= held[k]) seq_len(held[k]) else sample.int(held[k], shared$lost[k])
+      state <- pilots_down(state, crew[struck[struck <= length(crew)]])
     }
     fired <- union(fired, crews$unit_id[map_dbl(crews$unit_id, \(id) raw_points(strength_in(state, id), "anti_air")) > 0])
     state <- note(state, "46.3", left, " flak points over ", hex, " at ", str_squish(kinds[i]), ": ", hit$destroyed, " planes shot down, ", hit$aborted, " turned back")
+    state <- set_mark(state, paste(hex, side, str_squish(kinds[i])), "flak fired", 1, "segment")
   }
   if (state$options$logistics) {
     for (id in fired) {
@@ -480,6 +717,10 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   require_rule(all(state$planes$armed[rows]), "41.14", "The planes carry no bombs.")
   aims <- filter(state$marks, .data$subject %in% flight_key(state$planes$squadron[rows], hex), str_starts(.data$mark, "aim "))$mark
   require_rule(length(aims) == 0 || all(aims == paste("aim", target)), "41.12", paste("These bombers were sent against", str_remove(aims[1], "^aim ")))
+  if (side == "axis" && base_region(hex) == "Malta" && any(get_mark(state, state$planes$squadron[rows], "role") == 2)) {
+    require_rule(target != "fleet", "33.0", "Warships at Valletta are attacked only by land support missions.")
+    require_rule(target == "air facility", "44.21", "The strategic raid on Malta bombs its air facilities.")
+  }
   night <- night || any(flight_mark(state, rows, "night") > 0)
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   if (night) require_rule(night_bombing_ok(target, spot$coastal %in% TRUE), if (target == "fleet") "41.34" else "41.37", paste("No night mission against", target))
@@ -489,6 +730,13 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   spec <- map2(state$planes$plane[rows], state$planes$configuration[rows], plane_spec) |> list_rbind()
   counts <- state$planes$count[rows]
   ids <- if (target == "fleet") integer() else map_int(units, \(u) find_unit(state, u))
+  # 41.31: the result pins battalion equivalents, chosen as for a barrage (12.2): the units have to be named
+  if (target == "units") {
+    there <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side != .env$side)
+    require_rule(length(ids) > 0, "41.31", paste0("Name the units in ", hex, " that are bombed, in the order in which they are pinned",
+                                                  if (nrow(there) > 0) paste0(": ", paste(there$name, collapse = ", ")) else "; no enemy unit is there", "."))
+    require_rule(all(ids %in% there$unit_id), "41.31", paste("The units bombed are enemy units in", hex))
+  }
   if (target == "trucks" && length(ids) > 0 && any(state$units$category[match(ids, state$units$unit_id)] != "truck")) {
     require_rule(all(spec$strafe_and_bomb %in% TRUE), "41.32", "Only planes with the dual capability bomb attached trucks.")
   }
@@ -547,7 +795,10 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
       size <- if (state$units$category[match(id, state$units$unit_id)] %in% c("tank", "artillery", "anti-tank")) 2 else 1
       if (result < size) break
       result <- result - size
-      state <- set_units(state, id, air_pinned = TRUE) |> note("41.31", unit_of(state, id)$name, " is pinned from the air")
+      # 41.91 point 3: whether the unit is in an enemy zone of control when it is pinned, for the movement rules
+      zone <- as.numeric(unit_of(state, id)$hex %in% enemy_controlled_from(state, unit_of(state, id)))
+      state <- set_units(state, id, air_pinned = TRUE) |> set_mark(id, "air pinned in zone", zone, "turn") |>
+        note("41.31", unit_of(state, id)$name, " is pinned from the air", if (zone > 0) " in an enemy zone of control (41.91)" else "")
     },
     flak = for (id in ids) {
       had <- sum(strength_in(state, id)$toe)
@@ -628,6 +879,9 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   aims <- filter(state$marks, .data$subject %in% keys, str_starts(.data$mark, "aim "))$mark
   require_rule(length(aims) == 0 || all(aims == paste("aim", target)), "40.52", paste("These planes were sent against", str_remove(aims[1], "^aim ")))
   side <- other_side(state$planes$side[rows[1]])
+  if (side == "commonwealth" && base_region(hex) == "Malta" && any(get_mark(state, state$planes$squadron[rows], "role") == 2)) {
+    require_rule(target == "planes", "44.21", "The strategic raid on Malta is made on its air facilities.")
+  }
   power <- sum(map2_dbl(rows, state$planes$count[rows], \(r, n) n * coalesce(as.numeric(plane_spec(state$planes$plane[r], state$planes$configuration[r])$tacair), 0)))
   city <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city"
   result <- strafe(power, target, fort_level(state, hex), city, state$planes$plane[rows[1]], roll, dice)
@@ -682,6 +936,11 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
 return_planes <- function(state, rolls = NULL) {
   local_rulings(state)
   flown <- which(!is.na(state$planes$mission))
+  out <- integer()
+  if (state$options$strict && current_step(state)$key != "strategic maintenance") {
+    out <- flown[get_mark(state, state$planes$squadron[flown], "role") == 2]
+    flown <- setdiff(flown, out)
+  }
   doomed <- flown[flight_mark(state, flown, "crash") > 0]
   if (length(doomed) > 0) {
     need <- 2 * sum(state$planes$count[doomed])
@@ -700,13 +959,20 @@ return_planes <- function(state, rolls = NULL) {
   state$planes$armed[flown] <- FALSE
   stays <- flown[flight_mark(state, flown, "aim stay") > 0]
   state$planes$base[stays] <- state$planes$target[stays]
-  state$marks <- filter(state$marks, !str_detect(.data$subject, " @ "))
-  state$planes <- state$planes |>
+  away <- flight_key(state$planes$squadron[out], state$planes$target[out])
+  state$marks <- filter(state$marks, !str_detect(.data$subject, " @ ") | .data$subject %in% .env$away)
+  if (!is.null(state$pilots)) state$pilots$flying[!flight_key(state$pilots$squadron, state$pilots$flying) %in% away] <- NA_character_
+  waiting <- state$planes[out, ]
+  home <- if (length(out) > 0) state$planes[-out, ] else state$planes
+  if (any(table_squadron(home$squadron))) home <- filter(home, !table_squadron(.data$squadron))
+  home <- home |>
     mutate(home = is.na(.data$mission), mission = NA_character_, target = NA_character_) |>
     summarise(count = sum(.data$count), refitted = sum(.data$refitted), fuelled = sum(.data$fuelled), armed = all(.data$armed | .data$count == 0), pilot = max(.data$pilot),
               configuration = 1, .by = c("plane", "side", "nation", "squadron", "base", "mission", "target")) |>
     filter(.data$count > 0) |>
     select(all_of(names(state$planes)))
+  state$planes <- if (length(out) > 0) bind_rows(home, waiting) else home
+  if (length(out) > 0) state <- note(state, "38.32", "planes on strategic missions return in the strategic air recovery")
   note(state, "37.23", "planes return to base")
 }
 
@@ -747,7 +1013,9 @@ return_planes <- function(state, rolls = NULL) {
 #' shot down and planes strafed on the ground (40.17, 40.63, 45.61, 45.62): a
 #' fighter comes home on a one (45.63) and is mended for the same supplies without
 #' a roll (45.64), its pilot lives on a one or two (45.66), and a mended plane
-#' flies a game-turn later.
+#' flies a game-turn later. The first rolls for fighters shot down are those of
+#' the rated pilots who went down: one who lives flies again three stages later
+#' (40.17), the others leave the roster.
 #' `storm_refits()` undoes a fifth of the refits in a sandstorm (38.37).
 #' `lay_mines()` rolls for each six bombers over a port (41.39).
 #' `reconnoitre_hex()` reports enemy units, tanks first (42.23, 42.24).
@@ -891,6 +1159,7 @@ withdraw_squadron <- function(state, squadron) {
   require_rule(all(base_region(bases) == "Malta" | str_starts(bases, "E") | !on_map(bases)), "34.85", "Squadrons are withdrawn from Malta or map section E.")
   gone <- sum(state$planes$count[rows])
   state$planes <- state$planes[-rows, ]
+  if (!is.null(state$pilots)) state$pilots <- filter(state$pilots, .data$squadron != .env$squadron)
   note(state, "34.85", squadron, " is withdrawn with ", gone, " planes and its pilots")
 }
 
@@ -955,6 +1224,7 @@ scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALS
   state$planes$count[row] <- mine$count - ready
   state$planes <- filter(bind_rows(state$planes, mutate(mine, count = .env$ready, refitted = 0, fuelled = 0, mission = "CAP-O", target = .env$hex)), .data$count > 0)
   if (night) state <- set_mark(state, flight_key(squadron, hex), "night", 1, "stage")
+  state <- board_pilots(state, squadron, hex, ready)
   note(state, "40.33", ready, " planes of ", squadron, " scramble and make contact over ", hex, " (roll ", roll, ")")
 }
 
@@ -1088,8 +1358,15 @@ assign_pilot <- function(state, squadron, pilot = 1, moved = FALSE, new_type = F
   rows <- which(state$planes$squadron == squadron & state$planes$count > 0)
   require_rule(length(rows) > 0 && all(map_chr(state$planes$plane[rows], \(p) plane_spec(p, 1)$class) == "fighter"), "34.23", "Pilots fly fighters and fighter-bombers.")
   require_rule(aces || pilot %in% c(0, 1, 2, 3, 4, 6), "40.15", "Pilots are rated 1, 2, 3, 4 or 6.")
+  state <- legacy_pilot(state, squadron)
   state$planes$pilot[rows] <- pilot
   wait <- if (new_type) pilot_wait("new type") else if (moved) pilot_wait("reassigned") else 0
+  # 34.83: a pilot of that rating who waits in the pool of the nation is the one who joins
+  pooled <- which(pilot_roster(state)$squadron == pilot_pool(state$planes$nation[rows[1]]) & pilot_roster(state)$rating == pilot & pilot_roster(state)$alive)
+  if (pilot > 0 && length(pooled) > 0) {
+    state$pilots$squadron[pooled[1]] <- squadron
+    state$pilots$grounded[pooled[1]] <- if (wait > 0) stage_index(state) + wait - 1 else 0
+  } else if (pilot > 0) state <- enroll_pilot(state, squadron, pilot, if (wait > 0) stage_index(state) + wait - 1 else 0)
   if (wait > 0) state <- set_mark(state, squadron, "pilot grounded", stage_index(state) + wait - 1, "game")
   note(state, if (new_type) "40.14" else if (moved) "40.13" else "40.12", "a pilot rated ", pilot, " joins ", squadron,
        if (wait > 0) paste0(" and flies in ", wait, " stages") else "")
@@ -1115,9 +1392,19 @@ recover_planes <- function(state, squadron, rolls = NULL) {
   }
   back <- 0
   pilots <- 0
+  downed <- pilot_roster(state)
+  downed <- downed$id[downed$squadron == squadron & downed$down & downed$alive]
   for (i in seq_len(strafed + shot)) {
     fate <- recover_plane(if (i <= strafed) "strafed" else "combat", rolls[i])
     if (i > strafed) pilots <- pilots + fate$pilot
+    if (i > strafed && i - strafed <= length(downed)) {
+      at <- match(downed[i - strafed], state$pilots$id)
+      state$pilots$down[at] <- FALSE
+      state$pilots$alive[at] <- fate$pilot
+      if (fate$pilot) state$pilots$grounded[at] <- stage_index(state) + pilot_wait("recovered") - 1
+      state <- note(state, if (fate$pilot) "40.17" else "45.66", "the pilot rated ", state$pilots$rating[at], " of ", squadron,
+                    if (fate$pilot) paste(" is recovered and flies again in", pilot_wait("recovered"), "stages") else " is killed")
+    }
     if (!fate$plane) next
     tried <- mend(state)
     state <- tried$state
@@ -1134,6 +1421,7 @@ recover_planes <- function(state, squadron, rolls = NULL) {
 #' @export
 storm_refits <- function(state) {
   local_rulings(state)
+  if (!state$options$air || nrow(state$planes) == 0) return(state)
   bases <- unique(state$planes$base[is.na(state$planes$mission) & on_map(state$planes$base)])
   for (base in bases) {
     if (weather_at(state$weather, base) != "sandstorm" || get_mark(state, base, "sandstorm") > 0) next
@@ -1264,7 +1552,12 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' (30.14). `sail()` places a ship in a coastal or sea hex within 100 sea hexes of
 #' Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
 #' leaves port loses the repair work done on it (30.37). `bombard_from_sea()`
-#' fires its guns at a unit (30.2). `hit_ship()` takes damage points off (30.3,
+#' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
+#' the unit joins the combat record as barraged, the hex counts as barraged
+#' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
+#' Alexandria (30.25, ruling F43 for Valletta): `sail()` takes it nowhere else and
+#' it does not bombard, and `recall_ships()` moves the ships that bombarded in
+#' this stage to Alexandria, for the end of the stage. `hit_ship()` takes damage points off (30.3,
 #' 30.31). `move_by_sea()` carries a unit from port to port (30.5, 30.51): between
 #' ports the Commonwealth controls (30.56), neither closed by bombing or blocked
 #' below two thirds of its capacity (30.58), one transfer a stage for each port
@@ -1314,6 +1607,10 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   row <- ship_row(state, ship)
   mine <- state$ships[row, ]
   hex <- hex_id(hex)
+  if (ship_recalled(state, ship)) {
+    ports <- if (ruling("F43") == "A") c("Alexandria", "Valletta") else "Alexandria"
+    require_rule(hex %in% ports, "30.25", paste(ship, "bombarded and spends the next two stages in", paste(ports, collapse = " or ")))
+  }
   if (hex %in% c("Alexandria", "Valletta")) {
     if (hex == "Valletta") require_rule(sum(state$ships$hex == "Valletta") < 5, "30.18", "Valletta holds five ships.")
     state$ships$hex[row] <- hex
@@ -1341,15 +1638,42 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
   mine <- state$ships[row, ]
   mark <- unit_of(state, target)
   require_rule(!mine$fired, "30.24", paste(ship, "has fired this stage."))
+  require_rule(!ship_recalled(state, ship), "30.25", paste(ship, "bombarded and spends the next two stages in Alexandria."))
   points <- if (on_map(mine$hex)) ship_bombardment(mine$current, mine$type, hex_distance(mine$hex, mark$hex)) else 0
   require_rule(points > 0, "30.21", paste(ship, "cannot reach", mark$hex))
   fort <- fort_level(state, mark$hex)
   class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
   hit <- barrage(points, class, barrage_shift(hex_terrain(state$map, mark$hex), fort, class), roll, ignore_pins = fort >= 3)
   state$ships$fired[row] <- TRUE
+  state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
   state <- note(state, "30.22", ship, " fires ", points, " points at ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
+  # 30.22: the gun ratings work as actual artillery points, so the shelling is a barrage: the target has been
+  # barraged (10.34, 12.0), its hex cannot be reconnoitered (16.21) and the loss falls with the other barrage
+  # losses (12.45). The mark "bombarded" of the hex is another subject than that of the ship (30.25).
+  state$done <- c(state$done, paste("held", mark$hex, points))
+  state <- join_combat(state, mark$unit_id, is_phasing(state, mark$side), barraged = TRUE)
+  state <- set_mark(state, mark$hex, "bombarded", 1, "stage")
   if (hit$pinned) state <- set_units(state, mark$unit_id, pinned = TRUE)
-  if (hit$toe_loss > 0) state <- lose_points(state, mark$unit_id, hit$toe_loss)
+  if (hit$toe_loss > 0) state <- add_mark(state, mark$unit_id, "combat barrage loss", hit$toe_loss)
+  state
+}
+
+# A ship that bombarded is due in port for the two stages after that one (30.25).
+ship_recalled <- function(state, ship) {
+  fired <- get_mark(state, ship, "bombarded")
+  fired > 0 & stage_index(state) > fired & stage_index(state) <= fired + 2
+}
+
+#' @rdname add_ship
+#' @export
+recall_ships <- function(state) {
+  local_rulings(state)
+  due <- which(get_mark(state, state$ships$ship, "bombarded") == stage_index(state) & !state$ships$hex %in% c("Alexandria", "Valletta"))
+  for (row in due) {
+    state$ships$hex[row] <- "Alexandria"
+    state$ships$in_port[row] <- 0
+    state <- note(state, "30.25", state$ships$ship[row], " returns to Alexandria for two stages after its bombardment")
+  }
   state
 }
 

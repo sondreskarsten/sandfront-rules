@@ -12,7 +12,8 @@ test_that("26.15, 26.25: moving into an enemy minefield rolls for losses inside 
   expect_true(all(c("26.15", "26.25") %in% hit$log$case))
   safe <- move_unit(mined(), "Panzer", c("C2003", "C2004"), rolls = 4)
   expect_equal(sum(strength_in(safe, find_unit(safe, "Panzer"))$toe), 5)
-  led <- move_unit(mined(), "Panzer", c("C2003", "C2004"), engineers = TRUE, rolls = 6)
+  led <- move_unit(add_custom_unit(mined(), "Pioniere", "German", "C2003", strength_of("m", 3, "German"), category = "engineer"),
+                   "Panzer", c("C2003", "C2004"), engineers = TRUE, rolls = 6)
   expect_equal(sum(strength_in(led, find_unit(led, "Panzer"))$toe), 5)
   own <- mined()
   own$works$side <- "axis"

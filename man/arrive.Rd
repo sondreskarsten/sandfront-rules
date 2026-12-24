@@ -6,7 +6,13 @@
 \alias{train_replacements}
 \title{Reinforcements and withdrawals in a game}
 \usage{
-arrive(state, commonwealth = "E1730", axis = "Tripoli", units = NULL)
+arrive(
+  state,
+  commonwealth = "E1730",
+  axis = "Tripoli",
+  units = NULL,
+  pilot_rolls = NULL
+)
 
 withdraw_unit(state, unit, voluntary = FALSE)
 
@@ -19,6 +25,9 @@ train_replacements(state)
 
 \item{units}{Which of the units due to bring on, by number; \code{NULL} for all.}
 
+\item{pilot_rolls}{Sums of two dice for the pilots, named \code{Commonwealth},
+\code{German} and \code{Italian} (34.83); rolled if left out.}
+
 \item{unit}{Unit number or name.}
 
 \item{voluntary}{Whether the withdrawal is made for victory points.}
@@ -30,9 +39,16 @@ A game.
 \code{arrive()} puts the units of \link{order_of_battle} that are due in the current stage on
 the map, with the replacement points planned for this game-turn (20.1, 20.2).
 Commonwealth units arrive in Cairo, Axis units in Tripoli (20.14, 20.15); another
-hex can be given. \code{withdraw_unit()} takes a unit off the map in Cairo or Alexandria
+hex can be given. With the air game the rated pilots of the month arrive with the
+first operations stage, two dice for each nationality on its pilot table
+(34.83, charts 34.88, 34.89), and wait in the pool of their nation for
+\code{\link[=assign_pilot]{assign_pilot()}}. \code{withdraw_unit()} takes a unit off the map in Cairo or Alexandria
 (20.8, 20.9). \code{train_replacements()} counts one stage of training for replacement
-points in a permitted hex (20.43).
+points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
+places of 17.32 for the Commonwealth, and with an instructing battalion of
+their kind in the hex (17.35). The Commonwealth points planned for a game-turn
+arrive in three shares as even as possible, one in each operations stage,
+counted over all types together (20.74).
 }
 \examples{
 game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>

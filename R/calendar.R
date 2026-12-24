@@ -47,7 +47,8 @@ turn_season <- function(turn = 1) {
 #' Initiative
 #'
 #' `initiative_rating()` gives a side's rating (7.2). `initiative()` adds a die to
-#' each rating and rolls again on a tie (7.14).
+#' each rating and rolls again on a tie (7.14). In a game-turn in which Rommel
+#' has been recalled to Germany the Axis rating is 3 (31.0).
 #'
 #' @param side `"commonwealth"` or `"axis"`.
 #' @param turn Game-turn.
@@ -55,6 +56,7 @@ turn_season <- function(turn = 1) {
 #' @param germans Whether German land combat units are on the maps.
 #' @param raid_effect Whether a raid on Rommel holds the Axis rating at 3 (27.92).
 #' @param rolls Dice, two for each attempt, Commonwealth first.
+#' @param recalled Whether Rommel is in Germany this game-turn (31.0).
 #'
 #' @returns `initiative_rating()` a number, `initiative()` the side with the
 #'   initiative.
@@ -63,17 +65,18 @@ turn_season <- function(turn = 1) {
 #' @examples
 #' initiative_rating("axis", rommel = TRUE)
 #' initiative(turn = 50, rommel = TRUE, germans = TRUE, rolls = c(6, 2))
-initiative_rating <- function(side = "commonwealth", turn = 1, rommel = FALSE, germans = FALSE, raid_effect = FALSE) {
+initiative_rating <- function(side = "commonwealth", turn = 1, rommel = FALSE, germans = FALSE, raid_effect = FALSE, recalled = FALSE) {
   if (side == "commonwealth") return(if (turn <= 42) 3 else if (turn <= 90) 4 else 5)
+  if (recalled) return(3)
   if (raid_effect) return(min(3, if (germans || rommel) 3 else 1))
   if (rommel) 6 else if (germans) 3 else 1
 }
 
 #' @rdname initiative_rating
 #' @export
-initiative <- function(turn = 1, rommel = FALSE, germans = FALSE, raid_effect = FALSE, rolls = roll_d6(40)) {
+initiative <- function(turn = 1, rommel = FALSE, germans = FALSE, raid_effect = FALSE, rolls = roll_d6(40), recalled = FALSE) {
   ratings <- c(initiative_rating("commonwealth", turn),
-               initiative_rating("axis", turn, rommel, germans, raid_effect))
+               initiative_rating("axis", turn, rommel, germans, raid_effect, recalled))
   totals <- matrix(rolls, nrow = 2) + ratings
   decided <- which(totals[1, ] != totals[2, ])
   if (length(decided) == 0) return(NA_character_)

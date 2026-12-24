@@ -7,7 +7,7 @@
 \alias{recover_vehicles}
 \alias{rail_load_ok}
 \alias{rail_supplies}
-\alias{close_railway}
+\alias{railway_closed}
 \alias{buy_rolling_stock}
 \title{Fuel, trucks and the railway in a game}
 \usage{
@@ -35,7 +35,7 @@ rail_supplies(
   side = "commonwealth"
 )
 
-close_railway(state)
+railway_closed(state)
 
 buy_rolling_stock(state, hex = "C2002", sets = 1, hexes = 5)
 }
@@ -135,6 +135,7 @@ Other supply:
 \code{\link{set_half_rations}()},
 \code{\link{shortage}()},
 \code{\link{stores_use}()},
+\code{\link{supply_limits}()},
 \code{\link{truck_load}()},
 \code{\link{water_use}()}
 }

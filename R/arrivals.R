@@ -3,13 +3,22 @@
 #' `arrive()` puts the units of [order_of_battle] that are due in the current stage on
 #' the map, with the replacement points planned for this game-turn (20.1, 20.2).
 #' Commonwealth units arrive in Cairo, Axis units in Tripoli (20.14, 20.15); another
-#' hex can be given. `withdraw_unit()` takes a unit off the map in Cairo or Alexandria
+#' hex can be given. With the air game the rated pilots of the month arrive with the
+#' first operations stage, two dice for each nationality on its pilot table
+#' (34.83, charts 34.88, 34.89), and wait in the pool of their nation for
+#' [assign_pilot()]. `withdraw_unit()` takes a unit off the map in Cairo or Alexandria
 #' (20.8, 20.9). `train_replacements()` counts one stage of training for replacement
-#' points in a permitted hex (20.43).
+#' points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
+#' places of 17.32 for the Commonwealth, and with an instructing battalion of
+#' their kind in the hex (17.35). The Commonwealth points planned for a game-turn
+#' arrive in three shares as even as possible, one in each operations stage,
+#' counted over all types together (20.74).
 #'
 #' @param state A game.
 #' @param commonwealth,axis Hex or box of arrival.
 #' @param units Which of the units due to bring on, by number; `NULL` for all.
+#' @param pilot_rolls Sums of two dice for the pilots, named `Commonwealth`,
+#'   `German` and `Italian` (34.83); rolled if left out.
 #' @param unit Unit number or name.
 #' @param voluntary Whether the withdrawal is made for victory points.
 #'
@@ -20,24 +29,75 @@
 #' game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
 #'   arrive()
 #' game$units[, c("name", "nation", "hex")]
-arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL) {
+arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
   turn <- state$clock$turn
   stage <- current_step(state)$stage
+  state <- land_pilots(state, turn, stage, pilot_rolls)
   due <- filter(arrival_dates(), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (nrow(due) > 0) {
     state <- add_units(state, due$unit_id, if_else(due$nation == "Commonwealth", hex_id(commonwealth), hex_id(axis))) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
+  if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
+  state$pool$landed <- coalesce(state$pool$landed, 0)
   points <- which(state$pool$arrives_turn == turn & !state$pool$arrived)
+  # 20.74: the Commonwealth points of a game-turn, all types together, come in three shares as even as possible.
+  ours <- which(state$pool$arrives_turn == turn & state$pool$nation == "Commonwealth")
+  share <- if (stage %in% 1:3) sum(split_by_stage(sum(state$pool$points[ours]))[seq_len(stage)]) - sum(state$pool$landed[ours]) else Inf
   for (row in points) {
     batch <- state$pool[row, ]
-    state <- add_replacements(state, batch$nation, batch$item, batch$points, if (batch$nation == "Commonwealth") commonwealth else axis)
-    state$pool$arrived[row] <- TRUE
+    left <- batch$points - batch$landed
+    now <- if (batch$nation == "Commonwealth") min(left, share) else left
+    if (batch$nation == "Commonwealth") share <- share - now
+    if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation == "Commonwealth") commonwealth else axis)
+    state$pool$landed[row] <- batch$landed + now
+    state$pool$arrived[row] <- state$pool$landed[row] >= batch$points
   }
   state
+}
+
+# 20.12, 20.21, 34.83: what is due in the naval convoy arrival phase now entered. arrive() is the player's
+# action, because the place of arrival is his to name for some units (20.14 Cairo or Alexandria, 20.15
+# Tripoli or Benghazi) and the pilots take his dice: advance() lands nothing and says what waits.
+announce_arrivals <- function(state) {
+  turn <- state$clock$turn
+  stage <- current_step(state)$stage
+  units <- sum(arrival_dates()$arrives_turn %in% turn & arrival_dates()$arrives_stage %in% stage & !arrival_dates()$unit_id %in% state$units$unit_id)
+  points <- sum(state$pool$arrives_turn %in% turn & !state$pool$arrived %in% TRUE)
+  nations <- c("Commonwealth", "German", "Italian")
+  pilots <- isTRUE(state$options$air) && stage %in% 1 && get_mark(state, "pilots", paste("arrived", turn)) == 0 &&
+    any(map_lgl(nations, \(n) any(map_dbl(2:12, \(roll) sum(pilots_arriving(n, turn, roll))) > 0)))
+  if (units == 0 && points == 0 && !pilots) return(state)
+  waiting <- c(if (units > 0) paste(units, "units"), if (points > 0) paste(points, "lots of replacement points"), if (pilots) "the pilots of the month")
+  note(state, "20.12", paste(waiting, collapse = ", "), " are due in this phase and land with arrive(), which takes the place of arrival (20.14, 20.15)",
+       if (pilots) " and the pilot dice (34.83)" else "")
+}
+
+# 34.83: rated pilots arrive in the naval convoy arrival phase of the first operations stage of a month, two dice
+# for each nationality on its table (charts 34.88, 34.89). They wait in the pool of their nation, a squadron of
+# that name on the roster, until assign_pilot() gives them to a squadron (35.24, 40.12).
+pilot_pool <- function(nation) paste(nation, "pilot pool")
+
+land_pilots <- function(state, turn, stage, rolls = NULL) {
+  if (!state$options$air || !stage %in% 1 || get_mark(state, "pilots", paste("arrived", turn)) > 0) return(state)
+  nations <- c("Commonwealth", "German", "Italian")
+  due <- nations[map_lgl(nations, \(n) any(map_dbl(2:12, \(roll) sum(pilots_arriving(n, turn, roll))) > 0))]
+  if (length(due) == 0) return(state)
+  rolled <- turn_date(turn)$week == 1
+  rolls <- rolls %||% if (rolled) set_names(roll_2d6(length(due)), due) else set_names(rep(7, length(due)), due)
+  if (is.null(names(rolls))) rolls <- set_names(rep_len(rolls, length(nations)), nations)
+  require_rule(all(due %in% names(rolls)) && all(rolls[due] %in% 2:12), "34.83", paste("Two dice are rolled for the pilots of:", paste(due, collapse = ", ")))
+  for (nation in due) {
+    pilots <- pilots_arriving(nation, turn, rolls[[nation]])
+    if (sum(pilots) == 0) next
+    for (rating in rep(as.numeric(names(pilots)), pilots)) state <- enroll_pilot(state, pilot_pool(nation), rating)
+    state <- note(state, "34.83", nation, " pilots arrive", if (rolled) paste0(", roll ", rolls[[nation]]) else "", ": ",
+                  paste0(pilots[pilots > 0], " rated ", names(pilots)[pilots > 0], collapse = ", "))
+  }
+  set_mark(state, "pilots", paste("arrived", turn), 1, "turn")
 }
 
 add_replacements <- function(state, nation, item, points, hex) {
@@ -70,11 +130,24 @@ train_replacements <- function(state) {
   local_rulings(state)
   require_step(state, "training")
   city <- filter(state$map$hexes, .data$place %in% "major city")$hex
-  east <- c(hex_id(unlist(locations$hex[locations$place %in% c("Cairo", "Alexandria")])), "Cairo", "Alexandria")
-  rows <- which(state$units$active & state$units$category == "replacement" &
-                  if_else(state$units$side == "axis", state$units$hex %in% c("Tripoli", city), state$units$hex %in% c(east, city)))
+  rows <- which(state$units$active & state$units$category == "replacement")
+  placed <- map_lgl(rows, \(row) {
+    if (state$units$side[row] == "axis") state$units$hex[row] %in% c("Tripoli", city) else in_training_place(state, state$units$hex[row])
+  })
+  rows <- rows[placed]
+  taught <- map_lgl(rows, \(row) replacement_instructed(state, state$units[row, ]))
+  for (row in rows[!taught]) state <- note(state, "17.35", state$units$name[row], " has no instructing battalion of its kind in ", state$units$hex[row])
+  rows <- rows[taught]
   state$units$training[rows] <- state$units$training[rows] + 1
   note(state, "20.43", length(rows), " replacement units train")
+}
+
+# 20.43 with 17.35: infantry-type points need an infantry battalion at its basic morale in the hex, tank
+# points a tank battalion. Gun points are uncrated, not trained (20.43), and 17.35 names no battalion for them.
+replacement_instructed <- function(state, me) {
+  class <- strength_in(state, me$unit_id)$class
+  if (length(class) > 0 && all(class %in% gun_classes)) return(TRUE)
+  length(instructors(state, me)) > 0
 }
 
 #' Arrival dates

@@ -7,7 +7,13 @@
 \usage{
 chart_column(chart = "12.6", value = 1, shift = 0, clamp = FALSE)
 
-chart_result(chart = "12.6", part = "infantry", column = 1, roll = roll_d66())
+chart_result(
+  chart = "12.6",
+  part = "infantry",
+  column = 1,
+  roll = roll_d66(),
+  check = FALSE
+)
 }
 \arguments{
 \item{chart}{Chart number.}
@@ -23,6 +29,9 @@ chart_result(chart = "12.6", part = "infantry", column = 1, roll = roll_d66())
 \item{column}{Column number.}
 
 \item{roll}{Dice roll.}
+
+\item{check}{Whether to refuse a roll that two dice read as tens and units
+cannot give.}
 }
 \value{
 \code{chart_column()} returns column numbers, \code{chart_result()} a character
@@ -32,7 +41,10 @@ vector with \code{NA} where the chart has no entry.
 \code{chart_column()} finds the column that a value falls in and shifts it.
 \code{chart_result()} reads the cell for a roll. Shifts are in columns, negative to
 the left. With \code{clamp = FALSE} a shift past the first column gives \code{0}, which
-stands for no effect.
+stands for no effect. With \code{check = TRUE}, and where every cell of the part is
+keyed by two dice read as tens and units, \code{chart_result()} stops with an error
+of class \code{invalid_roll} for a roll that is no such value, such as 37 or 70.
+Without it such a roll is read in the band it falls in or gives \code{NA}.
 }
 \examples{
 chart_column("12.6", 12, shift = -2)

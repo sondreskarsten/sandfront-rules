@@ -47,7 +47,8 @@ on chart 17.4 (17.22). The result stays within -3 and +3 (17.23); cohesion beyon
 -17 or +8 uses the last row (17.24). A surrender result takes the units prisoner
 (17.25). Units with basic morale +1 or better, alone or combined, treat surrender
 as -4, unless cohesion is -11 or worse or the enemy has three times their strength
-(17.26). Units with Rommel add one, up to +4 (17.28 with its erratum).
+(17.26). Units with Rommel add one, up to +4 (17.28 with its erratum; 31.0
+item 3).
 \code{morale_shift()} is the column shift for the assault, attacker minus defender
 (15.61, 15.62).
 }

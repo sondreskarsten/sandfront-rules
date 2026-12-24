@@ -14,11 +14,15 @@ air_pin(cpa = 20, player = "A", part = "A")
 \item{part}{Whose part of the stage it is.}
 }
 \value{
-A tibble with \code{cpa}, \code{may_enter_zoc} and \code{may_attack}.
+A tibble with \code{cpa}, \code{may_enter_zoc}, \code{may_attack}, \code{may_leave_zoc} and
+\code{may_move}.
 }
 \description{
 What a unit pinned by bombing may still do (41.9, 41.91, 41.92). The unit of player B
-may neither move nor fight during player A's part of the stage.
+may neither move nor fight during player A's part of the stage. \code{may_leave_zoc}
+is point 3 of 41.91: a unit pinned in an enemy zone of control may not leave it.
+\code{may_move} is \code{FALSE} where 41.92 bars every voluntary move, also a reaction
+or a retreat before assault.
 }
 \examples{
 air_pin(25, player = "A", part = "A")

@@ -22,7 +22,7 @@ clear_minefields(state)
 
 enter_minefield(state, unit, engineers = FALSE, rolls = NULL)
 
-remove_dummy_minefields(state)
+remove_dummy_minefields(state, phase_over = FALSE)
 }
 \arguments{
 \item{state}{A game.}
@@ -47,6 +47,9 @@ each destroyed tank point; for \code{enter_minefield()} one for each unit at ris
 
 \item{engineers}{Whether an engineer battalion or a Commonwealth engineer
 headquarters goes along.}
+
+\item{phase_over}{Whether the movement and combat phase has ended, so that under
+ruling F125 B the dummies revealed in it go as well.}
 }
 \value{
 A game.
@@ -69,7 +72,12 @@ stood the whole stage without spending capability points (23.22, 24.38, 26.13).
 \code{enter_minefield()} is called when a unit has moved into an enemy minefield: the
 field shows its type (26.15), a dummy is marked for removal (26.23) and vehicles
 without engineers roll for losses (26.25). \code{remove_dummy_minefields()} takes the
-revealed dummies off at the end of the movement segment (26.14).
+revealed dummies off under ruling F125: with A at the end of the movement segment
+(26.14), with B not before the movement and combat phase in which the dummy was
+entered is over (26.23), so that units entering it in a later movement segment of
+that phase still pay. \code{\link[=advance]{advance()}} calls it when a movement segment ends; with B a
+dummy revealed in the phase the game stands in is kept by that call, and goes at
+the first call after the phase, or at once with \code{phase_over = TRUE}.
 }
 \details{
 \code{clear_minefields()} and the construction clock read the capability points that

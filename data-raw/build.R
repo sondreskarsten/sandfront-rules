@@ -64,6 +64,7 @@ flag_text <- c(map(rule_sources, "flags"),
   list_flatten() |>
   unlist()
 flag_text <- flag_text[!duplicated(names(flag_text))]
+flag_text[["F59"]] <- "48.0 lets the patrol phase take place only if there was no combat in the operations stage. 5.2 and 33.0 say the same of assaults by the phasing player, and 16.21 of his anti-armor fire and close assaults. The case 16.21 is followed in every game; the wording of 48.0 is reading B."
 flag_text <- c(flag_text,
   F108 = "39.35 tells the player to subtract the aborting fighter's maneuver from the enemy fighter's and allows the abort at -10 or better. Read that way an inferior fighter may always abort. The package subtracts the other way round.",
   F101 = "4.1 as recorded has hexrow 01xx cover hexrow 39xx of the previous section. The printed distances of chart 37.42 fit only if column xx01 covers column xx34, which the package uses. Needs confirmation.",
@@ -73,6 +74,60 @@ flag_text <- c(flag_text,
   F163 = "29.56 gives roads the cost of tracks in a rainstorm, but chart 8.37 has no cost for a track through swamp, which is entered only by road or railroad. The package takes the cost of a track through clear terrain.",
   F107 = "Gun and flak ratings are printed on the ship counters. Only those of the Queen Elizabeth (6 and 12) and the gun rating of the Ajax (4) were extracted.",
   F105 = "35.23 gives Commonwealth squadrons 18 ready and 6 reserve planes from July 1941, its chart from 1942. The errata prefers the chart for the first capacity and does not mention the date. Needs a decision.",
+  F109 = "48.0 has no sentence that lets player B repeat the phases of player A; 5.2 and 33.0 have one. The package repeats reserve designation to patrol for player B in every variant.",
+  F110 = "56.32 moves Axis coastal ships in the truck convoy phase only. The outlines have both players carry cargo between African ports in a tactical shipping segment of the organization phase (33.0, 48.0) or plan it in a phase of the naval convoy stage (5.2). The package follows 56.32; no function acts in the step tactical shipping, and the step is in every stage of the land game too.",
+  F111 = "52.11 and 52.13 speak of villages and birs; chart 52.7 heads its columns town and bir. Village is read as town.",
+  F112 = "Villages and birs draw different amounts of water (chart 52.7) and share one map symbol. The print does not say which hex is which. Needs a ruling; until the map data names the places, wells exist almost nowhere on the printed map.",
+  F113 = "A barrage pins only the battalion fired at (erratum 12.44). Section 13 does not say what its parent and sister units may do: 8.56 has a detachment for reaction, retreat before assault has none.",
+  F114 = "46.27 against the procedure of 46.0: flak at full strength against every target group, or TOE points allocated group by group with ammunition for each attack. The print was read again and does not settle it. Needs a ruling.",
+  F115 = "46.0 adjusts the flak column for all enemy planes other than fighters in the hex, by chart 46.4. The erratum withdraws that chart for the note under 46.3, which counts the planes of the target group.",
+  F116 = "38.35 adds to the refit die by the nation of the planes, the note stored with chart 38.37 by the nation of the ground unit. They differ for captured planes and for Italian squadrons with German planes.",
+  F117 = "30.41 allows a chariot raid from July 1941 and 30.42 has it planned two weeks ahead. The print does not say whether the date is that of the attempt or of the planning.",
+  F118 = "15.84#5 makes forward guns lose vulnerability points equal to at least half of the raw points lost and does not say whether these are part of the loss or added to it.",
+  F119 = "15.84 charges all guns but anti-aircraft guns; the printed example of section 15 takes nothing from the forward anti-tank regiment of the Commonwealth.",
+  F120 = "12.17 makes non-phasing forward guns liable to close assault losses even when they take no part. Nothing says the same, or the opposite, of forward guns of the phasing player.",
+  F121 = "3.34 lets a headquarters with guns of its own live on as a non-combat headquarters when the guns are lost; 19.63 knows eliminated headquarters. Nothing says which holds for a headquarters that loses an infantry point of its own.",
+  F122 = "51.22 takes 2% of the TOE points of units in a hex that lack stores, rounded to the nearest point, and does not say whether each unit or the hex is rounded. Nine battalions of 6 lose nothing for each unit and one point for the hex.",
+  F123 = "The sequence outlines have both players set the position of all gun and armor class units; 12.1 gives a position to artillery only.",
+  F124 = "17.1 takes the morale of the assigned parent away from a battalion attached elsewhere and does not name the rating it uses instead.",
+  F125 = "26.14 removes a revealed dummy minefield at the end of the movement segment, 26.23 at the end of 'that movement phase'. With continual movement the two differ.",
+  F126 = "The footnote of chart 16.6 gives recce a -1 on patrol survival. Whether it covers the light tanks that 16.11 lets patrol is not in the stored text.",
+  F127 = "Artillery has built-in transport (3.4) and flak 'like artillery' (46.13). No sentence says so of anti-tank guns, and chart 54.2 gives no towing figure for them; their chart CPA is used.",
+  F128 = "The outlines give three lead times for Commonwealth production: two turns (5.2), one month (33.0), two months (48.0). See F25 for 20.21 against 20.72.",
+  F129 = "5.2 plans replacement arrivals in the naval convoy schedule phase, 33.0 and 48.0 in the naval convoy arrival phase.",
+  F130 = "The erratum to 11.32 turns the '+' in the third line of the formula into a multiplication sign. Read literally that multiplies by 10 where 11.33 to 11.35 divide by 10.",
+  F131 = "30.36 keeps a ship below 50% in port until repaired to above 50%; a ship that never fell below may sail at exactly 50%.",
+  F132 = "28.15 charges one stores point for every five prisoner points and does not say what one to four points cost.",
+  F133 = "49.3 takes 6% of 'all fuel on the map, not in convoys at sea'. Boxes off the map and loaded coastal ships are neither.",
+  F134 = "52.22 lets the Commonwealth treat working railway hexes as pipelines and bars the Axis from using the defunct Barce-Benghazi railway. Whether that line waters the Commonwealth is not said.",
+  F135 = "The stored text of 8.7 has no rule against passing other loads on the single line.",
+  F136 = "31.0 sends Rommel to Germany on a roll of 12 and brings him back the next game-turn. It does not say where the counter returns.",
+  F137 = "No case lists the planes that fly without a pilot; the rule is in the layout and the key of the aircraft characteristics charts (chart 4.44).",
+  F138 = "The size mark III (regiment) is listed in 4.22 and has no level of its own in the stacking rules.",
+  F139 = "A line of the Italian formation organization chart (19.32) gives an anti-tank unit without its size.",
+  F140 = "Some headquarters have an offensive close assault rating of 0 without parentheses beside a parenthesized defensive rating.",
+  F141 = "Three cases call the truck convoy movement phase a segment.",
+  F142 = "No sentence says whether the headquarters itself needs trucks when its formation is motorized.",
+  F143 = "10.31 has every enemy hex that exerts a zone of control on friendly combat units attacked 'by artillery barrage or by close assault'. 10.33 to 10.35 accept a barrage only with the holding off points of 10.34 and otherwise demand a close assault.",
+  F144 = "10.36 sends back a unit able neither to assault nor to hold off. Nothing says what happens to a unit that could have attacked a hex it had to attack (10.31) and did not.",
+  F145 = "18.24 gives a unit released from Reserve II a disorganization point if it 'voluntarily' makes a close assault, anti-armor fire or barrage. Whether fire in answer to the enemy is voluntary is not said.",
+  F146 = "26.26 shifts one column for the defender when the attackers are in an enemy minefield 'or against an enemy in one'. Chart 8.37 gives the shift in the row friendly minefield, none in the row enemy minefield, and has note 13 for an assaulting force in an enemy minefield.",
+  F147 = "30.42 has a chariot raid take place in the seventh stage after its planning and 30.45 allows one attempt in the game. Nothing says what becomes of a raid that is planned and not made.",
+  F148 = "30.16 asks two stages in port for each stage in action, 30.25 two stages in Alexandria after a bombardment. Whether the second is part of the first is not said.",
+  F149 = "44.22 gives the Axis planes based in Italy and Sicily that are otherwise out of the game (the Malta availability levels). No sentence names the base they fly from.",
+  F150 = "45.66 rolls for the pilot of a fighter shot down. How the plane that flak destroys is picked among the planes of a group, some with rated pilots, is not said.",
+  F151 = "The erratum to 12.44 keeps a pin on the battalion fired at. Whether the rest of its formation may fire and assault follows from it and is recorded here beside F113.",
+  F152 = "The note of chart 54.2 gives light trucks 'off-road' an extra breakdown point for each hex and hexside. Whether a track is off-road is not said.",
+  F153 = "41.91 keeps a unit pinned from the air in an enemy zone of control 'if in an enemy zone of control when pinned'. A unit that comes into a zone after the pin is not covered by the words.",
+  F154 = "50.0 lets a TOE point carry without trucks 'only enough ammunition to fire once'. The cost of one fire differs with the kind of fire and the sentence names none.",
+  F155 = "20.43 trains gun replacement points for one stage 'by the training rules for reinforcements'; 17.35 asks for an infantry or tank instruction battalion and names none for guns.",
+  F156 = "20.74 splits the replacement points of a game-turn evenly over its stages by the total of all types. Who decides which types come in which stage is not said in so many words.",
+  F157 = "60.34 sets up Dump 1 with 1500 stores in any hex of map C in Libya away from the enemy. Chart 54.12 allows 1000 stores in a dump outside a village or major city.",
+  F158 = "The set-up of the scenarios of 60.0 puts the 4th CCNN Division in hex C4507, which the map data reads as mountain with a stacking limit of 3. The division is over the limit where it starts. Either the terrain as read from the scan or the set-up is wrong.",
+  F159 = "The outline of the land game (5.2) prints no convoy resolution phase and no supply distribution segment; 33.0 and 48.0 print both. sequence_steps gives both steps to every game.",
+  F160 = "The printed set-up of scenario group 60.0 fills some hexes over their stacking limit. 9.14 tests stacking when a movement segment ends; 9.31 and 9.32 speak of units that move. Read as: a set-up stack stands until it changes.",
+  F161 = "17.33 says training is interrupted when the unit spends capability points and names no loss beyond the stage. Read as: that stage does not count.",
+  F162 = "35.14 charges the upkeep of ground support units per operations stage and names no step. Read as: once, at the air maintenance of the stage, not at the strategic maintenance.",
   F104 = "14.35 sends a shift below column 1 to column 0. The note to chart 14.6 keeps column 0 for attacks with 1 to 4 raw points before terrain. The package uses 14.35. Needs confirmation.")
 
 open_points <- tibble(flag = names(flag_text), note = unname(flag_text)) |>
@@ -83,6 +138,15 @@ open_points <- tibble(flag = names(flag_text), note = unname(flag_text)) |>
 
 charts <- read_raw("tables_01.json")$tables
 charts <- set_names(charts, map_chr(charts, "id"))
+aircraft_chart <- read_raw("aircraft.json")
+charts[["4.44"]] <- list(
+  id = "4.44",
+  image = paste(sort(unique(map_chr(aircraft_chart$aircraft, "image"))), collapse = ", "),
+  title = "Aircraft characteristics (the values are in `aircraft`)",
+  key = aircraft_chart$key,
+  note = aircraft_chart$note,
+  notes = aircraft_chart$notes
+)
 
 range_ends <- function(label) {
   label <- as.character(label)
@@ -306,6 +370,21 @@ scenarios <- read_raw("scenarios.json")$groups
 
 save_data <- function(...) usethis::use_data(..., overwrite = TRUE, compress = "xz")
 source("data-raw/registry.R")
+
+chart_aliases <- bind_rows(chart_aliases, tibble(alias = "38.38", chart = "38.37")) |>
+  filter(chart %in% names(charts))
+
+f59 <- "16.21 is followed in every game: the phasing player may patrol in a stage in which he made no anti-armor fire and no close assault. The outlines keep their wording as reading B of the flag (48.0: no combat in the stage). Case text outranks an outline."
+resolutions <- resolutions |>
+  mutate(resolution = if_else(point == "F59", f59, resolution),
+         basis = if_else(point == "F59", "16.21#1, #2; sentence_map 5.2 n67, 33.0 n73, 48.0 n81", basis)) |>
+  bind_rows(tibble(
+    point = "11.32 erratum", source = "errata", allocation = "genuine conflict in print (misprint)",
+    resolution = "The 1979 erratum turns the '+' in the third line of the formula of 11.32 into 'x'. The only '+' that the scan shows on that line is the sign before the 10, so the erratum read literally gives rating times TOE strength times 10. That conflicts with 11.33, 11.34 and the example of 11.35, which divide by 10 and which the errata leave alone. actual_points() keeps the reading that agrees with them: rating times TOE strength, divided by 10 (flag F130, reading A).",
+    evidence = "inferred",
+    basis = "errata 11.32; 11.33#1, 11.33#4, 11.34#1, 11.35; the sign printed on line 3 may be a division sign that the scan gives as '+'"))
+open_points <- open_points |>
+  mutate(resolution = if_else(flag == "F59", f59, resolution))
 
 save_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
           order_of_battle, aircraft, reinforcements, locations, scenarios, sentences, sentence_values, examples,

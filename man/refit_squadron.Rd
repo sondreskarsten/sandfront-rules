@@ -31,7 +31,7 @@ sandstorm_refits(planes = 12)
 \arguments{
 \item{planes}{Number of planes.}
 
-\item{nation}{Nation of the ground support unit.}
+\item{nation}{Nation of the planes, whichever player owns them (38.35, 38.39).}
 
 \item{other_squadron}{Whether the planes belong to another squadron.}
 

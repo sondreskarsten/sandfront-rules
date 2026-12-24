@@ -682,7 +682,7 @@ test_that("5.2: in a strict game air actions keep to their segments", {
   game <- game_new(example_map(), air = TRUE) |> add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn")
   expect_error(fly_mission(game, "33 Sqn", "C2005", "CAP-O"), class = "rule_violation")
   game <- advance_to(game, "air assignment")
-  game$weather$kind <- "normal"
+  game$weather <- list(kind = "normal", sections = LETTERS[1:5])
   expect_no_error(fly_mission(game, "33 Sqn", "C2005", "CAP-O"))
 })
 

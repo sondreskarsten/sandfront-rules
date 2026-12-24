@@ -16,7 +16,7 @@ An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) w
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1145 rows and 6 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1 rows and 2 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2 rows and 2 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 27 rows and 15 columns.
 
@@ -39,7 +39,8 @@ terrain
 sequence_steps
 }
 \description{
-\code{charts} holds the 77 charts as printed, by number. \code{chart_columns} and
+\code{charts} holds the 78 charts as printed, by number; chart 4.44 holds the key
+and notes of the aircraft characteristics charts, whose values are in \link{aircraft}. \code{chart_columns} and
 \code{chart_results} hold the charts that are read with a value and a roll, in the
 long form that \code{\link[=chart_column]{chart_column()}} and \code{\link[=chart_result]{chart_result()}} use. \code{chart_aliases} gives
 the other numbers under which the booklets print a chart. \code{terrain} is chart

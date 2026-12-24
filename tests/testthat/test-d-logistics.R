@@ -153,8 +153,10 @@ test_that("52.51: vehicles without water do not move, men on foot do", {
   expect_equal(move_unit(dry, "Foot", "C1904")$units$hex[2], "C1904")
   wet <- sandfront:::spend_water(add_dump(game, "C1903", "axis", water = 10))
   expect_equal(wet$units$no_water, c(0, 0))
-  expect_equal(stock(wet, "C1903", "axis")$water, 4)
-  expect_equal(move_unit(wet, "Pz", "C1904")$units$hex[1], "C1904")
+  expect_equal(stock(wet, "C1903", "axis")$water, 9)
+  moved <- move_unit(wet, "Pz", "C1904")
+  expect_equal(moved$units$hex[1], "C1904")
+  expect_equal(stock(moved, "C1903", "axis")$water, 4)
 })
 
 test_that("52.13, 52.22, 52.23: major cities and, for the Commonwealth, the railway give water without stock", {

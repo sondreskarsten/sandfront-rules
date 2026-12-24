@@ -6,7 +6,8 @@
 #'
 #' `set_position()` puts a unit with guns forward or back as a whole (12.1, 12.11);
 #' the position stands once combat has begun (12.12). `fire_barrage()` fires at one
-#' enemy unit (12.0, 12.23). Forward artillery may combine its fire (12.13), Italian
+#' enemy unit (12.0, 12.23), named or by the label of [barrage_targets()] when it
+#' is not known (12.24). Forward artillery may combine its fire (12.13), Italian
 #' artillery only within its hex (12.14), and may split its strength points over
 #' targets (12.15); artillery that is back does neither (12.16). Any adjacent target
 #' may be fired at whatever the terrain (12.31, 12.35), once from each hex (12.32).
@@ -23,24 +24,55 @@
 #' pinned units, units that retreated into the hex and points held back add nothing
 #' but count for the losses (15.12, 15.16); guns that are back are touched only by
 #' an overrun (12.17, 15.13). Attackers from several hexes join in one assault
-#' (15.24). A side that commits nothing is treated by 15.29. Strengths are those
+#' (15.24). Attacking units whose assault makes the defender leave the hex, by a
+#' retreat, by its losses or by a surrender, earn three reorganization points (6.24);
+#' a unit that committed no strength point earns none. A headquarters named as attacker without `toe` brings the units attached
+#' to it that can assault the hex, and pinned units are left out with a line in the log (12.44). A side that commits nothing is
+#' treated by 15.29: a `toe` of 0 makes no assault, and units that have no points to commit are refused. After a probe the units
+#' of both sides are not in contact (15.93): the mark `no contact` waives the points for breaking contact once. Strengths are those
 #' left after anti-armor fire (11.0). Morale is that of the largest units (15.63,
-#' 15.64, 17.27), a battalion or brigade with its parent using the parent's (17.1).
+#' 15.64, 17.27), one better for Axis units stacked with Rommel (31.0 item 3), a battalion or brigade with its parent using the parent's (17.1).
 #' Units with ratings in parentheses that defend alone come under 15.18. Engaged
 #' units are marked (15.81) and a unit at cohesion -17 or out of ammunition
-#' surrenders (15.88). `duty_to_attack()` lists the hexes the phasing side must
-#' attack (10.31). `end_combat()` charges the capability points of 11.2 to every unit
-#' of a hex that took part (11.24 to 11.26) and lifts pins; [advance()] calls it after
+#' surrenders (15.88). In the logistics game a unit without water does not assault
+#' and defends with half its own raw points (52.51, 52.52), as [supply_limits()] gives it; an Italian battalion without pasta
+#' that combat takes to cohesion -10 or worse is disorganized as at -26 (52.6). A forced retreat along a named path stops
+#' before a hex without room, and the hexes not covered count as short (9.35). `duty_to_attack()` lists the hexes the phasing side must
+#' attack (10.31). `unmet_duty()` lists those of them that were not attacked when
+#' the close assault step ends: a hex is attacked by a close assault, by a probe
+#' whose basic differential is -4 or better (10.31), or by barrages that together
+#' reach the holding off points of 10.34 (10.33, 10.35). `settle_duty()` applies
+#' 10.36 and 15.34 to the units that owed such an attack, under ruling F13: each
+#' retreats, three hexes and 3 disorganization points or one hex where terrain bars
+#' its assault, along the path given for it or the first legal one, and surrenders
+#' when there is none. A unit attached to a parent in its hex retreats with the whole
+#' formation, once (19.12, 19.13). A unit that has a way out and cannot pay for it,
+#' for want of fuel, water, stores or cohesion (49.16, 52.51, 52.52, 52.6, 51.23,
+#' 8.17), stays where it is with a line in the log: 10.36 gives surrender only to
+#' a unit forced into an enemy zone of control. Both are to be called before `end_combat()`, which forgets
+#' the attacks of the stage. A unit released from reserve makes one close assault in that stage (18.23,
+#' 18.24), and one released from Reserve II earns a disorganization point in a
+#' stage in which it assaults, fires anti-armor or barrages (18.24).
+#' `end_combat()` charges the capability points of 11.2 to every unit
+#' of a hex that took part (11.24 to 11.26), takes the water of their vehicles in the logistics game (52.42) and lifts pins; [advance()] calls it after
 #' the close assault step.
 #'
-#' Losses are taken from the first rows of the strength tables that can absorb them.
+#' The owner removes the strength points that absorb his losses (15.83):
+#' `attacker_losses` and `defender_losses` name the units and the strength points
+#' each gives up, in that order, and only units that took part, or were pinned or
+#' withheld, may be named. What they leave open, and everything when they are left
+#' out, is taken from the first rows of the strength tables that can absorb it,
+#' those of headquarters last.
 #' Destroyed tanks are left as markers after anti-armor fire (14.46).
 #'
 #' @param state A game.
 #' @param unit A unit number or name.
 #' @param position `"forward"` or `"back"`.
 #' @param firing,attackers Unit numbers or names.
-#' @param target Unit number or name.
+#' @param target Unit number or name, or the label of a target that
+#'   [barrage_targets()] gives, such as `"infantry 1"` (12.24).
+#' @param target_hex Hex of a target named by its label, needed when several
+#'   adjacent hexes hold a target with that label.
 #' @param hex Hex fired on or assaulted.
 #' @param toe Strength points used by each unit; all available ones if left out.
 #' @param roll,truck_roll,attacker_roll,defender_roll Two dice, 11 to 66.
@@ -48,6 +80,9 @@
 #' @param capture_rolls Dice for the attacker's and the defender's captured share.
 #' @param defender_toe Strength points each defending unit commits, by unit in the
 #'   order of the hex.
+#' @param attacker_losses,defender_losses Strength points the owner removes, a
+#'   numeric vector named by unit such as `c(Fanti = 2, Cannoni = 1)`; `NULL` for
+#'   the order of the strength tables.
 #' @param retreat_path Path of a forced retreat, `NULL` for the cheapest one, or
 #'   `character()` to stand and take the extra losses.
 #'
@@ -69,6 +104,7 @@ set_position <- function(state, unit, position = c("forward", "back")) {
   me <- unit_of(state, unit)
   require_step(state, "position")
   require_rule(has_guns(state, me), "12.11", paste(me$name, "has no guns to place."))
+  require_rule(position == "forward" || me$category != "anti-tank", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
   begun <- nrow(state$combat) > 0 || any(str_detect(state$done, "^(barrage|anti-armor|assault) "))
   require_rule(!begun, "12.12", "Gun positions do not change once combat has begun.")
   set_units(state, me$unit_id, back = position == "back") |>
@@ -170,15 +206,41 @@ spend_barrage <- function(state, guns, load) {
   join_combat(state, guns$unit_id, is_phasing(state, guns$side[1]), barrages = TRUE)
 }
 
+# 18.24: a unit released from Reserve II earns one disorganization point in a stage
+# in which it chooses to assault, to fire anti-armor or to barrage.
+reserve_fights <- function(state, ids) {
+  owing <- ids[get_mark(state, ids, "released from") == 2 & get_mark(state, ids, "reserve fought") == 0]
+  if (length(owing) == 0) return(state)
+  add_dp(state, owing, 1, "18.24") |> set_mark(owing, "reserve fought", 1, "stage")
+}
+
+# 12.23, 12.24: a target the firing player does not know is named by its class and number
+# in the hex, as barrage_targets() lists it, for example "infantry 2".
+blind_target <- function(state, guns, target, hex = NULL) {
+  if (!is.character(target) || length(target) != 1 || target %in% state$units$name || !str_detect(target, "^\\S+ \\d+$")) return(NULL)
+  foes <- filter(state$units, .data$active, !.data$side %in% guns$side, on_map(.data$hex))
+  near <- unique(foes$hex[map_lgl(foes$hex, \(h) all(map_lgl(guns$hex, \(g) hexes_adjacent(g, h))))])
+  hexes <- if (is.null(hex)) near else hex_id(hex)
+  found <- map(hexes, \(h) {
+    listed <- barrage_targets(state, h, known = state$units$unit_id)
+    listed$unit_id[listed$target == target & listed$unit_id %in% foes$unit_id]
+  }) |> unlist()
+  require_rule(length(found) > 0, "12.24", paste0("There is no target ", target, " in ", paste(hexes, collapse = ", "), "."))
+  require_rule(length(found) == 1, "12.24", paste0("Target ", target, " is in several adjacent hexes (", paste(near, collapse = ", "), "); name the hex."))
+  found
+}
+
 add_mark <- function(state, subject, mark, value) set_mark(state, subject, mark, get_mark(state, subject, mark) + value, "stage")
 
 #' @rdname set_position
 #' @export
-fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), truck_roll = roll_d66()) {
+fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), truck_roll = roll_d66(), target_hex = NULL) {
   local_rulings(state)
   require_step(state, "barrage")
   guns <- units_of(state, firing)
-  mark <- unit_of(state, target)
+  blind <- blind_target(state, guns, target, target_hex)
+  mark <- unit_of(state, blind %||% target)
+  if (!is.null(blind)) mark$name <- paste(target, "in", mark$hex)
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, mark$hex))), "12.31", "Artillery fires at adjacent hexes.")
   require_rule(all(guns$side != mark$side), "12.31", "The target is a friendly unit.")
   require_rule(all(get_mark(state, guns$unit_id, "fired at ships") == 0), "30.35", "Guns that fired at ships do not barrage this stage.")
@@ -186,7 +248,8 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   shots <- paste("barrage", guns$hex, mark$unit_id)
   require_rule(!any(shots %in% state$done), "12.32", paste(mark$name, "has been barraged from that hex."))
   load <- barrage_load(state, guns, toe)
-  state <- spend_barrage(state, guns, load)
+  state <- spend_barrage(state, guns, load) |> reserve_fights(guns$unit_id)
+  if (is_phasing(state, guns$side[1])) state <- set_mark(state, guns$side[1], "barrage made", 1, "stage")
   points <- actual_points(load$raw)
   ground <- hex_terrain(state$map, mark$hex)
   fort <- fort_level(state, mark$hex)
@@ -195,7 +258,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   own_trucks <- mark$light + mark$medium + mark$heavy
   holder <- if (own_trucks > 0) mark$unit_id else if (nrow(parent) == 1 && parent$light + parent$medium + parent$heavy > 0) parent$unit_id else NA
   hit <- barrage(points, class, barrage_shift(ground, fort, class), roll, if (!is.na(holder)) truck_roll, fort >= 3)
-  state$done <- c(state$done, shots)
+  state$done <- c(state$done, shots, paste("held", mark$hex, points))
   state <- join_combat(state, mark$unit_id, is_phasing(state, mark$side), barraged = TRUE)
   state <- set_mark(state, mark$hex, "bombarded", 1, "stage")
   state <- note(state, "12.6", points, " points on ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
@@ -302,9 +365,11 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   for (h in unique(guns$hex)) {
     require_rule(!anti_armor_barred(hexside(state$map, h, hex)$feature, route_between(state$map, h, hex)), "14.34", "The hexside rules out anti-armor fire.")
   }
-  shift <- anti_armor_shift(hex_terrain(state$map, hex), fort_level(state, hex), sides, mine_at(state, hex, other_side(side)))
+  shift <- anti_armor_shift(hex_terrain(state$map, hex), fort_level(state, hex), sides, mine_shift_at(state, hex, unique(guns$hex), other_side(side)))
   damage <- anti_armor_fire(raw, shift, phasing, roll)
   state$done <- c(state$done, shot)
+  state <- reserve_fights(state, guns$unit_id)
+  if (phasing) state <- set_mark(state, side, "anti-armor made", 1, "stage")
   armor_present <- nrow(armor_rows(state, foes)) > 0 || any(foes$category == "dummy tank")
   for (i in seq_len(nrow(guns))) {
     points <- sum(used[[i]]$toe)
@@ -334,6 +399,14 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
 mine_at <- function(state, hex, side) {
   field <- filter(state$works, .data$hex == .env$hex, .data$kind == "minefield")
   if (nrow(field) == 0) "none" else if (field$side[1] == side) "friendly" else "enemy"
+}
+
+# 26.26 and chart 8.37 with its note 13: one shift for a defender in a minefield of
+# its own side or for attackers standing in one, never both, and none for a
+# defender in a field that the attacker laid.
+mine_shift_at <- function(state, hex, from, defender) {
+  if (mine_at(state, hex, defender) == "friendly") return("friendly")
+  if (any(map_chr(from, \(h) mine_at(state, h, defender)) == "friendly")) "enemy" else "none"
 }
 
 group_size <- function(state, ids) {
@@ -371,7 +444,62 @@ plain_only <- function(table, rating, alone) {
 #' @rdname set_position
 #' @export
 close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, attacker_roll = roll_d66(), defender_roll = roll_d66(),
-                          morale_rolls = roll_d66(2), capture_rolls = roll_d6(2), retreat_path = NULL) {
+                          morale_rolls = roll_d66(2), capture_rolls = roll_d6(2), retreat_path = NULL,
+                          attacker_losses = NULL, defender_losses = NULL) {
+  local_rulings(state)
+  require_step(state, "assault")
+  party <- assault_party(state, attackers, hex_id(hex), toe)
+  state <- party$state
+  ids <- party$ids
+  holds <- defended(state, hex_id(hex), unit_of(state, ids[1])$side)
+  state <- assault_hex(state, ids, hex, party$toe, defender_toe, attacker_roll, defender_roll, morale_rolls, capture_rolls, retreat_path,
+                       attacker_losses, defender_losses)
+  if (!holds || defended(state, hex_id(hex), unit_of(state, ids[1])$side)) return(state)
+  rows <- match(ids[party$commits], state$units$unit_id)
+  rows <- rows[state$units$active[rows]]
+  if (length(rows) == 0) return(state)
+  state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], rp = 3)
+  note(state, "6.24", paste(state$units$name[rows], collapse = ", "), " earn 3 reorganization points for clearing ", hex_id(hex))
+}
+
+# Who assaults: a headquarters named without `toe` stands for itself and the units
+# attached to it that can assault the hex; pinned units are left out (12.44) and the
+# others go on. `commits` marks the units with close assault points to commit, the
+# only ones that 6.24 rewards.
+assault_party <- function(state, attackers, hex, toe = NULL) {
+  named <- units_of(state, attackers)
+  ids <- named$unit_id
+  if (is.null(toe)) {
+    for (id in named$unit_id[named$headquarters]) {
+      own <- state$units[match(setdiff(with_attached(state, id), ids), state$units$unit_id), ]
+      if (nrow(own) == 0) next
+      able <- !own$category %in% c("truck", "sgsu") & map_lgl(own$hex, \(h) hexes_adjacent(h, hex)) & own$reserve < 1 & !is_back(own) &
+        !is_withheld(state, own$unit_id)
+      ids <- c(ids, own$unit_id[able])
+      state <- note(state, "15.22", unit_of(state, id)$name, " assaults with ", paste(own$name[able], collapse = ", "),
+                    if (any(!able)) paste0("; ", paste(own$name[!able], collapse = ", "), " cannot assault ", hex))
+    }
+  }
+  units <- state$units[match(ids, state$units$unit_id), ]
+  out <- units$pinned
+  if (any(out) && !all(out)) {
+    state <- note(state, "12.44", paste(units$name[out], collapse = ", "), " pinned and left out of the assault on ", hex)
+    if (!is.null(toe)) toe <- toe[!out[seq_along(toe)]]
+    ids <- ids[!out]
+  }
+  commits <- map2_lgl(ids, toe %||% rep(Inf, length(ids)), \(id, limit) {
+    sum(use_toe(strength_in(state, id), "close_assault_attack", limit, fired_toe(state, id), "anti_armor")$toe) > 0
+  })
+  list(state = state, ids = ids, toe = toe, commits = commits)
+}
+
+defended <- function(state, hex, attacker) {
+  any(state$units$active & state$units$hex == hex & state$units$side != attacker & !state$units$category %in% c("truck", "sgsu"))
+}
+
+assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, attacker_roll = roll_d66(), defender_roll = roll_d66(),
+                        morale_rolls = roll_d66(2), capture_rolls = roll_d6(2), retreat_path = NULL,
+                        attacker_losses = NULL, defender_losses = NULL) {
   local_rulings(state)
   require_step(state, "assault")
   state <- resolve_barrages(state)
@@ -382,9 +510,19 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
   require_rule(!any(units$pinned), "12.44", "Pinned units do not assault.")
   for (i in which(units$air_pinned)) require_rule(bombed_unit(state, units[i, ])$may_attack, "41.91", paste(units$name[i], "is pinned from the air."))
   require_rule(all(units$reserve < 1), "18.0", "Units in reserve do not assault.")
+  for (i in seq_len(nrow(units))) {
+    require_rule(reserve_assault_ok(state, units$unit_id[i]), if (get_mark(state, units$unit_id[i], "released from") == 2) "18.24" else "18.23",
+                 paste(units$name[i], "makes one close assault in the stage of its release."))
+  }
   require_rule(all(get_mark(state, units$unit_id, "air landed") == 0), "42.34", "Units landed from the air only defend this stage.")
   require_rule(!any(is_withheld(state, units$unit_id)), "14.21", "Units withheld from combat do not assault.")
   require_rule(!any(is_back(units)), "12.16", "Units that are back do not assault.")
+  if (state$options$logistics) {
+    for (i in seq_len(nrow(units))) {
+      limits <- supply_limits(state, units$unit_id[i])
+      require_rule(limits$may_assault, limits$case, paste0(units$name[i], " lacks ", limits$lacks, " and does not assault."))
+    }
+  }
   require_rule(!paste("assault", hex) %in% state$done, "15.23", paste("Hex", hex, "has been assaulted."))
   if (state$options$strict) require_rule(side %in% phasing_side(state), "15.0", "Only the phasing side assaults.")
   ground <- hex_terrain(state$map, hex)
@@ -420,6 +558,9 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
   attack <- pmap(list(units$unit_id, toe %||% rep(Inf, nrow(units)), spent), \(id, limit, skip) {
     use_toe(strength_in(state, id), "close_assault_attack", limit, skip, "anti_armor")
   }) |> list_rbind()
+  # 15.29: an attacker who chooses to commit nothing (`toe` of 0) makes no assault; units named with nothing to commit are refused.
+  require_rule(sum(attack$toe) > 0 || !is.null(toe), "15.29",
+               paste0(paste(units$name, collapse = ", "), " have no close assault points to commit against ", hex, "; there is no assault."))
   if (sum(attack$toe) == 0) return(note(state, "15.29", "the attacker commits nothing against ", hex, "; there is no assault"))
   mine <- strength_in(state, units$unit_id)
   available <- sum(mine$toe[coalesce(mine$close_assault_attack, 0) > 0])
@@ -432,8 +573,8 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
   commit <- defender_toe %||% rep(Inf, nrow(fighting))
   commit <- commit[match(active$unit_id, fighting$unit_id)]
   if (!is.null(defender_toe) && nrow(active) > 0 && all(commit == 0)) {
-    state$done <- c(state$done, paste("assault", hex))
-    state <- join_combat(state, units$unit_id, TRUE, assault = TRUE)
+    state$done <- c(state$done, paste("assault", hex), paste("duty", hex))
+    state <- join_combat(state, units$unit_id, TRUE, assault = TRUE) |> reserve_fights(units$unit_id) |> set_mark(side, "assault made", 1, "stage")
     state <- note(state, "15.29", "the defender commits nothing in ", hex, " and must retreat three hexes")
     moved <- force_retreat(state, defenders$unit_id, hex, 3, retreat_path)
     return(add_dp(moved$state, fighting$unit_id, 3, "15.29"))
@@ -445,8 +586,15 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
     use_toe(strength_in(state, id), "close_assault_defense", limit, fired_toe(state, id), "anti_armor")
   }) |> list_rbind()
   if (is.null(defence) || nrow(defence) == 0) defence <- everyone[0, ]
-  dry <- state$options$logistics && any(fighting$no_water > 0)
-  raw_d <- raw_points(defence, "close_assault_defense", alone_d) * if (dry) 0.5 else 1
+  factor <- if (state$options$logistics) map_dbl(fighting$unit_id, \(id) supply_limits(state, id)$defence_multiplier) else rep(1, nrow(fighting))
+  raw_d <- 0
+  for (f in unique(factor)) {
+    raw_d <- raw_d + f * raw_points(defence[defence$unit_id %in% fighting$unit_id[factor == f], ], "close_assault_defense", alone_d)
+  }
+  for (i in which(factor != 1 & fighting$unit_id %in% defence$unit_id)) {
+    limits <- supply_limits(state, fighting$unit_id[i])
+    state <- note(state, limits$case, fighting$name[i], " lacks ", limits$lacks, " and defends with ", factor[i], " of its raw points")
+  }
   rated_d <- raw_points(everyone, "close_assault_defense", alone_d)
 
   for (i in seq_len(nrow(units))) {
@@ -476,7 +624,7 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
   unfueled <- state$options$logistics && any(is_tank(defence$class)) && stock(state, hex, defenders$side[1])$fuel <= 0
   steps <- assault_differential(
     raw_a, raw_d, map_dbl(per_hex, 1), map_dbl(per_hex, 2), sum(defence$toe[is_tank(defence$class)]), sum(defence$toe[support(defence)]),
-    terrain = close_assault_shift(ground, fort, sides, mine_at(state, hex, other_side(side))),
+    terrain = close_assault_shift(ground, fort, sides, mine_shift_at(state, hex, from, other_side(side))),
     attacker_size = group_size(state, units$unit_id)$size, defender_size = group_size(state, fighting$unit_id)$size,
     morale = morale_shift(morale_a$morale, morale_d$morale),
     engineers = fort > 0 && !state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city" &&
@@ -490,13 +638,19 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
     result$attacker_loss <- soft$attacker_loss
     state <- note(state, "15.18", "the attacker ignores its first 20% of losses")
   }
-  state$done <- c(state$done, paste("assault", hex))
+  state$done <- c(state$done, paste("assault", hex), if (!probe || steps$columns[1] >= -4) paste("duty", hex))
   for (i in seq_len(nrow(units))) {
     state <- join_combat(state, units$unit_id[i], TRUE, fired = sum(attack$toe[attack$unit_id == units$unit_id[i]]), spread = FALSE)
   }
-  state <- join_combat(state, units$unit_id, TRUE, assault = !probe, probe = probe, differential = final)
+  state <- join_combat(state, units$unit_id, TRUE, assault = !probe, probe = probe, differential = final) |> reserve_fights(units$unit_id) |> set_mark(side, "assault made", 1, "stage")
   state <- join_combat(state, fighting$unit_id, FALSE, assault = !probe, probe = probe, differential = final)
   state <- set_units(state, units$unit_id, assaults = units$assaults + 1)
+  met <- unlist(map(c(units$unit_id, fighting$unit_id), \(id) with_attached(state, id)))
+  if (probe) {
+    state <- set_mark(state, met, "no contact", 1, "turn")
+  } else {
+    state$marks <- filter(state$marks, !(.data$mark == "no contact" & .data$subject %in% as.character(met)))
+  }
   if (result$overrun) every <- everyone
   total_d <- raw_points(every, "close_assault_defense", alone_d)
   state <- note(state, "15.79", if (probe) "probe of " else "assault on ", hex, ": ", raw_a, " against ", raw_d, " raw points, differential ", final,
@@ -516,8 +670,10 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
   before_a <- toe_in(state, union(units$unit_id, near_guns$unit_id))
   before_d <- toe_in(state, fighting$unit_id)
   by_hex <- map(from, \(h) plain_only(filter(attack, .data$unit_id %in% units$unit_id[units$hex == h]), "close_assault_attack", alone_a))
-  state <- take_losses(state, by_hex, split_losses(lost_a, map_dbl(per_hex, 3)), "close_assault_attack", result$attacker_captured, other_side(side), hex)
-  state <- take_losses(state, list(plain_only(every, "close_assault_defense", alone_d)), lost_d, "close_assault_defense", result$defender_captured, side, hex)
+  state <- take_losses(state, by_hex, split_losses(lost_a, map_dbl(per_hex, 3)), "close_assault_attack", result$attacker_captured, other_side(side), hex,
+                       attacker_losses)
+  state <- take_losses(state, list(plain_only(every, "close_assault_defense", alone_d)), lost_d, "close_assault_defense", result$defender_captured, side, hex,
+                       defender_losses)
   worn <- function(guns, attacking) {
     strength_in(state, guns$unit_id) |>
       filter(.data$toe > 0) |>
@@ -552,16 +708,22 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
 add_dp <- function(state, ids, dp, case = "15.87") {
   rows <- match(ids, state$units$unit_id)
   state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp)
-  note(state, case, paste(state$units$name[rows], collapse = ", "), " earn ", dp, " disorganization points")
+  note(state, case, paste(state$units$name[rows], collapse = ", "), " earn ", dp, " disorganization points") |>
+    check_pasta(ids)
 }
 
-take_losses <- function(state, tables, points, rating, captured, captor, hex) {
+take_losses <- function(state, tables, points, rating, captured, captor, hex, chosen = NULL) {
   left <- sum(points)
   hit <- NULL
+  if (!is.null(chosen)) {
+    chosen <- set_names(as.numeric(chosen), map_int(names(chosen), \(u) find_unit(state, if (str_detect(u, "^\\d+$")) as.integer(u) else u)))
+    took_part <- unlist(map(tables, \(t) t$unit_id[t$toe > 0 & coalesce(t[[rating]], 0) > 0]))
+    require_rule(all(names(chosen) %in% took_part), "15.83", "Only units that took part, or were pinned or withheld, absorb losses.")
+  }
   for (i in seq_along(tables)) {
     share <- min(points[i], left)
     if (share <= 0 || nrow(tables[[i]]) == 0) next
-    part <- remove_losses(tables[[i]], share, rating) |> filter(.data$lost > 0)
+    part <- place_losses(state, tables[[i]], share, rating, chosen)
     left <- left - sum(part$lost * part[[rating]])
     hit <- bind_rows(hit, part)
   }
@@ -581,6 +743,26 @@ take_losses <- function(state, tables, points, rating, captured, captor, hex) {
   state
 }
 
+place_losses <- function(state, table, share, rating, chosen = NULL) {
+  first <- table[0, ]
+  for (id in names(chosen)) {
+    rows <- filter(table, .data$unit_id == as.integer(id))
+    allowed <- chosen[[id]]
+    for (i in seq_len(nrow(rows))) {
+      rows$toe[i] <- min(rows$toe[i], allowed)
+      allowed <- allowed - rows$toe[i]
+    }
+    first <- bind_rows(first, rows)
+  }
+  placed <- remove_losses(first, share, rating) |> filter(.data$lost > 0)
+  left <- share - sum(placed$lost * placed[[rating]])
+  if (left <= 0) return(placed)
+  taken <- placed$lost[match(paste(table$unit_id, table$model), paste(placed$unit_id, placed$model))]
+  rest <- mutate(table, toe = .data$toe - coalesce(.env$taken, 0))
+  staff <- rest$unit_id %in% state$units$unit_id[state$units$headquarters]
+  bind_rows(placed, remove_losses(rest[order(staff), ], left, rating) |> filter(.data$lost > 0))
+}
+
 capture <- function(state, hex, captor, nation, model, class, toe) {
   if (class %in% c("infantry", "engineer", "construction", "headquarters")) {
     state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = captor, points = toe, guards = 0))
@@ -591,9 +773,18 @@ capture <- function(state, hex, captor, nation, model, class, toe) {
 }
 
 force_retreat <- function(state, ids, hex, hexes, path = NULL) {
+  named <- !is.null(path)
   if (is.null(path)) path <- find_retreat(state, ids, hex, hexes)
   if (length(path) == 0) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
   path <- if (path[1] == hex) hex_id(path) else c(hex, hex_id(path))
+  if (named) {
+    # 9.35: stacking limits hold in a forced retreat; a hex without room is not entered and counts as short.
+    load <- stack_points(state, hex, units = ids)
+    whole <- path
+    while (length(path) > 1 && !stack_ok(state, tail(path, 1), load)) path <- head(path, -1)
+    if (length(path) < length(whole)) state <- note(state, "9.35", "no room in ", whole[length(path) + 1], " for the units retreating from ", hex)
+    if (length(path) == 1) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
+  }
   city <- state$map$hexes$place[match(path, state$map$hexes$hex)] %in% "major city"
   gone <- hex_distance(hex, tail(path, 1))
   short <- if (city[1] || tail(city, 1)) 0 else max(0, hexes - gone)
@@ -606,7 +797,8 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL) {
     state <- carry_cargo(state, id, tail(path, 1))
   }
   state <- set_mark(state, hex, "vacated", 1, "stage") |>
-    release_unguarded()
+    release_unguarded() |>
+    check_pasta(ids)
   list(state = note(state, "15.82", "the defenders of ", hex, " retreat to ", tail(path, 1)), short = short)
 }
 
@@ -614,16 +806,21 @@ find_retreat <- function(state, ids, hex, hexes) {
   side <- unit_of(state, ids[1])$side
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) "foot" else "motorized"
-  found <- reachable_hexes(state$map, hex, 30, c(foes, enemy_controlled(state, side)), mover = mover, weather = state$weather)
-  found <- mutate(found, distance = map_dbl(.data$hex, \(h) hex_distance(.env$hex, h))) |> filter(.data$distance >= 1)
+  closed <- c(foes, enemy_controlled(state, side))
+  load <- stack_points(state, hex, side)
+  held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)
+  full <- held[!map_lgl(held, \(h) stack_ok(state, h, load))]
+  found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)
+  found <- mutate(found, distance = map_dbl(.data$hex, \(h) hex_distance(.env$hex, h))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
   if (nrow(found) == 0) return(character())
-  goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, filter(state$map$hexes, .data$place %in% "major city")$hex)
+  cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
+  goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)
   found$goal <- map_dbl(found$hex, \(h) if (length(goals) == 0) 0 else min(map_dbl(goals, \(g) hex_distance(h, g))))
+  far <- min(hexes, max(found$distance))
   best <- found |>
-    mutate(enough = pmin(.data$distance, hexes)) |>
-    filter(.data$enough == max(.data$enough)) |>
+    filter(.data$distance == .env$far | .data$distance < .env$far & .data$hex %in% .env$cities) |>
     arrange(.data$goal, .data$cp)
-  cheapest_path(state$map, hex, best$hex[1], avoid = c(foes, enemy_controlled(state, side)), mover = mover, weather = state$weather)
+  cheapest_path(state$map, hex, best$hex[1], avoid = c(closed, full), mover = mover, weather = state$weather)
 }
 
 #' Surrender in a game
@@ -687,6 +884,87 @@ duty_to_attack <- function(state) {
 
 #' @rdname set_position
 #' @export
+unmet_duty <- function(state) {
+  local_rulings(state)
+  side <- phasing_side(state)
+  keep(duty_to_attack(state), \(hex) {
+    if (paste("duty", hex) %in% state$done) return(FALSE)
+    points <- sum(as.numeric(str_match(state$done, paste0("^held ", hex, " (.+)$"))[, 2]), na.rm = TRUE)
+    foes <- combat_units(state, other_side(side), hex)
+    !(points > 0 && holds_off(points, foes$stacking, foes$category))
+  })
+}
+
+#' @param paths Retreat paths by unit name, a named list; units left out take the
+#'   first legal path.
+#' @rdname set_position
+#' @export
+settle_duty <- function(state, paths = list()) {
+  local_rulings(state)
+  side <- phasing_side(state)
+  for (hex in unmet_duty(state)) {
+    alone <- state
+    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$hex)
+    zone <- controlled_hexes(alone, other_side(side))
+    owing <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% .env$zone, must_attack(.data$category, .data$pinned))
+    if (nrow(owing) == 0) next
+    state <- note(state, "10.31", "the enemy in ", hex, " was not attacked")
+    ground <- hex_terrain(state$map, hex)
+    for (i in seq_len(nrow(owing))) {
+      if (!state$units$active[match(owing$unit_id[i], state$units$unit_id)] || unit_of(state, owing$unit_id[i])$hex != owing$hex[i]) next
+      # 19.12, 19.13: the counter of the parent stands for what is attached to it, and an attached unit shares its hex.
+      # The formation owes the retreat as one; 10.32 lets off only what is nothing but guns or non-combat units.
+      me <- unit_of(state, formation_of(state, owing$unit_id[i]))
+      mine <- owing[owing$unit_id %in% with_attached(state, me$unit_id), ]
+      barred <- all(map_lgl(seq_len(nrow(mine)), \(j) {
+        motorized <- unit_mover(state, mine$unit_id[j]) != "foot" && !mine$category[j] %in% "infantry"
+        hexes_adjacent(mine$hex[j], hex) && assault_barred(ground, hexside(state$map, mine$hex[j], hex)$feature, motorized)
+      }))
+      path <- paths[[me$name]] %||% paths[[owing$name[i]]]
+      state <- if (!is.null(path)) fall_back(state, me$unit_id, path, barred) else default_fall_back(state, me, barred)
+    }
+  }
+  state
+}
+
+# The highest parent in the hex that the unit is attached to, or the unit itself.
+formation_of <- function(state, id) {
+  repeat {
+    over <- state$units$attached_to[match(id, state$units$unit_id)]
+    row <- match(over, state$units$unit_id)
+    if (is.na(over) || is.na(row) || !state$units$active[row] || state$units$hex[row] != state$units$hex[match(id, state$units$unit_id)]) return(id)
+    id <- over
+  }
+}
+
+# 10.36#3 gives surrender to a unit that would have to enter an enemy zone of control. A unit that has a way out and
+# cannot use it for want of fuel, water, stores or cohesion (49.16, 52.51, 52.52, 52.6, 51.23, 8.17) is not that unit,
+# and no case says what becomes of it: it stays, and the retreat it owes is logged.
+default_fall_back <- function(state, me, barred = FALSE) {
+  hexes <- switch(ruling("F13"), A = 1, B = 3, C = if (barred) 1 else 3)
+  closed <- c(enemy_controlled(state, me$side), filter(state$units, .data$active, .data$side != me$side)$hex)
+  routes <- list(me$hex)
+  for (step in seq_len(hexes)) {
+    routes <- map(routes, \(route) {
+      nearby <- hex_neighbours(tail(route, 1))
+      nearby <- nearby[nearby %in% state$map$hexes$hex & !nearby %in% closed]
+      map(nearby[map_lgl(nearby, \(h) hex_distance(me$hex, h) == step)], \(h) c(route, h))
+    }) |> unlist(recursive = FALSE)
+  }
+  refused <- list()
+  for (route in routes) {
+    moved <- tryCatch(fall_back(state, me$unit_id, route[-1], barred), rule_violation = \(e) e)
+    if (!inherits(moved, "rule_violation")) return(moved)
+    refused <- c(refused, list(moved))
+  }
+  means <- keep(refused, \(e) str_detect(e$case %||% "", "^(49|51|52)\\.|^8\\.17$"))
+  if (length(means) == 0) return(fall_back(state, me$unit_id, NULL, barred))
+  note(state, "10.36", me$name, " owes a retreat of ", hexes, if (hexes == 1) " hex" else " hexes", " and cannot make it: ",
+       str_remove(conditionMessage(means[[1]]), "\\s+$"), " It stays in ", me$hex, "; no case gives a consequence")
+}
+
+#' @rdname set_position
+#' @export
 end_combat <- function(state) {
   local_rulings(state)
   state <- resolve_barrages(state)
@@ -695,7 +973,11 @@ end_combat <- function(state) {
     row <- rows[i, ]
     if (!state$units$active[match(row$unit_id, state$units$unit_id)]) next
     cost <- hex_combat_cp(combat_cp(row$phasing, row$assault, row$probe, row$barrages, row$barraged, row$differential), row$phasing)
-    if (cost > 0) state <- spend_cp(state, row$unit_id, cost)
+    if (cost > 0) {
+      state <- spend_cp(state, row$unit_id, cost) |> check_pasta(row$unit_id)
+      # 52.42: capability points spent in combat make the water of vehicles and trucks due as movement does.
+      if (state$options$logistics) state <- charge_vehicle_water(state, row$unit_id)
+    }
   }
   if (nrow(rows) > 0) state <- note(state, "11.2", nrow(rows), " units pay for combat")
   state$combat <- new_combat()

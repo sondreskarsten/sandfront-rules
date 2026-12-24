@@ -41,7 +41,9 @@ the place or area it may stand in and its first line trucks (59.42).
 every entry that the set-up fixes in one hex or box, the dumps with a place
 (59.51), the works, ports and repair facilities of the scenario
 (\code{\link[=scenario_conditions]{scenario_conditions()}}) and the changes of strength the scenario orders
-(60.41, 61.32, 61.41, 62.32, 62.42, 63.32, 63.41, 63.42). What the owner may place
+(60.41, 61.32, 61.41, 62.32, 62.42, 63.32, 63.41, 63.42), and gives the initiative
+to the side that holds it at the start by the scenario (7.15, 60.6, 61.5, 62.7,
+63.6, 64.4; \code{\link[=scenario_initiative]{scenario_initiative()}}). What the owner may place
 freely stays in \code{state$setup} with \code{placed} \code{FALSE} and in \code{\link[=setup_pools]{setup_pools()}}, to
 be placed with \code{\link[=place_setup]{place_setup()}}, \code{\link[=place_setup_dump]{place_setup_dump()}}, \code{\link[=place_setup_trucks]{place_setup_trucks()}} and
 \code{\link[=place_setup_work]{place_setup_work()}}. Hexes are those of the printed maps whatever map the game

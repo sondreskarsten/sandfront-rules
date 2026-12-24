@@ -59,6 +59,49 @@ strength_of <- function(model = "Matilda Mk.II", toe = 1, nation = NULL, turn = 
   select(out, "model", "class", "toe", all_of(columns), "cpa", "fuel_rate", "bar")
 }
 
+#' Ratings that change with the game-turn
+#'
+#' Two ratings depend on the date: the anti-armor rating of the weapons with a
+#' value for the time before game-turn 63 in [weapons] (the footnote of the unit
+#' characteristics chart) and the breakdown rating of German tanks, which is one
+#' higher before game-turn 31 (21.12). A game holds the ratings of a unit as they
+#' were when it entered. `refresh_ratings()` sets them to the values of a
+#' game-turn; a game does this by itself when game-turn 31 or 63 begins. A rating
+#' that holds neither of the two printed values was set by hand and is left alone.
+#'
+#' @param state A game.
+#' @param turn Game-turn.
+#'
+#' @returns A game.
+#' @family units
+#' @export
+#' @examples
+#' game <- game_new(example_map(), turn = 62, strict = FALSE) |>
+#'   add_custom_unit("Guns", "Italian", "C2002", strength_of("75/27 Gun", 4, turn = 62))
+#' refresh_ratings(game, 63)$strength$anti_armor
+refresh_ratings <- function(state, turn = state$clock$turn) {
+  rows <- which(state$strength$model %in% weapons$weapon)
+  if (length(rows) == 0) return(state)
+  nation <- state$units$nation[match(state$strength$unit_id[rows], state$units$unit_id)]
+  changed <- 0
+  for (i in seq_along(rows)) {
+    row <- rows[i]
+    early <- strength_of(state$strength$model[row], 1, nation[i], turn = 1)
+    late <- strength_of(state$strength$model[row], 1, nation[i], turn = max(rating_turns()))
+    now <- strength_of(state$strength$model[row], 1, nation[i], turn = turn)
+    for (rating in c("anti_armor", "bar")) {
+      held <- state$strength[[rating]][row]
+      if (identical(early[[rating]], late[[rating]]) || is.na(held) || !held %in% c(early[[rating]], late[[rating]]) || held == now[[rating]]) next
+      state$strength[[rating]][row] <- now[[rating]]
+      changed <- changed + 1
+    }
+  }
+  if (changed > 0) state <- note(state, "11.1", "ratings of game-turn ", turn, " take effect in ", changed, " strength rows")
+  state
+}
+
+rating_turns <- function() c(31, 63)
+
 #' @rdname strength_of
 #' @export
 unit_ratings <- function(strength = strength_of()) {

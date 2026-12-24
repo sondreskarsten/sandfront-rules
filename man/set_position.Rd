@@ -7,6 +7,8 @@
 \alias{fire_anti_armor}
 \alias{close_assault}
 \alias{duty_to_attack}
+\alias{unmet_duty}
+\alias{settle_duty}
 \alias{end_combat}
 \title{Combat in a game}
 \usage{
@@ -18,7 +20,8 @@ fire_barrage(
   target,
   toe = NULL,
   roll = roll_d66(),
-  truck_roll = roll_d66()
+  truck_roll = roll_d66(),
+  target_hex = NULL
 )
 
 resolve_barrages(state)
@@ -35,10 +38,16 @@ close_assault(
   defender_roll = roll_d66(),
   morale_rolls = roll_d66(2),
   capture_rolls = roll_d6(2),
-  retreat_path = NULL
+  retreat_path = NULL,
+  attacker_losses = NULL,
+  defender_losses = NULL
 )
 
 duty_to_attack(state)
+
+unmet_duty(state)
+
+settle_duty(state, paths = list())
 
 end_combat(state)
 }
@@ -51,11 +60,15 @@ end_combat(state)
 
 \item{firing, attackers}{Unit numbers or names.}
 
-\item{target}{Unit number or name.}
+\item{target}{Unit number or name, or the label of a target that
+\code{\link[=barrage_targets]{barrage_targets()}} gives, such as \code{"infantry 1"} (12.24).}
 
 \item{toe}{Strength points used by each unit; all available ones if left out.}
 
 \item{roll, truck_roll, attacker_roll, defender_roll}{Two dice, 11 to 66.}
+
+\item{target_hex}{Hex of a target named by its label, needed when several
+adjacent hexes hold a target with that label.}
 
 \item{hex}{Hex fired on or assaulted.}
 
@@ -68,6 +81,13 @@ order of the hex.}
 
 \item{retreat_path}{Path of a forced retreat, \code{NULL} for the cheapest one, or
 \code{character()} to stand and take the extra losses.}
+
+\item{attacker_losses, defender_losses}{Strength points the owner removes, a
+numeric vector named by unit such as \code{c(Fanti = 2, Cannoni = 1)}; \code{NULL} for
+the order of the strength tables.}
+
+\item{paths}{Retreat paths by unit name, a named list; units left out take the
+first legal path.}
 }
 \value{
 A game; \code{duty_to_attack()} a character vector.
@@ -80,7 +100,8 @@ unless you give the rolls, take losses, and record who took part.
 \details{
 \code{set_position()} puts a unit with guns forward or back as a whole (12.1, 12.11);
 the position stands once combat has begun (12.12). \code{fire_barrage()} fires at one
-enemy unit (12.0, 12.23). Forward artillery may combine its fire (12.13), Italian
+enemy unit (12.0, 12.23), named or by the label of \code{\link[=barrage_targets]{barrage_targets()}} when it
+is not known (12.24). Forward artillery may combine its fire (12.13), Italian
 artillery only within its hex (12.14), and may split its strength points over
 targets (12.15); artillery that is back does neither (12.16). Any adjacent target
 may be fired at whatever the terrain (12.31, 12.35), once from each hex (12.32).
@@ -97,17 +118,45 @@ no plain rating does (addendum 14.15). \code{close_assault()} assaults a hex (15
 pinned units, units that retreated into the hex and points held back add nothing
 but count for the losses (15.12, 15.16); guns that are back are touched only by
 an overrun (12.17, 15.13). Attackers from several hexes join in one assault
-(15.24). A side that commits nothing is treated by 15.29. Strengths are those
+(15.24). Attacking units whose assault makes the defender leave the hex, by a
+retreat, by its losses or by a surrender, earn three reorganization points (6.24);
+a unit that committed no strength point earns none. A headquarters named as attacker without \code{toe} brings the units attached
+to it that can assault the hex, and pinned units are left out with a line in the log (12.44). A side that commits nothing is
+treated by 15.29: a \code{toe} of 0 makes no assault, and units that have no points to commit are refused. After a probe the units
+of both sides are not in contact (15.93): the mark \verb{no contact} waives the points for breaking contact once. Strengths are those
 left after anti-armor fire (11.0). Morale is that of the largest units (15.63,
-15.64, 17.27), a battalion or brigade with its parent using the parent's (17.1).
+15.64, 17.27), one better for Axis units stacked with Rommel (31.0 item 3), a battalion or brigade with its parent using the parent's (17.1).
 Units with ratings in parentheses that defend alone come under 15.18. Engaged
 units are marked (15.81) and a unit at cohesion -17 or out of ammunition
-surrenders (15.88). \code{duty_to_attack()} lists the hexes the phasing side must
-attack (10.31). \code{end_combat()} charges the capability points of 11.2 to every unit
-of a hex that took part (11.24 to 11.26) and lifts pins; \code{\link[=advance]{advance()}} calls it after
+surrenders (15.88). In the logistics game a unit without water does not assault
+and defends with half its own raw points (52.51, 52.52), as \code{\link[=supply_limits]{supply_limits()}} gives it; an Italian battalion without pasta
+that combat takes to cohesion -10 or worse is disorganized as at -26 (52.6). A forced retreat along a named path stops
+before a hex without room, and the hexes not covered count as short (9.35). \code{duty_to_attack()} lists the hexes the phasing side must
+attack (10.31). \code{unmet_duty()} lists those of them that were not attacked when
+the close assault step ends: a hex is attacked by a close assault, by a probe
+whose basic differential is -4 or better (10.31), or by barrages that together
+reach the holding off points of 10.34 (10.33, 10.35). \code{settle_duty()} applies
+10.36 and 15.34 to the units that owed such an attack, under ruling F13: each
+retreats, three hexes and 3 disorganization points or one hex where terrain bars
+its assault, along the path given for it or the first legal one, and surrenders
+when there is none. A unit attached to a parent in its hex retreats with the whole
+formation, once (19.12, 19.13). A unit that has a way out and cannot pay for it,
+for want of fuel, water, stores or cohesion (49.16, 52.51, 52.52, 52.6, 51.23,
+8.17), stays where it is with a line in the log: 10.36 gives surrender only to
+a unit forced into an enemy zone of control. Both are to be called before \code{end_combat()}, which forgets
+the attacks of the stage. A unit released from reserve makes one close assault in that stage (18.23,
+18.24), and one released from Reserve II earns a disorganization point in a
+stage in which it assaults, fires anti-armor or barrages (18.24).
+\code{end_combat()} charges the capability points of 11.2 to every unit
+of a hex that took part (11.24 to 11.26), takes the water of their vehicles in the logistics game (52.42) and lifts pins; \code{\link[=advance]{advance()}} calls it after
 the close assault step.
 
-Losses are taken from the first rows of the strength tables that can absorb them.
+The owner removes the strength points that absorb his losses (15.83):
+\code{attacker_losses} and \code{defender_losses} name the units and the strength points
+each gives up, in that order, and only units that took part, or were pinned or
+withheld, may be named. What they leave open, and everything when they are left
+out, is taken from the first rows of the strength tables that can absorb it,
+those of headquarters last.
 Destroyed tanks are left as markers after anti-armor fire (14.46).
 }
 \examples{

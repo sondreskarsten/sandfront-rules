@@ -2,12 +2,25 @@
 % Please edit documentation in R/logistics.R
 \name{plan_convoy}
 \alias{plan_convoy}
+\alias{roll_convoy_tonnage}
 \alias{sail_convoys}
 \alias{plan_replacements}
 \alias{arrivals}
 \title{Convoys, ports and replacements in a game}
 \usage{
-plan_convoy(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, limit = Inf)
+plan_convoy(
+  state,
+  lane = 2,
+  ammunition = 0,
+  fuel = 0,
+  stores = 0,
+  limit = Inf,
+  roll = roll_d6(),
+  stage = NULL,
+  overflow = FALSE
+)
+
+roll_convoy_tonnage(state, roll = roll_d6())
 
 sail_convoys(state, lane, percent = 0)
 
@@ -22,7 +35,17 @@ arrivals(state)
 
 \item{ammunition, fuel, stores}{Cargo in points.}
 
-\item{limit}{Tonnage available, see \code{\link[=convoy_tonnage]{convoy_tonnage()}}.}
+\item{limit}{Tonnage available if it is lower than the tonnage rolled, see
+\code{\link[=convoy_tonnage]{convoy_tonnage()}}.}
+
+\item{roll}{One die for the tonnage of the game-turn (56.21), used when it
+has not been rolled yet.}
+
+\item{stage}{Operations stage, 1 to 3, the tonnage is assigned to (erratum
+56.25); the first if left out.}
+
+\item{overflow}{Whether tonnage over the capacity of the port goes to Tripoli
+(erratum to chart 55.3, shipping rate G only).}
 
 \item{percent}{Percentage lost.}
 
@@ -41,7 +64,14 @@ port (56.0, 56.2): one convoy a lane, up to six in a game-turn (56.11, 56.12),
 planned one game-turn ahead in any mix of fuel, ammunition and stores (56.21,
 56.22, 56.23), with no limit to a lane but the tonnage (56.17). Replacement
 points planned for that game-turn take their tonnage first (56.24). Lane and
-port stay as booked (56.15, 56.25); a convoy for a port the Commonwealth holds
+port stay as booked (56.15, 56.25) and the Axis may assign the tonnage to an
+operations stage of the game-turn with \code{stage} (erratum 56.25): it unloads from
+that stage on. \code{roll_convoy_tonnage()} rolls the tonnage of the next game-turn
+in the row of its month (56.21, charts 56.4 and 56.5) and keeps it; every
+booking is tested against it, and a strict game rolls it with the first
+booking. At shipping rate G the tonnage over the capacity of a port may go to
+Tripoli (erratum to chart 55.3): \code{overflow} books it so, and what the port
+cannot unload in a stage unloads at Tripoli within its capacity. A convoy for a port the Commonwealth holds
 is not booked and one already booked never lands (56.15). Bizerta takes convoys
 only after it opened (55.17). \code{sail_convoys()} applies a loss from bombing to
 the convoys of the turn (56.13, 56.26). \code{plan_replacements()} books points of
@@ -55,7 +85,8 @@ scheduled reinforcements do not (55.15, 55.16). Commonwealth ships off an Axis
 port do not stop a convoy (55.28). Without the air game three quarters of the
 fuel landed go to the air force (58.0, 58.3); attacks on convoys and on the fleet
 then follow section 32 (58.1, 58.2). The Commonwealth ships nothing in: all it
-needs is in Cairo (57.0), see \code{\link[=open_cairo]{open_cairo()}}.
+needs is in Cairo (57.0), see \code{\link[=open_cairo]{open_cairo()}}; along the coast it ships with
+\code{\link[=ship_supplies]{ship_supplies()}}.
 }
 \examples{
 game <- game_new(turn = 40, logistics = TRUE, strict = FALSE) |>

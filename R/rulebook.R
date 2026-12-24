@@ -55,7 +55,10 @@ require_rule <- function(ok, case, message) {
 #' `chart_column()` finds the column that a value falls in and shifts it.
 #' `chart_result()` reads the cell for a roll. Shifts are in columns, negative to
 #' the left. With `clamp = FALSE` a shift past the first column gives `0`, which
-#' stands for no effect.
+#' stands for no effect. With `check = TRUE`, and where every cell of the part is
+#' keyed by two dice read as tens and units, `chart_result()` stops with an error
+#' of class `invalid_roll` for a roll that is no such value, such as 37 or 70.
+#' Without it such a roll is read in the band it falls in or gives `NA`.
 #'
 #' @param chart Chart number.
 #' @param value Value that selects the column.
@@ -64,6 +67,8 @@ require_rule <- function(ok, case, message) {
 #' @param part Part of the chart, see `chart_results$part`.
 #' @param column Column number.
 #' @param roll Dice roll.
+#' @param check Whether to refuse a roll that two dice read as tens and units
+#'   cannot give.
 #'
 #' @returns `chart_column()` returns column numbers, `chart_result()` a character
 #'   vector with `NA` where the chart has no entry.
@@ -85,13 +90,22 @@ chart_column <- function(chart = "12.6", value = 1, shift = 0, clamp = FALSE) {
 
 #' @rdname chart_column
 #' @export
-chart_result <- function(chart = "12.6", part = "infantry", column = 1, roll = roll_d66()) {
+chart_result <- function(chart = "12.6", part = "infantry", column = 1, roll = roll_d66(), check = FALSE) {
   cells <- filter(chart_results, .data$chart == .env$chart, .data$part == .env$part)
+  ends <- c(cells$low, cells$high)
+  ends <- ends[is.finite(ends)]
+  if (check && length(ends) > 0 && all(is_d66(ends)) && !all(is_d66(roll) | is.na(roll))) {
+    abort(paste0("Chart ", chart, " (", part, ") is read with two dice as tens and units, 11 to 66; ",
+                 paste(unique(roll[!is_d66(roll) & !is.na(roll)]), collapse = ", "), " is not such a roll."),
+          class = "invalid_roll")
+  }
   map2_chr(column, roll, \(k, r) {
     hit <- cells$result[cells$column == k & cells$low <= r & cells$high >= r]
     if (length(hit) == 0) NA_character_ else hit[[1]]
   })
 }
+
+is_d66 <- function(x) !is.na(x) & x == floor(x) & (x %/% 10) %in% 1:6 & (x %% 10) %in% 1:6
 
 #' Rulings on open points
 #'
@@ -102,7 +116,9 @@ chart_result <- function(chart = "12.6", part = "infantry", column = 1, roll = r
 #' the choice in force. `local_rulings()` puts choices in force until the calling
 #' function ends, which is how the rule functions that take no game are tried
 #' with another reading. A function that reaches a point without a reading stops
-#' with an error of class `ruling_needed`.
+#' with an error of class `ruling_needed`. A point may have readings and no
+#' default: that is so where the documentation supports none of them, and
+#' `rulings(open = TRUE)` lists those points.
 #'
 #' @param state A game, or `NULL` for the readings of the package.
 #' @param ... Named choices such as `F13 = "A"`. Where the ruling is a number,

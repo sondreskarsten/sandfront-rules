@@ -181,14 +181,24 @@ convoy_losses <- function(cargo = c(fuel = 100), percent = 10) pmin(cargo, ceili
 #' @rdname convoy_level
 #' @export
 convoy_reach <- function(lane = 2, base = "Malta", range = 90, to_rally = c(Benghazi = 0)) {
+  lane_distance(lane, base, to_rally) <= range
+}
+
+lane_distance <- function(lane = 2, base = "Malta", to_rally = c(Benghazi = 0)) {
   spec <- charts[["56.18"]]
   row <- detect(spec$rows, \(r) r[[1]] == lane)
   distance <- function(name) {
-    value <- row[[match(name, unlist(spec$columns))]]
+    at <- match(name, unlist(spec$columns))
+    value <- if (is.null(row) || is.na(at)) NULL else row[[at]]
     if (is.null(value)) Inf else value
   }
-  if (base != "Africa") return(distance(base) <= range)
-  any(map2_lgl(names(to_rally), to_rally, \(name, leg) leg + distance(name) <= range))
+  if (base != "Africa") return(distance(base))
+  min(map2_dbl(names(to_rally), to_rally, \(name, leg) leg + distance(name)))
+}
+
+rally_legs <- function(base) {
+  places <- c("Benghazi", "Derna", "Tobruk")
+  set_names(map_dbl(places, \(p) min(map_dbl(hex_id(locations$hex[[match(p, locations$place)]]), \(h) hex_distance(base, h)))), places)
 }
 
 #' Coastal shipping

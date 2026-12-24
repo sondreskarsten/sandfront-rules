@@ -210,7 +210,25 @@ get_mark <- function(state, subject, mark, missing = 0) {
 
 clear_marks <- function(state, until = c("segment", "stage", "turn")) {
   state$marks <- filter(state$marks, !.data$until %in% .env$until)
+  # The marks of a stage or game-turn are cleared when it ends, which is where the next one begins.
+  if ("stage" %in% until) state <- mark_rommel_stack(state)
+  if ("turn" %in% until && (state$clock$turn + 1) %in% rating_turns()) state <- refresh_ratings(state, state$clock$turn + 1)
   state
+}
+
+# 31.0, item 4: the units Rommel begins an operations stage with.
+mark_rommel_stack <- function(state) {
+  rommel <- filter(state$units, .data$name == "Rommel", .data$active)
+  if (nrow(rommel) != 1) return(state)
+  with <- filter(state$units, .data$active, .data$side == rommel$side, .data$hex == rommel$hex, .data$unit_id != rommel$unit_id)
+  if (nrow(with) == 0) return(state)
+  set_mark(state, with$unit_id, "began stage with Rommel", 1, "stage")
+}
+
+with_rommel <- function(state, id) {
+  if (get_mark(state, id, "began stage with Rommel") == 0) return(FALSE)
+  rommel <- filter(state$units, .data$name == "Rommel", .data$active)
+  nrow(rommel) == 1 && rommel$hex == unit_of(state, id)$hex
 }
 
 other_side <- function(side) if_else(side == "axis", "commonwealth", "axis")
@@ -230,7 +248,14 @@ with_attached <- function(state, id) {
 #' point allowance, size, whether a unit is a shell or motorized, and raw close
 #' assault points. `unit_cpa()` and `unit_mover()` work out the allowance and the kind
 #' of movement: trucks that can carry all of the infantry motorize it (8.91, 8.92), and
-#' a formation moves at the pace of its slowest part (6.15).
+#' a formation moves at the pace of its slowest part (6.15). A unit that Rommel
+#' began the operations stage with and that is still in his hex has 5 more (31.0,
+#' item 4).
+#'
+#' A headquarters whose strength is guns only stays in play as a non-combat
+#' headquarters when its last gun point is lost (3.34); every other unit without
+#' strength points is eliminated (19.62), and 19.63 speaks of a headquarters that
+#' was eliminated in that way.
 #'
 #' @param state A game.
 #' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
@@ -285,6 +310,8 @@ unit_cpa <- function(state, unit) {
   parts <- with_attached(state, id)
   own <- map_dbl(parts, \(part) {
     row <- unit_of(state, part)
+    # 31.0, item 1: the Rommel counter has an allowance of 60
+    if (row$name == "Rommel" && row$side == "axis") return(60)
     points <- c(light = row$light, medium = row$medium, heavy = row$heavy)
     if (row$category == "raider") return(raider_limits(str_extract(row$name, "LRDG|Almasy|Layforce|SAS"))$cpa)
     if (row$category == "truck") return(if (points[["medium"]] + points[["heavy"]] > 0) 30 else 40)
@@ -306,7 +333,8 @@ unit_cpa <- function(state, unit) {
     min(table$cpa)
   })
   slowest <- min(own)
-  if (is.finite(slowest)) slowest else 30
+  cpa <- if (is.finite(slowest)) slowest else 30
+  if (with_rommel(state, id)) cpa + 5 else cpa
 }
 
 #' @rdname game_units
@@ -330,10 +358,19 @@ lose_toe <- function(state, id, lost) {
   check_eliminated(state, id)
 }
 
+gun_classes <- c("artillery", "anti-tank", "anti-air")
+
 check_eliminated <- function(state, id) {
   for (one in id) {
     table <- strength_in(state, one)
     if (nrow(table) > 0 && sum(table$toe) <= 0 && unit_of(state, one)$active) {
+      if (unit_of(state, one)$headquarters && all(table$class %in% gun_classes)) {
+        if (get_mark(state, one, "non-combat headquarters") == 0) {
+          state <- set_mark(state, one, "non-combat headquarters", 1, "game") |>
+            note("3.34", unit_of(state, one)$name, " has lost its last gun point and stays as a non-combat headquarters")
+        }
+        next
+      }
       state <- set_units(state, one, active = FALSE)
       state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated")
     }

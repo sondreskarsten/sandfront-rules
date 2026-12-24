@@ -325,7 +325,8 @@ fortification_effects <- function(level = 1) {
 #' same as a real field (26.23). `minefield_revealed()` tells when the owner turns
 #' the counter (26.15) and `dummy_minefield_removed()` when a dummy leaves the map:
 #' at the end of the movement segment in which an enemy paid to enter it, so that
-#' later units of that segment still pay (26.14, 26.23, 24.38).
+#' later units of that segment still pay (26.14, 26.23, 24.38); under ruling F125 B
+#' the segment meant is the last one of the movement and combat phase (26.23).
 #' `minefield_cleared()` applies 23.22, 24.38 and 26.13: an engineer unit or
 #' headquarters that starts the stage in a real field, friendly or enemy, spends no
 #' capability points and is still there at the end removes it; chart 24.18 gives
@@ -406,7 +407,12 @@ minefield_combat_shift <- function(combat = c("close assault", "anti-armor", "ba
 #' `enter_minefield()` is called when a unit has moved into an enemy minefield: the
 #' field shows its type (26.15), a dummy is marked for removal (26.23) and vehicles
 #' without engineers roll for losses (26.25). `remove_dummy_minefields()` takes the
-#' revealed dummies off at the end of the movement segment (26.14).
+#' revealed dummies off under ruling F125: with A at the end of the movement segment
+#' (26.14), with B not before the movement and combat phase in which the dummy was
+#' entered is over (26.23), so that units entering it in a later movement segment of
+#' that phase still pay. [advance()] calls it when a movement segment ends; with B a
+#' dummy revealed in the phase the game stands in is kept by that call, and goes at
+#' the first call after the phase, or at once with `phase_over = TRUE`.
 #'
 #' `clear_minefields()` and the construction clock read the capability points that
 #' units spent in the stage, so they are called in the last step before the stage
@@ -425,6 +431,8 @@ minefield_combat_shift <- function(combat = c("close assault", "anti-armor", "ba
 #' @param toe Points.
 #' @param engineers Whether an engineer battalion or a Commonwealth engineer
 #'   headquarters goes along.
+#' @param phase_over Whether the movement and combat phase has ended, so that under
+#'   ruling F125 B the dummies revealed in it go as well.
 #'
 #' @returns A game.
 #' @family repair and construction
@@ -641,10 +649,13 @@ clear_minefields <- function(state) {
 enter_minefield <- function(state, unit, engineers = FALSE, rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
+  if (ruling("F125") == "B") state <- remove_dummy_minefields(state)
   require_rule(mine_at(state, me$hex, me$side) == "enemy", "26.25", paste(me$name, "is in no enemy minefield."))
   if (get_mark(state, me$hex, "dummy minefield") == 1) {
-    return(set_mark(state, me$hex, "dummy revealed", 1, until = "stage") |>
-             note("26.23", "the minefield in ", me$hex, " is a dummy; it goes at the end of the movement segment"))
+    # F125 B: the mark carries the phase of the reveal and outlives the stage, so that the removal can wait for the end of that phase.
+    late <- ruling("F125") == "B"
+    return(set_mark(state, me$hex, "dummy revealed", if (late) movement_phase_number(state) else 1, until = if (late) "game" else "stage") |>
+             note("26.23", "the minefield in ", me$hex, " is a dummy; it goes at the end of the ", if (late) "movement and combat phase" else "movement segment"))
   }
   state <- note(state, "26.15", "the minefield in ", me$hex, " is real")
   if (engineers) return(state)
@@ -663,11 +674,22 @@ enter_minefield <- function(state, unit, engineers = FALSE, rolls = NULL) {
 
 #' @rdname repair_hex
 #' @export
-remove_dummy_minefields <- function(state) {
+remove_dummy_minefields <- function(state, phase_over = FALSE) {
   local_rulings(state)
-  shown <- state$marks$subject[state$marks$mark == "dummy revealed"]
+  rows <- state$marks[state$marks$mark == "dummy revealed", ]
+  # F125 B (26.23#3, 26.23#4): a dummy entered in the movement and combat phase the game stands in is not removed yet.
+  phase <- movement_phase_number(state)
+  if (ruling("F125") == "B" && !phase_over && phase > 0) rows <- rows[rows$value != phase, ]
+  shown <- rows$subject
   if (length(shown) == 0) return(state)
   state$works <- filter(state$works, !(.data$kind == "minefield" & .data$hex %in% .env$shown))
   state$marks <- filter(state$marks, !(.data$subject %in% .env$shown & .data$mark %in% c("dummy revealed", "dummy minefield")))
   note(state, "26.14", "dummy minefields removed: ", paste(shown, collapse = ", "))
+}
+
+# The movement and combat phase the game stands in, as one number, and 0 outside such a phase.
+movement_phase_number <- function(state) {
+  now <- current_step(state)
+  if (is.na(now$player) || !now$phase %in% "movement and combat") return(0)
+  state$clock$turn * 100 + now$stage * 10 + match(now$player, c("A", "B"))
 }

@@ -115,7 +115,25 @@ a brigade; sizes are those of stacking points, shells one lower (8.54, 9.28).
 A reacting unit never enters an enemy zone (8.55). An attached unit pays the
 point for detachment and reacts with what is attached to it, but not if that
 turns its parent into a shell that is then held (8.56, 19.43).
-\code{retreat_before_assault()} is the movement of section 13. \code{fall_back()} is the
+\code{retreat_before_assault()} is the movement of section 13. A unit of a
+formation in which a battalion is pinned by a barrage retreats as ruling F113
+says (12.44, 13.1, 19.43). The Rommel counter reacts to any unit but the Long
+Range Desert Group and retreats before assault through enemy zones of control
+(31.0).
+
+A unit pinned from the air moves as \code{\link[=air_pin]{air_pin()}} allows; whether it was in an
+enemy zone when pinned is the mark \code{"air pinned in zone"} (41.91, 41.92). A
+unit that trained in the stage makes no voluntary move (48.0). In the
+logistics game a unit on half rations does not choose to enter an enemy zone
+or to pass its allowance (51.23, 52.52), and an Italian battalion without its
+pasta point that falls to cohesion -10 acts as at -26 (52.6). A ground
+support unit without a combat unit in its hex is eliminated when an enemy
+combat unit moves next to it (35.12, 35.27), and escapees alone in a hex are
+retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
+battalion with six Scorpion points is its own engineer escort (26.24,
+addendum 23.15).
+
+\code{fall_back()} is the
 retreat of a unit that can neither assault nor hold off the enemy in whose
 zone it stands: three hexes away without doubling back and not through enemy
 zones, for all the points and three disorganization points, or one hex where

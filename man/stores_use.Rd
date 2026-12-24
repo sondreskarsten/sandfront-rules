@@ -48,6 +48,7 @@ Other supply:
 \code{\link{set_half_rations}()},
 \code{\link{shortage}()},
 \code{\link{siphon_fuel}()},
+\code{\link{supply_limits}()},
 \code{\link{truck_load}()},
 \code{\link{water_use}()}
 }

@@ -12,7 +12,16 @@
 #' 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 #' movement and combat take their fuel and ammunition from the stock in the hex,
 #' own trucks first; that of second and third line trucks must be unloaded (49.15,
-#' 49.16, 50.15), and vehicles left without water do not move (52.5, 52.51). An
+#' 49.16, 50.15), and vehicles left without water do not move (52.5, 52.51).
+#'
+#' A combat unit also carries enough ammunition by itself to fire once (50.0,
+#' 50.17). `ammunition_load()` gives that amount for a unit: for each strength
+#' point the rate of the costliest fire it can make (chart 50.2).
+#' `issue_ammunition()` fills the loads from the stock in the hex of each unit; a
+#' game does this when the supply distribution and tactical shipping segments
+#' are over. A unit spends its own load before any other ammunition, no other
+#' unit can use it, it goes where the unit goes, and `stock()` counts the loads
+#' of the units in the hex. An
 #' enemy combat unit that enters a hex captures its dump with a third of the
 #' ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 #' destroys a pipeline (52.25).
@@ -23,6 +32,7 @@
 #' @param ammunition,fuel,stores,water Points; use `Inf` for unlimited supplies.
 #' @param kind `"dump"`, `"dummy"` or `"supply unit"`.
 #' @param unit Unit number or name.
+#' @param units Unit numbers or names; all combat units if left out.
 #' @param unload Whether supplies go from the unit to the dump.
 #' @param extra_thirds Extra thirds of the allowance, 0 to 2.
 #' @param just_captured,enemy_cp See [blow_dump()].
@@ -59,22 +69,34 @@ put_supplies <- function(state, hex, side, kind, holder, ammunition = 0, fuel = 
   state
 }
 
-usable_supplies <- function(state, hex, side) {
+usable_supplies <- function(state, hex, side, holder = NULL) {
   convoys <- state$units$unit_id[state$units$category == "truck"]
-  which(state$supplies$hex == hex & state$supplies$side == side & !state$supplies$holder %in% as.character(convoys) &
-          !state$supplies$kind %in% c(supply_kinds, "ship", "dummy"))
+  shared <- which(state$supplies$hex == hex & state$supplies$side == side & !state$supplies$holder %in% as.character(convoys) &
+                    !state$supplies$kind %in% c(supply_kinds, "ship", "dummy", "load"))
+  c(own_loads(state, holder), shared)
+}
+
+# 50.0, 50.17: the load a unit carries by itself is its own and goes where the unit is.
+own_loads <- function(state, id) {
+  if (is.null(id)) return(integer())
+  which(state$supplies$kind == "load" & state$supplies$holder %in% as.character(id))
+}
+
+loads_in <- function(state, hex, side) {
+  here <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == side]
+  own_loads(state, here)
 }
 
 #' @rdname add_dump
 #' @export
 stock <- function(state, hex, side = "commonwealth") {
   local_rulings(state)
-  rows <- state$supplies[usable_supplies(state, hex_id(hex), side), ]
+  rows <- state$supplies[c(usable_supplies(state, hex_id(hex), side), loads_in(state, hex_id(hex), side)), ]
   tibble(ammunition = sum(rows$ammunition), fuel = sum(rows$fuel), stores = sum(rows$stores), water = sum(rows$water))
 }
 
 take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0, water = 0, holder = NA, case = "49.15", partial = FALSE) {
-  rows <- usable_supplies(state, hex, side)
+  rows <- usable_supplies(state, hex, side, if (all(is.na(holder))) NULL else holder)
   rows <- rows[order(!state$supplies$holder[rows] %in% as.character(holder))]
   wanted <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
   for (kind in names(wanted)[wanted > 0]) {
@@ -94,6 +116,15 @@ burn_fuel <- function(state, me, ids, moving) {
   if (!state$options$logistics) return(abstract_move_fuel(state, me, ids, moving))
   if (me$category == "sgsu") return(state)
   require_rule(me$no_water == 0 || unit_mover(state, me$unit_id) == "foot", "52.51", paste(me$name, "has no water for its vehicles and may not move."))
+  if (moving > 0) {
+    over <- me$cp_spent + moving > unit_cpa(state, me$unit_id)
+    for (id in ids) {
+      limits <- supply_limits(state, id)
+      barred <- over && !limits$may_exceed_cpa && limits$case %in% c("52.52", "52.6")
+      require_rule(!barred, limits$case, paste0(unit_of(state, id)$name, " lacks ", limits$lacks, " and may not choose to pass its allowance."))
+    }
+    state <- charge_vehicle_water(state, ids)
+  }
   rows <- filter(state$units, .data$unit_id %in% ids)
   trucks <- sum(rows$light + rows$medium + rows$heavy)
   table <- strength_in(state, ids)
@@ -107,6 +138,50 @@ burn_fuel <- function(state, me, ids, moving) {
     }
   }
   take_supplies(state, me$hex, me$side, fuel = after - before, holder = me$unit_id, case = "49.16")
+}
+
+#' @rdname add_dump
+#' @export
+ammunition_load <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  if (me$category %in% c("truck", "sgsu", "replacement", "raider")) return(0)
+  table <- filter(strength_in(state, me$unit_id), .data$toe > 0)
+  if (nrow(table) == 0) return(0)
+  heavy <- heavy_infantry(state, me$unit_id)
+  can <- function(rating) coalesce(table[[rating]], 0) > 0
+  rate <- pmax(
+    if_else(can("barrage"), ammunition_use(1, "barrage"), 0),
+    if_else(can("anti_armor"), ammunition_use(1, "anti-armor"), 0),
+    if_else(can("anti_air"), ammunition_use(1, "anti-air"), 0),
+    if_else(can("close_assault_attack") | can("close_assault_defense"), ammunition_use(1, "assault", table$class, heavy), 0)
+  )
+  sum(rate * table$toe)
+}
+
+#' @rdname add_dump
+#' @export
+issue_ammunition <- function(state, units = NULL) {
+  local_rulings(state)
+  if (!state$options$logistics) return(state)
+  if (!is.null(units)) require_step(state, "supply distribution")
+  ids <- if (!is.null(units)) find_unit(state, units) else filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu", "replacement", "raider"))$unit_id
+  issued <- 0
+  for (id in ids) {
+    me <- unit_of(state, id)
+    mine <- own_loads(state, id)
+    state$supplies$hex[mine] <- me$hex
+    wanted <- ammunition_load(state, id) - sum(state$supplies$ammunition[mine])
+    if (wanted <= 0) next
+    shared <- usable_supplies(state, me$hex, me$side)
+    part <- min(wanted, sum(state$supplies$ammunition[shared]))
+    if (part <= 0) next
+    state <- take_supplies(state, me$hex, me$side, ammunition = part, case = "50.17") |>
+      put_supplies(me$hex, me$side, "load", as.character(id), ammunition = part)
+    issued <- issued + part
+  }
+  if (issued > 0) state <- note(state, "50.17", "units take ", issued, " ammunition as their own load")
+  state
 }
 
 carry_cargo <- function(state, ids, hex) {
@@ -416,9 +491,10 @@ stores_need <- function(state, unit, half = FALSE) {
 }
 
 spend_stores <- function(state) {
+  loses <- evaporates(state)
   state$supplies <- mutate(state$supplies,
-    fuel = map2_dbl(.data$fuel, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)),
-    water = map2_dbl(.data$water, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)))
+    fuel = if_else(loses, map2_dbl(.data$fuel, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)), .data$fuel),
+    water = if_else(loses, map2_dbl(.data$water, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)), .data$water))
   guarded <- filter(state$prisoners, .data$guards > 0)
   for (i in seq_len(nrow(guarded))) state <- feed_captives(state, guarded$hex[i], guarded$side[i], stores_use(guarded$guards[i], "guard"), "51.17")
   units <- filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu"))
@@ -442,7 +518,8 @@ spend_stores <- function(state) {
       if (starved > 0) state <- lose_infantry(state, unit$unit_id, starved) |> note("51.22", unit$name, " loses ", starved, " points to hunger")
     }
   }
-  italians <- filter(state$units, .data$active, .data$nation == "Italian", .data$stacking >= 1, !.data$category %in% c("truck", "sgsu"), on_map(.data$hex))
+  italians <- filter(state$units, .data$active, .data$nation == "Italian", unit_size(.data$stacking) == "battalion", !.data$headquarters,
+                     !.data$category %in% c("truck", "sgsu"), on_map(.data$hex))
   for (i in seq_len(nrow(italians))) {
     unit <- italians[i, ]
     row <- match(unit$unit_id, state$units$unit_id)
@@ -458,33 +535,117 @@ spend_stores <- function(state) {
       next
     }
     state <- set_mark(state, unit$unit_id, "no pasta", 1, "turn")
-    now <- state$units$cohesion[row]
-    if (is.na(before) && pasta_cohesion(now, FALSE) != now) {
-      state <- set_mark(state, unit$unit_id, "cohesion before pasta", now, "game")
-      state$units$cohesion[row] <- pasta_cohesion(now, FALSE)
-    }
+    state <- check_pasta(state, unit$unit_id)
     state <- note(state, "52.6", unit$name, " gets no pasta point")
   }
-  bases <- filter(state$units, .data$active, .data$category == "sgsu")
+  # 35.14, F162: with the air game the stores point of a ground support unit is taken with its fuel and
+  # water at the air maintenance of the first operations stage (supply_sgsus()), once a game-turn.
+  bases <- filter(state$units, .data$active, .data$category == "sgsu", !isTRUE(state$options$air))
   for (i in seq_len(nrow(bases))) state <- take_supplies(state, bases$hex[i], bases$side[i], stores = 1, holder = bases$unit_id[i], partial = TRUE)
   note(state, "49.3", "fuel and water spill and evaporate")
+}
+
+# 49.3, F133: the rows of the supply table that lose fuel and water. Reading A takes it wherever it is kept
+# (49.3#2); reading B only on the map (49.3#3), so not in the boxes off the map and not aboard a coastal ship.
+evaporates <- function(state) {
+  local_rulings(state)
+  if (ruling("F133") == "A") return(rep(TRUE, nrow(state$supplies)))
+  on_map(state$supplies$hex) & !state$supplies$kind %in% "ship"
+}
+
+# 52.6: a battalion without its pasta point that is, or falls, to cohesion -10 or worse acts as at -26.
+# Called when the point is missed and by whatever lowers cohesion later in the game-turn.
+check_pasta <- function(state, ids) {
+  for (id in ids[get_mark(state, ids, "no pasta") > 0]) {
+    row <- match(id, state$units$unit_id)
+    now <- state$units$cohesion[row]
+    if (is.na(get_mark(state, id, "cohesion before pasta", missing = NA)) && pasta_cohesion(now, FALSE) != now) {
+      state <- set_mark(state, id, "cohesion before pasta", now, "game")
+      state$units$cohesion[row] <- pasta_cohesion(now, FALSE)
+      state <- note(state, "52.6", state$units$name[row], " has no pasta point at cohesion ", now, " and is disorganized as at -26")
+    }
+  }
+  state
+}
+
+#' What a unit may not do for lack of supplies
+#'
+#' `supply_limits()` reads what the stores and water segments recorded for a unit
+#' and gives what follows for movement and combat, from [shortage()]: a unit
+#' without water (52.51, 52.52), an Italian battalion without its pasta point
+#' (52.6) and a unit on half rations (51.23). Movement in the logistics game
+#' refuses a move that would take a unit without water or pasta past its
+#' allowance, and takes the water of vehicles and trucks when they first use
+#' capability points in a stage (52.42).
+#'
+#' @param state A game.
+#' @param unit Unit number or name.
+#'
+#' @returns A tibble with one row: `lacks` (what is short, `NA` if nothing),
+#'   `case`, `may_move`, `may_assault`, `may_exceed_cpa`, `may_enter_zoc` and
+#'   `defence_multiplier`, the factor for the raw defence strength of this unit.
+#' @family supply
+#' @export
+#' @examples
+#' game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+#'   add_custom_unit("Foot", "German", "C1903", strength_of("m", 6, "German")) |>
+#'   edit_unit("Foot", no_water = 1)
+#' supply_limits(game, "Foot")
+supply_limits <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  foot <- unit_mover(state, me$unit_id) == "foot"
+  found <- list()
+  if (me$no_water > 0) found <- c(found, list(mutate(shortage("water", if (foot) "infantry" else "tank"), case = if (foot) "52.52" else "52.51")))
+  if (get_mark(state, me$unit_id, "no pasta") > 0) found <- c(found, list(mutate(shortage("pasta"), case = "52.6")))
+  if (get_mark(state, me$unit_id, "half rations") > 0) found <- c(found, list(mutate(shortage("half rations"), case = "51.23")))
+  if (length(found) == 0) {
+    return(tibble(lacks = NA_character_, case = NA_character_, may_move = TRUE, may_assault = TRUE, may_exceed_cpa = TRUE, may_enter_zoc = TRUE,
+                  defence_multiplier = 1))
+  }
+  all <- list_rbind(found)
+  first <- function(ok) which(!ok)[1] %|NA|% 1
+  tibble(lacks = paste(all$lacks, collapse = ", "), case = all$case[first(all$may_exceed_cpa)], may_move = all(all$may_move),
+         may_assault = all(all$may_assault), may_exceed_cpa = all(all$may_exceed_cpa), may_enter_zoc = all(all$may_enter_zoc),
+         defence_multiplier = min(all$defence_multiplier))
+}
+
+# 52.42: the water of vehicle and truck points is due in a stage where they use capability points.
+charge_vehicle_water <- function(state, ids) {
+  due <- get_mark(state, ids, "water due")
+  for (i in which(due > 0)) {
+    unit <- unit_of(state, ids[i])
+    state <- take_supplies(state, unit$hex, unit$side, water = due[i], holder = unit$unit_id, case = "52.42", partial = TRUE) |>
+      set_mark(ids[i], "water due", 0, "stage") |>
+      note("52.42", unit$name, " uses capability points and takes ", due[i], " water for its vehicles")
+  }
+  state
 }
 
 spend_water <- function(state) {
   held <- filter(state$prisoners, .data$points > 0)
   for (i in seq_len(nrow(held))) state <- feed_captives(state, held$hex[i], held$side[i], prisoner_care(held$points[i])$stores, "51.12")
   units <- filter(state$units, .data$active, on_map(.data$hex))
+  promised <- numeric()
   for (i in seq_len(nrow(units))) {
     unit <- units[i, ]
     table <- strength_in(state, unit$unit_id)
     foot <- unit$category %in% c("infantry", "engineer")
     vehicles <- unit$light + unit$medium + unit$heavy + if (foot) 0 else sum(table$toe)
-    need <- water_use(as.numeric(foot), vehicles, weather_at(state$weather, unit$hex), 0)
+    weather <- weather_at(state$weather, unit$hex)
+    need <- water_use(as.numeric(foot), 0, weather, 0)
+    later <- water_use(0, vehicles, weather, 0)
+    key <- paste(unit$hex, unit$side)
+    kept <- coalesce(promised[key], 0)
     row <- match(unit$unit_id, state$units$unit_id)
     if (water_source(state, unit$hex, unit$side) %in% "unlimited") {
       state$units$no_water[row] <- 0
-    } else if (stock(state, unit$hex, unit$side)$water >= need) {
+    } else if (stock(state, unit$hex, unit$side)$water - kept >= need + later) {
       state <- take_supplies(state, unit$hex, unit$side, water = need, holder = unit$unit_id, case = "52.4")
+      if (later > 0) {
+        state <- set_mark(state, unit$unit_id, "water due", later, "stage")
+        promised[key] <- kept + later
+      }
       state$units$no_water[row] <- 0
     } else {
       state$units$no_water[row] <- unit$no_water + 1
@@ -654,7 +815,14 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
 #' planned one game-turn ahead in any mix of fuel, ammunition and stores (56.21,
 #' 56.22, 56.23), with no limit to a lane but the tonnage (56.17). Replacement
 #' points planned for that game-turn take their tonnage first (56.24). Lane and
-#' port stay as booked (56.15, 56.25); a convoy for a port the Commonwealth holds
+#' port stay as booked (56.15, 56.25) and the Axis may assign the tonnage to an
+#' operations stage of the game-turn with `stage` (erratum 56.25): it unloads from
+#' that stage on. `roll_convoy_tonnage()` rolls the tonnage of the next game-turn
+#' in the row of its month (56.21, charts 56.4 and 56.5) and keeps it; every
+#' booking is tested against it, and a strict game rolls it with the first
+#' booking. At shipping rate G the tonnage over the capacity of a port may go to
+#' Tripoli (erratum to chart 55.3): `overflow` books it so, and what the port
+#' cannot unload in a stage unloads at Tripoli within its capacity. A convoy for a port the Commonwealth holds
 #' is not booked and one already booked never lands (56.15). Bizerta takes convoys
 #' only after it opened (55.17). `sail_convoys()` applies a loss from bombing to
 #' the convoys of the turn (56.13, 56.26). `plan_replacements()` books points of
@@ -668,12 +836,20 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
 #' port do not stop a convoy (55.28). Without the air game three quarters of the
 #' fuel landed go to the air force (58.0, 58.3); attacks on convoys and on the fleet
 #' then follow section 32 (58.1, 58.2). The Commonwealth ships nothing in: all it
-#' needs is in Cairo (57.0), see [open_cairo()].
+#' needs is in Cairo (57.0), see [open_cairo()]; along the coast it ships with
+#' [ship_supplies()].
 #'
 #' @param state A game.
 #' @param lane Lane number.
 #' @param ammunition,fuel,stores Cargo in points.
-#' @param limit Tonnage available, see [convoy_tonnage()].
+#' @param limit Tonnage available if it is lower than the tonnage rolled, see
+#'   [convoy_tonnage()].
+#' @param roll One die for the tonnage of the game-turn (56.21), used when it
+#'   has not been rolled yet.
+#' @param stage Operations stage, 1 to 3, the tonnage is assigned to (erratum
+#'   56.25); the first if left out.
+#' @param overflow Whether tonnage over the capacity of the port goes to Tripoli
+#'   (erratum to chart 55.3, shipping rate G only).
 #' @param percent Percentage lost.
 #' @param nation `"German"`, `"Italian"`, `"Commonwealth"` or `"trucks"`.
 #' @param item Item of [replacement_limits()].
@@ -688,10 +864,13 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
 #'   plan_replacements("German", "Infantry", 10)
 #' game$convoys
 #' game$pool
-plan_convoy <- function(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, limit = Inf) {
+plan_convoy <- function(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, limit = Inf, roll = roll_d6(), stage = NULL, overflow = FALSE) {
   local_rulings(state)
   require_step(state, "convoy schedule")
   sails <- state$clock$turn + 1
+  # 56.21, 56.22: the tonnage of the game-turn is rolled once and binds every booking; a strict game rolls it with the first booking
+  if (state$options$strict && is.na(convoy_tonnage_rolled(state, sails)) && !is.na(convoy_level(sails))) state <- roll_convoy_tonnage(state, roll)
+  limit <- min(limit, convoy_tonnage_rolled(state, sails), na.rm = TRUE)
   open <- filter(convoy_lanes(sails), .data$lane == .env$lane)
   require_rule(nrow(open) == 1, "56.14", paste("Lane", lane, "is closed."))
   require_rule(open$port != "Bizerta" || get_mark(state, "Bizerta", "open") > 0, "55.17", "Bizerta is closed until a 12 is rolled for it.")
@@ -703,10 +882,45 @@ plan_convoy <- function(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, l
   require_rule(sum(booked$tons) + tons + shipped <= limit, "56.22", paste0("The tonnage available is ", limit, "; replacement points take ", shipped, " tons of it (56.24)."))
   room <- 3 * port_capacity(open$port, port_level(state, open$port))$tons
   same <- filter(booked, .data$lane %in% convoy_lanes(sails)$lane[convoy_lanes(sails)$port == open$port])
-  require_rule(sum(same$tons) + tons <= room, "56.27", paste(open$port, "takes", room, "tons in the three stages of a game-turn."))
+  key <- convoy_key(sails, lane)
+  if (overflow) {
+    # erratum to chart 55.3: at shipping rate G the tonnage over the capacity of the port may go to Tripoli
+    require_rule(convoy_level(sails) %in% "G" && open$port != "Tripoli", "55.3",
+                 "Only at shipping rate G may tonnage over the capacity of a port other than Tripoli go to Tripoli (erratum).")
+    spare <- 3 * port_capacity("Tripoli", port_level(state, "Tripoli"))$tons -
+      sum(booked$tons[booked$lane %in% convoy_lanes(sails)$lane[convoy_lanes(sails)$port == "Tripoli"]])
+    over <- max(0, sum(same$tons) + tons - room)
+    require_rule(over <= spare, "56.27", paste("Tripoli takes", spare, "more tons in the three stages of the game-turn."))
+    state <- set_mark(state, key, "overflow to Tripoli", 1, "game")
+  } else {
+    require_rule(sum(same$tons) + tons <= room, "56.27", paste(open$port, "takes", room, "tons in the three stages of a game-turn."))
+  }
+  if (!is.null(stage)) {
+    # erratum 56.25: the Axis may assign tonnage to any operations stage of the game-turn; a lane has one convoy (56.11)
+    require_rule(length(stage) == 1 && stage %in% 1:3, "56.25", "A convoy is assigned to operations stage 1, 2 or 3 of the game-turn.")
+    set <- get_mark(state, key, "stage")
+    require_rule(set == 0 || set == stage, "56.11", paste("The convoy in lane", lane, "is assigned to operations stage", set))
+    state <- set_mark(state, key, "stage", stage, "game")
+  }
   state$convoys <- bind_rows(state$convoys, tibble(turn = sails, lane = lane, tons = tons, ammunition = ammunition, fuel = fuel, stores = stores,
                                                    spotted = FALSE, lost_percent = 0, arrived = FALSE))
-  note(state, "56.21", tons, " tons booked in lane ", lane)
+  note(state, "56.21", tons, " tons booked in lane ", lane, if (!is.null(stage)) paste(" for operations stage", stage) else "")
+}
+
+convoy_tonnage_rolled <- function(state, sails) get_mark(state, "convoy tonnage", paste("game-turn", sails), NA_real_)
+
+#' @rdname plan_convoy
+#' @export
+roll_convoy_tonnage <- function(state, roll = roll_d6()) {
+  local_rulings(state)
+  require_step(state, "convoy schedule")
+  sails <- state$clock$turn + 1
+  level <- convoy_level(sails)
+  require_rule(!is.na(level), "56.21", paste("The convoy level chart has no letter for game-turn", sails))
+  require_rule(is.na(convoy_tonnage_rolled(state, sails)), "56.21", paste("The tonnage of game-turn", sails, "is rolled already."))
+  tons <- convoy_tonnage(level, roll)
+  set_mark(state, "convoy tonnage", paste("game-turn", sails), tons, "game") |>
+    note("56.21", "level ", level, ", roll ", roll, ": ", tons, " tons of convoys for game-turn ", sails)
 }
 
 convoy_replacement_tons <- function(state, sails) {
@@ -729,6 +943,8 @@ sail_convoys <- function(state, lane, percent = 0) {
 }
 
 land_convoys <- function(state) {
+  # The naval convoy arrival phase begins when supply distribution and tactical shipping are over.
+  state <- issue_ammunition(state)
   rows <- which(state$convoys$turn <= state$clock$turn & !state$convoys$arrived)
   for (row in rows) {
     convoy <- state$convoys[row, ]
@@ -736,6 +952,8 @@ land_convoys <- function(state) {
     port <- lanes$port[lanes$lane == convoy$lane]
     site <- port_hexes(port)[1]
     key <- convoy_key(convoy$turn, convoy$lane)
+    # erratum 56.25: tonnage assigned to a later operations stage of its game-turn waits for it
+    if (convoy$turn == state$clock$turn && get_mark(state, key, "stage") > coalesce(suppressWarnings(as.numeric(current_step(state)$stage)), 3)) next
     foes <- state$units$hex[state$units$active & state$units$side == "commonwealth"]
     if (any(port_hexes(port) %in% foes)) {
       state$convoys$arrived[row] <- TRUE
@@ -766,6 +984,22 @@ land_convoys <- function(state) {
       set_mark(port, "tons in", get_mark(state, port, "tons in") + unloaded, "stage") |>
       note("56.28", "a convoy unloads ", round(unloaded), " tons at ", port,
            if (share < 1) paste0("; ", round(weight - unloaded), " tons wait for the next stage, the port takes ", capacity, " tons a stage (55.14)") else "")
+    # erratum to chart 55.3: at shipping rate G the tonnage over the capacity of the port may go to Tripoli
+    if (share < 1 && port != "Tripoli" && convoy_level(convoy$turn) %in% "G" && get_mark(state, key, "overflow to Tripoli") > 0) {
+      rest <- left - landed
+      spare <- max(0, port_capacity("Tripoli", port_level(state, "Tripoli"), get_mark(state, "Tripoli", "stacking in"))$tons - get_mark(state, "Tripoli", "tons in"))
+      heavy <- supply_tons(rest[["ammunition"]], rest[["fuel"]], rest[["stores"]])
+      part <- if (heavy <= spare) rest else floor_safe(rest * spare / heavy)
+      sent <- supply_tons(part[["ammunition"]], part[["fuel"]], part[["stores"]])
+      if (sent > 0) {
+        fuel <- if (state$options$air) part[["fuel"]] else fuel_after_air_share(part[["fuel"]])
+        state <- put_supplies(state, port_hexes("Tripoli")[1], "axis", "dump", NA_character_, part[["ammunition"]], fuel, part[["stores"]])
+        state$convoys[row, c("ammunition", "fuel", "stores")] <- as.list(rest - part)
+        state$convoys$arrived[row] <- heavy <= spare
+        state <- set_mark(state, "Tripoli", "tons in", get_mark(state, "Tripoli", "tons in") + sent, "stage") |>
+          note("55.3", round(sent), " tons over the capacity of ", port, " unload at Tripoli (shipping rate G, erratum)")
+      }
+    }
   }
   due <- arrivals(state)
   if (nrow(due) > 0) state <- note(state, "20.11", "due: ", paste(due$what, collapse = "; "))
@@ -959,7 +1193,7 @@ rail_supplies <- function(state, from = "C2002", to = "C2008", kind = "fuel", am
   to <- hex_id(to)
   require_step(state, "rail")
   require_rule(state$options$logistics, "54.3", "Without the logistics game the railway carries supply units, see rail_supply_units().")
-  require_rule(get_mark(state, "railway", "closed") == 0, "54.34", "The railway is closed this stage.")
+  require_rule(!railway_closed(state), "54.34", "The railway is closed this stage: in one operations stage of each month it carries nothing.")
   way <- rail_direction(from, to)
   require_rule(rail_load_ok(kind, way %in% rail_troops_direction(state)), if (kind == "water") "54.33" else "54.31",
                "A train carries fuel, ammunition or stores, and not in the direction troops took this stage.")
@@ -988,6 +1222,15 @@ rail_supplies <- function(state, from = "C2002", to = "C2008", kind = "fuel", am
 
 #' @rdname siphon_fuel
 #' @export
+# 54.34: one operations stage of each calendar month is the unused one. If the railway has not been closed when the
+# last operations stage of the month comes, that stage is the one in which it carries nothing.
+railway_closed <- function(state) {
+  if (get_mark(state, "railway", "closed") > 0) return(TRUE)
+  now <- turn_date(state$clock$turn)
+  last <- state$clock$stage %in% 3 && turn_date(state$clock$turn + 1)$month != now$month
+  last && get_mark(state, "railway", paste("closed in", paste(now$year, now$month))) == 0
+}
+
 close_railway <- function(state) {
   local_rulings(state)
   month <- paste(turn_date(state$clock$turn)$year, turn_date(state$clock$turn)$month)
@@ -1039,6 +1282,13 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = 5) {
 #' points last and needs no fuel (56.35). Coastal and tactical shipping cannot be
 #' attacked (56.33, 58.1).
 #'
+#' `ship_supplies()` is the tactical shipping of the Commonwealth (5.2 and 48.0,
+#' tactical shipping segment): its coastal shipping has no counters and is limited
+#' only by port capacity, so supplies go from the dumps of one port to another
+#' within the tons each port handles in an operations stage at its present level
+#' (55.13, 55.14, chart 55.3), counted on the marks `"tons out"` and `"tons in"`.
+#' It cannot be attacked (58.1).
+#'
 #' `open_cairo()` gives the Commonwealth its unlimited fuel, ammunition, stores and
 #' water in Cairo (57.0).
 #'
@@ -1053,6 +1303,8 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = 5) {
 #' @param ship Name of the ship.
 #' @param tons Tonnage printed on the counter.
 #' @param to Port of destination.
+#' @param from Port of origin.
+#' @param ammunition,fuel,stores,water Points to ship.
 #' @param sea_hexes Sea hexes to it.
 #' @param load Named amount to load before sailing, such as `c(fuel = 800)`.
 #' @param unload Whether the cargo is unloaded on arrival.
@@ -1234,6 +1486,44 @@ sail_coastal <- function(state, ship = "Coaster", to = "Benghazi", sea_hexes = 1
   state |>
     set_mark(ship, "ship cp", spent, "stage") |>
     note(if (unload) "56.34" else "56.35", ship, " sails to ", to, " for ", voyage$cp, " points", if (unload) " and unloads" else "")
+}
+
+#' @rdname set_port
+#' @export
+ship_supplies <- function(state, from = "Alexandria", to = "Tobruk", ammunition = 0, fuel = 0, stores = 0, water = 0) {
+  local_rulings(state)
+  require_step(state, "tactical shipping")
+  ports <- locations$place[locations$port]
+  require_rule(all(c(from, to) %in% ports) && from != to, "48.0", "Tactical shipping carries cargo between two African ports.")
+  state <- known_port(known_port(state, from), to)
+  foes <- state$units$hex[state$units$active & state$units$side == "axis"]
+  require_rule(!any(c(port_hexes(from), port_hexes(to)) %in% foes), "48.0", "Both ports must be free of the enemy.")
+  cargo <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
+  tons <- supply_tons(ammunition, fuel, stores, water)
+  require_rule(all(cargo >= 0) && tons > 0, "48.0", "Nothing is shipped.")
+  room <- function(port, mark) port_capacity(port, port_level(state, port), get_mark(state, port, "stacking in"))$tons - get_mark(state, port, mark)
+  for (end in list(c(from, "tons out"), c(to, "tons in"))) {
+    require_rule(tons <= room(end[1], end[2]) + 1e-9, "55.13",
+                 paste0(end[1], " has ", max(0, room(end[1], end[2])), " ", end[2], " left in this operations stage; the cargo weighs ", tons, "."))
+  }
+  rows <- which(state$supplies$hex %in% port_hexes(from) & state$supplies$side == "commonwealth" & is.na(state$supplies$holder) &
+                  state$supplies$kind == "dump")
+  for (kind in names(cargo)[cargo > 0]) {
+    have <- sum(state$supplies[[kind]][rows])
+    require_rule(have >= cargo[[kind]], "48.0", paste0("The dumps of ", from, " hold ", have, " ", kind, "."))
+    left <- cargo[[kind]]
+    for (row in rows) {
+      part <- min(left, state$supplies[[kind]][row])
+      if (is.finite(state$supplies[[kind]][row])) state$supplies[[kind]][row] <- state$supplies[[kind]][row] - part
+      left <- left - part
+    }
+  }
+  there <- port_hexes(to)[1]
+  state |>
+    put_supplies(there, "commonwealth", "dump", NA_character_, ammunition, fuel, stores, water) |>
+    set_mark(from, "tons out", get_mark(state, from, "tons out") + tons, "stage") |>
+    set_mark(to, "tons in", get_mark(state, to, "tons in") + tons, "stage") |>
+    note("48.0", "the Commonwealth ships ", tons, " tons of supplies from ", from, " to ", to)
 }
 
 #' @rdname set_port

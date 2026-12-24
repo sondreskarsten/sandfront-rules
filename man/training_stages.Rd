@@ -39,7 +39,8 @@ stages, up to the basic rating (17.34). \code{training_place()} tells whether a 
 is one of the Commonwealth training areas (17.32, 17.37).
 }
 \details{
-\code{train_units()} counts the operations stage that is ending as a stage of training
+\code{train_units()} is called in the training step of the organization phase (5.2 C.3,
+33.0 C.3, 48.0 C.5) and counts the operations stage as a stage of training
 for Commonwealth units below their basic morale (17.3, 17.31). The unit must
 stand in a training area, must not have spent capability points in the stage
 (17.33), and needs an instructor in its hex: a battalion at its full basic morale

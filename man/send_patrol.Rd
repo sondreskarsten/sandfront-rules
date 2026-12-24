@@ -69,7 +69,9 @@ A game; \code{patrol_report()} a tibble.
 16.3). The points come from the units of 16.11 (16.12), two from a hex (16.13)
 and three to a hex (16.14) in a stage, from units with cohesion better than -8
 (16.15) and outside storms (16.17), in a stage without anti-armor fire or close
-assault by the player and not into a hex that was barraged or bombed (16.21),
+assault by the player (16.21; ruling F59 B takes the outline of 48.0 in the
+logistics game, where a barrage by the player bars them too) and not into a hex
+that was barraged or bombed (16.21),
 within five hexes along a path free of enemy units and of enemy zones of control
 other than those of the target (16.22). A player may send as many patrols as
 these limits leave (16.21). Each point costs ammunition and fuel in the

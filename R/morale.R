@@ -6,7 +6,8 @@
 #' -17 or +8 uses the last row (17.24). A surrender result takes the units prisoner
 #' (17.25). Units with basic morale +1 or better, alone or combined, treat surrender
 #' as -4, unless cohesion is -11 or worse or the enemy has three times their strength
-#' (17.26). Units with Rommel add one, up to +4 (17.28 with its erratum).
+#' (17.26). Units with Rommel add one, up to +4 (17.28 with its erratum; 31.0
+#' item 3).
 #' `morale_shift()` is the column shift for the assault, attacker minus defender
 #' (15.61, 15.62).
 #'
@@ -60,7 +61,8 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #' stages, up to the basic rating (17.34). `training_place()` tells whether a place
 #' is one of the Commonwealth training areas (17.32, 17.37).
 #'
-#' `train_units()` counts the operations stage that is ending as a stage of training
+#' `train_units()` is called in the training step of the organization phase (5.2 C.3,
+#' 33.0 C.3, 48.0 C.5) and counts the operations stage as a stage of training
 #' for Commonwealth units below their basic morale (17.3, 17.31). The unit must
 #' stand in a training area, must not have spent capability points in the stage
 #' (17.33), and needs an instructor in its hex: a battalion at its full basic morale
@@ -133,7 +135,7 @@ training_bar <- function(state, me) {
 #' @export
 train_units <- function(state, units = NULL) {
   local_rulings(state)
-  require_step(state, "patrol")
+  require_step(state, "training")
   named <- !is.null(units)
   ids <- if (named) find_unit(state, units) else {
     filter(state$units, .data$active, .data$nation == "Commonwealth", .data$morale < .data$basic_morale,

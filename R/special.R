@@ -4,7 +4,9 @@
 #' 16.3). The points come from the units of 16.11 (16.12), two from a hex (16.13)
 #' and three to a hex (16.14) in a stage, from units with cohesion better than -8
 #' (16.15) and outside storms (16.17), in a stage without anti-armor fire or close
-#' assault by the player and not into a hex that was barraged or bombed (16.21),
+#' assault by the player (16.21; ruling F59 B takes the outline of 48.0 in the
+#' logistics game, where a barrage by the player bars them too) and not into a hex
+#' that was barraged or bombed (16.21),
 #' within five hexes along a path free of enemy units and of enemy zones of control
 #' other than those of the target (16.22). A player may send as many patrols as
 #' these limits leave (16.21). Each point costs ammunition and fuel in the
@@ -62,8 +64,9 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
   range <- max(map_dbl(crew$hex, \(h) hex_distance(h, hex)))
   weather <- map_chr(c(crew$hex, hex), \(h) weather_at(state$weather, h))
   fought <- filter(state$log, .data$turn == state$clock$turn, .data$stage == current_step(state)$stage)
-  barred <- if (state$options$logistics) any(fought$step %in% c("barrage", "anti-armor", "assault")) else any(fought$step == "assault" & str_starts(fought$case, "15\\."))
-  require_rule(!barred, if (state$options$logistics) "48.0" else "5.2", "Patrols go out only in a stage without combat.")
+  outline <- state$options$logistics && identical(active_rulings()[["F59"]], "B")
+  barred <- get_mark(state, side, "anti-armor made") > 0 || get_mark(state, side, "assault made") > 0 || outline && get_mark(state, side, "barrage made") > 0
+  require_rule(!barred, if (outline) "48.0" else "16.21", "Patrols go out only in a stage in which the player made no anti-armor fire or close assault.")
   foes <- filter(state$units, .data$active, .data$side != .env$side, .data$hex == .env$hex)
   dummies <- any(state$works$hex == hex & state$works$kind == "dummy tanks" & state$works$side != side)
   require_rule(nrow(foes) > 0 || dummies, "16.22", paste("Hex", hex, "is not enemy-occupied."))

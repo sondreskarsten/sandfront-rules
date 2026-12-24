@@ -10,7 +10,8 @@ initiative_rating(
   turn = 1,
   rommel = FALSE,
   germans = FALSE,
-  raid_effect = FALSE
+  raid_effect = FALSE,
+  recalled = FALSE
 )
 
 initiative(
@@ -18,7 +19,8 @@ initiative(
   rommel = FALSE,
   germans = FALSE,
   raid_effect = FALSE,
-  rolls = roll_d6(40)
+  rolls = roll_d6(40),
+  recalled = FALSE
 )
 }
 \arguments{
@@ -32,6 +34,8 @@ initiative(
 
 \item{raid_effect}{Whether a raid on Rommel holds the Axis rating at 3 (27.92).}
 
+\item{recalled}{Whether Rommel is in Germany this game-turn (31.0).}
+
 \item{rolls}{Dice, two for each attempt, Commonwealth first.}
 }
 \value{
@@ -40,7 +44,8 @@ initiative.
 }
 \description{
 \code{initiative_rating()} gives a side's rating (7.2). \code{initiative()} adds a die to
-each rating and rolls again on a tie (7.14).
+each rating and rolls again on a tie (7.14). In a game-turn in which Rommel
+has been recalled to Germany the Axis rating is 3 (31.0).
 }
 \examples{
 initiative_rating("axis", rommel = TRUE)

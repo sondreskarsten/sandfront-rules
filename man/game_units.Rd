@@ -29,7 +29,15 @@ A tibble, a number or a text.
 point allowance, size, whether a unit is a shell or motorized, and raw close
 assault points. \code{unit_cpa()} and \code{unit_mover()} work out the allowance and the kind
 of movement: trucks that can carry all of the infantry motorize it (8.91, 8.92), and
-a formation moves at the pace of its slowest part (6.15).
+a formation moves at the pace of its slowest part (6.15). A unit that Rommel
+began the operations stage with and that is still in his hex has 5 more (31.0,
+item 4).
+}
+\details{
+A headquarters whose strength is guns only stays in play as a non-combat
+headquarters when its last gun point is lost (3.34); every other unit without
+strength points is eliminated (19.62), and 19.63 speaks of a headquarters that
+was eliminated in that way.
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>

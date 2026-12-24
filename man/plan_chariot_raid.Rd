@@ -9,7 +9,13 @@
 \usage{
 plan_chariot_raid(state, campaign = TRUE)
 
-chariot_attack(state, ship = NULL, roll = roll_d6(), dice = roll_d6(3))
+chariot_attack(
+  state,
+  ship = NULL,
+  roll = roll_d6(),
+  dice = roll_d6(3),
+  damage = NULL
+)
 
 repair_ship(state, ship)
 
@@ -25,6 +31,9 @@ fire_at_ships(state, units, ship, roll = roll_d66())
 \item{roll}{Two dice, 11 to 66; one die for the raid.}
 
 \item{dice}{Damage dice of the raid.}
+
+\item{damage}{Named damage points for each ship, as the Axis spreads them;
+in the order of \code{ship} if left out.}
 
 \item{units}{Firing units, by number or name, or \code{"San Giorgio"}.}
 }
@@ -42,8 +51,10 @@ type \code{"SG"} that never moves, fires its gun rating at Commonwealth ships in
 hex or the next (30.17, 30.39). \code{plan_chariot_raid()} writes down the raid on
 Alexandria (30.4, 30.41, 30.42) and \code{chariot_attack()} makes it seven stages
 later, in the mission completion segment (30.43), with one die on chart 30.46
-(30.44), once in a campaign game (30.45). The damage goes to the ships in
-Alexandria in the order given.
+(30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
+so the raid may be written down before July 1941 for a stage in July. The
+damage goes to the ships in Alexandria in the order given, or as \code{damage}
+spreads it (chart 30.46).
 }
 \examples{
 game <- game_new(example_map(), turn = 45, strict = FALSE) |>

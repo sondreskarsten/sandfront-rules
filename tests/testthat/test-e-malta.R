@@ -95,7 +95,7 @@ test_that("42.54: planes that search for convoys are no target of flak", {
 })
 
 test_that("40.24: Axis fighters in Africa fly no patrol over convoys", {
-  game <- air_game() |> add_planes("Bf. 109E", 6, "C2009", "German", "JG 27") |> add_planes("C.R. 42 Falco", 6, "Sicily", "Italian", "150a")
+  game <- air_game() |> add_planes("Bf. 109E", 6, "C2009", "German", "JG 27") |> add_planes("G. 50 Freccia", 6, "Sicily", "Italian", "150a")
   expect_error(fly_mission(game, "JG 27", "lane 2", "CAP-D", distance = 30), class = "rule_violation")
   expect_no_error(fly_mission(game, "150a", "lane 2", "CAP-D", distance = 30))
 })
