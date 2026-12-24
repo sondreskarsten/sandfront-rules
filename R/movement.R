@@ -522,9 +522,39 @@ legal_moves <- function(state, unit, budget = NULL) {
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
   if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
-  found <- reachable_hexes(state$map, me$hex, (budget %||% (cpa - me$cp_spent)) - breaking, foes, hostile, unit_mover(state, me$unit_id),
-                           state$weather, minefields_for(state, me$side), cpa = cpa)
-  mutate(found, cp = .data$cp + if_else(.data$hex == me$hex, 0, breaking))
+  if (me$side == "commonwealth") foes <- c(foes, state$map$hexes$hex[hex_xy(state$map$hexes$hex)$x < hex_xy("A2109")$x])
+  stays <- me$reserve == 2 || me$pinned || !collapsed_may("move", me$cohesion)
+  from_reserve <- get_mark(state, me$unit_id, "released from")
+  mover <- unit_mover(state, me$unit_id)
+  most <- if (from_reserve == 2) min(cpa, movement_limit(cpa, mover != "foot", from_reserve)) else cpa
+  points <- if (stays) 0 else (budget %||% (most - me$cp_spent)) - breaking
+  mines <- minefields_for(state, me$side)
+  near <- setdiff(hex_neighbours(me$hex), foes)
+  if (me$reserve == 1) {
+    steps <- map(intersect(near, state$map$hexes$hex), \(h) path_cost(state$map, c(me$hex, h), mover, state$weather, mines, cpa = cpa)) |> list_rbind()
+    steps <- filter(steps, .data$allowed)
+    return(tibble(hex = c(me$hex, steps$to), cp = c(0, steps$cp)))
+  }
+  barred <- if (breaking > 0 && me$category != "raider") {
+    held <- intersect(near, hostile)
+    held[map_lgl(held, \(h) get_mark(state, h, "vacated") == 0)]
+  } else character()
+  found <- reachable_hexes(state$map, me$hex, points, c(foes, barred), hostile, mover, state$weather, mines, cpa = cpa)
+  if (length(barred) > 0) found <- bind_rows(found, by_detour(state, found, barred, me$hex, points, hostile, mover, mines, cpa))
+  found |>
+    mutate(cp = .data$cp + if_else(.data$hex == me$hex, 0, breaking)) |>
+    arrange(.data$cp)
+}
+
+by_detour <- function(state, found, barred, start, points, hostile, mover, mines, cpa) {
+  map(intersect(barred, state$map$hexes$hex), \(there) {
+    from <- filter(found, .data$hex %in% hex_neighbours(there), .data$hex != start, !.data$hex %in% hostile)
+    steps <- map(from$hex, \(h) path_cost(state$map, c(h, there), mover, state$weather, mines, cpa = cpa)) |> list_rbind()
+    if (nrow(steps) == 0) return(NULL)
+    cp <- (from$cp + steps$cp)[steps$allowed]
+    if (length(cp) == 0 || min(cp) > points + 1e-9) NULL else tibble(hex = there, cp = min(cp))
+  }) |>
+    list_rbind()
 }
 
 crowded_roads <- function(state, unit, hexes) {
@@ -874,10 +904,9 @@ rail_move <- function(state, units, path) {
   path <- hex_id(path)
   require_rule(length(path) >= 2 && all(crew$hex == path[1]), "8.73", "The units must start on the first rail hex of the path.")
   require_rule(all(crew$cp_spent == 0), "8.73", "Units that go by rail have spent no capability points in the stage.")
-  rails <- filter(state$map$routes, .data$type == "railroad", .data$state == "open")
-  torn <- state$works$hex[state$works$kind == "destroyed railroad"]
+  rails <- working_rails(state)
   linked <- map2_lgl(head(path, -1), tail(path, -1), \(a, b) any((rails$from == a & rails$to == b) | (rails$from == b & rails$to == a)))
-  require_rule(all(linked) && !any(path %in% torn), "8.76", "The path is not a railroad that is built and intact.")
+  require_rule(all(linked), "8.76", "The path is not a railroad that is built and intact.")
   foes <- filter(state$units, .data$active, .data$side == "axis", on_map(.data$hex))
   require_rule(!path[1] %in% controlled_hexes(state, "axis"), "8.73", "Units in an enemy zone of control do not go by rail.")
   require_rule(!any(path[-1] %in% c(foes$hex, enemy_controlled(state, "commonwealth"))), "8.73", "Trains enter no enemy-occupied hex and no enemy zone of control.")

@@ -146,7 +146,8 @@
 #' sheet E (major, minor, lake hexsides), and every village, bir and oasis symbol.
 #' Roads, tracks and railroads, finished and unfinished, were traced by eye hex by
 #' hex. Unfinished roads and railroads have `state` `"unbuilt"` (8.47,
-#' 24.51). All 36 places of [locations] fall on a land hex and all 13 ports on a
+#' 24.51) as in September 1940; [scenario_game()] opens what a later scenario
+#' finds built. All 36 places of [locations] fall on a land hex and all 13 ports on a
 #' hex read as coastal. The map is not checked hex by hex.
 #'
 #' Known limits. The rules name no terrain that governs a hex showing several
@@ -162,7 +163,8 @@
 #'   (`"major city"`, `"village"`, `"bir"`, `"oasis"`), `name`, `printed_name` (as
 #'   on the sheet), `black_dot`, `doubt`, `coastal`, `region` (`"Libya"` or `"Egypt"`,
 #'   divided by the dotted line printed on sheet C), `section`, and `scan_terrain` and
-#'   `scan_coastal` as read before places were joined. `map_sides`: `from`, `to`,
+#'   `scan_coastal` as read before the places and ports of [locations] were joined.
+#'   `coastal` is a hex beside an all-sea hex, or a port. `map_sides`: `from`, `to`,
 #'   `feature`; for slopes and escarpments `from` is the upper hex. `map_routes`:
 #'   `from`, `to`, `type`, `state`.
 #' @source Map sheets A to E of the 1979 game, read from scans; `data-raw/maps.R`

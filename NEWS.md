@@ -2,8 +2,8 @@
 
 ## The printed map
 
-* `map_routes`: roads, tracks and railroads are traced by eye, hex by hex. The
-  roads are one connected network (0.2.0 had 66 pieces). Unfinished roads and
+* `map_routes`: roads, tracks and railroads are traced by eye, hex by hex. Finished
+  and unfinished roads together are one connected network (0.2.0 had 66 pieces). Unfinished roads and
   railroads have `state = "unbuilt"`.
 * `map_hexes`: terrain follows the printed terrain key and was corrected by eye;
   heavy vegetation and swamp are read. New columns `place` (village, bir,
@@ -17,10 +17,13 @@
 * `simulate_game()` plays on `printed_map()` and places the units whose hex the
   scenario leaves to the player. `map = NULL` and `place_free = FALSE` give the
   0.2.0 behaviour.
+* Reinforcements arrive (20.11), Axis units march from Tripoli to the map (8.84)
+  and a campaign stops at once under 64.71 and 64.72. The result counts units
+  `arrived` and combats `refused`; stacking is a checked invariant.
 * `simulate_game()` takes `resume` and `file`, so a long campaign can be played in
   pieces with the same outcome as one run.
 * `place_setup()` takes `parent`, for units that start attached.
-* A stage of a large scenario takes about a tenth of the time it took in 0.2.0.
+* A stage takes SPEED of the time it took in 0.2.0.
 
 ## Victory
 
@@ -30,6 +33,18 @@
 
 ## Bug fixes
 
+* `scenario_game()` opens the roads and railroad that a scenario finds built and
+  cuts the railroad of 63.72; 62.5 has its pipeline.
+* A bombed road is a track until rebuilt (24.52). A built road hex opens only
+  the links to hexes that are built (24.53). A railhead can be destroyed
+  (24.66). The Benghazi to Barce line is out of use everywhere (8.71).
+* A road through swamp no longer has a missing cost in a rainstorm; new ruling
+  F109.
+* `legal_moves()` leaves out hexes barred by 8.15, 8.17, 8.19, 12.44 and 18.22.
+* `place_setup()` refuses sea hexes and hexes with enemy units.
+* `sail()` accepts all-sea hexes (30.15). `coastal` is every hex beside the sea.
+* 61.8: with nobody in Tobruk the Commonwealth wins.
+* Capturing a dump without limit no longer stops the game.
 * Movement costs kept between calls now follow the rulings F36 and F102 of the
   game that asks.
 

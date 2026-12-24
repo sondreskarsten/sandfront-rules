@@ -138,7 +138,7 @@ test_that("60.82: most points win, and no Italian supply line is a strategic Com
 
 test_that("61.8: who holds Tobruk wins, Bardia makes it decisive", {
   game <- small("The Race for Tobruk", 38)
-  expect_true(is.na(victory(game)$winner))
+  expect_equal(victory(game)[c("winner", "level")], list(winner = "commonwealth", level = "victory"))
   british <- foot(game, "Commonwealth", "Tobruk")
   expect_equal(victory(british)[c("winner", "level")], list(winner = "commonwealth", level = "victory"))
   expect_equal(victory(british |> foot("Commonwealth", "Bardia") |> foot("Commonwealth", "Benghazi"))$level, "smashing")

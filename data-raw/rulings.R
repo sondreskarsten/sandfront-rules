@@ -41,6 +41,7 @@ options <- tribble(
   "F103", "How far does a level 2 fortification shift close assault?", "three columns (chart 8.37)", "two columns (example in 15.35)", NA, "A",
   "F104", "Which anti-armor column applies when terrain shifts the column below 1?", "column 0 (14.35)", "column 1 unless the raw points were 1 to 4 (note to chart 14.6)", NA, "A",
   "F108", "Which way does the subtraction of the abort test in 39.35 run?", "as printed: best enemy CAP maneuver minus own", "own maneuver minus best enemy CAP maneuver", NA, NA,
+  "F109", "What does a road through swamp cost in a rainstorm?", "as a track through clear terrain", "it is closed", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F105", "When do Commonwealth squadrons grow to 18 ready and 6 reserve planes?", "July 1941 (35.23)", "January 1942 (chart 35.23)", NA, NA
 )
@@ -91,6 +92,7 @@ resolved <- tribble(
   "F108", "B", "inferred", "As printed every inferior fighter may abort and only a far superior one may not, so the test bars nothing it is meant to bar; the examples -8, -2, +3 fit both.",
   "F59", NA, "inferred", "Each printed sequence keeps its condition: no assault in 5.2 and 33.0, no combat in 48.0.",
   "F64", NA, "verified", "The key of chart 55.3 defines maximum tonnage per operations stage.",
+  "F109", "A", "inferred", "29.56 gives roads the cost of tracks and closes none; swamp has no track cost of its own because no track crosses it.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

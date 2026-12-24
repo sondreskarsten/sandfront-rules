@@ -11,7 +11,8 @@
 (\code{"major city"}, \code{"village"}, \code{"bir"}, \code{"oasis"}), \code{name}, \code{printed_name} (as
 on the sheet), \code{black_dot}, \code{doubt}, \code{coastal}, \code{region} (\code{"Libya"} or \code{"Egypt"},
 divided by the dotted line printed on sheet C), \code{section}, and \code{scan_terrain} and
-\code{scan_coastal} as read before places were joined. \code{map_sides}: \code{from}, \code{to},
+\code{scan_coastal} as read before the places and ports of \link{locations} were joined.
+\code{coastal} is a hex beside an all-sea hex, or a port. \code{map_sides}: \code{from}, \code{to},
 \code{feature}; for slopes and escarpments \code{from} is the upper hex. \code{map_routes}:
 \code{from}, \code{to}, \code{type}, \code{state}.
 
@@ -41,7 +42,8 @@ printed on sheet A: every mountain hex, heavy vegetation, swamp, the rivers of
 sheet E (major, minor, lake hexsides), and every village, bir and oasis symbol.
 Roads, tracks and railroads, finished and unfinished, were traced by eye hex by
 hex. Unfinished roads and railroads have \code{state} \code{"unbuilt"} (8.47,
-24.51). All 36 places of \link{locations} fall on a land hex and all 13 ports on a
+24.51) as in September 1940; \code{\link[=scenario_game]{scenario_game()}} opens what a later scenario
+finds built. All 36 places of \link{locations} fall on a land hex and all 13 ports on a
 hex read as coastal. The map is not checked hex by hex.
 
 Known limits. The rules name no terrain that governs a hex showing several

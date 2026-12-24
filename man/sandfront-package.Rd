@@ -6,7 +6,7 @@
 \alias{sandfront-package}
 \title{sandfront: Rules Engine for a North African Campaign Board Game}
 \description{
-Functions, charts and a game state for the 1979 board game 'The Campaign for North Africa'. Each function carries out one or more numbered rule cases of the land, air, logistics and abstract games. Points of the rulebook that contradict each other stay open until the user rules on them.
+Functions, charts and a game state for the 1979 board game 'The Campaign for North Africa'. Each function carries out one or more numbered rule cases of the land, air, logistics and abstract games. Points where the rulebook contradicts itself are settled from its text; a ruling changes one.
 }
 \author{
 \strong{Maintainer}: Sondre \email{maintainer@example.com}

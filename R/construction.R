@@ -456,7 +456,23 @@ line_state <- function(state, hex, type) {
   routes <- filter(state$map$routes, .data$type == .env$type, .data$from == .env$hex | .data$to == .env$hex)
   if (paste("destroyed", type) %in% state$works$kind[state$works$hex == hex] || any(routes$state == "destroyed")) return("destroyed")
   if (nrow(routes) == 0) return("none")
-  if (any(routes$state == "unbuilt")) "unbuilt" else "open"
+  if (any(routes$state == "open") || get_mark(state, hex, paste(type, "built")) > 0) "open" else "unbuilt"
+}
+
+tear_road <- function(state, hex) {
+  rows <- state$map$routes$type == "road" & state$map$routes$state == "open" & (state$map$routes$from == hex | state$map$routes$to == hex)
+  state$map$routes$state[rows] <- "destroyed"
+  state
+}
+
+open_road <- function(state, hex) {
+  state$works <- filter(state$works, !(.data$hex == .env$hex & .data$kind == "destroyed road"))
+  touching <- which(state$map$routes$type == "road" & state$map$routes$state != "open" & (state$map$routes$from == hex | state$map$routes$to == hex))
+  others <- if_else(state$map$routes$from[touching] == hex, state$map$routes$to[touching], state$map$routes$from[touching])
+  torn <- state$works$hex[state$works$kind == "destroyed road"]
+  ready <- if_else(state$map$routes$state[touching] == "destroyed", !others %in% torn, map_lgl(others, \(h) line_state(state, h, "road") == "open"))
+  state$map$routes$state[touching[ready]] <- "open"
+  set_mark(state, hex, "road built", 1, "game")
 }
 
 #' @rdname begin_construction
@@ -491,11 +507,12 @@ progress_construction <- function(state) {
 
 complete_construction <- function(state, job, spot) {
   hex <- job$hex
-  open_routes <- function(type, from = c("unbuilt", "destroyed"), other = NULL) {
-    rows <- state$map$routes$type == type & state$map$routes$state %in% from & (state$map$routes$from == hex | state$map$routes$to == hex)
-    if (!is.null(other)) rows <- rows & (state$map$routes$from == other | state$map$routes$to == other)
-    state$map$routes$state[rows] <<- "open"
-    state$works <<- filter(state$works, !(.data$hex == .env$hex & .data$kind == paste("destroyed", .env$type)))
+  open_railroad <- function(from, other = c(state$map$routes$from, state$map$routes$to)) {
+    routes <- state$map$routes
+    rows <- routes$type == "railroad" & routes$state == from & ((routes$from == hex & routes$to %in% other) | (routes$to == hex & routes$from %in% other))
+    state$map$routes$state[rows] <- "open"
+    state$works <- filter(state$works, !(.data$hex == .env$hex & .data$kind == "destroyed railroad"))
+    state
   }
   done <- switch(
     job$project,
@@ -515,15 +532,15 @@ complete_construction <- function(state, job, spot) {
       "24.32"
     },
     road = {
-      open_routes("road")
+      state <- open_road(state, hex)
       "24.53"
     },
     `rebuild railroad` = {
-      open_routes("railroad", "destroyed")
+      state <- open_railroad("destroyed")
       "24.63"
     },
     railroad = {
-      open_routes("railroad", "unbuilt", spot)
+      state <- open_railroad("unbuilt", spot)
       "24.62"
     },
     `destroy railroad` = {

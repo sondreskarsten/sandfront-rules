@@ -92,7 +92,7 @@ read_records <- function(suffix, fields) {
 sheet_name <- function(hex) joined_name(str_sub(hex, 1, 1), as.integer(str_sub(hex, 2, 3)), as.integer(str_sub(hex, 4, 5)))
 
 terrain_fixes <- read_records("terrain_fix", c("printed", "terrain")) |>
-  mutate(doubt = str_detect(.data$terrain, " \\?$"), terrain = str_remove(.data$terrain, " \\?$"),
+  mutate(doubt = str_detect(.data$terrain, " \\?$"), terrain = str_remove(.data$terrain, " \\?$"), lake = .data$terrain == "lake",
          terrain = if_else(.data$terrain == "lake", "sea", .data$terrain), hex = sheet_name(.data$printed)) |>
   distinct(.data$hex, .keep_all = TRUE)
 
@@ -107,10 +107,11 @@ raw_hexes <- raw_hexes |>
   mutate(water_in_hex = coalesce(.data$water_in_hex, TRUE))
 
 sea <- filter(raw_hexes, .data$terrain == "sea")$hex
+open_sea <- setdiff(sea, terrain_fixes$hex[terrain_fixes$lake])
 land <- filter(raw_hexes, .data$terrain != "sea")
 
 beside_sea <- neighbour_names(land$section, land$row, land$column) |>
-  map(\(n) n %in% sea) |>
+  map(\(n) n %in% open_sea) |>
   reduce(`|`)
 
 load("data/locations.rda")
@@ -123,11 +124,12 @@ named <- locations |>
 
 printed_places <- read_records("places", c("printed", "kind", "printed_name")) |>
   mutate(hex = sheet_name(.data$printed), printed_name = na_if(.data$printed_name, "-")) |>
+  arrange(is.na(.data$printed_name)) |>
   distinct(.data$hex, .keep_all = TRUE) |>
   select("hex", "kind", "printed_name")
 
 map_hexes <- land |>
-  mutate(coastal = .data$water_in_hex & beside_sea) |>
+  mutate(scan_terrain = .data$terrain, scan_coastal = .data$water_in_hex & beside_sea, coastal = beside_sea) |>
   left_join(named, by = "hex") |>
   left_join(printed_places, by = "hex") |>
   transmute(
@@ -148,8 +150,8 @@ map_hexes <- land |>
                        str_sub(.data$hex, 1, 1) %in% c("D", "E") ~ "Egypt",
                        .default = NA_character_),
     section = .data$section,
-    scan_terrain = .data$terrain,
-    scan_coastal = .data$coastal
+    scan_terrain = .data$scan_terrain,
+    scan_coastal = .data$scan_coastal
   )
 
 edges <- map(sections, read_edges) |>

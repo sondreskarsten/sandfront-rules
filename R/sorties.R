@@ -604,7 +604,10 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
       state$ports$bombed[row] <- TRUE
     },
     railroad = ,
-    road = state$works <- bind_rows(state$works, tibble(hex = hex, kind = paste("destroyed", target), level = 0, max_level = 1, side = side))
+    road = {
+      state$works <- bind_rows(state$works, tibble(hex = hex, kind = paste("destroyed", target), level = 0, max_level = 1, side = side))
+      if (target == "road") state <- tear_road(state, hex)
+    }
   )
   state
 }
@@ -1319,7 +1322,7 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   }
   require_rule(mine$hex != "Valletta", "30.18", "From Valletta ships sail only to Alexandria.")
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
-  require_rule(spot$coastal %in% TRUE || spot$terrain %in% "sea", "30.15", paste(hex, "is no coastal or sea hex."))
+  require_rule(spot$coastal %in% TRUE || spot$terrain %in% "sea" || is_sea(hex), "30.15", paste(hex, "is no coastal or sea hex."))
   require_rule(sea_hexes <= 100 && hex_xy(hex)$x >= hex_xy("B0129")$x, "30.15", paste(hex, "is out of reach."))
   require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
   require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex), "30.16", paste(ship, "must stay in port."))

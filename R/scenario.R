@@ -296,7 +296,8 @@ setup_area <- function(at = "Tobruk C4807") {
 }
 
 in_country <- function(hex, country = "Libya", map = NULL) {
-  region <- if (is.null(map)) rep(NA_character_, length(hex)) else map$hexes$region[match(hex, map$hexes$hex)]
+  printed <- map_hexes$region[match(hex, map_hexes$hex)]
+  region <- if (is.null(map)) printed else coalesce(map$hexes$region[match(hex, map$hexes$hex)], printed)
   section <- str_sub(hex, 1, 1)
   across <- suppressWarnings(as.numeric(str_sub(hex, 4, 5)))
   up <- suppressWarnings(as.numeric(str_sub(hex, 2, 3)))
@@ -739,7 +740,7 @@ alamein_upgrades <- function(side = "commonwealth") {
 #' the ports, fortifications, minefields and repair facilities (60.33, 60.44, 60.5,
 #' 60.7, 61.33, 61.36, 61.6, 62.33, 62.43, 62.5, 63.33, 63.35, 63.45, 63.71, 63.72,
 #' 63.73, 63.74, 63.75). [scenario_game()] builds those with a hex; routes belong
-#' to the map and are only listed. The level of Tobruk in the first two groups is
+#' to the map and are opened, or for 63.72 destroyed, on the map given. The level of Tobruk in the first two groups is
 #' ruling F69.
 #'
 #' @param name Name of a scenario.
@@ -821,7 +822,23 @@ add_work <- function(state, hex, kind, level, side, max_level = level) {
   state
 }
 
+start_routes <- function(state) {
+  number <- state$options$setup_group
+  routes <- state$map$routes
+  low <- pmin(str_sub(routes$from, 2, 3), str_sub(routes$to, 2, 3))
+  sheet_c <- str_sub(routes$from, 1, 1) == "C"
+  west <- pmin(hex_xy(routes$from)$x, hex_xy(routes$to)$x)
+  road <- routes$type == "road" & routes$state == "unbuilt"
+  rail <- routes$type == "railroad" & routes$state == "unbuilt"
+  built <- switch(number, rep(FALSE, nrow(routes)), road & sheet_c & low >= "38", (road & low >= "20") | (rail & west >= hex_xy("C3430")$x), road | rail)
+  state$map$routes$state[built] <- "open"
+  if (number == 3) for (hex in c("C3330", "C3229", "C3130", "C3029")) state <- add_work(state, hex, "pipeline", 1, "commonwealth")
+  if (number == 4) for (hex in c("E3001", "E3101", "D3133")) state <- add_work(state, hex, "destroyed railroad", 0, NA_character_, 1)
+  state
+}
+
 start_works <- function(state, group) {
+  state <- start_routes(state)
   facts <- scenario_conditions(state$options$scenario)
   harbours <- filter(facts, .data$what == "port level")
   full <- map_dbl(harbours$where, \(p) port_spec(p)$level)
@@ -1079,6 +1096,8 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
   ids <- units %||% left
   require_rule(length(ids) > 0 && all(ids %in% left), "59.2", "These units are not waiting to be placed in this entry.")
   hex <- hex_id(hex)
+  require_rule(!is_sea(hex), "8.32", paste(hex, "is a sea hex."))
+  require_rule(!any(state$units$active & state$units$hex == hex & state$units$side != line$side), "8.13", paste("The enemy stands in", hex))
   area <- setup_area(line$at)
   if (area$kind == "with") {
     hosts <- filter(state$units, .data$side == line$side, .data$hex == .env$hex, .data$stacking >= 5, .data$nation == "Italian")
@@ -1920,6 +1939,13 @@ place_free_setup <- function(state) {
 #' enemy unit. Supplies, trucks, dumps and works that are placed freely are not
 #' placed.
 #'
+#' Units due by the reinforcement track arrive in their stage (20.11): the
+#' Commonwealth in Cairo, the Axis in Tripoli, from where up to `moves` units a
+#' stage march for the map (8.84, 8.85). When `max_units` leaves units out, the
+#' same share of the reinforcements is played. Supplies and air are not played:
+#' the game is set up without the logistics and air rules. The campaigns stop at
+#' once when 64.71 or 64.72 is met.
+#'
 #' A long game can be played in pieces. A run stops at the end of an operations
 #' stage and carries the game, the checks so far, its settings and the state of
 #' the random number generator, so `simulate_game(resume = run, stages = n)` plays
@@ -1946,9 +1972,8 @@ place_free_setup <- function(state) {
 #' @param max_units Units played, half for each side, chosen at random from the
 #'   unattached units of the side that stand on the map or in an off-map box such
 #'   as Tripoli; units attached to a chosen unit stay with it and the rest are
-#'   left out and counted in `not_played`. A unit in a box is played but the
-#'   simulation never moves it. The sequence of play takes minutes for each stage
-#'   with some hundred units.
+#'   left out and counted in `not_played`. The sequence of play takes longer with
+#'   more units.
 #' @param resume An earlier result of `simulate_game()`, or the path of a file
 #'   one was saved to, to play on from; `NULL` starts a new game.
 #' @param file Path of a file the run is saved to with [saveRDS()] after every
@@ -1962,7 +1987,7 @@ place_free_setup <- function(state) {
 #' @returns `simulate_game()` a list with `game`, `invariants` (one row for each
 #'   check and stage), `units` (how many units of each side stand on the map, in a
 #'   box, were set aside, left out or wait for free placement), `moves`,
-#'   `combats`, `stages` (played so far, over all pieces), `finished`, `result`
+#'   `combats` played and `refused` by the rules, units `arrived`, `stages` (played so far, over all pieces), `finished`, `result`
 #'   (the outcome of [victory()] once the last stage is played), `ok`, `settings`,
 #'   `rng` (the random number generator's state at the end of the last stage) and
 #'   `placement` (with `place_free`, one row for each entry and hex: the units
@@ -2027,13 +2052,14 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
     }
   }
   units$not_played <- map_int(units$side, \(side) sum(state$units$side == side & state$units$unit_id %in% gone)) - units$set_aside
+  share <- set_names(map_dbl(units$side, \(side) mean(!state$units$unit_id[state$units$side == side] %in% gone)), units$side)
   state$units <- filter(state$units, !.data$unit_id %in% gone)
   state$strength <- filter(state$strength, !.data$unit_id %in% gone)
   state <- thin_stacks(state)
   state <- apply_scenario_initiative(state)
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
-  list(scenario = name, game = state, invariants = checks, units = units, moves = 0, combats = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
-       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat),
+  list(scenario = name, game = state, invariants = checks, units = units, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
+       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, share = share),
        rng = get(".Random.seed", envir = globalenv()), placement = placement)
 }
 
@@ -2057,18 +2083,20 @@ simulation_play <- function(run, stages = 1, file = NULL) {
     if (!resting) {
       if (key(state) == "movement" && !is.na(phasing(state))) {
         before <- nrow(state$log)
+        if (phasing(state) == "axis") state <- random_marches(state, run$settings$moves)
         state <- random_moves(state, phasing(state), run$settings$moves, run$settings$budget)
         run$moves <- run$moves + nrow(state$log) - before
       }
       if (run$settings$combat && key(state) %in% c("barrage", "assault") && !is.na(phasing(state))) {
-        before <- nrow(state$log)
-        state <- random_combat(state, phasing(state), key(state))
-        run$combats <- run$combats + as.numeric(nrow(state$log) > before)
+        fought <- random_combat(state, phasing(state), key(state))
+        state <- fought$state
+        run$combats <- run$combats + (fought$outcome == "played")
+        run$refused <- run$refused + (fought$outcome == "refused")
       }
       if (key(state) == "stage end") {
         run$stages <- run$stages + 1
         run$game <- state
-        run$finished <- over(state)
+        run$finished <- over(state) || (state$options$group == 5 && victory(state)$level %in% c("outright", "automatic"))
         run$ok <- all(run$invariants$ok)
         run$rng <- get(".Random.seed", envir = globalenv())
         if (run$finished) run$result <- victory(state)
@@ -2080,6 +2108,11 @@ simulation_play <- function(run, stages = 1, file = NULL) {
     earlier <- state
     state <- advance(state)
     if (key(state) %in% c("initiative", "declaration")) state <- apply_scenario_initiative(state)
+    if (key(state) == "arrival") {
+      before <- nrow(state$units)
+      state <- random_arrivals(state, run$settings$share)
+      run$arrived <- run$arrived + nrow(state$units) - before
+    }
     if (key(state) == "stage end") {
       state <- stage_events(state)
       run$invariants <- bind_rows(run$invariants, stamp(game_invariants(state, earlier), state))
@@ -2092,24 +2125,45 @@ simulation_play <- function(run, stages = 1, file = NULL) {
 
 random_combat <- function(state, side, key) {
   mine <- filter(combat_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$reserve == 0)
+  if (key == "barrage") {
+    guns <- filter(state$strength, .data$toe > 0, .data$barrage > 0)$unit_id
+    mine <- filter(mine, .data$unit_id %in% guns)
+  }
   foes <- filter(state$units, .data$active, .data$side != .env$side, on_map(.data$hex))
-  if (nrow(mine) == 0 || nrow(foes) == 0) return(state)
+  none <- list(state = state, outcome = "none")
+  if (nrow(mine) == 0 || nrow(foes) == 0) return(none)
   pairs <- map(seq_len(nrow(mine)), \(i) tibble(unit = mine$unit_id[i], target = foes$unit_id[foes$hex %in% hex_neighbours(mine$hex[i])])) |>
     list_rbind()
-  if (nrow(pairs) == 0) return(state)
+  if (nrow(pairs) == 0) return(none)
   pick <- pairs[sample.int(nrow(pairs), 1), ]
   hex <- foes$hex[match(pick$target, foes$unit_id)]
   tryCatch(
-    if (key == "barrage") fire_barrage(state, pick$unit, pick$target) else close_assault(state, pick$unit, hex),
-    rule_violation = function(refused) state
+    list(state = if (key == "barrage") fire_barrage(state, pick$unit, pick$target) else close_assault(state, pick$unit, hex), outcome = "played"),
+    rule_violation = function(refused) list(state = state, outcome = "refused")
   )
+}
+
+random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
+  due <- filter(arrival_dates(), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
+  side <- if_else(due$nation == "Commonwealth", "commonwealth", "axis")
+  chosen <- due$unit_id[stats::runif(nrow(due)) < share[side]]
+  if (length(chosen) == 0) return(state)
+  thin_stacks(arrive(state, units = chosen), "20.12", " lands beside ")
+}
+
+random_marches <- function(state, moves) {
+  if (!"A2802" %in% state$map$hexes$hex) return(state)
+  waiting <- filter(state$units, .data$active, .data$side == "axis", !on_map(.data$hex), is.na(.data$attached_to), .data$cp_spent == 0,
+                    !.data$category %in% non_combat, collapsed_may("move", .data$cohesion))
+  for (id in waiting$unit_id[sample.int(nrow(waiting), min(moves, nrow(waiting)))]) state <- off_map_move(state, id, "Nofilia")
+  state
 }
 
 clock_ahead <- function(state, since) {
   state$clock$turn > since$clock$turn || (state$clock$turn == since$clock$turn && state$clock$step > since$clock$step)
 }
 
-thin_stacks <- function(state) {
+thin_stacks <- function(state, case = "59.2", words = " sets up beside ") {
   over <- overstacked(state)
   for (hex in over$hex) {
     repeat {
@@ -2122,7 +2176,7 @@ thin_stacks <- function(state) {
       if (length(room) == 0) break
       load <- map_dbl(room, \(h) sum(state$units$stacking[state$units$hex == h]))
       state <- set_units(state, with_attached(state, spare), hex = room[which.min(load)])
-      state <- note(state, "59.2", unit_of(state, spare)$name, " sets up beside ", hex, " to keep the stacking limit")
+      state <- note(state, case, unit_of(state, spare)$name, words, hex, " to keep the stacking limit")
     }
   }
   state
@@ -2162,7 +2216,7 @@ random_moves <- function(state, side, moves, budget) {
       if (!all(around$allowed) || sum(around$cp) > points) next
     }
     after <- move_unit(state, id, path, off_road = aside)
-    if (nrow(overstacked(after)) > 0) next
+    if (!stack_ok(after, tail(path, 1))) next
     state <- after
   }
   state
@@ -2176,7 +2230,7 @@ game_invariants <- function(state, since = NULL) {
     filter(.data$active, on_map(.data$hex)) |>
     summarise(sides = dplyr::n_distinct(.data$side), .by = "hex") |>
     filter(.data$sides > 1)
-  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% boxes
+  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% boxes | str_starts(state$units$hex, "in transit")
   stock <- unlist(state$supplies[c("ammunition", "fuel", "stores", "water")])
   sections <- as.character(unique(rules$section))
   known <- state$log$case %in% c(rules$id, names(charts), sentences$rule_id) | str_remove(state$log$case, "\\.0$") %in% sections
@@ -2187,6 +2241,7 @@ game_invariants <- function(state, since = NULL) {
     "no supplies below zero", all(stock >= 0), paste(state$supplies$hex[rowSums(state$supplies[c("ammunition", "fuel", "stores", "water")] < 0) > 0], collapse = ", "),
     "units on the map or in a box", all(placed), paste(head(unique(state$units$hex[!placed]), 10), collapse = ", "),
     "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
+    "stacking limits hold", nrow(overstacked(state)) == 0, paste(overstacked(state)$hex, collapse = ", "),
     "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
     "logged cases are known", all(known), paste(unique(state$log$case[!known]), collapse = ", ")
   )

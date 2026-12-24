@@ -42,9 +42,8 @@ of the scenario.}
 \item{max_units}{Units played, half for each side, chosen at random from the
 unattached units of the side that stand on the map or in an off-map box such
 as Tripoli; units attached to a chosen unit stay with it and the rest are
-left out and counted in \code{not_played}. A unit in a box is played but the
-simulation never moves it. The sequence of play takes minutes for each stage
-with some hundred units.}
+left out and counted in \code{not_played}. The sequence of play takes longer with
+more units.}
 
 \item{combat}{Whether each side also tries one barrage and one close assault
 in its half of a stage, chosen at random; a choice the rules refuse is
@@ -69,7 +68,7 @@ placed at random before play; \code{FALSE} leaves them off the map.}
 \code{simulate_game()} a list with \code{game}, \code{invariants} (one row for each
 check and stage), \code{units} (how many units of each side stand on the map, in a
 box, were set aside, left out or wait for free placement), \code{moves},
-\code{combats}, \code{stages} (played so far, over all pieces), \code{finished}, \code{result}
+\code{combats} played and \code{refused} by the rules, units \code{arrived}, \code{stages} (played so far, over all pieces), \code{finished}, \code{result}
 (the outcome of \code{\link[=victory]{victory()}} once the last stage is played), \code{ok}, \code{settings},
 \code{rng} (the random number generator's state at the end of the last stage) and
 \code{placement} (with \code{place_free}, one row for each entry and hex: the units
@@ -115,6 +114,13 @@ no terrain a unit may not start in, no distance from the enemy and no rule on
 who places first; the simulation asks only for a hex of the map without an
 enemy unit. Supplies, trucks, dumps and works that are placed freely are not
 placed.
+
+Units due by the reinforcement track arrive in their stage (20.11): the
+Commonwealth in Cairo, the Axis in Tripoli, from where up to \code{moves} units a
+stage march for the map (8.84, 8.85). When \code{max_units} leaves units out, the
+same share of the reinforcements is played. Supplies and air are not played:
+the game is set up without the logistics and air rules. The campaigns stop at
+once when 64.71 or 64.72 is met.
 
 A long game can be played in pieces. A run stops at the end of an operations
 stage and carries the game, the checks so far, its settings and the state of

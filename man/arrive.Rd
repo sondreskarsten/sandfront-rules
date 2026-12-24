@@ -6,7 +6,7 @@
 \alias{train_replacements}
 \title{Reinforcements and withdrawals in a game}
 \usage{
-arrive(state, commonwealth = "E1730", axis = "Tripoli")
+arrive(state, commonwealth = "E1730", axis = "Tripoli", units = NULL)
 
 withdraw_unit(state, unit, voluntary = FALSE)
 
@@ -16,6 +16,8 @@ train_replacements(state)
 \item{state}{A game.}
 
 \item{commonwealth, axis}{Hex or box of arrival.}
+
+\item{units}{Which of the units due to bring on, by number; \code{NULL} for all.}
 
 \item{unit}{Unit number or name.}
 

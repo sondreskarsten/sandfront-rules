@@ -54,17 +54,22 @@ readings stay defensible the choice is a ruling: `rulings()` lists them,
 * `printed_map()` is the game map of sections A to E, read from the scans of the
   map sheets with the printed terrain key: terrain and hexsides by colour, then
   corrected by eye; places, roads, railroads, tracks and the rivers of sheet E
-  traced by eye. Roads are one connected network; the railroad is in three
-  pieces, as the sheets print it with gaps. All named places fall on a
+  traced by eye. Finished and unfinished roads together are one
+  connected network; the railroad is in three pieces, as the sheets print it
+  with gaps. All named places fall on a
   land hex and all 13 ports on a coastal hex. A hex with several terrains gets
   the largest terrain other than clear that covers a quarter of its land; this
   rule is the package's, the rulebook gives none. The hexes where the reading
   stayed uncertain are marked in `map_hexes$doubt`, and `audit/` holds the
   reading notes of each sheet. See
   `?map_hexes`. `example_map()` and `open_map()` are made-up maps for tests.
-* `simulate_game()` plays whole scenarios with random moves and combat; it
+* `simulate_game()` plays scenarios with random moves, combat and
+  reinforcements, without the logistics and air rules. It
   checks that the engine keeps its invariants, not that play is sensible.
-* Three data values could not be read from the scan and are marked
-  `unverifiable` in `open_points`. Chart 20.67 is missing from the scan.
+* Two points could not be settled from the scan and are marked
+  `unverifiable` in `open_points`; a point without a status is a note, not a
+  choice. Chart 20.67 is missing from the scan.
+* The Qattara Depression (63.33) is not named on the hexes read, so its rule is
+  not enforced.
 * `coverage_ledger()` lists the sentences no function cites yet
   (`disposition == "open"`), mostly definitions in sections 3 to 5.

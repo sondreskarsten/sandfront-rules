@@ -248,7 +248,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
   }
   if (case == "61.8") {
     if (has("Tobruk", "commonwealth")) return(result("commonwealth", if (has(c("Bardia", "Benghazi"), "commonwealth")) "smashing" else "victory"))
-    if (!has("Tobruk", "axis")) return(result(NA_character_, "none"))
+    if (!has("Tobruk", "axis")) return(result("commonwealth", "victory"))
     towns <- locations$place[map_lgl(locations$hex, \(h) length(unlist(h)) > 0 && all(nzchar(unlist(h))) && in_country(hex_id(unlist(h)[1]), "Egypt"))]
     towns <- setdiff(towns, "Halfaya Pass")
     villages <- filter(state$map$hexes, .data$place %in% "village", !.data$hex %in% unlist(map(towns, place_hexes)))$hex

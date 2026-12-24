@@ -46,7 +46,7 @@ test_that("the printed map places every named location on land and every port on
   found <- map_hexes[match(spots$hex, map_hexes$hex), ]
   expect_equal(nrow(spots), 36)
   expect_false(anyNA(found$terrain))
-  expect_true(all(found$scan_coastal[spots$port]))
+  expect_true(all(found$coastal[spots$port]))
   expect_true(all(found$terrain[spots$major_city] == "major city"))
 })
 

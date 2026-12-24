@@ -18,7 +18,7 @@ where the railroad and the pipeline end, which roads are built, the levels of
 the ports, fortifications, minefields and repair facilities (60.33, 60.44, 60.5,
 60.7, 61.33, 61.36, 61.6, 62.33, 62.43, 62.5, 63.33, 63.35, 63.45, 63.71, 63.72,
 63.73, 63.74, 63.75). \code{\link[=scenario_game]{scenario_game()}} builds those with a hex; routes belong
-to the map and are only listed. The level of Tobruk in the first two groups is
+to the map and are opened, or for 63.72 destroyed, on the map given. The level of Tobruk in the first two groups is
 ruling F69.
 }
 \examples{

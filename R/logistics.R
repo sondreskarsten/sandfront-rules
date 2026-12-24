@@ -276,10 +276,18 @@ water_source <- function(state, hex, side) {
 }
 
 rail_hexes <- function(state) {
-  torn <- state$works$hex[state$works$kind == "destroyed railroad"]
-  lines <- filter(state$map$routes, .data$type == "railroad", .data$state == "open")
-  setdiff(unique(c(lines$from, lines$to)), torn)
+  lines <- filter(state$map$routes, .data$type == "railroad", .data$state == "open", !barce_line(.data$from, .data$to))
+  setdiff(unique(c(lines$from, lines$to)), torn_rails(state))
 }
+
+working_rails <- function(state) {
+  torn <- torn_rails(state)
+  filter(state$map$routes, .data$type == "railroad", .data$state == "open", !barce_line(.data$from, .data$to), !.data$from %in% torn, !.data$to %in% torn)
+}
+
+torn_rails <- function(state) state$works$hex[state$works$kind == "destroyed railroad"]
+
+barce_line <- function(from, to) str_sub(from, 1, 1) %in% c("A", "B") & str_sub(to, 1, 1) %in% c("A", "B")
 
 pipeline_sources <- function(state, side) {
   cities <- state$map$hexes$hex[state$map$hexes$place %in% "major city"]

@@ -439,8 +439,7 @@ move_supply_unit <- function(state, supply_unit, path, with = NULL) {
 }
 
 rail_connected <- function(state, from, to) {
-  torn <- state$works$hex[state$works$kind == "destroyed railroad"]
-  lines <- filter(state$map$routes, .data$type == "railroad", .data$state == "open", !.data$from %in% torn, !.data$to %in% torn)
+  lines <- working_rails(state)
   seen <- from
   repeat {
     more <- setdiff(c(lines$to[lines$from %in% seen], lines$from[lines$to %in% seen]), seen)

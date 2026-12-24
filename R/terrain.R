@@ -66,8 +66,11 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
   cp_column <- if (foot) "cp_non_motorized_value" else "cp_motorized_value"
   paved <- route == "road" && !rain
   halved <- route == "track" || (route == "road" && rain)
-  hex_cp <- row(terrain)[[cp_column]]
-  hex_bp <- row(terrain)$breakdown_value
+  sodden <- rain && terrain == "swamp" && route == "road"
+  if (sodden && ruling("F109") == "B") return(no("29.56"))
+  bed <- if (sodden) "clear" else terrain
+  hex_cp <- row(bed)[[cp_column]]
+  hex_bp <- row(bed)$breakdown_value
   side_cp <- if (length(sides)) row(sides)[[cp_column]] else numeric()
   side_bp <- if (length(sides)) coalesce(row(sides)$breakdown_value, 0) else numeric()
   scarp_down <- sides == "down escarpment" & vehicle & !scarp_by_road
@@ -162,7 +165,7 @@ path_step <- function(map, from, to, mover = "motorized", weather = list(kind = 
   free <- to %in% off_road
   if (!(index$plain && simple_hex(from) && simple_hex(to))) return(as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index)))
   flat <- function(x) paste(x, collapse = "+")
-  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, ruling("F102"), ruling("F36"), sep = "|")
+  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, cost_rulings(), sep = "|")
   if (is.null(index$steps[[key]])) index$steps[[key]] <- as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index))
   index$steps[[key]]
 }
@@ -184,11 +187,12 @@ cached_weather_at <- function(weather, hex, terrain) {
   weather_cache[[key]]
 }
 
+cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F109")], collapse = "+")
+
 step_cache <- new.env(parent = emptyenv())
 
 cached_step_cost <- function(...) {
-  key <- paste(vapply(list(...), paste, character(1), collapse = "+"), collapse = "|") |>
-    paste(ruling("F102"), ruling("F36"), sep = "|")
+  key <- paste(c(vapply(list(...), paste, character(1), collapse = "+"), cost_rulings()), collapse = "|")
   if (is.null(step_cache[[key]])) step_cache[[key]] <- step_cost(...)
   step_cache[[key]]
 }

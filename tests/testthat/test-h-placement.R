@@ -132,7 +132,7 @@ test_that("59.11: free placement is on by default and leaves no entry waiting", 
   expect_equal(sum(run$placement$units), sum(run$units$on_map) - sum(plain$units$on_map))
   expect_true(run$ok)
   expect_equal(run$stages, 1)
-  expect_equal(run$settings, plain$settings)
+  expect_equal(run$settings[names(run$settings) != "share"], plain$settings[names(plain$settings) != "share"])
   expect_true(all(run$game$units$hex %in% c(run$game$map$hexes$hex, sandfront:::boxes)))
   more <- simulate_game(resume = run, stages = 1, place_free = FALSE)
   expect_equal(more$stages, 2)

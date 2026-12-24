@@ -9,6 +9,7 @@
 #'
 #' @param state A game.
 #' @param commonwealth,axis Hex or box of arrival.
+#' @param units Which of the units due to bring on, by number; `NULL` for all.
 #' @param unit Unit number or name.
 #' @param voluntary Whether the withdrawal is made for victory points.
 #'
@@ -19,12 +20,13 @@
 #' game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
 #'   arrive()
 #' game$units[, c("name", "nation", "hex")]
-arrive <- function(state, commonwealth = "E1730", axis = "Tripoli") {
+arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
   turn <- state$clock$turn
   stage <- current_step(state)$stage
   due <- filter(arrival_dates(), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
+  if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (nrow(due) > 0) {
     state <- add_units(state, due$unit_id, if_else(due$nation == "Commonwealth", hex_id(commonwealth), hex_id(axis))) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))

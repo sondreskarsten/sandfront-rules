@@ -9,11 +9,12 @@ sound <- function(run) {
 
 for (name in scenario_list()$name) {
   test_that(paste0("59.11: one operations stage of ", name, " keeps every invariant"), {
+    skip_on_cran()
     run <- simulate_game(name, stages = 1, seed = 7, moves = 2, budget = 3, max_units = 12)
     expect_equal(run$stages, 1)
     expect_setequal(unique(run$invariants$check),
                     c("unit numbers are unique", "no strength below zero", "no supplies below zero", "units on the map or in a box",
-                      "one side in a hex", "clock moves forward", "logged cases are known"))
+                      "one side in a hex", "stacking limits hold", "clock moves forward", "logged cases are known"))
     expect_true(sound(run), info = paste(run$invariants$check[!run$invariants$ok], run$invariants$detail[!run$invariants$ok], collapse = "; "))
     expect_gt(sum(run$units$on_map + run$units$in_box), 0)
     expect_equal(sum(run$units$set_aside), 0)
@@ -65,11 +66,15 @@ test_that("59.11: each invariant reports the state that breaks it", {
   mixed <- game
   mixed$units$hex[2] <- "C2002"
   expect_equal(failed(mixed), "one side in a hex")
+  crowd <- game
+  crowd$units$stacking[1] <- 60
+  expect_equal(failed(crowd), "stacking limits hold")
   expect_equal(failed(game, since = game), "clock moves forward")
   expect_equal(failed(advance(game), since = game), character())
   odd <- sandfront:::note(game, "99.99", "no such case")
   expect_equal(failed(odd), "logged cases are known")
-  expect_equal(game_invariants(odd)$detail[7], "99.99")
+  found <- game_invariants(odd)
+  expect_equal(found$detail[found$check == "logged cases are known"], "99.99")
   expect_equal(failed(sandfront:::note(game, "59.0", "a section")), character())
 })
 
