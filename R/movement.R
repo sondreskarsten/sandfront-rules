@@ -66,6 +66,7 @@ controlled_hexes <- function(state, side = "axis") {
   local_rulings(state)
   units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
   blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
+  index <- map_index(state$map)
   map(split(units, units$hex), \(stack) {
     here <- stack$hex[1]
     able <- filter(stack, .data$cohesion > -26)
@@ -76,10 +77,11 @@ controlled_hexes <- function(state, side = "axis") {
     inside <- map_dbl(able$unit_id, \(id) sum(able$stacking[able$attached_to %in% id]))
     if (!exerts_zoc(sum(pmax(able$stacking, inside)[top]), points, max(able$cohesion), armed)) return(NULL)
     movers <- unique(map_chr(able$unit_id, \(id) unit_mover(state, id)))
-    keep(intersect(hex_neighbours(here), state$map$hexes$hex), \(there) {
-      sides <- hexside(state$map, here, there)$feature
+    from <- hex_id(here)
+    keep(map_near(state$map, here, index), \(there) {
+      sides <- side_features(state$map, from, there, index)
       !any(sides %in% blocked) &&
-        any(map_lgl(movers, \(m) path_cost(state$map, c(here, there), m, weather = state$weather)$allowed))
+        any(map_lgl(movers, \(m) hex_distance(from, there) == 1 && path_step(state$map, from, there, m, state$weather, index = index)$allowed))
     })
   }) |>
     unlist() |>

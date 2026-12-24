@@ -52,13 +52,99 @@ campaign_map <- function(hexes, sides = NULL, routes = NULL) {
 
 hex_id <- function(hex) {
   if (length(hex) == 0) return(character())
-  known <- str_detect(hex, "^[A-E]\\d{4}$") %in% TRUE
+  known <- grepl("^[A-E]\\d{4}$", hex, perl = TRUE)
   out <- hex
-  if (any(known)) {
-    p <- hex_xy(hex[known])
-    out[known] <- hex_name(p$x, p$y)
-  }
+  if (any(known)) out[known] <- hex_name(hex_column(hex[known]), hex_row(hex[known]))
   out
+}
+
+map_indexes <- new.env(parent = emptyenv())
+
+map_index <- function(map) {
+  kept <- map_indexes$kept
+  for (i in seq_along(kept)) {
+    index <- kept[[i]]
+    if (identical(index$hexes, map$hexes) && identical(index$sides, map$sides) && identical(index$routes, map$routes)) {
+      if (i > 1) map_indexes$kept <- c(kept[i], kept[-i])
+      return(index)
+    }
+  }
+  index <- index_map(map)
+  map_indexes$kept <- head(c(list(index), kept), 4)
+  index
+}
+
+index_map <- function(map) {
+  lookup <- function(values, keys) list2env(set_names(as.list(values), keys), parent = emptyenv())
+  hexes <- map$hexes$hex
+  first <- which(!duplicated(hexes) & !is.na(hexes) & nzchar(hexes))
+  sides <- map$sides
+  sloped <- sides$feature %in% c("slope", "escarpment")
+  joined <- !is.na(sides$from) & !is.na(sides$to)
+  down <- which(joined)
+  up <- which(joined & sides$from != sides$to)
+  at <- order(c(down, up))
+  features <- c(if_else(sloped, paste("down", sides$feature), sides$feature)[down], if_else(sloped, paste("up", sides$feature), sides$feature)[up])
+  crossings <- c(paste(sides$from[down], sides$to[down], sep = "|"), paste(sides$to[up], sides$from[up], sep = "|"))
+  routes <- map$routes
+  ranked <- c("road", "track", "railroad")
+  rank <- match(case_when(
+    routes$type == "road" & routes$state != "open" ~ "track",
+    routes$state != "open" ~ NA_character_,
+    .default = routes$type
+  ), ranked)
+  linked <- which(!is.na(routes$from) & !is.na(routes$to) & !is.na(rank))
+  best <- map_int(split(rep(rank[linked], 2), c(paste(routes$from[linked], routes$to[linked], sep = "|"), paste(routes$to[linked], routes$from[linked], sep = "|"))), min)
+  index <- new.env(parent = emptyenv())
+  index$hexes <- map$hexes
+  index$sides <- sides
+  index$routes <- routes
+  index$plain <- !any(grepl("|", c(hexes, sides$from, sides$to, routes$from, routes$to), fixed = TRUE))
+  index$rows <- lookup(first, hexes[first])
+  marked <- split(features[at], crossings[at])
+  index$features <- lookup(marked, names(marked))
+  index$best <- lookup(ranked[best], names(best))
+  index$near <- new.env(parent = emptyenv())
+  index$steps <- new.env(parent = emptyenv())
+  index
+}
+
+simple_hex <- function(hex) is.character(hex) && length(hex) == 1 && !is.na(hex) && nzchar(hex)
+
+map_row <- function(map, hex, index = map_index(map)) {
+  if (!simple_hex(hex)) return(match(hex, map$hexes$hex))
+  index$rows[[hex]] %||% NA_integer_
+}
+
+map_near <- function(map, hex, index = map_index(map)) {
+  if (!simple_hex(hex)) return(intersect(hex_neighbours(hex), map$hexes$hex))
+  if (is.null(index$near[[hex]])) index$near[[hex]] <- intersect(hex_neighbours(hex), map$hexes$hex)
+  index$near[[hex]]
+}
+
+side_features <- function(map, a, b, index = map_index(map)) {
+  if (!(index$plain && simple_hex(a) && simple_hex(b))) {
+    found <- filter(map$sides, (.data$from == a & .data$to == b) | (.data$from == b & .data$to == a))
+    return(case_when(
+      found$feature %in% c("slope", "escarpment") & found$from == a ~ paste("down", found$feature),
+      found$feature %in% c("slope", "escarpment") ~ paste("up", found$feature),
+      .default = found$feature
+    ))
+  }
+  index$features[[paste(a, b, sep = "|")]] %||% character()
+}
+
+best_route <- function(map, a, b, index = map_index(map)) {
+  if (index$plain && simple_hex(a) && simple_hex(b)) return(index$best[[paste(a, b, sep = "|")]] %||% "none")
+  found <- map$routes |>
+    filter((.data$from == a & .data$to == b) | (.data$from == b & .data$to == a)) |>
+    mutate(type = case_when(
+      .data$type == "road" & .data$state != "open" ~ "track",
+      .data$state != "open" ~ NA_character_,
+      .default = .data$type
+    ))
+  for (type in c("road", "track", "railroad")) if (type %in% found$type) return(type)
+  "none"
 }
 
 #' @rdname campaign_map
@@ -117,7 +203,7 @@ example_map <- function() {
 #' @rdname campaign_map
 #' @export
 hex_terrain <- function(map = example_map(), hex = "C2003") {
-  found <- map$hexes$terrain[match(hex_id(hex), map$hexes$hex)]
+  found <- map$hexes$terrain[map_row(map, hex_id(hex))]
   if (anyNA(found)) abort(paste0("The map has no hex ", paste(hex[is.na(found)], collapse = ", "), "."))
   found
 }
@@ -125,31 +211,13 @@ hex_terrain <- function(map = example_map(), hex = "C2003") {
 #' @rdname campaign_map
 #' @export
 hexside <- function(map = example_map(), from = "C2004", to = "C2005") {
-  a <- hex_id(from)
-  b <- hex_id(to)
-  map$sides |>
-    filter((.data$from == a & .data$to == b) | (.data$from == b & .data$to == a)) |>
-    transmute(feature = case_when(
-      .data$feature %in% c("slope", "escarpment") & .data$from == a ~ paste("down", .data$feature),
-      .data$feature %in% c("slope", "escarpment") ~ paste("up", .data$feature),
-      .default = .data$feature
-    ))
+  tibble(feature = side_features(map, hex_id(from), hex_id(to)))
 }
 
 #' @rdname campaign_map
 #' @export
 route_between <- function(map = example_map(), from = "C2002", to = "C2003") {
-  a <- hex_id(from)
-  b <- hex_id(to)
-  found <- map$routes |>
-    filter((.data$from == a & .data$to == b) | (.data$from == b & .data$to == a)) |>
-    mutate(type = case_when(
-      .data$type == "road" & .data$state != "open" ~ "track",
-      .data$state != "open" ~ NA_character_,
-      .default = .data$type
-    ))
-  for (type in c("road", "track", "railroad")) if (type %in% found$type) return(type)
-  "none"
+  best_route(map, hex_id(from), hex_id(to))
 }
 
 #' @export

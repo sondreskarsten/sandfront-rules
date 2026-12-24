@@ -141,17 +141,37 @@ path_cost <- function(map = example_map(), path = c("C2001", "C2002"), mover = "
   from <- head(path, -1)
   to <- tail(path, -1)
   apart <- hex_distance(from, to) != 1
-  steps <- map2(from, to, \(from, to) {
-    if (hex_distance(from, to) != 1) return(NULL)
-    ground <- hex_terrain(map, to)
-    mine <- if (is.null(minefields)) character() else minefields$kind[hex_id(minefields$hex) == to]
-    route <- if (to %in% off_road) "none" else route_between(map, from, to)
-    cached_step_cost(ground, hexside(map, from, to)$feature, route, mover,
-                     weather_at(weather, to, ground), if (length(mine)) mine[[1]] else "none", engineers, cpa,
-                     map$hexes$terrain[match(from, map$hexes$hex)] %|NA|% "clear")
+  index <- map_index(map)
+  mines <- mined_hexes(minefields)
+  steps <- map(seq_along(to), \(i) {
+    if (apart[i]) return(far_step)
+    path_step(map, from[i], to[i], mover, weather, mines, engineers, cpa, off_road, index)
   })
-  steps[apart] <- list(tibble(cp = NA_real_, breakdown = NA_real_, allowed = FALSE, case = "8.13"))
-  bind_cols(tibble(from = from, to = to), bind_rows(steps))
+  tibble(from = from, to = to, cp = map_dbl(steps, "cp"), breakdown = map_dbl(steps, "breakdown"),
+         allowed = map_lgl(steps, "allowed"), case = map_chr(steps, "case"))
+}
+
+far_step <- list(cp = NA_real_, breakdown = NA_real_, allowed = FALSE, case = "8.13")
+
+mined_hexes <- function(minefields = NULL) if (is.null(minefields)) NULL else list(hex = hex_id(minefields$hex), kind = minefields$kind)
+
+path_step <- function(map, from, to, mover = "motorized", weather = list(kind = "normal", sections = LETTERS[1:5]), mines = NULL,
+                      engineers = FALSE, cpa = 20, off_road = character(), index = map_index(map)) {
+  mine <- if (is.null(mines)) character() else mines$kind[mines$hex == to]
+  mine <- if (length(mine)) mine[[1]] else "none"
+  free <- to %in% off_road
+  if (!(index$plain && simple_hex(from) && simple_hex(to))) return(as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index)))
+  flat <- function(x) paste(x, collapse = "+")
+  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, sep = "|")
+  if (is.null(index$steps[[key]])) index$steps[[key]] <- as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index))
+  index$steps[[key]]
+}
+
+map_step <- function(map, from, to, mover, weather, mine, engineers, cpa, free, index) {
+  ground <- hex_terrain(map, to)
+  route <- if (free) "none" else best_route(map, from, to, index)
+  cached_step_cost(ground, side_features(map, from, to, index), route, mover, weather_at(weather, to, ground), mine, engineers, cpa,
+                   map$hexes$terrain[map_row(map, from, index)] %|NA|% "clear")
 }
 
 step_cache <- new.env(parent = emptyenv())
@@ -162,10 +182,13 @@ cached_step_cost <- function(...) {
   step_cache[[key]]
 }
 
-spread <- function(map, from, budget = Inf, target = NULL, avoid = character(), stop_at = character(), ...) {
+spread <- function(map, from, budget = Inf, target = NULL, avoid = character(), stop_at = character(), mover = "motorized",
+                   weather = list(kind = "normal", sections = LETTERS[1:5]), minefields = NULL, engineers = FALSE, cpa = 20) {
   from <- hex_id(from)
   avoid <- hex_id(avoid)
   stop_at <- hex_id(stop_at)
+  index <- map_index(map)
+  mines <- mined_hexes(minefields)
   cost <- set_names(0, from)
   previous <- character()
   done <- character()
@@ -176,9 +199,9 @@ spread <- function(map, from, budget = Inf, target = NULL, avoid = character(), 
     done <- c(done, here)
     if (identical(here, target)) break
     if (here %in% stop_at && here != from) next
-    nearby <- intersect(hex_neighbours(here), map$hexes$hex) |> setdiff(c(avoid, done))
+    nearby <- map_near(map, here, index) |> setdiff(c(avoid, done))
     for (there in nearby) {
-      step <- path_cost(map, c(here, there), ...)
+      step <- if (hex_distance(here, there) != 1) far_step else path_step(map, here, there, mover, weather, mines, engineers, cpa, index = index)
       if (!step$allowed) next
       total <- cost[[here]] + step$cp
       if (total <= budget + 1e-9 && (is.na(cost[there]) || total < cost[[there]])) {
