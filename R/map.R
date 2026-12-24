@@ -106,6 +106,7 @@ index_map <- function(map) {
   index$best <- lookup(ranked[best], names(best))
   index$near <- new.env(parent = emptyenv())
   index$steps <- new.env(parent = emptyenv())
+  index$ways <- new.env(parent = emptyenv())
   index
 }
 

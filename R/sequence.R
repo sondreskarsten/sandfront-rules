@@ -103,7 +103,8 @@ current_step <- function(state) {
   local_rulings(state)
   row <- sequence_of_play(state$options$logistics, state$options$air)[state$clock$step, ]
   a <- state$clock$player_a
-  mutate(row, side = if (is.na(row$player) || is.na(a)) NA_character_ else if (row$player == "A") a else other_side(a))
+  row$side <- if (is.na(row$player) || is.na(a)) NA_character_ else if (row$player == "A") a else other_side(a)
+  row
 }
 
 phasing_side <- function(state) current_step(state)$side
@@ -174,7 +175,10 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
     if (!is.na(side)) {
       mine <- filter(state$units, .data$active, .data$side == .env$side)
       foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
-      near <- map_lgl(mine$hex, \(h) any(map_lgl(foes, \(f) isTRUE(on_map(h) && on_map(f) && hex_distance(h, f) <= 2))))
+      seen <- foes[on_map(foes)]
+      close <- unique(mine$hex[on_map(mine$hex)])
+      close <- close[map_lgl(close, \(h) any(hex_distance(rep(h, length(seen)), seen) <= 2))]
+      near <- mine$hex %in% close
       state <- set_units(state, mine$unit_id, near_enemy = near, released = FALSE)
     }
   }
@@ -262,9 +266,7 @@ leave_duty <- function(state, paths = list()) {
   side <- phasing_side(state)
   able <- integer()
   for (hex in unmet_duty(state)) {
-    alone <- state
-    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$hex)
-    zone <- controlled_hexes(alone, other_side(side))
+    zone <- zone_alone(state, hex, side)
     owing <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% .env$zone, must_attack(.data$category, .data$pinned))
     ground <- hex_terrain(state$map, hex)
     barred <- map_lgl(seq_len(nrow(owing)), \(i) {
@@ -457,7 +459,15 @@ overstacked <- function(state) {
   local_rulings(state)
   hexes <- unique(filter(state$units, .data$active, on_map(.data$hex), .data$hex %in% state$map$hexes$hex)$hex)
   if (length(hexes) == 0) return(tibble(hex = character(), total = numeric(), limit = numeric()))
-  over <- hexes[!map_lgl(hexes, \(hex) stack_ok(state, hex))]
+  on <- state$units[state$units$active & state$units$hex %in% hexes, ]
+  place <- match(on$hex, hexes)
+  row <- match(state$strength$unit_id, on$unit_id[on$category == "replacement"])
+  spare <- sum_by(state$strength$toe[!is.na(row)], place[on$category == "replacement"][row[!is.na(row)]], length(hexes))
+  most <- sum_by(on$stacking, place, length(hexes)) + ceiling(spare / 5)
+  limit <- stacking_limit(state$map$hexes$terrain[match(hexes, state$map$hexes$hex)])
+  doubt <- !(most <= limit) %in% TRUE | tabulate(place[on$stacking == 0], length(hexes)) > 5
+  over <- hexes[doubt]
+  over <- over[!map_lgl(over, \(hex) stack_ok(state, hex))]
   tibble(hex = over, total = map_dbl(over, \(hex) stack_points(state, hex)),
          limit = stacking_limit(state$map$hexes$terrain[match(over, state$map$hexes$hex)]))
 }
