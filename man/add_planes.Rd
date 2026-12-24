@@ -42,7 +42,8 @@ fly_mission(
   configuration = 1,
   distance = NULL,
   night = FALSE,
-  aim = NULL
+  aim = NULL,
+  pilots = NULL
 )
 
 fight_planes(
@@ -51,10 +52,21 @@ fight_planes(
   defender,
   rolls = NULL,
   night = FALSE,
-  pairing = NULL
+  pairing = NULL,
+  count = NULL
 )
 
-fire_flak(state, hex, side = "axis", rolls = NULL, night = FALSE, heavy = NULL)
+fire_flak(
+  state,
+  hex,
+  side = "axis",
+  rolls = NULL,
+  night = FALSE,
+  heavy = NULL,
+  groups = NULL,
+  density = NULL,
+  allocation = NULL
+)
 
 drop_bombs(
   state,
@@ -116,6 +128,9 @@ out.}
 
 \item{aim}{Kind of target the planes are sent against (40.52, 41.12, 30.33).}
 
+\item{pilots}{Numbers of the pilots in \code{state$pilots} who fly; the best free
+pilots of the squadron if left out (35.24, 40.16).}
+
 \item{attacker, defender}{Squadrons.}
 
 \item{pairing}{For each attacking plane the number of the defending plane it
@@ -125,6 +140,20 @@ attacks; see \code{\link[=match_up]{match_up()}}.}
 
 \item{heavy}{Heavy flak points, which fighters cannot suppress (40.74); those of
 the heavy anti-aircraft guns in the hex if left out.}
+
+\item{groups}{Target groups the flak fires at, in this order, named as in the
+log (\code{"day other bomb"}, \code{"day fighter"}, \code{"night low"}); all if left out
+(46.0, 46.27).}
+
+\item{density}{\code{"group"} counts the bombers and transports of the group
+fired at for the density shift (note under chart 46.3, erratum 46.4),
+\code{"hex"} all planes on other missions over the hex (46.0). If left out the
+ruling on open point F115 decides: the group, or the hex under ruling B.}
+
+\item{allocation}{Under ruling B of open point F114 the flak points given to
+each group fired at, in the order of \code{groups} (46.0); not used under the
+default ruling, where all points fire at each group (46.27). A group is
+fired at once in a step (46.0, 46.27).}
 
 \item{target}{Kind of target, see \code{\link[=bombard]{bombard()}} and \code{\link[=strafe]{strafe()}}.}
 
@@ -183,13 +212,30 @@ refitted or armed (37.23, 38.45).
 A bombing result against units counts battalion equivalents; tank and gun
 battalions count two (41.31). The targets are taken in the order of \code{units}.
 Strategic missions are those to a convoy lane, named \code{"lane 1"} to \code{"lane 6"},
-and Axis raids on Malta (39.13).
+Axis raids on Malta (39.13) and Commonwealth patrols over Malta flown in the
+strategic air phase (chart 39.5). A lane must be in use (56.14) and its
+distance is read from chart 56.18, for planes on the map through Benghazi,
+Derna or Tobruk (41.62, 42.52). The Axis raids Malta only after
+\code{\link[=malta_raid]{malta_raid()}}, with the planes the table gives (44.25, 44.27, 44.29), and its
+losses fall on the planes in play by their share of the raid (44.28). The raid
+bombs air facilities; ships at Valletta are left to land support missions
+(33.0 II.D, 44.21). Planes that search for convoys are not fought (42.54), and
+a convoy fires one flak point for each 1,000 tons in its lane (56.16).
+Planes are refitted by their own nation's line of the table (38.35), those of
+strategic missions in the strategic maintenance phase and the others in the
+tactical maintenance segment, where they also return (38.32).
+
+A pilot is one man in one plane (40.11, 40.16): \code{add_planes()} and
+\code{\link[=assign_pilot]{assign_pilot()}} put him on the roster \code{state$pilots}, he flies with his
+squadron's planes and only his plane has his rating. A pilot shot down waits
+for the roll of \code{\link[=recover_planes]{recover_planes()}} (45.63, 45.66).
 
 In air combat the squadrons in \code{attacker} fight those in \code{defender}. Fighters
 fight fighters first (45.18); the side with more fighters in the hex attacks,
 the side with the initiative when they are equal (45.16). Planes on other
 missions are screened by their fighters and may be attacked only by the
-fighters the attacker has in excess (45.15, 45.31, 45.32). Fighters on
+fighters the attacker has in excess (45.15, 45.31, 45.32): \code{count} planes of
+the squadrons named, or as many as \code{pairing} has entries. Fighters on
 offensive patrol with an air zone reach into the six hexes around them (40.23,
 45.11). At night nothing is fought unless a search found the bombers (39.44,
 41.47).

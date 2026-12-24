@@ -41,7 +41,9 @@ options, \code{set_rulings()} records other choices in a game and \code{ruling()
 the choice in force. \code{local_rulings()} puts choices in force until the calling
 function ends, which is how the rule functions that take no game are tried
 with another reading. A function that reaches a point without a reading stops
-with an error of class \code{ruling_needed}.
+with an error of class \code{ruling_needed}. A point may have readings and no
+default: that is so where the documentation supports none of them, and
+\code{rulings(open = TRUE)} lists those points.
 }
 \examples{
 rulings()[, c("flag", "question", "choice", "status")]

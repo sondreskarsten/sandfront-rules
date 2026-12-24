@@ -40,8 +40,8 @@ A number or a logical.
 \description{
 \code{ship_repair()} gives the gun rating levels mended after stages spent without a
 break in Alexandria: one for every six, without engineers or supplies (30.37).
-\code{chariot_raid_ok()} holds the conditions of the Italian raid: from July 1941
-(30.41), in the seventh operations stage after the one in which it was planned
+\code{chariot_raid_ok()} holds the conditions of the Italian raid: attempted from
+July 1941 (30.41), in the seventh operations stage after the one in which it was planned
 (30.42), once in a game and only in the campaign game (30.45).
 \code{coastal_fire_ok()} tells whether a gun may fire at ships in its own hex: one
 with a vulnerability of six or more, or an emplaced gun (30.35).

@@ -56,6 +56,7 @@ stacking_total(c(2, 1, 1), replacement_points = 6)
 }
 \seealso{
 Other units: 
+\code{\link{refresh_ratings}()},
 \code{\link{stacking_value}()},
 \code{\link{strength_of}()},
 \code{\link{target_class}()}

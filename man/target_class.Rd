@@ -24,6 +24,7 @@ target_class(strength_of("Grant M3", 6), "tank")
 }
 \seealso{
 Other units: 
+\code{\link{refresh_ratings}()},
 \code{\link{stacking_value}()},
 \code{\link{strength_of}()},
 \code{\link{unit_size}()}

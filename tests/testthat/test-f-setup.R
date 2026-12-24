@@ -73,7 +73,12 @@ test_that("61.41: the Italian divisions set up more than two hexes apart", {
 })
 
 test_that("59.2: nothing is set up once play has begun", {
-  later <- advance(race)
+  # Round 2 (R2-L-36): advance() now refuses to leave the first step while the dumps of 61.36 are unplaced,
+  # so the pool is emptied here to let play begin.
+  expect_error(advance(race), class = "rule_violation")
+  placed <- race
+  placed$setup_pools[placed$setup_pools$case == "61.36" & placed$setup_pools$kind == "dump", c("real", "dummy")] <- 0
+  later <- advance(placed)
   entry <- which(race$setup$unit == "Ariete Div")
   expect_error(place_setup(later, entry, "A1715"), class = "rule_violation")
   expect_error(place_setup_dump(later, "axis", "dumps", "A2308", 100, 100, 100, 100), class = "rule_violation")

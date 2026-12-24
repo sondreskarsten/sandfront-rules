@@ -463,7 +463,7 @@ rail_supply_units <- function(state, supply_units, to = "C2008") {
   rows <- map_int(supply_units, \(name) supply_row(state, name))
   mine <- state$supplies[rows, ]
   require_rule(all(mine$side == "commonwealth"), "32.34", "Only the Commonwealth moves supply units by rail.")
-  require_rule(get_mark(state, "railway", "closed") == 0, "54.34", "The railway is closed this stage.")
+  require_rule(!railway_closed(state), "54.34", "The railway is closed this stage: in one operations stage of each month it carries nothing.")
   require_rule(all(get_mark(state, supply_units, "flown") == 0), "32.37", "A supply unit that was flown does not move this stage.")
   load <- sum(map_dbl(mine$kind, \(kind) supply_unit_limits(kind)$rail_equivalent)) + get_mark(state, "railway", "supply units")
   require_rule(load <= 2, if (any(mine$kind == "depot")) "47.33" else "32.34", "The railway carries two supply units in a stage; a depot counts as two.")
@@ -850,4 +850,38 @@ monthly_truck_losses <- function(state, side = "axis") {
     }
   }
   note(state, "58.42", side, " loses ", sum(share$convoy), " truck points in convoys and ", sum(share$attached), " with units (", percent, "%)")
+}
+
+#' Prisoners left without guards in the desert
+#'
+#' Players may not march prisoners into the deep desert and then withdraw the
+#' guards so that the escapees die of thirst (28.24). `stranded_prisoners()` lists
+#' the groups of prisoners that have fewer guards than they need (28.14) in a
+#' hex without water for them and with no unit of their own side within eight
+#' hexes on foot, which is as far as the 8 capability points of 28.24 reach. The
+#' rule is one of conduct: the engine can show the cases, not judge the intent.
+#'
+#' @param state A game.
+#'
+#' @returns A tibble with `hex`, `side` (the captor), `points`, `guards` and
+#'   `escaping`, the points that would get away.
+#' @family prisoners
+#' @export
+#' @examples
+#' stranded_prisoners(game_new())
+stranded_prisoners <- function(state) {
+  local_rulings(state)
+  held <- filter(state$prisoners, .data$points > 0, on_map(.data$hex))
+  out <- mutate(held, escaping = numeric(nrow(held)))[0, ]
+  for (i in seq_len(nrow(held))) {
+    group <- held[i, ]
+    gone <- prisoner_care(group$points, group$guards, FALSE)$escaped
+    if (gone <= 0) next
+    own <- other_side(group$side)
+    friends <- unique(filter(state$units, .data$active, .data$side == .env$own, on_map(.data$hex))$hex)
+    near <- any(map_lgl(friends, \(hex) hex_distance(group$hex, hex) <= 8 && hexes_within(state, group$hex, hex, 8, mover = "foot")))
+    wet <- !is.na(water_source(state, group$hex, own)) || place_of(state, group$hex) %in% c("oasis", "village", "bir")
+    if (!near && !wet) out <- bind_rows(out, mutate(group, escaping = gone))
+  }
+  out
 }

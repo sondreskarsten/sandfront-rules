@@ -13,7 +13,7 @@ sequence_of_play(logistics = FALSE, air = FALSE)
 
 current_step(state)
 
-advance(state, rolls = NULL)
+advance(state, rolls = NULL, leaving = NULL, recall = NULL, paths = list())
 
 advance_to(state, key = "movement", side = NULL)
 
@@ -28,6 +28,19 @@ repeat_movement(state)
 
 \item{rolls}{Dice for the step reached: pairs for the initiative; for the weather
 two dice (11 to 66) and a die.}
+
+\item{leaving}{Dice for what the step that is left does without a choice: for
+the breakdown segment two dice (11 to 66) for each vehicle type of each unit
+checked, trucks last, used again from the first for every unit.
+Leaving the first step of a game they are the dice of the initiative
+(7.14); there \code{rolls} serve if \code{leaving} is not given.}
+
+\item{recall}{Two dice for the recall of Rommel at the start of a game-turn
+(31.0).}
+
+\item{paths}{Retreat paths by unit name for units that leave the close
+assault segment without having attacked as they had to (10.36), as in
+\code{\link[=settle_duty]{settle_duty()}}.}
 
 \item{key}{Name of a step in the column \code{key}.}
 
@@ -45,6 +58,49 @@ what the rules do there without a choice: initiative, weather, spillage, use of
 stores and the changes at the end of a stage. \code{advance_to()} goes on to a named
 step. \code{choose_player_a()} is the initiative declaration (7.15).
 \code{repeat_movement()} starts another round of movement and combat (8.22).
+}
+\details{
+A game starts on its first step, so what that step does without a choice is
+done when the step is left: the initiative of the first game-turn is rolled
+if no scenario has set it (7.14, 7.15), also when the game starts in a later
+stage, and the holder is player A unless \code{\link[=choose_player_a]{choose_player_a()}} said otherwise
+(7.11). In every game-turn that starts with the Rommel counter on the maps
+the Axis player rolls two dice: on a 12 Rommel is in Germany, the counter is
+off the maps for the game-turn and the Axis rating is 3; he is back in the
+hex he left at the start of the next game-turn, before the dice are rolled
+again (31.0, ruling F136). On leaving the breakdown segment every unit of
+both sides that owes a breakdown check gets it (21.24, 21.26; segment 2 of
+the movement and combat phase in 5.2, 33.0 and 48.0). A sandstorm undoes a
+fifth of the refits on the airfields it covers as soon as the weather is
+known, when the air game is played (29.47, 38.37).
+
+What the rules do without a choice is done by \code{advance()} itself. When the
+first step of a scenario is left, everything the set-up requires must have
+been placed (59.2), and the units that begin the game stacked with Rommel are
+marked as at the start of every operations stage (31.0). The stacking limits
+are tested at the end of a movement segment for the hexes of the phasing
+side (9.3, 9.14, 9.31); a hex that the printed set-up of a scenario fills
+beyond its limit is left alone until a unit joins or leaves it, unless
+ruling F160 is set to \code{"B"} (9.31, 9.32). Leaving the close assault segment
+with an enemy hex that had to be attacked and was not, the units that the
+terrain barred from the assault fall back (10.36, 15.34, ruling F13). For a
+unit that could have attacked the documentation names no consequence and
+open point F144 has no default: the unmet duty is logged with case 10.31
+and nothing else happens, unless ruling F144 is set (\code{"A"} the unit falls
+back like the others, \code{"B"} the segment cannot be left). Entering the
+naval convoy arrival phase the log names the units, replacement points and
+pilots that are due: they land with \code{\link[=arrive]{arrive()}}, the player's action, because
+the place of arrival is his to name (20.12, 20.14, 20.15, 34.83). Entering the
+tactical maintenance of planes the ground support units draw their upkeep,
+in the first operations stage with the stores point of the game-turn
+(35.14, ruling F162). In the first convoy stage of a month both sides lose trucks when
+the air game is not played (32.57, 58.42; with the air game 47.51 leaves
+them to the planes). At the end of an operations stage, before the
+capability points are cleared, the projects are worked on (24.12, 52.2) and a
+unit that trained and then spent capability points loses the stage of
+training (17.33); ships that bombarded go to Alexandria (30.25). Once the last
+stage of a scenario is over \code{advance()} returns the game as it is, with a
+note, and \code{advance_to()} stops there (59.0).
 }
 \examples{
 sequence_of_play(logistics = TRUE)

@@ -59,6 +59,7 @@ Other supply:
 \code{\link{shortage}()},
 \code{\link{siphon_fuel}()},
 \code{\link{stores_use}()},
+\code{\link{supply_limits}()},
 \code{\link{water_use}()}
 }
 \concept{supply}

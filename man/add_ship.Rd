@@ -4,6 +4,7 @@
 \alias{add_ship}
 \alias{sail}
 \alias{bombard_from_sea}
+\alias{recall_ships}
 \alias{hit_ship}
 \alias{move_by_sea}
 \title{The Commonwealth fleet in a game}
@@ -20,6 +21,8 @@ add_ship(
 sail(state, ship, hex, sea_hexes = 0)
 
 bombard_from_sea(state, ship, target, roll = roll_d66())
+
+recall_ships(state)
 
 hit_ship(state, ship, damage = 1)
 
@@ -55,7 +58,12 @@ A game.
 (30.14). \code{sail()} places a ship in a coastal or sea hex within 100 sea hexes of
 Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
 leaves port loses the repair work done on it (30.37). \code{bombard_from_sea()}
-fires its guns at a unit (30.2). \code{hit_ship()} takes damage points off (30.3,
+fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
+the unit joins the combat record as barraged, the hex counts as barraged
+(10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
+Alexandria (30.25, ruling F43 for Valletta): \code{sail()} takes it nowhere else and
+it does not bombard, and \code{recall_ships()} moves the ships that bombarded in
+this stage to Alexandria, for the end of the stage. \code{hit_ship()} takes damage points off (30.3,
 30.31). \code{move_by_sea()} carries a unit from port to port (30.5, 30.51): between
 ports the Commonwealth controls (30.56), neither closed by bombing or blocked
 below two thirds of its capacity (30.58), one transfer a stage for each port

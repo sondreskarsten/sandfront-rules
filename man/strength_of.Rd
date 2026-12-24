@@ -49,6 +49,7 @@ unit_ratings(strength_of("25-pounder Gun", 6))
 }
 \seealso{
 Other units: 
+\code{\link{refresh_ratings}()},
 \code{\link{stacking_value}()},
 \code{\link{target_class}()},
 \code{\link{unit_size}()}

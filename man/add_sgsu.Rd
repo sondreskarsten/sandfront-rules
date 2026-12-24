@@ -175,7 +175,9 @@ pilot (34.23, 35.24, 40.12 to 40.16). \code{recover_planes()} rolls for fighters
 shot down and planes strafed on the ground (40.17, 40.63, 45.61, 45.62): a
 fighter comes home on a one (45.63) and is mended for the same supplies without
 a roll (45.64), its pilot lives on a one or two (45.66), and a mended plane
-flies a game-turn later.
+flies a game-turn later. The first rolls for fighters shot down are those of
+the rated pilots who went down: one who lives flies again three stages later
+(40.17), the others leave the roster.
 \code{storm_refits()} undoes a fifth of the refits in a sandstorm (38.37).
 \code{lay_mines()} rolls for each six bombers over a port (41.39).
 \code{reconnoitre_hex()} reports enemy units, tanks first (42.23, 42.24).

@@ -10,7 +10,9 @@
 #' every entry that the set-up fixes in one hex or box, the dumps with a place
 #' (59.51), the works, ports and repair facilities of the scenario
 #' ([scenario_conditions()]) and the changes of strength the scenario orders
-#' (60.41, 61.32, 61.41, 62.32, 62.42, 63.32, 63.41, 63.42). What the owner may place
+#' (60.41, 61.32, 61.41, 62.32, 62.42, 63.32, 63.41, 63.42), and gives the initiative
+#' to the side that holds it at the start by the scenario (7.15, 60.6, 61.5, 62.7,
+#' 63.6, 64.4; [scenario_initiative()]). What the owner may place
 #' freely stays in `state$setup` with `placed` `FALSE` and in [setup_pools()], to
 #' be placed with [place_setup()], [place_setup_dump()], [place_setup_trucks()] and
 #' [place_setup_work()]. Hexes are those of the printed maps whatever map the game
@@ -667,7 +669,8 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- start_works(state, group)
   state$setup_pools <- setup_pool_table(group, logistics, air)
   state <- set_mark(state, "game", "setup open", 1, "segment")
-  note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
+  state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
+  apply_scenario_initiative(state)
 }
 #' Strength changes of the scenarios
 #'

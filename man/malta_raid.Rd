@@ -62,9 +62,12 @@ A game.
 rolls on chart 44.42 (44.1, 44.2, 44.21 to 44.25, 44.4), which adds planes kept
 in Italy and Sicily outside the game (44.22): one raid a game-turn (44.24), each
 level no more often than chart 44.41 allows (44.23), level 1 standing for no
-raid (44.25). The planes the table gives are recorded for each type, and
-planes from Africa join only up to those numbers (44.26, 44.27), see
-\code{\link[=malta_from_africa]{malta_from_africa()}}. \code{cancel_malta_raid()} calls the raid off after the roll;
+raid (44.25). The planes the table gives are recorded for each type: the share
+of the planes in play that may fly, and the planes from outside the game, which
+stand ready in Sicily as squadron \code{"Malta table <plane>"} for this raid only
+and never take losses (44.22, 44.28). Planes from Africa join only up to those
+numbers (44.26, 44.27), see \code{\link[=malta_from_africa]{malta_from_africa()}}; \code{\link[=fly_mission]{fly_mission()}} holds every
+Axis flight of the raid to the table. \code{cancel_malta_raid()} calls the raid off after the roll;
 the level stays used and no map planes may fly (44.29). Malta is never invaded
 (44.0, 44.3). \code{rebuild_air_facility()} rolls on chart 44.5 once a game-turn for
 a field on Malta, up to its standard level and without supplies (44.12, 44.13);

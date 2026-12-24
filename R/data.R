@@ -55,8 +55,23 @@
 #'
 #' `open_points` lists every flagged point: `note` describes it, `question`, `a`,
 #' `b` and `c` give the readings where there is a choice, `default` the reading the
-#' package follows, `status` how well the documentation supports it (`verified`,
-#' `inferred` or `unverifiable`) and `basis` the passages it rests on.
+#' package follows, `status` how well the documentation supports it and `basis`
+#' the passages it rests on. The values of `status`:
+#'
+#' * `verified`: an erratum, a chart value or the wording of a case settles the
+#'   point.
+#' * `inferred`: the documentation settles it by its order of authority (errata,
+#'   chart values, numbered cases, outlines, chart notes, examples; the specific
+#'   passage before the general one).
+#' * `ruling needed`: the print was read and is silent or bears both readings.
+#'   The default is the literal wording where there is one; where there is none
+#'   `default` is `NA`, no reading is preferred and [ruling()] stops until
+#'   [set_rulings()] chooses one. A default is never a rule that players made up.
+#' * `unverifiable`: the stored text does not settle the point and the passage
+#'   could not be read in the print (a chart or drawing that only the page
+#'   image shows).
+#'
+#' Points without a `question` are notes on the data and have no readings.
 #' `resolutions` holds every point that was settled when the printed text was
 #' compared with the rules data, flagged or not, with the kind of gap
 #' (`allocation`) and the `evidence` grade.
@@ -73,7 +88,8 @@
 
 #' Charts and tables
 #'
-#' `charts` holds the 77 charts as printed, by number. `chart_columns` and
+#' `charts` holds the 78 charts as printed, by number; chart 4.44 holds the key
+#' and notes of the aircraft characteristics charts, whose values are in [aircraft]. `chart_columns` and
 #' `chart_results` hold the charts that are read with a value and a roll, in the
 #' long form that [chart_column()] and [chart_result()] use. `chart_aliases` gives
 #' the other numbers under which the booklets print a chart. `terrain` is chart

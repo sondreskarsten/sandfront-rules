@@ -79,7 +79,8 @@ allowance for vehicles in an enemy field (26.21), so that an artillery unit pays
 same as a real field (26.23). \code{minefield_revealed()} tells when the owner turns
 the counter (26.15) and \code{dummy_minefield_removed()} when a dummy leaves the map:
 at the end of the movement segment in which an enemy paid to enter it, so that
-later units of that segment still pay (26.14, 26.23, 24.38).
+later units of that segment still pay (26.14, 26.23, 24.38); under ruling F125 B
+the segment meant is the last one of the movement and combat phase (26.23).
 \code{minefield_cleared()} applies 23.22, 24.38 and 26.13: an engineer unit or
 headquarters that starts the stage in a real field, friendly or enemy, spends no
 capability points and is still there at the end removes it; chart 24.18 gives

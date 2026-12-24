@@ -9,6 +9,7 @@
 \alias{roll_bizerta}
 \alias{add_coastal_ship}
 \alias{sail_coastal}
+\alias{ship_supplies}
 \alias{open_cairo}
 \title{Ports and coastal shipping in a game}
 \usage{
@@ -33,6 +34,16 @@ sail_coastal(
   sea_hexes = 1,
   load = NULL,
   unload = TRUE
+)
+
+ship_supplies(
+  state,
+  from = "Alexandria",
+  to = "Tobruk",
+  ammunition = 0,
+  fuel = 0,
+  stores = 0,
+  water = 0
 )
 
 open_cairo(state, hex = "E1730")
@@ -66,6 +77,10 @@ open_cairo(state, hex = "E1730")
 
 \item{unload}{Whether the cargo is unloaded on arrival.}
 
+\item{from}{Port of origin.}
+
+\item{ammunition, fuel, stores, water}{Points to ship.}
+
 \item{hex}{Hex of Cairo.}
 }
 \value{
@@ -91,6 +106,13 @@ of supplies at a time and never troops, tanks or guns, not into a port at level
 zero or one the enemy holds (56.33). It may go on after unloading while its
 points last and needs no fuel (56.35). Coastal and tactical shipping cannot be
 attacked (56.33, 58.1).
+
+\code{ship_supplies()} is the tactical shipping of the Commonwealth (5.2 and 48.0,
+tactical shipping segment): its coastal shipping has no counters and is limited
+only by port capacity, so supplies go from the dumps of one port to another
+within the tons each port handles in an operations stage at its present level
+(55.13, 55.14, chart 55.3), counted on the marks \code{"tons out"} and \code{"tons in"}.
+It cannot be attacked (58.1).
 
 \code{open_cairo()} gives the Commonwealth its unlimited fuel, ammunition, stores and
 water in Cairo (57.0).

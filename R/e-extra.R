@@ -10,14 +10,18 @@
 #' hex or the next (30.17, 30.39). `plan_chariot_raid()` writes down the raid on
 #' Alexandria (30.4, 30.41, 30.42) and `chariot_attack()` makes it seven stages
 #' later, in the mission completion segment (30.43), with one die on chart 30.46
-#' (30.44), once in a campaign game (30.45). The damage goes to the ships in
-#' Alexandria in the order given.
+#' (30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
+#' so the raid may be written down before July 1941 for a stage in July. The
+#' damage goes to the ships in Alexandria in the order given, or as `damage`
+#' spreads it (chart 30.46).
 #'
 #' @param state A game.
 #' @param ship Name of a ship, or of the ships hit by the raid.
 #' @param units Firing units, by number or name, or `"San Giorgio"`.
 #' @param roll Two dice, 11 to 66; one die for the raid.
 #' @param dice Damage dice of the raid.
+#' @param damage Named damage points for each ship, as the Axis spreads them;
+#'   in the order of `ship` if left out.
 #' @param campaign Whether the campaign game is played.
 #'
 #' @returns A game.
@@ -31,7 +35,8 @@
 plan_chariot_raid <- function(state, campaign = TRUE) {
   local_rulings(state)
   require_rule(campaign, "30.45", "The raid is made only in the campaign game.")
-  require_rule(state$clock$turn >= date_turn(1941, 7, 1), "30.41", "The raid may be planned from July 1941.")
+  due <- (stage_index(state) + 7 - 1) %/% 3 + 1
+  require_rule(due >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
   require_rule(get_mark(state, "chariot raid", "planned") == 0, "30.45", "The raid is made once in a game.")
   set_mark(state, "chariot raid", "planned", stage_index(state), "game") |>
     note("30.42", "the raid on Alexandria is planned for the seventh operations stage from now")
@@ -39,15 +44,25 @@ plan_chariot_raid <- function(state, campaign = TRUE) {
 
 #' @rdname plan_chariot_raid
 #' @export
-chariot_attack <- function(state, ship = NULL, roll = roll_d6(), dice = roll_d6(3)) {
+chariot_attack <- function(state, ship = NULL, roll = roll_d6(), dice = roll_d6(3), damage = NULL) {
   local_rulings(state)
   require_step(state, "air missions")
+  require_rule(state$clock$turn >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
+  spread <- damage
   planned <- get_mark(state, "chariot raid", "planned")
   require_rule(planned > 0 && get_mark(state, "chariot raid", "made") == 0, "30.45", "No raid is planned, or it was made.")
   require_rule(stage_index(state) - planned == 7, "30.42", "The raid takes place in the seventh operations stage after it was planned.")
   damage <- chariot_raid(roll, dice)
   state <- set_mark(state, "chariot raid", "made", 1, "game") |>
     note("30.44", "the raid on Alexandria, roll ", roll, ": ", damage, " damage points")
+  if (!is.null(spread)) {
+    at <- match(names(spread), state$ships$ship)
+    require_rule(!anyNA(at) && all(state$ships$hex[at] == "Alexandria") && !anyDuplicated(names(spread)), "30.41", "The raid damages ships in Alexandria.")
+    require_rule(all(spread >= 0) && sum(spread) <= damage && all(spread <= state$ships$current[at]), "30.44",
+                 paste("The raid has", damage, "damage points to spread, and no ship takes more than its gun rating."))
+    for (name in names(spread)) if (spread[[name]] > 0) state <- hit_ship(state, name, spread[[name]])
+    return(state)
+  }
   names <- ship %||% state$ships$ship[state$ships$hex == "Alexandria"]
   for (name in names) {
     row <- match(name, state$ships$ship)
@@ -115,9 +130,12 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' rolls on chart 44.42 (44.1, 44.2, 44.21 to 44.25, 44.4), which adds planes kept
 #' in Italy and Sicily outside the game (44.22): one raid a game-turn (44.24), each
 #' level no more often than chart 44.41 allows (44.23), level 1 standing for no
-#' raid (44.25). The planes the table gives are recorded for each type, and
-#' planes from Africa join only up to those numbers (44.26, 44.27), see
-#' [malta_from_africa()]. `cancel_malta_raid()` calls the raid off after the roll;
+#' raid (44.25). The planes the table gives are recorded for each type: the share
+#' of the planes in play that may fly, and the planes from outside the game, which
+#' stand ready in Sicily as squadron `"Malta table <plane>"` for this raid only
+#' and never take losses (44.22, 44.28). Planes from Africa join only up to those
+#' numbers (44.26, 44.27), see [malta_from_africa()]; [fly_mission()] holds every
+#' Axis flight of the raid to the table. `cancel_malta_raid()` calls the raid off after the roll;
 #' the level stays used and no map planes may fly (44.29). Malta is never invaded
 #' (44.0, 44.3). `rebuild_air_facility()` rolls on chart 44.5 once a game-turn for
 #' a field on Malta, up to its standard level and without supplies (44.12, 44.13);
@@ -161,6 +179,16 @@ malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2
   state <- set_mark(state, "Malta", "raid level", level, "turn") |>
     add_count("Malta", paste("level", level, "used"), 1, "game")
   for (i in seq_len(nrow(planes))) state <- set_mark(state, "Malta", paste("raid", planes$plane[i]), planes$in_play[i] + planes$outside[i], "turn")
+  for (i in seq_len(nrow(planes))) state <- set_mark(state, "Malta", paste("raid in play", planes$plane[i]), planes$in_play[i], "turn")
+  if (any(table_squadron(state$planes$squadron))) state$planes <- filter(state$planes, !table_squadron(.data$squadron))
+  extra <- filter(planes, .data$outside > 0, .data$plane %in% aircraft$plane)
+  if (nrow(extra) > 0) {
+    state$planes <- bind_rows(state$planes, tibble(
+      plane = extra$plane, side = "axis", nation = map_chr(extra$plane, \(p) plane_spec(p, 1)$nation), squadron = paste("Malta table", extra$plane),
+      base = "Sicily", count = extra$outside, refitted = extra$outside, fuelled = extra$outside, armed = TRUE, mission = NA_character_,
+      target = NA_character_, configuration = 1, pilot = 0
+    ))
+  }
   note(state, "44.25", "Malta level ", level, ", roll ", roll, ": ", sum(planes$in_play), " planes in play and ", sum(planes$outside), " from outside the game")
 }
 
@@ -170,6 +198,7 @@ cancel_malta_raid <- function(state) {
   local_rulings(state)
   require_rule(get_mark(state, "Malta", "raid level") > 0, "44.29", "No raid was rolled for.")
   state$marks <- filter(state$marks, !(.data$subject == "Malta" & str_starts(.data$mark, "raid ") & .data$mark != "raid level"))
+  if (any(table_squadron(state$planes$squadron))) state$planes <- filter(state$planes, !table_squadron(.data$squadron))
   set_mark(state, "Malta", "raid cancelled", 1, "turn") |> note("44.29", "the raid on Malta is called off; the level counts as used")
 }
 

@@ -92,7 +92,11 @@ attachment_kind_ok <- function(category = "infantry", held = character(), side =
     if (is.na(hit)) Inf else as.numeric(hit)
   }
   kind <- if (category %in% c("tank", "infantry", "recce")) category else "other"
-  kind == "other" || sum(held == category) + 1 <= most(kind)
+  if (kind == "other") return(TRUE)
+  # "1 infantry or 1 tank" is one unit of either kind; "and/or" leaves each kind its own limit.
+  either <- str_match(limits, "(\\d+) (\\w+) or \\d+ (\\w+)")
+  shared <- if (!is.na(either[1, 1]) && !str_detect(limits, "and/or") && kind %in% either[1, 3:4]) either[1, 3:4] else kind
+  sum(held %in% shared) + 1 <= most(kind)
 }
 
 #' Battle groups and anti-tank points

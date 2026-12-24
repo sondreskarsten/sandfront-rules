@@ -130,7 +130,7 @@ pilots_arriving <- function(nation = "Commonwealth", turn = 9, roll = roll_2d6()
 #' `sandstorm_refits()` is the 20% that must be refitted again (38.37).
 #'
 #' @param planes Number of planes.
-#' @param nation Nation of the ground support unit.
+#' @param nation Nation of the planes, whichever player owns them (38.35, 38.39).
 #' @param other_squadron Whether the planes belong to another squadron.
 #' @param roll One die, or the sum of two for each plane.
 #' @param turn Game-turn.
@@ -430,21 +430,25 @@ mine_harbor <- function(average_load = 10, rolls = roll_d6()) {
 #' Pinned from the air
 #'
 #' What a unit pinned by bombing may still do (41.9, 41.91, 41.92). The unit of player B
-#' may neither move nor fight during player A's part of the stage.
+#' may neither move nor fight during player A's part of the stage. `may_leave_zoc`
+#' is point 3 of 41.91: a unit pinned in an enemy zone of control may not leave it.
+#' `may_move` is `FALSE` where 41.92 bars every voluntary move, also a reaction
+#' or a retreat before assault.
 #'
 #' @param cpa Basic allowance.
 #' @param player `"A"` or `"B"`, the player who owns the unit.
 #' @param part Whose part of the stage it is.
 #'
-#' @returns A tibble with `cpa`, `may_enter_zoc` and `may_attack`.
+#' @returns A tibble with `cpa`, `may_enter_zoc`, `may_attack`, `may_leave_zoc` and
+#'   `may_move`.
 #' @family aircraft
 #' @export
 #' @examples
 #' air_pin(25, player = "A", part = "A")
 air_pin <- function(cpa = 20, player = "A", part = "A") {
-  if (player == "A" && part == "B") return(tibble(cpa = cpa, may_enter_zoc = TRUE, may_attack = TRUE))
-  if (player == "B" && part == "A") return(tibble(cpa = 0, may_enter_zoc = FALSE, may_attack = FALSE))
-  tibble(cpa = floor(cpa / 2), may_enter_zoc = FALSE, may_attack = FALSE)
+  if (player == "A" && part == "B") return(tibble(cpa = cpa, may_enter_zoc = TRUE, may_attack = TRUE, may_leave_zoc = TRUE, may_move = TRUE))
+  if (player == "B" && part == "A") return(tibble(cpa = 0, may_enter_zoc = FALSE, may_attack = FALSE, may_leave_zoc = FALSE, may_move = FALSE))
+  tibble(cpa = floor(cpa / 2), may_enter_zoc = FALSE, may_attack = FALSE, may_leave_zoc = FALSE, may_move = TRUE)
 }
 
 #' Strafing
@@ -1275,8 +1279,8 @@ malta_from_africa <- function(table = c("Ju. 88D" = 12), africa = c("Ju. 88D" = 
 #'
 #' `ship_repair()` gives the gun rating levels mended after stages spent without a
 #' break in Alexandria: one for every six, without engineers or supplies (30.37).
-#' `chariot_raid_ok()` holds the conditions of the Italian raid: from July 1941
-#' (30.41), in the seventh operations stage after the one in which it was planned
+#' `chariot_raid_ok()` holds the conditions of the Italian raid: attempted from
+#' July 1941 (30.41), in the seventh operations stage after the one in which it was planned
 #' (30.42), once in a game and only in the campaign game (30.45).
 #' `coastal_fire_ok()` tells whether a gun may fire at ships in its own hex: one
 #' with a vulnerability of six or more, or an emplaced gun (30.35).
@@ -1302,7 +1306,7 @@ ship_repair <- function(stages = 6) stages %/% 6
 #' @export
 chariot_raid_ok <- function(turn = 45, stage = 1, planned_turn = 43, planned_stage = 3, used = FALSE, campaign = TRUE) {
   waited <- (turn - planned_turn) * 3 + stage - planned_stage
-  campaign && !used && planned_turn >= date_turn(1941, 7, 1) && waited == 7
+  campaign && !used && turn >= date_turn(1941, 7, 1) && waited == 7
 }
 
 #' @rdname ship_repair

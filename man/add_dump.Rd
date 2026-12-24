@@ -3,6 +3,8 @@
 \name{add_dump}
 \alias{add_dump}
 \alias{stock}
+\alias{ammunition_load}
+\alias{issue_ammunition}
 \alias{load_supplies}
 \alias{build_dump}
 \alias{demolish_dump}
@@ -22,6 +24,10 @@ add_dump(
 )
 
 stock(state, hex, side = "commonwealth")
+
+ammunition_load(state, unit)
+
+issue_ammunition(state, units = NULL)
 
 load_supplies(
   state,
@@ -62,6 +68,8 @@ treat_water(state, unit, attempt = c("poison", "sweeten"), roll = roll_d6())
 
 \item{unit}{Unit number or name.}
 
+\item{units}{Unit numbers or names; all combat units if left out.}
+
 \item{unload}{Whether supplies go from the unit to the dump.}
 
 \item{extra_thirds}{Extra thirds of the allowance, 0 to 2.}
@@ -91,7 +99,17 @@ one up (54.14). \code{draw_from_well()} and \code{treat_water()} use wells (52.1
 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 movement and combat take their fuel and ammunition from the stock in the hex,
 own trucks first; that of second and third line trucks must be unloaded (49.15,
-49.16, 50.15), and vehicles left without water do not move (52.5, 52.51). An
+49.16, 50.15), and vehicles left without water do not move (52.5, 52.51).
+}
+\details{
+A combat unit also carries enough ammunition by itself to fire once (50.0,
+50.17). \code{ammunition_load()} gives that amount for a unit: for each strength
+point the rate of the costliest fire it can make (chart 50.2).
+\code{issue_ammunition()} fills the loads from the stock in the hex of each unit; a
+game does this when the supply distribution and tactical shipping segments
+are over. A unit spends its own load before any other ammunition, no other
+unit can use it, it goes where the unit goes, and \code{stock()} counts the loads
+of the units in the hex. An
 enemy combat unit that enters a hex captures its dump with a third of the
 ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 destroys a pipeline (52.25).
@@ -114,6 +132,7 @@ Other supply:
 \code{\link{shortage}()},
 \code{\link{siphon_fuel}()},
 \code{\link{stores_use}()},
+\code{\link{supply_limits}()},
 \code{\link{truck_load}()},
 \code{\link{water_use}()}
 }

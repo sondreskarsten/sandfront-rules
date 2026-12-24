@@ -214,7 +214,9 @@ test_that("15.EX n43 to n73: the assault as printed, from the strengths the exam
   left <- game$strength[game$strength$unit_id %in% game$units$unit_id[game$units$name %in% c("Stuarts", "Crusaders", "Motor infantry")], ]
   expect_gte(before - raw_points(left, "close_assault_defense"), 10)
   expect_lte(before - raw_points(left, "close_assault_defense"), 13)
-  expect_equal(unique(game$units$cohesion[game$units$side == "axis"]), -2)
+  stormed <- game$units$name %in% c("I Infantry", "II Infantry", "Panzers", "III Infantry")
+  expect_equal(unique(game$units$cohesion[stormed]), 1)
+  expect_equal(unique(game$units$cohesion[game$units$side == "axis" & !stormed]), -2)
 })
 
 test_that("15.EX: the whole combat through the engine, with strengths recalculated after anti-armor fire (11.0)", {

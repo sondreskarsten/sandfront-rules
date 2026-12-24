@@ -7,12 +7,64 @@
 #' step. `choose_player_a()` is the initiative declaration (7.15).
 #' `repeat_movement()` starts another round of movement and combat (8.22).
 #'
+#' A game starts on its first step, so what that step does without a choice is
+#' done when the step is left: the initiative of the first game-turn is rolled
+#' if no scenario has set it (7.14, 7.15), also when the game starts in a later
+#' stage, and the holder is player A unless [choose_player_a()] said otherwise
+#' (7.11). In every game-turn that starts with the Rommel counter on the maps
+#' the Axis player rolls two dice: on a 12 Rommel is in Germany, the counter is
+#' off the maps for the game-turn and the Axis rating is 3; he is back in the
+#' hex he left at the start of the next game-turn, before the dice are rolled
+#' again (31.0, ruling F136). On leaving the breakdown segment every unit of
+#' both sides that owes a breakdown check gets it (21.24, 21.26; segment 2 of
+#' the movement and combat phase in 5.2, 33.0 and 48.0). A sandstorm undoes a
+#' fifth of the refits on the airfields it covers as soon as the weather is
+#' known, when the air game is played (29.47, 38.37).
+#'
+#' What the rules do without a choice is done by `advance()` itself. When the
+#' first step of a scenario is left, everything the set-up requires must have
+#' been placed (59.2), and the units that begin the game stacked with Rommel are
+#' marked as at the start of every operations stage (31.0). The stacking limits
+#' are tested at the end of a movement segment for the hexes of the phasing
+#' side (9.3, 9.14, 9.31); a hex that the printed set-up of a scenario fills
+#' beyond its limit is left alone until a unit joins or leaves it, unless
+#' ruling F160 is set to `"B"` (9.31, 9.32). Leaving the close assault segment
+#' with an enemy hex that had to be attacked and was not, the units that the
+#' terrain barred from the assault fall back (10.36, 15.34, ruling F13). For a
+#' unit that could have attacked the documentation names no consequence and
+#' open point F144 has no default: the unmet duty is logged with case 10.31
+#' and nothing else happens, unless ruling F144 is set (`"A"` the unit falls
+#' back like the others, `"B"` the segment cannot be left). Entering the
+#' naval convoy arrival phase the log names the units, replacement points and
+#' pilots that are due: they land with [arrive()], the player's action, because
+#' the place of arrival is his to name (20.12, 20.14, 20.15, 34.83). Entering the
+#' tactical maintenance of planes the ground support units draw their upkeep,
+#' in the first operations stage with the stores point of the game-turn
+#' (35.14, ruling F162). In the first convoy stage of a month both sides lose trucks when
+#' the air game is not played (32.57, 58.42; with the air game 47.51 leaves
+#' them to the planes). At the end of an operations stage, before the
+#' capability points are cleared, the projects are worked on (24.12, 52.2) and a
+#' unit that trained and then spent capability points loses the stage of
+#' training (17.33); ships that bombarded go to Alexandria (30.25). Once the last
+#' stage of a scenario is over `advance()` returns the game as it is, with a
+#' note, and `advance_to()` stops there (59.0).
+#'
 #' @param logistics,air Whether these games are played.
 #' @param state A game.
 #' @param key Name of a step in the column `key`.
 #' @param side Side, or for `advance_to()` the phasing side to stop at.
 #' @param rolls Dice for the step reached: pairs for the initiative; for the weather
 #'   two dice (11 to 66) and a die.
+#' @param leaving Dice for what the step that is left does without a choice: for
+#'   the breakdown segment two dice (11 to 66) for each vehicle type of each unit
+#'   checked, trucks last, used again from the first for every unit.
+#'   Leaving the first step of a game they are the dice of the initiative
+#'   (7.14); there `rolls` serve if `leaving` is not given.
+#' @param recall Two dice for the recall of Rommel at the start of a game-turn
+#'   (31.0).
+#' @param paths Retreat paths by unit name for units that leave the close
+#'   assault segment without having attacked as they had to (10.36), as in
+#'   [settle_duty()].
 #' @param player_a Side that plays first.
 #'
 #' @returns A tibble or a game.
@@ -58,9 +110,11 @@ phasing_side <- function(state) current_step(state)$side
 
 #' @rdname sequence_of_play
 #' @export
-advance <- function(state, rolls = NULL) {
+advance <- function(state, rolls = NULL, leaving = NULL, recall = NULL, paths = list()) {
   local_rulings(state)
-  state <- leave_step(state)
+  if (scenario_over(state)) return(scenario_ended(state))
+  if (current_step(state)$key == "initiative" && is.null(leaving)) leaving <- rolls
+  state <- leave_step(state, leaving, recall, paths)
   last_step <- nrow(sequence_of_play(state$options$logistics, state$options$air))
   if (state$clock$step == last_step) {
     state$clock$turn <- state$clock$turn + 1
@@ -69,8 +123,8 @@ advance <- function(state, rolls = NULL) {
     state$clock$step <- state$clock$step + 1
   }
   state$clock$stage <- current_step(state)$stage
-  if (current_step(state)$key == "rail" && !phasing_side(state) %in% "commonwealth") return(advance(state, rolls))
-  enter_step(state, rolls)
+  if (current_step(state)$key == "rail" && !phasing_side(state) %in% "commonwealth") return(advance(state, rolls, recall = recall))
+  enter_step(state, rolls, recall)
 }
 
 #' @rdname sequence_of_play
@@ -81,6 +135,7 @@ advance_to <- function(state, key = "movement", side = NULL) {
     state <- advance(state)
     now <- current_step(state)
     if (now$key == key && (is.null(side) || now$side %in% side)) return(state)
+    if (scenario_over(state)) return(scenario_ended(state))
   }
 }
 
@@ -99,16 +154,21 @@ repeat_movement <- function(state) {
   local_rulings(state)
   require_step(state, "release")
   sequence <- sequence_of_play(state$options$logistics, state$options$air)
-  state <- leave_step(state)
+  state <- leave_step(state, again = TRUE)
   state$clock$step <- max(which(sequence$key == "movement" & sequence$step < state$clock$step))
   enter_step(state, NULL)
 }
 
-leave_step <- function(state) {
+leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again = FALSE) {
   now <- current_step(state)
+  state <- start_game(state)
+  if (now$key == "initiative") state <- rommel_recall(state, recall)
+  if (now$key %in% c("initiative", "declaration") && is.na(state$clock$initiative)) state <- start_initiative(state, rolls, recall)
   if (now$key == "declaration" && is.na(state$clock$player_a)) state <- choose_player_a(state, state$clock$initiative %|NA|% "commonwealth")
+  if (now$key == "breakdown") state <- run_breakdowns(state, rolls)
   if (now$key == "movement") {
-    over <- overstacked(state)
+    state <- lapsed_setup_stacks(state)
+    over <- movement_overstacks(state)
     require_rule(nrow(over) == 0, "9.31", paste("Too many units in", paste(over$hex, collapse = ", ")))
     side <- phasing_side(state)
     if (!is.na(side)) {
@@ -121,13 +181,147 @@ leave_step <- function(state) {
   if (now$key == "release") {
     ids <- state$units$unit_id[state$units$reserve == 1 & state$units$side %in% phasing_side(state)]
     state <- set_units(state, ids, reserve = 2)
+    if (!again) state <- remove_dummy_minefields(state, phase_over = TRUE)
   }
   if (now$key == "movement") state <- remove_dummy_minefields(state)
   if (now$key == "barrage") state <- resolve_barrages(state)
-  if (now$key == "assault") state <- end_combat(state)
+  if (now$key == "assault") {
+    # 10.31, 10.36: before end_combat(), which empties the record of what was attacked.
+    if (!is.na(now$side) && length(unmet_duty(state)) > 0) state <- leave_duty(state, paths)
+    state <- end_combat(state)
+  }
   state <- clear_marks(state, "segment")
   if (now$key == "stage end") state <- clear_marks(state, "stage")
   if (now$key == "turn end") state <- clear_marks(state, "turn")
+  state
+}
+
+# What is done once, when the first step of a game is left: the set-up of a
+# scenario must be complete (59.2), Rommel's stack is marked as at the start of
+# a stage (31.0) and the stacks the printed set-up puts over the limit are noted.
+start_game <- function(state) {
+  if (get_mark(state, "game", "started") > 0) return(state)
+  scenario <- get_mark(state, "game", "setup open") > 0 && !is.null(state$setup)
+  if (scenario) require_setup_complete(state)
+  state <- set_mark(state, "game", "started", 1, "game") |>
+    mark_rommel_stack()
+  if (scenario) mark_setup_stacks(state) else state
+}
+
+setup_stack <- "set-up stack"
+
+mark_setup_stacks <- function(state) {
+  over <- overstacked(state)
+  for (i in seq_len(nrow(over))) {
+    here <- state$units$unit_id[state$units$active & state$units$hex == over$hex[i]]
+    state <- set_mark(state, here, setup_stack, match(over$hex[i], state$map$hexes$hex), "game") |>
+      set_mark(over$hex[i], setup_stack, over$total[i], "game")
+  }
+  state
+}
+
+setup_stack_stands <- function(state, hex) {
+  points <- get_mark(state, hex, setup_stack, NA)
+  if (is.na(points)) return(FALSE)
+  rows <- filter(state$marks, .data$mark == .env$setup_stack, !on_map(.data$subject), .data$value == match(.env$hex, state$map$hexes$hex))
+  first <- filter(state$units, .data$active, as.character(.data$unit_id) %in% rows$subject)
+  here <- filter(state$units, .data$active, .data$hex == .env$hex)
+  all(first$hex == hex) && all(here$unit_id %in% first$unit_id) && stack_points(state, hex) <= points
+}
+
+# A set-up stack that a unit has joined or left is a stack like any other from then on.
+lapsed_setup_stacks <- function(state) {
+  hexes <- filter(state$marks, .data$mark == .env$setup_stack, on_map(.data$subject))$subject
+  gone <- hexes[!map_lgl(hexes, \(hex) setup_stack_stands(state, hex))]
+  if (length(gone) == 0) return(state)
+  state$marks <- filter(state$marks, !(.data$mark == .env$setup_stack &
+                                         (.data$subject %in% gone | (!on_map(.data$subject) & .data$value %in% match(gone, state$map$hexes$hex)))))
+  state
+}
+
+# 9.3, 9.14, 9.31: the hexes that hold the phasing side over the limit at the end
+# of its movement segment. 9.31 and 9.32 forbid ending a move over the limit, so
+# under F160 A a stack printed in the set-up stands until it changes.
+movement_overstacks <- function(state) {
+  over <- overstacked(state)
+  side <- phasing_side(state)
+  if (nrow(over) == 0) return(over)
+  if (!is.na(side)) over <- over[over$hex %in% state$units$hex[state$units$active & state$units$side == side], ]
+  if (ruling_or("F160", "A") == "B") return(over)
+  over[is.na(get_mark(state, over$hex, setup_stack, NA)), ]
+}
+
+# 10.31, 10.36, F144: the units that owed an attack when the close assault segment is left. A unit that the
+# terrain barred from the assault could not meet the duty and falls back under F13 (10.36#1, 15.34). For a
+# unit that could have attacked and did not no case gives a consequence: open point F144 has no default, so
+# without a ruling the unmet duty is logged and nothing else happens. Reading A sends it back like the other
+# units; reading B does not let the combat end.
+leave_duty <- function(state, paths = list()) {
+  choice <- active_rulings()[["F144"]] %||% NA_character_
+  if (choice %in% "A") return(settle_duty(state, paths))
+  side <- phasing_side(state)
+  able <- integer()
+  for (hex in unmet_duty(state)) {
+    alone <- state
+    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$hex)
+    zone <- controlled_hexes(alone, other_side(side))
+    owing <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% .env$zone, must_attack(.data$category, .data$pinned))
+    ground <- hex_terrain(state$map, hex)
+    barred <- map_lgl(seq_len(nrow(owing)), \(i) {
+      motorized <- unit_mover(state, owing$unit_id[i]) != "foot" && !owing$category[i] %in% "infantry"
+      hexes_adjacent(owing$hex[i], hex) && assault_barred(ground, hexside(state$map, owing$hex[i], hex)$feature, motorized)
+    })
+    free <- owing[!barred & !owing$unit_id %in% able, ]
+    if (nrow(free) == 0) next
+    require_rule(!choice %in% "B", "10.31", paste0("The enemy in ", hex, " must be attacked by ", paste(free$name, collapse = ", "),
+                                                  " before the combat ends (ruling F144 B)."))
+    able <- c(able, free$unit_id)
+    state <- note(state, "10.31", "the enemy in ", hex, " was not attacked by ", paste(free$name, collapse = ", "),
+                  ", which could have attacked; no case gives a consequence (open point F144 has no ruling)")
+  }
+  if (length(able) == 0) return(settle_duty(state, paths))
+  # settle_duty() takes no list of units: the units that could have attacked are set aside as pinned for the call (10.32)
+  rows <- match(able, state$units$unit_id)
+  was <- state$units$pinned[rows]
+  state$units$pinned[rows] <- TRUE
+  state <- settle_duty(state, paths)
+  state$units$pinned[match(able, state$units$unit_id)] <- was
+  state
+}
+
+# A ruling whose open point is not in the data yet.
+ruling_or <- function(flag, default) {
+  tryCatch(ruling(flag), unknown_ruling = \(e) as.character(active_rulings()[[flag]] %||% default))
+}
+
+scenario_ended <- function(state) {
+  if (get_mark(state, "game", "over") > 0) return(state)
+  case <- scenario_list()$case[match(state$options$scenario, scenario_list()$name)]
+  set_mark(state, "game", "over", 1, "game") |>
+    note(case %|NA|% "59.0", "the last operations stage of the scenario is over; the game goes no further")
+}
+
+# 32.57, 58.42: the losses of the month, in its first convoy stage, when the air
+# game is not played (47.51).
+monthly_losses <- function(state) {
+  if (isTRUE(state$options$air) || turn_date(state$clock$turn)$week != 1) return(state)
+  for (side in c("commonwealth", "axis")) {
+    trucks <- filter(state$units, .data$active, .data$side == .env$side)
+    if (sum(trucks$light + trucks$medium + trucks$heavy) > 0 && get_mark(state, side, "truck losses taken") == 0) state <- monthly_truck_losses(state, side)
+  }
+  state
+}
+
+# 17.33: a stage in which the unit spent capability points is no stage of training.
+interrupt_training <- function(state) {
+  units <- state$units
+  ids <- units$unit_id[units$active & units$cp_spent > 0 & get_mark(state, units$unit_id, "trained") > 0]
+  for (id in ids) {
+    me <- unit_of(state, id)
+    gained <- me$training > 0 && me$training %% training_stages("morale") == 0
+    state <- set_units(state, id, training = max(me$training - 1, 0), morale = me$morale - as.numeric(gained)) |>
+      note("17.33", me$name, " spent capability points: the stage is no stage of training")
+  }
   state
 }
 
@@ -135,20 +329,22 @@ leave_step <- function(state) {
 
 on_map <- function(hex) str_detect(hex, "^[A-E]\\d{4}$")
 
-enter_step <- function(state, rolls) {
+enter_step <- function(state, rolls, recall = NULL) {
   now <- current_step(state)
   switch(
     now$key,
-    initiative = start_initiative(state, rolls),
+    initiative = start_initiative(state, rolls, recall),
+    `convoy schedule` = monthly_losses(state),
+    `air maintenance` = supply_sgsus(state),
     declaration = {
-      state <- stage_events(state)
+      state <- mark_rommel_stack(stage_events(state))
       state$clock$player_a <- NA_character_
       if (state$options$group %in% 3:4 && now$stage > 1 && ruling("F72") == "B") start_initiative(state, rolls) else state
     },
     weather = start_weather(state, rolls),
     stores = spend_stores(state),
     water = spend_water(state),
-    arrival = land_convoys(state),
+    arrival = announce_arrivals(land_convoys(state)),
     reserve = set_units(state, state$units$unit_id[state$units$side %in% now$side], near_enemy = TRUE),
     maintenance = {
       state$vehicles$towed_phase <- FALSE
@@ -163,31 +359,70 @@ enter_step <- function(state, rolls) {
   )
 }
 
-start_initiative <- function(state, rolls) {
+start_initiative <- function(state, rolls, recall = NULL) {
+  if (current_step(state)$key == "initiative") state <- rommel_recall(state, recall)
   if (!is.na(scenario_initiative(state))) return(apply_scenario_initiative(state))
   germans <- any(state$units$nation == "German" & state$units$active & on_map(state$units$hex))
   rommel <- any(state$units$name == "Rommel" & state$units$active & on_map(state$units$hex))
-  side <- initiative(state$clock$turn, rommel, germans, raid_effect = get_mark(state, "axis", "initiative 3 until") >= state$clock$turn, rolls = rolls %||% roll_d6(40))
+  side <- initiative(state$clock$turn, rommel, germans, raid_effect = get_mark(state, "axis", "initiative 3 until") >= state$clock$turn, rolls = rolls %||% roll_d6(40),
+                     recalled = rommel_away(state))
   state$clock$initiative <- side
   note(state, "7.14", side, " has the initiative")
+}
+
+rommel_away <- function(state) get_mark(state, "Rommel", "in Germany") > 0
+
+rommel_recall <- function(state, recall = NULL) {
+  if (get_mark(state, "Rommel", "recall rolled") > 0) return(state)
+  left <- filter(state$marks, .data$mark == "Rommel left")
+  gone <- which(state$units$name == "Rommel" & state$units$active & state$units$hex == "Germany")
+  if (nrow(left) > 0 && length(gone) > 0) {
+    state$units$hex[gone] <- left$subject[1]
+    state <- note(state, "31.0", "Rommel is back from Germany in ", left$subject[1])
+  }
+  state$marks <- filter(state$marks, .data$mark != "Rommel left")
+  here <- which(state$units$name == "Rommel" & state$units$active & on_map(state$units$hex))
+  if (length(here) == 0) return(state)
+  dice <- recall %||% roll_d6(2)
+  state <- set_mark(state, "Rommel", "recall rolled", 1, "turn")
+  if (sum(dice[1:2]) < 12) return(state)
+  state <- set_mark(state, state$units$hex[here[1]], "Rommel left", state$clock$turn, "game") |>
+    set_mark("Rommel", "in Germany", 1, "turn")
+  state$units$hex[here] <- "Germany"
+  note(state, "31.0", "Rommel is in Germany for this game-turn; the Axis initiative rating is 3")
+}
+
+run_breakdowns <- function(state, rolls = NULL) {
+  units <- state$units
+  due <- units$unit_id[units$active & on_map(units$hex) & needs_breakdown_check(units$bp, units$bp_checked)]
+  if (length(due) == 0) return(state)
+  state <- note(state, "21.24", length(due), " units that stopped are checked for breakdown")
+  for (id in due) state <- check_breakdowns(state, id, rolls)
+  state
 }
 
 start_weather <- function(state, rolls) {
   state$weather <- weather_roll(state$clock$turn, if (is.null(rolls)) roll_d66() else rolls[1], if (length(rolls) < 2) roll_d6() else rolls[2])
   state <- note(state, "29.6", "weather: ", state$weather$kind)
   if (state$options$logistics && state$weather$kind == "hot") {
-    state$supplies <- mutate(state$supplies, fuel = map_dbl(.data$fuel, \(x) evaporate(x, hot = TRUE)),
-                             water = map_dbl(.data$water, \(x) evaporate(x, hot = TRUE)))
+    loses <- evaporates(state)
+    state$supplies <- mutate(state$supplies, fuel = if_else(loses, map_dbl(.data$fuel, \(x) evaporate(x, hot = TRUE)), .data$fuel),
+                             water = if_else(loses, map_dbl(.data$water, \(x) evaporate(x, hot = TRUE)), .data$water))
     state <- note(state, "49.3", "hot weather takes 5% of all fuel and water")
   }
   if (state$weather$kind == "rainstorm") {
     dry <- state$works$kind == "depleted well" & str_sub(state$works$hex, 1, 1) %in% state$weather$sections
     state$works <- state$works[!dry, ]
   }
+  if (isTRUE(state$options$air) && state$weather$kind == "sandstorm") state <- storm_refits(state)
   state
 }
 
 end_stage <- function(state) {
+  # 17.33 and the projects (24.12, 52.2) read the capability points of the stage, so they come before
+  # these are cleared. progress_construction() counts the stage for every row of state$projects, the
+  # pipelines of start_project() among them; work_projects() would count the same rows a second time.
+  state <- interrupt_training(state)
   state <- progress_construction(state) |>
     clear_minefields() |>
     check_squadrons()
@@ -200,6 +435,8 @@ end_stage <- function(state) {
   state$vehicles$towed_stage <- FALSE
   state$ships <- mutate(state$ships, at_sea = if_else(.data$hex %in% c("Alexandria", "Valletta"), .data$at_sea, .data$at_sea + 1),
                         in_port = if_else(.data$hex %in% c("Alexandria", "Valletta"), .data$in_port + 1, 0), fired = FALSE)
+  # 30.25: after the count, so the stage of the bombardment is a stage at sea and none in port (30.16).
+  state <- recall_ships(state)
   state$ports <- mutate(state$ports, level = pmap_dbl(list(.data$port, .data$level, .data$blocked, .data$bombed), \(p, l, b, hit) port_recovery(p, l, b, hit)), bombed = FALSE)
   note(state, "6.24", "stage ends; ", sum(rested), " idle units recover")
 }

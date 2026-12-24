@@ -84,6 +84,7 @@ formation_is_shell("division", allowed = 3, present = 3, shells = 2)
 }
 \seealso{
 Other units: 
+\code{\link{refresh_ratings}()},
 \code{\link{strength_of}()},
 \code{\link{target_class}()},
 \code{\link{unit_size}()}
