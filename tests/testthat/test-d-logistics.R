@@ -105,6 +105,11 @@ test_that("54.17: demolition table", {
   expect_equal(blow_dump(roll = 6, extra_thirds = 2, division = TRUE, stacking = 5, points = 100, just_captured = TRUE), 100)
 })
 
+test_that("54.17: a modified roll of -1 destroys nothing and 7 destroys everything (errata)", {
+  expect_equal(blow_dump(roll = 1, major_city = TRUE), 0)
+  expect_equal(blow_dump(roll = 6, extra_thirds = 1), 100)
+})
+
 test_that("54.32, 54.41, 54.43, 54.44: rail capacity", {
   expect_equal(rail_capacity("commonwealth"), 1500)
   expect_equal(rail_capacity("commonwealth", closed = TRUE), 0)

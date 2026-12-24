@@ -1,3 +1,16 @@
+# sandfront (development version)
+
+Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
+
+* Rommel is in play. He was listed under the sheet name of his counter, so none of the rules in 31.0
+  ever applied. He arrives at 20/2 and starts with any German unit in Operation Crusader and the Alamein
+  scenarios, whose set-ups do not name him (open point F200).
+* 15.82: hexes retreated count from the hex left and from the attackers, whichever is less. A retreat
+  that slides around the enemy no longer counts in full.
+* 54.17: modified rolls of -1 and 7 destroy 0% and 100%. Open point F77 is settled by the errata.
+* 4.43: 42 RTR arrives at 28/2 with 4 medium trucks, not 4 Matildas, and 64/2 withdraws the 32nd Army
+  Tank Brigade, which returns at 76/2.
+
 # sandfront 0.3.1
 
 Review against the play-through video "The 1,500 Hour Board Game" (603 claims, three council rounds),
