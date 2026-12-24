@@ -61,7 +61,8 @@ tibble.
 }
 \description{
 \code{action_cost()} reads the capability point summary (6.3); everything a unit does
-costs points unless a case says otherwise (6.0, 6.12). \code{formation_cpa()} is
+costs points unless a case says otherwise (6.0, 6.12). \code{action_costs()} is the
+summary itself, with the case that sets each cost. \code{formation_cpa()} is
 the lowest allowance in a formation (6.15). \code{effective_cpa()} counts a printed
 allowance of 0 as 10 for everything but movement (6.11). \code{cp_left()} is what
 remains of the allowance of a stage, which covers both players' parts of it and
@@ -76,6 +77,8 @@ is the allowance it then has (6.17, 8.92, 8.95, 21.43).
 }
 \examples{
 action_cost("phasing assault")
+action_costs()
+formation_cpa(c(25, 20, 10))
 disorganization(cpa = 10, spent = 8, cost = 5)
 movement_limit(10, motorized = FALSE)
 effective_cpa(0)

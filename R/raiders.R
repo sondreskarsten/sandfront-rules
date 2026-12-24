@@ -37,6 +37,7 @@
 #' raid("dump", roll = 2, guard = 6, guard_roll = 9)
 #' raid_rommel(12)
 #' raid_sas(5)
+#' raider_spotted(roll = 6)
 raid <- function(target = c("pipeline", "airfield", "planes", "dump", "convoy"), roll = roll_d6(), guard = NULL,
                  guard_roll = roll_2d6(), replacements = "none", second_roll = roll_d6(), dummy = FALSE) {
   target <- match.arg(target)
@@ -129,7 +130,9 @@ raider_spotted <- function(roll = roll_d6()) roll == 6
 #' raid_allowed("airfield", facility = "landing strip")
 #' raid_cp("airfield and planes")
 #' convoy_interceptable(3)
+#' intercept_costs()
 #' rommel_raids_allowed(made = 1, campaign = FALSE)
+#' spotting_allowed(tried = TRUE)
 raider_values <- function() {
   tibble(cpa = 50, stacking = 0, combat = FALSE, zone_of_control = FALSE, stops_in_enemy_zoc = FALSE, hidden = TRUE, moves_as = "recce",
          breaks_down = FALSE, fuel_for_movement = 0, reacts = TRUE, forming_cp = 0, return_turns = 4)
@@ -222,9 +225,12 @@ spotting_allowed <- function(tried = FALSE, cp_available = 1) !tried && cp_avail
 #' @examples
 #' raider_limits("SAS")
 #' commando_landing_cp(75)
+#' raider_supply_ok(ammunition = 1, fuel = 1)
 #' layforce_may_land(turns_there = 0)
 #' commando_supplied(stages_since_landing = 3)
 #' commando_replacement_need(2)
+#' commando_may_reembark(ships_in_hex = FALSE)
+#' sas_cpa(with_lrdg = TRUE)
 #' sas_raid_allowed(stages_since_raid = 4)
 raider_limits <- function(unit = NULL) {
   limits <- tribble(
@@ -316,6 +322,7 @@ sas_raid_allowed <- function(axis_combat_units = FALSE, air_facility = TRUE, sta
 #' prisoner_limits()
 #' escapee_fate(6)
 #' escapee_losses(11)
+#' escapees_recaptured(enemy_enters = TRUE, alone = FALSE)
 prisoner_care <- function(points = 5, guards = 1, moving = FALSE) {
   held <- if (moving) 5 * guards else if (guards >= 1) 40 else 0
   tibble(stores = ceiling(points / 5), guards_needed = if (moving) ceiling(points / 5) else as.numeric(points > 0),

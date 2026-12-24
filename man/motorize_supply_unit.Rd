@@ -89,6 +89,21 @@ game <- game_new(example_map(), strict = FALSE) |>
   move_supply_unit("S1", c("C2003", "C2004"))
 supply_units(game)
 rail_supply_units(game, "S1", "C2008") |> supply_units()
+
+# One supply unit gets motorization points and is flown to a division
+# headquarters, another goes by sea
+game <- game_new(example_map(), strict = FALSE) |>
+  add_supply_unit("C2001", "commonwealth", name = "S2") |>
+  add_supply_unit("Alexandria", "commonwealth", name = "S3") |>
+  add_custom_unit("Lorries", "Commonwealth", "C2001", category = "truck",
+                  trucks = c(0, 40, 0)) |>
+  add_custom_unit("7 Armd Div", "Commonwealth", "C2006", category = "headquarters",
+                  stacking = 5) |>
+  motorize_supply_unit("S2", "Lorries", points = 30) |>
+  fly_supply_unit("S2", "C2006") |>
+  ship_supply_unit("S3", "Alexandria", "Tobruk")
+game_log(game, 3)[, c("case", "text")]
+supply_units(game)
 }
 \seealso{
 Other abstract rules: 

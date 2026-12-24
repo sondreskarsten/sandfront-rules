@@ -58,6 +58,12 @@ hexside(map, "C2004", "C2005")
 tobruk <- printed_map("C")
 hex_terrain(tobruk, "C4807")
 route_between(map, "C2002", "C2003")
+tiny <- campaign_map(
+  tibble::tibble(hex = c("C2001", "C2002"), terrain = c("clear", "rough")),
+  routes = tibble::tibble(from = "C2001", to = "C2002", type = "track")
+)
+tiny
+route_between(tiny, "C2001", "C2002")
 }
 \seealso{
 Other map: 

@@ -46,6 +46,9 @@ points into tons (54.5).
 truck_load("medium", "fuel")
 trucks_needed(500, "fuel", "heavy")
 supply_tons(ammunition = 100, fuel = 800)
+# Allowance of light trucks in a convoy and of medium trucks that carry guns
+truck_cpa("light")
+truck_cpa("medium", line = 1, carries = "guns")
 }
 \seealso{
 Other supply: 

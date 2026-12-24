@@ -69,6 +69,7 @@ prisoner_points(c("infantry", "tank"), c(6, 4))
 prisoner_limits()
 escapee_fate(6)
 escapee_losses(11)
+escapees_recaptured(enemy_enters = TRUE, alone = FALSE)
 }
 \seealso{
 Other raiders and prisoners: 

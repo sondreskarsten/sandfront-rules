@@ -29,6 +29,15 @@
 #' game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
 #'   arrive()
 #' game$units[, c("name", "nation", "hex")]
+#' school <- game |>
+#'   add_custom_unit("Infantry points", "Commonwealth", "E1730",
+#'                   strength_of("m", 5, "Commonwealth"), category = "replacement", stacking = 0) |>
+#'   add_custom_unit("Teachers", "Commonwealth", "E1730", strength_of("m", 6, "Commonwealth")) |>
+#'   train_replacements()
+#' school$units[, c("name", "category", "training")]
+#' gone <- withdraw_unit(game, "42nd Royal Tank Regt")
+#' gone$units[, c("name", "active")]
+#' tail(game_log(gone), 1)
 arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
@@ -152,7 +161,8 @@ replacement_instructed <- function(state, me) {
 
 #' Arrival dates
 #'
-#' The game-turn and stage in which each unit of [order_of_battle] arrives. Eight
+#' `arrival_dates()` gives the game-turn and stage in which each unit of
+#' [order_of_battle] arrives, as the reinforcement track shows it (20.11). Eight
 #' units have another date on the reinforcement schedule than on their unit sheet
 #' (ruling F90), and four are dated on their sheet but missing from the schedule
 #' (ruling F91).

@@ -70,6 +70,8 @@ breakdown_check(35, breakdown_shift(-2, "hot"), toe = 20, roll = 33)
 breakdown_check(35, breakdown_shift(1, "hot"), toe = 6, roll = 61)
 vehicle_bar("truck")
 breaks_down(c("tank", "motorcycle"))
+# 21.26: checked at 15 points, 17 are in the same column and 27 in a higher one
+needs_breakdown_check(points = c(17, 27), checked = 15)
 }
 \seealso{
 Other movement: 

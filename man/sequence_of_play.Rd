@@ -108,6 +108,18 @@ game <- game_new(turn = 30) |>
   advance_to("weather")
 game
 game_log(game)
+current_step(game)[, c("step", "key", "phase", "stage")]
+# The first step is left with the dice of the initiative given
+first <- advance(game_new(turn = 30), leaving = c(6, 1))
+game_log(first)
+# Player A is named in the declaration step. In the release step the phasing
+# player starts another round of movement and combat.
+game <- game_new(turn = 30) |>
+  advance_to("declaration") |>
+  choose_player_a("commonwealth") |>
+  advance_to("release")
+current_step(game)[, c("key", "player", "side")]
+current_step(repeat_movement(game))[, c("key", "player", "side")]
 }
 \seealso{
 Other sequence of play: 

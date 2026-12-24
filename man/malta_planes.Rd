@@ -45,6 +45,7 @@ Commonwealth's off-map facilities (36.5).
 \examples{
 malta_planes(3, c("Ju. 88D" = 36), roll = 6)
 malta_losses(8, in_play = 12, outside = 24)
+malta_commitment("Campaign Game (64.0, either)", level = 2)
 rebuild_malta(3, standard = 6, roll = 6)
 }
 \seealso{

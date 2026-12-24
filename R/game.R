@@ -36,6 +36,13 @@
 #'   add_custom_unit("2 Test", "German", "C2008", strength_of("Pz III H", 5))
 #' game
 #' game_log(game)
+#' # A unit of the order of battle, by its number
+#' order_of_battle[1, c("unit_id", "name", "nation")]
+#' game <- add_units(game, unit_id = 1, hex = "C2003")
+#' game$units[, c("unit_id", "name", "side", "category", "hex")]
+#' # A correction that no rule is checked for
+#' game <- edit_unit(game, "1 Test", hex = "C2004", cp_spent = 3)
+#' game$units[game$units$name == "1 Test", c("name", "hex", "cp_spent")]
 game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE, air = FALSE, strict = TRUE) {
   sequence <- sequence_of_play(logistics, air)
   step <- if (stage == 1) 1 else which(sequence$stage == stage)[1]
@@ -273,6 +280,7 @@ with_attached <- function(state, id) {
 #'   add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"),
 #'     trucks = c(0, 6, 0))
 #' unit_cpa(game, "Foot")
+#' unit_mover(game, "Foot")
 #' game_units(game)
 game_units <- function(state, side = NULL, hex = NULL) {
   local_rulings(state)

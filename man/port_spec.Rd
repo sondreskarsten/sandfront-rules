@@ -61,6 +61,11 @@ port_spec("Tobruk")
 port_capacity("Benghazi", level = 1)
 port_capacity("Tobruk", stacking_in = 1)
 port_type(c("Tobruk", "Derna"))
+# Tobruk at three and at four of its five levels
+port_handles_troops("Tobruk", level = 3)
+port_handles_troops("Tobruk", level = 4)
+starting_port_level("Tobruk", group = 1)
+starting_port_level("Benghazi", group = 2)
 }
 \seealso{
 Other ports and convoys: 

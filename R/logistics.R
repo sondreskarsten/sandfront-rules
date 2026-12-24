@@ -50,6 +50,28 @@
 #'   add_dump("C2002", "commonwealth", ammunition = 40, fuel = 100)
 #' game <- move_unit(game, "1 Test", "C2003")
 #' stock(game, "C2002", "commonwealth")
+#'
+#' # The load the unit carries by itself, filled from a dump in its hex
+#' ammunition_load(game, "1 Test")
+#' game <- add_dump(game, "C2003", "commonwealth", ammunition = 20)
+#' issue_ammunition(game)$supplies
+#'
+#' # Trucks load at a dump, engineers build one, a unit blows one up, and a unit
+#' # at a bir draws water and then poisons the well
+#' supply <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+#'   add_custom_unit("Convoy", "Commonwealth", "C2004", category = "truck", trucks = c(0, 10, 0)) |>
+#'   add_custom_unit("RE", "Commonwealth", "C2004", strength_of("m", 3, "Commonwealth"),
+#'                   category = "engineer") |>
+#'   add_custom_unit("Rear", "Commonwealth", "C2004", strength_of("m", 6, "Commonwealth")) |>
+#'   add_custom_unit("Foot", "Commonwealth", "C1808", strength_of("m", 6, "Commonwealth")) |>
+#'   add_dump("C2004", "commonwealth", fuel = 1000, stores = 100) |>
+#'   load_supplies("Convoy", fuel = 50) |>
+#'   build_dump("RE") |>
+#'   demolish_dump("Rear", roll = 4) |>
+#'   draw_from_well("Foot", roll = 5, check = 6) |>
+#'   treat_water("Foot", "poison", roll = 1)
+#' game_log(supply)[, c("case", "text")]
+#' supply$supplies
 add_dump <- function(state, hex, side = "commonwealth", ammunition = 0, fuel = 0, stores = 0, water = 0, kind = "dump") {
   local_rulings(state)
   put_supplies(state, hex_id(hex), side, kind, NA_character_, ammunition, fuel, stores, water)
@@ -685,6 +707,15 @@ spend_water <- function(state) {
 #'   add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1), category = "engineer") |>
 #'   start_project("minefield", "RE")
 #' work_projects(game)$works
+#'
+#' # Broken down trucks: a repair in the field, then the rest is towed away
+#' game$vehicles <- tibble::tibble(hex = "C1905", nation = "Commonwealth", model = "medium truck",
+#'                                 status = "broken down", toe = 3, towed_stage = FALSE,
+#'                                 towed_phase = FALSE)
+#' game <- repair_vehicles(game, "C1905", "medium truck", roll = 1)
+#' game <- tow_vehicles(game, "C1905", "medium truck", path = c("C1905", "C1906"))
+#' game_log(game, 2)[, c("case", "text")]
+#' game$vehicles
 start_project <- function(state, project = "minefield", units) {
   local_rulings(state)
   require_step(state, "construction")
@@ -864,6 +895,17 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
 #'   plan_replacements("German", "Infantry", 10)
 #' game$convoys
 #' game$pool
+#'
+#' # The tonnage of the next game-turn, rolled in the row of its month
+#' roll_convoy_tonnage(game, roll = 4) |> game_log(1)
+#'
+#' # In the game-turn the convoy sails it loses a fifth to bombing
+#' game$clock$turn <- 41
+#' sail_convoys(game, lane = 2, percent = 20)$convoys
+#'
+#' # The replacement points are due a game-turn later
+#' game$clock$turn <- 42
+#' arrivals(game)
 plan_convoy <- function(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, limit = Inf, roll = roll_d6(), stage = NULL, overflow = FALSE) {
   local_rulings(state)
   require_step(state, "convoy schedule")
@@ -1061,7 +1103,10 @@ arrivals <- function(state) {
 #' sequence of play of 48.0 against 54.43): 1,500 tons in a stage in each direction
 #' (54.32), not in the direction troops took that stage, and not again that stage
 #' once unloaded. `close_railway()` names the stage of the month in which the
-#' railway is not used (54.34). The Axis uses the line with rolling stock it bought
+#' railway is not used (54.34). `railway_closed()` tells whether the railway
+#' carries nothing in the current stage: the stage that was named or, if none
+#' was named, the last operations stage of the month (54.34). The Axis uses the
+#' line with rolling stock it bought
 #' with `buy_rolling_stock()`: 250 stores and 100 fuel at a rail hex for 300 tons a
 #' stage, on at least five connected hexes it controls, never on the Barce line
 #' and never with new track (54.4, 54.42, 54.43, 54.45, 54.46). `rail_load_ok()` is
@@ -1106,6 +1151,36 @@ arrivals <- function(state) {
 #' siphon_source_ok("destroyed")
 #' recovery_allowed(engineering = TRUE)
 #' rail_load_ok(c("fuel", "stores"))
+#'
+#' # A tank unit drains the trucks in its hex, which holds no other fuel
+#' game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+#'   add_custom_unit("Convoy", "German", "C1903", category = "truck", trucks = c(0, 10, 0)) |>
+#'   add_custom_unit("Pz", "German", "C1903", strength_of("Pz III H", 5)) |>
+#'   add_dump("C1903", "axis", fuel = 60) |>
+#'   load_supplies("Convoy", fuel = 60) |>
+#'   siphon_fuel("Convoy", "Pz", fuel = 50)
+#' game_log(game, 1)[, c("case", "text")]
+#'
+#' # Engineers next to the salt marsh take over trucks abandoned in it
+#' game <- add_custom_unit(game, "Pioniere", "German", "C1904", strength_of("m", 3, "German"),
+#'                         category = "engineer")
+#' game$vehicles <- tibble::tibble(hex = "C1905", nation = "German", model = "medium truck",
+#'                                 status = "abandoned", toe = 3, towed_stage = FALSE,
+#'                                 towed_phase = FALSE)
+#' recover_vehicles(game, "Pioniere", "C1905", "medium truck") |> game_log(1)
+#'
+#' # The Axis buys rolling stock and runs a train
+#' game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+#'   add_dump("C2002", "axis", fuel = 5000, stores = 500) |>
+#'   buy_rolling_stock("C2002", sets = 2, hexes = 9) |>
+#'   rail_supplies("C2002", "C2008", "fuel", 4800, side = "axis") |>
+#'   game_log(2)
+#'
+#' # Open now; closed in the last stage of January 1941, as no other stage was named
+#' railway_closed(game)
+#' last_stage <- game_new(example_map(), turn = date_turn(1941, 1, 4), stage = 3,
+#'                        logistics = TRUE, strict = FALSE)
+#' railway_closed(last_stage)
 siphon_fuel <- function(state, from, to, fuel = 1) {
   local_rulings(state)
   giver <- unit_of(state, from)
@@ -1322,6 +1397,28 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = 5) {
 #' game$ports
 #' stock(game, "A4827", "axis")
 #' roll_bizerta(game, roll = 12) |> game_log(1)
+#'
+#' # Tobruk with the San Giorgio in the harbour: engineers block or clear a level
+#' harbour <- game_new(example_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
+#'   set_port("Tobruk", level = 2, blocked = 3) |>
+#'   add_custom_unit("RE", "Commonwealth", "C4807", strength_of("m", 3, "Commonwealth"),
+#'                   category = "engineer") |>
+#'   add_dump("C4807", "commonwealth", ammunition = 200, stores = 200)
+#' block_port(harbour, "RE", "Tobruk")$ports
+#' clear_port(harbour, "RE", "Tobruk")$ports
+#'
+#' # Two mines are laid and the engineers sweep one of them
+#' mine_port(harbour, "Tobruk", mines = 2) |>
+#'   sweep_mines("RE", "Tobruk", rolls = c(3, 4)) |>
+#'   game_log(2)
+#'
+#' # Cairo is opened and supplies are shipped from Alexandria to Tobruk
+#' shipped <- open_cairo(harbour) |>
+#'   add_dump("Alexandria", "commonwealth", fuel = 8000, stores = 5000) |>
+#'   ship_supplies("Alexandria", "Tobruk", fuel = 800, stores = 500)
+#' game_log(shipped, 2)[, c("case", "text")]
+#' stock(shipped, "E1730", "commonwealth")
+#' stock(shipped, "C4807", "commonwealth")
 set_port <- function(state, port = "Tobruk", level = NULL, blocked = NULL) {
   local_rulings(state)
   group <- state$options$group

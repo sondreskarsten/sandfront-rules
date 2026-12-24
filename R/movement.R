@@ -47,6 +47,10 @@
 #'   add_custom_unit("Brigade", "German", "C2008", strength_of("Pz III H", 9), stacking = 2)
 #' controlled_hexes(game, "axis")
 #' exerts_zoc_into(game, "C2007", "axis")
+#' # A friendly combat unit in C2007 cancels the enemy zone there for movement
+#' guarded <- add_custom_unit(game, "Guard", "Commonwealth", "C2007", strength_of("Matilda Mk.II", 4))
+#' enemy_controlled(guarded, "commonwealth")
+#' setdiff(controlled_hexes(guarded, "axis"), enemy_controlled(guarded, "commonwealth"))
 exerts_zoc <- function(stacking = 2, raw_defence = 10, cohesion = 0, ammunition = TRUE) {
   stacking > 1 && raw_defence >= 10 && cohesion > -26 && ammunition
 }
@@ -243,6 +247,31 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' legal_moves(game, "1 Test", budget = 1)
 #' moved <- move_unit(game, "1 Test", c("C2003", "C2004"))
 #' game_log(moved)
+#' # A German brigade has moved next to a Commonwealth tank battalion
+#' contact <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Tanks", "Commonwealth", "C2305", strength_of("Matilda Mk.II", 4)) |>
+#'   add_custom_unit("Brigade", "German", "C2306", strength_of("Pz III H", 9), stacking = 2)
+#' react(contact, "Tanks", "C2304", approached_by = "Brigade") |>
+#'   game_log()
+#' gone <- retreat_before_assault(contact, "Tanks", "C2304")
+#' game_log(gone)
+#' gone$units[, c("name", "hex", "cp_spent", "retreated")]
+#' # 10.36: three hexes away, or surrender when no path is given
+#' fall_back(contact, "Tanks", c("C2304", "C2303", "C2302")) |>
+#'   game_log()
+#' fall_back(contact, "Tanks") |>
+#'   game_log()
+#' # Broken down vehicles are captured and placed at the instant of capture
+#' wrecks <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Panzer", "German", "C2308", strength_of("Pz III H", 9))
+#' wrecks$vehicles <- tibble::tibble(
+#'   hex = "C2305", nation = "Commonwealth", model = "Matilda Mk.II", status = "broken down",
+#'   toe = 3, towed_stage = FALSE, towed_phase = FALSE
+#' )
+#' taken <- move_unit(wrecks, "Panzer", c("C2307", "C2306"))
+#' towed <- tow_captured(taken, "Panzer", "C2305", "Matilda Mk.II", c("C2306", "C2307", "C2308"))
+#' towed$vehicles
+#' game_log(towed)
 move_unit <- function(state, unit, path, engineers = FALSE, off_road = character(), rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
@@ -763,6 +792,40 @@ crowded_roads <- function(state, unit, hexes) {
 #' check_breakdowns(game, "1 Test", rolls = 66)$vehicles
 #' reserve_limits(2, released = TRUE)
 #' reserve_assault_ok(game, "1 Test")
+#' held <- set_reserve(game, "1 Test")
+#' held$units[, c("name", "reserve", "released")]
+#' free <- release_reserve(held, "1 Test")
+#' game_log(free, 2)
+#' reserve_assault_ok(free, "1 Test")
+#' # A brigade headquarters with two battalions assigned to it
+#' foot <- strength_of("m", 6, "Commonwealth")
+#' brigade <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Bde HQ", "Commonwealth", "C2102", category = "headquarters", stacking = 2) |>
+#'   add_custom_unit("1 Bn", "Commonwealth", "C2102", foot) |>
+#'   add_custom_unit("2 Bn", "Commonwealth", "C2102", foot)
+#' brigade <- edit_unit(brigade, c("1 Bn", "2 Bn"), assigned_to = brigade$units$unit_id[1])
+#' joined <- brigade |>
+#'   attach_unit("1 Bn", "Bde HQ") |>
+#'   attach_unit("2 Bn", "Bde HQ")
+#' joined$units[, c("unit_id", "name", "attached_to", "cp_spent")]
+#' detach_unit(joined, "2 Bn") |>
+#'   game_log(1)
+#' apart <- detach_together(joined, c("1 Bn", "2 Bn"))
+#' apart$units[, c("unit_id", "name", "attached_to", "cp_spent")]
+#' # Trained replacement points and a truck convoy in the hex of a battalion
+#' depot <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Foot", "Commonwealth", "C2102", strength_of("m", 4, "Commonwealth")) |>
+#'   add_custom_unit("Drafts", "Commonwealth", "C2102", strength_of("m", 4, "Commonwealth"),
+#'                   category = "replacement", stacking = 0) |>
+#'   add_custom_unit("Convoy", "Commonwealth", "C2102", trucks = c(0, 10, 0)) |>
+#'   edit_unit("Foot", max_toe = 8) |>
+#'   edit_unit("Drafts", training = 3)
+#' rebuilt <- absorb_replacements(depot, "Foot", "Drafts", points = 3)
+#' rebuilt$strength[, c("unit_id", "model", "toe")]
+#' game_log(rebuilt, 1)
+#' lorried <- split_trucks(depot, "Foot", "Convoy", points = c(0, 6, 0))
+#' lorried$units[, c("name", "light", "medium", "heavy")]
+#' unit_cpa(lorried, "Foot")
 check_breakdowns <- function(state, unit, rolls = NULL) {
   local_rulings(state)
   require_step(state, "breakdown")

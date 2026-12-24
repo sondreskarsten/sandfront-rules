@@ -120,6 +120,28 @@ game_new(example_map(), turn = 20, strict = FALSE) |>
   add_custom_unit("88", "German", "C2002", strength_of("Light (20mm and 37mm Flak)", 2)) |>
   remove_anti_air() |>
   game_log()
+
+# The Axis units planned above go into a lane a game-turn later, the convoy is
+# attacked as it sails, and the Commonwealth units arrive in Cairo
+game$clock$turn <- 41
+game <- plan_abstract_convoy(game, lane = 2, supply_units = 2, motorization = 20)
+game$clock$turn <- 42
+game <- attack_abstract_convoy(game, lane = 2, division_hex = "C2105", dice = 66)
+game$clock$turn <- 44
+game <- receive_supply_units(game, "commonwealth", "E1730")
+game_log(game)[, c("turn", "case", "text")]
+
+# A raid on the fleet in Alexandria
+game_new(example_map(), strict = FALSE) |>
+  add_ship("Warspite", "BB", gun = 6, aa = 12, hex = "Alexandria") |>
+  raid_alexandria(roll = 6, dice = 11, plan_roll = 2) |>
+  game_log()
+
+# Motorization points lost on map E in the first game-turn of November 1940
+game_new(example_map(), turn = date_turn(1940, 11, 1), strict = FALSE) |>
+  add_custom_unit("Rear", "Commonwealth", "E2002", category = "truck", trucks = c(0, 100, 0)) |>
+  monthly_truck_losses("commonwealth") |>
+  game_log(1)
 }
 \seealso{
 Other abstract rules: 

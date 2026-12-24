@@ -93,6 +93,21 @@ game <- game_new(example_map(), strict = FALSE) |>
   send_patrol("Cars", "C2004", points = 2, rolls = c(3, 4, 5))
 game_log(game)
 patrol_report(game, "C2004", count = 1)
+# A dummy tank battalion is reported like a real one and goes when it is assaulted
+game <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4)) |>
+  place_dummy_tanks("C2003")
+game$works
+patrol_report(game, "C2003", count = 2)
+kept <- remove_dummy_tanks(game, "C2003", "anti-armor", armor_left = 3)
+nrow(kept$works)
+gone <- remove_dummy_tanks(game, "C2003", "close assault")
+game_log(gone)[, c("case", "text")]
+# A Commonwealth unit goes along the railroad
+train <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Rifles", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+  move_by_rail("Rifles", c("C2002", "C2003", "C2004"))
+game_log(train)[, c("case", "text")]
 }
 \seealso{
 Other raiders and prisoners: 

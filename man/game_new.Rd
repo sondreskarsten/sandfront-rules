@@ -85,6 +85,13 @@ game <- game_new(example_map(), turn = 30, strict = FALSE) |>
   add_custom_unit("2 Test", "German", "C2008", strength_of("Pz III H", 5))
 game
 game_log(game)
+# A unit of the order of battle, by its number
+order_of_battle[1, c("unit_id", "name", "nation")]
+game <- add_units(game, unit_id = 1, hex = "C2003")
+game$units[, c("unit_id", "name", "side", "category", "hex")]
+# A correction that no rule is checked for
+game <- edit_unit(game, "1 Test", hex = "C2004", cp_spent = 3)
+game$units[game$units$name == "1 Test", c("name", "hex", "cp_spent")]
 }
 \seealso{
 Other game state: 

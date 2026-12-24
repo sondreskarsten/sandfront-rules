@@ -114,6 +114,7 @@ augmented_headquarters(gun_cpa = 20)
 infantry_anti_tank_limit(motorized = TRUE, turn = 80)
 infantry_anti_tank_ok(points = 1, turn = 80)
 infantry_anti_tank_cpa(truck_cpa = 20)
+revive_headquarters(surviving = 2, assigned = 4, infantry_points = 2)
 }
 \seealso{
 Other organization: 

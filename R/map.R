@@ -31,6 +31,12 @@
 #' tobruk <- printed_map("C")
 #' hex_terrain(tobruk, "C4807")
 #' route_between(map, "C2002", "C2003")
+#' tiny <- campaign_map(
+#'   tibble::tibble(hex = c("C2001", "C2002"), terrain = c("clear", "rough")),
+#'   routes = tibble::tibble(from = "C2001", to = "C2002", type = "track")
+#' )
+#' tiny
+#' route_between(tiny, "C2001", "C2002")
 campaign_map <- function(hexes, sides = NULL, routes = NULL) {
   defaults <- list(place = NA_character_, name = NA_character_, coastal = FALSE, region = NA_character_)
   for (column in setdiff(names(defaults), names(hexes))) hexes[[column]] <- defaults[[column]]

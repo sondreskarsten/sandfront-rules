@@ -19,8 +19,9 @@ defence, the column shift for an attacker, disorganization points and whether
 it surrenders to anti-armor fire or close assault.
 }
 \description{
-What a shortage forbids or changes: fuel (49.4 of the errata), ammunition (50.12
-with errata), stores (51.21, 51.23), water (52.51, 52.52) and pasta (52.6).
+\code{shortage()} gives what a shortage forbids or changes: fuel (49.4 of the
+errata), ammunition (50.12 with errata), stores (51.21, 51.23), water (52.51,
+52.52) and pasta (52.6).
 }
 \examples{
 shortage("water", "tank")

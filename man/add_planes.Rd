@@ -258,6 +258,25 @@ game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   return_planes()
 game_log(game)
 game$planes
+# A ground support unit readies its squadron: refit roll of 3, all refuelled
+ready <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn", refitted = 0, fuelled = 0) |>
+  add_sgsu("33 Sqn", "C2002") |>
+  ready_planes("33 Sqn", roll = 3)
+ready$planes[, c("squadron", "count", "refitted", "fuelled", "armed")]
+# Over the target: air combat, then flak, then the strafing itself
+raid <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
+  add_custom_unit("Foot", "Italian", "C2005", strength_of("s", 6, "Italian")) |>
+  add_planes("Bf. 109E", 3, "C2009", "German", "JG 27") |>
+  add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
+  fly_mission("JG 27", "C2005", "CAP-D") |>
+  fly_mission("33 Sqn", "C2005", "strafe", aim = "infantry") |>
+  fight_planes("JG 27", "33 Sqn", rolls = c(66, 11, 66, 66, 66, 66)) |>
+  fire_flak("C2005", "axis", rolls = c(66, 66)) |>
+  strafe_target("33 Sqn", "infantry", "Foot", roll = 66)
+game_log(raid)[, c("case", "text")]
+raid$planes[, c("squadron", "mission", "count")]
 }
 \seealso{
 Other aircraft: 

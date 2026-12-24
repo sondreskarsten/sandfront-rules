@@ -123,10 +123,21 @@ Tripoli (20.15).
 upgrade_recce("German")
 recce_upgrade_ok("German", "gg", tank = "Pz II", turn = 40)
 upgrade_infantry_cost(6, turn = 92)
+withdrawal_ok(toe = 5, max_toe = 8)
 withdrawal_choice(c(0.5, 0.8, 0.9))
 voluntary_withdrawal_points(weeks = 9)
 benghazi_diversion_ok(battalions = 1, truck_points = 10)
 arrival_place("Commonwealth", "Tiger convoy")
+game <- game_new(example_map(), turn = 40, strict = FALSE) |>
+  add_custom_unit("Aufkl", "German", "C2102", strength_of("ff", 6, "German"),
+                  category = "recce") |>
+  add_custom_unit("Pz II points", "German", "C2102", strength_of("Pz II", 2),
+                  category = "replacement", stacking = 0) |>
+  edit_unit("Aufkl", max_toe = 8) |>
+  edit_unit("Pz II points", training = 6) |>
+  upgrade_recce_unit("Aufkl", "Pz II points")
+game$strength[, c("model", "toe", "anti_armor", "close_assault_attack")]
+tail(game_log(game), 1)
 }
 \seealso{
 Other reinforcements: 

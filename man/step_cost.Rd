@@ -40,8 +40,8 @@ step_cost(
 A tibble with \code{cp}, \code{breakdown}, \code{allowed} and \code{case}.
 }
 \description{
-Capability points and breakdown points for entering a hex (8.3, 8.4, 8.37,
-21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
+\code{step_cost()} gives the capability points and breakdown points for entering a
+hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
 and the hexside (8.31), and some steps are closed to some units (8.32). A road
 replaces the hex cost and cancels hexsides (8.33). A track halves hex and
 hexside costs and breakdown points (8.46 with the errata to 8.37), except for

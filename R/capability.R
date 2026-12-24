@@ -1,7 +1,8 @@
 #' Capability points
 #'
 #' `action_cost()` reads the capability point summary (6.3); everything a unit does
-#' costs points unless a case says otherwise (6.0, 6.12). `formation_cpa()` is
+#' costs points unless a case says otherwise (6.0, 6.12). `action_costs()` is the
+#' summary itself, with the case that sets each cost. `formation_cpa()` is
 #' the lowest allowance in a formation (6.15). `effective_cpa()` counts a printed
 #' allowance of 0 as 10 for everything but movement (6.11). `cp_left()` is what
 #' remains of the allowance of a stage, which covers both players' parts of it and
@@ -33,6 +34,8 @@
 #' @export
 #' @examples
 #' action_cost("phasing assault")
+#' action_costs()
+#' formation_cpa(c(25, 20, 10))
 #' disorganization(cpa = 10, spent = 8, cost = 5)
 #' movement_limit(10, motorized = FALSE)
 #' effective_cpa(0)
@@ -161,6 +164,7 @@ carried_cpa <- function(type = "medium", guns = FALSE) truck_cpa(type, 1, if (gu
 #' earns_idle_recovery(cp_spent = c(0, 3, 0), by_rail = c(FALSE, FALSE, TRUE))
 #' group_cohesion(c(-4, -1, 3), stacking = c(2, 2, 2))
 #' formation_cohesion(c(0, 0, -4, -6, 2, 3), c(2, 2, 2, 1, 1, 1), 1:6, c(NA, NA, NA, 3, 3, 3))
+#' is_collapsed(c(-25, -26))
 #' collapsed_may("refuel", cohesion = -30)
 #' game <- game_new(example_map(), strict = FALSE) |>
 #'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))

@@ -80,6 +80,20 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_ship("Queen Elizabeth", "BB", 6, 12) |>
   hit_ship("Queen Elizabeth", 2)
 game$ships
+# A battleship shells a unit on the coast and is then due in Alexandria
+shelled <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Foot", "Italian", "C2305", strength_of("s", 6, "Italian")) |>
+  add_ship("Valiant", "BB", 6, 12) |>
+  sail("Valiant", "C2305", sea_hexes = 60) |>
+  bombard_from_sea("Valiant", "Foot", roll = 66) |>
+  recall_ships()
+game_log(shelled)[, c("case", "text")]
+shelled$ships[, c("ship", "hex", "fired")]
+# Troops go from port to port on the printed map
+shipped <- game_new(strict = FALSE) |>
+  add_custom_unit("Foot", "Commonwealth", "Alexandria", strength_of("m", 3, "Commonwealth")) |>
+  move_by_sea("Foot", from = "Alexandria", to = "Tobruk")
+tail(game_log(shipped)$text, 1)
 }
 \seealso{
 Other ports and convoys: 

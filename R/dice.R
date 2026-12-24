@@ -17,6 +17,7 @@
 #' @examples
 #' set.seed(1)
 #' roll_d6(3)
+#' roll_2d6(3)
 #' roll_d66()
 #' d66_sum(34)
 roll_d6 <- function(n = 1) sample.int(6L, n, replace = TRUE)
@@ -35,7 +36,9 @@ d66_sum <- function(roll = roll_d66()) roll %/% 10 + roll %% 10
 
 #' Round halves up
 #'
-#' The rounding of combat strengths in case 11.32.
+#' `round_half_up()` rounds to the nearest whole number, with halves going up. It is
+#' the rounding of actual combat points (11.32) and is used wherever the package
+#' rounds a share in that way.
 #'
 #' @param x A numeric vector.
 #'

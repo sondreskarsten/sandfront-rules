@@ -63,6 +63,11 @@ TacAir and one for each bomb load (38.21, 38.36, 38.43, 38.44).
 \examples{
 refit_squadron(12, "German", roll = 3)
 maintenance_supplies(9, fuel_each = 1, bombs = 9)
+# One plane at a time: a German plane is refitted on a sum of 7 or less
+refit_plane("German", roll = 7)
+# Three ground support units at a facility of level 2 work as two
+maintenance_limit("Commonwealth", turn = 30, facility_level = 2, units = 3)
+sandstorm_refits(12)
 }
 \seealso{
 Other aircraft: 

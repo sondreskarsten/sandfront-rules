@@ -54,6 +54,15 @@ counted over all types together (20.74).
 game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
   arrive()
 game$units[, c("name", "nation", "hex")]
+school <- game |>
+  add_custom_unit("Infantry points", "Commonwealth", "E1730",
+                  strength_of("m", 5, "Commonwealth"), category = "replacement", stacking = 0) |>
+  add_custom_unit("Teachers", "Commonwealth", "E1730", strength_of("m", 6, "Commonwealth")) |>
+  train_replacements()
+school$units[, c("name", "category", "training")]
+gone <- withdraw_unit(game, "42nd Royal Tank Regt")
+gone$units[, c("name", "active")]
+tail(game_log(gone), 1)
 }
 \seealso{
 Other replacements: 

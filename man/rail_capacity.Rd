@@ -36,6 +36,7 @@ for 900 tons (54.44). \code{rolling_stock_cost()} is the price of a set.
 \examples{
 rail_capacity("commonwealth")
 rail_units(stock = 7, hexes = 12)
+rolling_stock_cost(stock = 2)
 }
 \seealso{
 Other supply: 

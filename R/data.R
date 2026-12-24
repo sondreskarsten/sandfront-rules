@@ -17,9 +17,13 @@
 #'   `reference`, `not a rule`).
 #' * `sentence_values`: the `values` of `sentences`, one row for each key.
 #' * `examples`: the printed examples, with the number of `figures` each fixes.
-#' * `rule_references`: one row for each reference from one case to another, with
-#'   `status` telling whether it is printed, used by the package, or both. A
-#'   reference used but not printed replaces a printed one that leads nowhere.
+#' * `rule_references`: one row for each reference from one case to another.
+#'   `status` compares two readings of the rulebook: `printed` is a reference that
+#'   the sentence table records in `values` for a sentence of the case, `used` is
+#'   one that `rules$refs` holds for the case. `"used only"` therefore does not
+#'   say that the print lacks the reference: the sentence table records
+#'   references for a part of its sentences only. `"printed only"` references are
+#'   not followed by the package; some of them name a case that does not exist.
 #' * `rule_coverage`: the functions that name each case.
 #'
 #' @format Tibbles.

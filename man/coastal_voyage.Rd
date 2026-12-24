@@ -15,7 +15,8 @@ coastal_voyage(sea_hexes = 0, loads = 0, unloads = 0)
 A tibble with \code{cp} and \code{allowed}.
 }
 \description{
-Points an Axis coastal ship spends: one for each sea hex and five each to load and
+\code{coastal_voyage()} adds up the points an Axis coastal ship spends and tests them
+against its allowance: one for each sea hex and five each to load and
 unload, within an allowance of 50 (56.3, 56.31, 56.34). The ships move only in the
 truck convoy phase (56.32), cannot be attacked and stay out of neutralized and
 enemy ports (56.33), and may call at several ports (56.35); see \code{\link[=sail_coastal]{sail_coastal()}}.

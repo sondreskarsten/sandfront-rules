@@ -59,6 +59,10 @@ dive-bombing. \code{suppress_flak()} removes one light point for every three fig
 \examples{
 flak(14, "other", planes = 24, rolls = c(60, 20))
 suppress_flak(light = 6, fighters = 10)
+# The point of an airfield counts against planes that fly low
+guns <- strength_of("Heavy (88mm Flak)", 4, "German")
+flak_points(guns, facility = "airfield", low_level = TRUE)
+flak_points(guns, facility = "airfield", low_level = FALSE)
 }
 \seealso{
 Other aircraft: 

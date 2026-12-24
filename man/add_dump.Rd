@@ -120,6 +120,28 @@ game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
   add_dump("C2002", "commonwealth", ammunition = 40, fuel = 100)
 game <- move_unit(game, "1 Test", "C2003")
 stock(game, "C2002", "commonwealth")
+
+# The load the unit carries by itself, filled from a dump in its hex
+ammunition_load(game, "1 Test")
+game <- add_dump(game, "C2003", "commonwealth", ammunition = 20)
+issue_ammunition(game)$supplies
+
+# Trucks load at a dump, engineers build one, a unit blows one up, and a unit
+# at a bir draws water and then poisons the well
+supply <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+  add_custom_unit("Convoy", "Commonwealth", "C2004", category = "truck", trucks = c(0, 10, 0)) |>
+  add_custom_unit("RE", "Commonwealth", "C2004", strength_of("m", 3, "Commonwealth"),
+                  category = "engineer") |>
+  add_custom_unit("Rear", "Commonwealth", "C2004", strength_of("m", 6, "Commonwealth")) |>
+  add_custom_unit("Foot", "Commonwealth", "C1808", strength_of("m", 6, "Commonwealth")) |>
+  add_dump("C2004", "commonwealth", fuel = 1000, stores = 100) |>
+  load_supplies("Convoy", fuel = 50) |>
+  build_dump("RE") |>
+  demolish_dump("Rear", roll = 4) |>
+  draw_from_well("Foot", roll = 5, check = 6) |>
+  treat_water("Foot", "poison", roll = 1)
+game_log(supply)[, c("case", "text")]
+supply$supplies
 }
 \seealso{
 Other supply: 

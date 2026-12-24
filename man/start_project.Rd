@@ -65,6 +65,15 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1), category = "engineer") |>
   start_project("minefield", "RE")
 work_projects(game)$works
+
+# Broken down trucks: a repair in the field, then the rest is towed away
+game$vehicles <- tibble::tibble(hex = "C1905", nation = "Commonwealth", model = "medium truck",
+                                status = "broken down", toe = 3, towed_stage = FALSE,
+                                towed_phase = FALSE)
+game <- repair_vehicles(game, "C1905", "medium truck", roll = 1)
+game <- tow_vehicles(game, "C1905", "medium truck", path = c("C1905", "C1906"))
+game_log(game, 2)[, c("case", "text")]
+game$vehicles
 }
 \seealso{
 Other repair and construction: 

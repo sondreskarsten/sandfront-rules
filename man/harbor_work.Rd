@@ -48,6 +48,9 @@ mine (55.27).
 harbor_work("Tobruk", "block")
 clear_mines(c(2, 5))
 bizerta_opens(40, roll = 12)
+port_recovery("Tobruk", level = 3)
+# Levels lost to blocking do not come back by themselves
+port_recovery("Tobruk", level = 2, blocked = 3)
 }
 \seealso{
 Other ports and convoys: 

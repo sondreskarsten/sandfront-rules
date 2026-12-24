@@ -71,6 +71,7 @@ raid("pipeline", roll = 3)
 raid("dump", roll = 2, guard = 6, guard_roll = 9)
 raid_rommel(12)
 raid_sas(5)
+raider_spotted(roll = 6)
 }
 \seealso{
 Other raiders and prisoners: 

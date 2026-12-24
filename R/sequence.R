@@ -76,6 +76,18 @@
 #'   advance_to("weather")
 #' game
 #' game_log(game)
+#' current_step(game)[, c("step", "key", "phase", "stage")]
+#' # The first step is left with the dice of the initiative given
+#' first <- advance(game_new(turn = 30), leaving = c(6, 1))
+#' game_log(first)
+#' # Player A is named in the declaration step. In the release step the phasing
+#' # player starts another round of movement and combat.
+#' game <- game_new(turn = 30) |>
+#'   advance_to("declaration") |>
+#'   choose_player_a("commonwealth") |>
+#'   advance_to("release")
+#' current_step(game)[, c("key", "player", "side")]
+#' current_step(repeat_movement(game))[, c("key", "player", "side")]
 sequence_of_play <- function(logistics = FALSE, air = FALSE) {
   key <- paste(logistics, air)
   if (is.null(sequence_cache[[key]])) sequence_cache[[key]] <- build_sequence(logistics, air)
@@ -445,8 +457,9 @@ end_stage <- function(state) {
 
 #' Stacking in a game
 #'
-#' Hexes over the terrain limit (9.14, 9.31) or over the limit of zero-point
-#' units (9.25), counted by [stack_points()] and [stack_ok()].
+#' `overstacked()` lists the hexes of a game that hold more stacking points than
+#' the terrain allows (9.14, 9.31) or more than five unattached units of no
+#' stacking points (9.25), counted by [stack_points()] and [stack_ok()].
 #'
 #' @param state A game.
 #'

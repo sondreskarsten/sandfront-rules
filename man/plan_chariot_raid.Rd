@@ -61,6 +61,27 @@ game <- game_new(example_map(), turn = 45, strict = FALSE) |>
   add_ship("Queen Elizabeth", "BB", 6, 12) |>
   plan_chariot_raid()
 game$marks
+# The attack comes seven operations stages later: stage 2 of game-turn 47
+game <- add_ship(game, "Valiant", "BB", 6, 12)
+game$clock$turn <- 47
+game$clock$step <- which(sequence_of_play()$stage == 2)[1]
+raided <- chariot_attack(game, roll = 2, dice = c(3, 3, 1),
+                         damage = c("Queen Elizabeth" = 3, Valiant = 3))
+game_log(raided, 3)
+raided$ships[, c("ship", "gun", "current", "hex")]
+# A damaged ship is worked on in Alexandria, one stage at a time (30.37)
+docked <- game_new(example_map(), strict = FALSE) |>
+  add_ship("Ajax", "CA", 4, 8) |>
+  hit_ship("Ajax", 2) |>
+  repair_ship("Ajax")
+game_log(docked)
+# Coastal guns fire at a ship in their hex (30.35)
+coast <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Battery", "Italian", "C2305", strength_of("105/28 Gun", 6, "Italian")) |>
+  add_ship("Ajax", "CA", 4, 8, hex = "C2305")
+fired <- fire_at_ships(coast, "Battery", "Ajax", roll = 66)
+game_log(fired)
+fired$ships[, c("ship", "gun", "current", "hex")]
 }
 \seealso{
 Other ports and convoys: 

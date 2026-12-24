@@ -91,7 +91,9 @@ raider_return_turn(55)
 raid_allowed("airfield", facility = "landing strip")
 raid_cp("airfield and planes")
 convoy_interceptable(3)
+intercept_costs()
 rommel_raids_allowed(made = 1, campaign = FALSE)
+spotting_allowed(tried = TRUE)
 }
 \seealso{
 Other raiders and prisoners: 

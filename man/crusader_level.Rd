@@ -66,6 +66,8 @@ retreat_level(4)
 campaign_level(300, 150)
 replacement_victory_points(35, 18, "Crusader I", "commonwealth")
 withdrawal_victory_points(c(2, 10), returns = 1)
+may_withdraw_again(turn = 60, returned_turn = 36)
+may_withdraw_again(turn = 59, returned_turn = 36)
 }
 \seealso{
 Other game state: 

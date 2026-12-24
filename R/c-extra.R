@@ -66,6 +66,10 @@
 #' ), side = "axis")
 #' field_truck_repair(roll = 1, light = 1, medium = 0, heavy = 2)
 #' repair_attempts("tank", "destroyed", "major", toe = 5, stores = 6, fuel = 20)
+#' # 22.37: a temporary facility in an enemy zone works only in a major city
+#' facility_repair_ok("temporary", in_city = FALSE, enemy_zoc = TRUE)
+#' facility_repair_ok("major", enemy_zoc = TRUE, weather = "sandstorm")
+#' repaired_as(c("light truck", "Pz II"))
 repair_place <- function(hex = "C4807", temporary = FALSE, holds_tobruk = TRUE) {
   spots <- function(place) hex_id(unlist(locations$hex[locations$place %in% place]))
   major <- c("Tripoli", "Alexandria", "Cairo", spots(c("Alexandria", "Cairo")), if (holds_tobruk) c("Tobruk", spots("Tobruk")))
@@ -201,8 +205,9 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #' 23.25, 24.31, 24.72 with errata, 24.82); nobody builds or destroys bridges or
 #' alters an escarpment (23.26). `engineer_strength()` applies 23.11 as corrected:
 #' engineers are no combat units and have no zone of control, their strength in
-#' parentheses counts only when no friendly combat unit is in the hex, and they
-#' enter an enemy-controlled hex only where friendly units are. Eliminated engineer
+#' parentheses counts only when no friendly combat unit is in the hex.
+#' `engineer_may_enter()` applies the other half of 23.11: engineers enter an
+#' enemy-controlled hex only where friendly units are. Eliminated engineer
 #' units may be rebuilt on the conversion chart 20.3 (23.12): `engineer_rebuild_ok()`.
 #'
 #' @param category Unit category.
@@ -228,6 +233,7 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #' engineer_abilities("engineer company")
 #' engineer_strength(defence = 1, with_combat_unit = TRUE)
 #' engineer_may_enter(enemy_zoc = TRUE, friendly_units = FALSE)
+#' engineer_rebuild_ok(eliminated = TRUE)
 engineer_kind <- function(category = "engineer", stacking = 1, headquarters = FALSE, engineering = TRUE, name = "") {
   case_when(
     headquarters & engineering ~ "engineer hq",
@@ -357,6 +363,7 @@ fortification_effects <- function(level = 1) {
 #' @examples
 #' minefield_entry_cp(motorized = TRUE, field = "enemy", cpa = 15)
 #' minefield_entry_cp(motorized = FALSE, field = "friendly")
+#' minefield_revealed(entered_by_enemy = TRUE)
 #' dummy_minefield_removed(entered_by_enemy = TRUE, segment_over = FALSE)
 #' minefield_cleared(engineer = TRUE, cp_spent = 0)
 #' minefield_combat_shift("close assault", attacker_in_field = TRUE)
@@ -443,6 +450,45 @@ minefield_combat_shift <- function(combat = c("close assault", "anti-armor", "ba
 #' game$vehicles <- tibble::tibble(hex = "C2003", nation = "Commonwealth", model = "Matilda Mk.II",
 #'   status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
 #' repair_hex(game, "C2003", rolls = 1)$vehicles
+#' # A tank delivery squadron tows two of the four points (22.65)
+#' recovery <- game_new(example_map(), turn = 10, strict = FALSE) |>
+#'   add_custom_unit("1 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0)
+#' recovery$vehicles <- game$vehicles
+#' towed <- squadron_tow(recovery, "1 TDS", "Matilda Mk.II", c("C2004", "C2005"), toe = 2)
+#' towed$vehicles
+#' game_log(towed)
+#' # Alone in an enemy zone of control the squadron is removed for eight game-turns (22.63)
+#' caught <- recovery |>
+#'   add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 12), stacking = 2) |>
+#'   check_squadrons()
+#' game_log(caught)
+#' caught$clock$turn <- 18
+#' return_squadron(caught, "1 TDS", "C2002") |>
+#'   game_log(1)
+#' # A German tank company in a Commonwealth minefield (26.15, 26.25)
+#' mined <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5))
+#' mined$works <- tibble::tibble(hex = "C2004", kind = "minefield", level = 1, max_level = 1,
+#'   side = "commonwealth")
+#' enter_minefield(mined, "Panzer", rolls = 5) |>
+#'   game_log()
+#' # Engineers that spend the stage in the field remove it (26.13)
+#' mined |>
+#'   add_custom_unit("Pioniere", "German", "C2004", strength_of("Pz I", 1), category = "engineer") |>
+#'   clear_minefields() |>
+#'   game_log()
+#' # A dummy is built, shows itself to the enemy and goes when the movement segment ends
+#' dummy <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("RE", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 1),
+#'                   category = "engineer") |>
+#'   begin_construction("dummy minefield", "RE") |>
+#'   progress_construction() |>
+#'   edit_unit("RE", hex = "C2003") |>
+#'   add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5))
+#' shown <- enter_minefield(dummy, "Panzer")
+#' gone <- remove_dummy_minefields(shown)
+#' game_log(gone, 2)
+#' nrow(gone$works)
 repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls = NULL) {
   local_rulings(state)
   require_step(state, "maintenance", side)

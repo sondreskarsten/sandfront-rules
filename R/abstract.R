@@ -32,6 +32,8 @@
 #' abstract_ammunition("barrage", phasing = TRUE, units = 2)
 #' abstract_fuel(tank_battalions = 3, gun_recce_battalions = 2)
 #' supply_range(45)
+#' destroy_supply_unit(roll = 3, stacking = 1)
+#' motorization_needed("depot")
 supply_units_arriving <- function(side = "axis", turn = 1, roll = roll_d6()) {
   if (side == "axis") return(as.numeric(charts[["32.46"]]$rows[[convoy_level(turn)]][[roll]]))
   period <- if (turn < date_turn(1941, 5, 1)) 1 else if (turn < date_turn(1942, 6, 1)) 2 else 3
@@ -112,6 +114,9 @@ motorization_needed <- function(kind = c("supply unit", "dummy", "depot")) {
 #' replacement_convoy_losses(c(German = 6, Italian = 1), percent = 10)
 #' spread_truck_losses(percent = 10)
 #' trucks_after_air_share(25)
+#' fuel_after_air_share(100)
+#' fleet_attacks(roll = 3, campaign = TRUE)
+#' attack_fleet(roll = 3, dice = 34)
 truck_losses <- function(turn = 6, side = "axis", points = 100) {
   date <- turn_date(turn)
   month <- if (date$month == 1) 12 else date$month - 1
@@ -213,6 +218,7 @@ attack_fleet <- function(roll = roll_d6(), dice = roll_d66(), campaign = FALSE) 
 #' @family abstract rules
 #' @export
 #' @examples
+#' depot_becomes_regular(fuel = 60)
 #' squadron_supplies("commonwealth", fighters = FALSE)
 #' depots_arriving("axis", supply_units = 2)
 #' supply_unit_airlift("axis", "part")
@@ -281,6 +287,7 @@ supply_unit_airlift <- function(side = "axis", load = c("full", "part", "dummy")
 #' supply_stack_limit("major city")
 #' dummies_allowed(7)
 #' alexandria_share(6)
+#' supply_unit_reacts(mover_cpa = 35)
 #' abstract_unit_fuel(c("tank", "infantry"), stacking = c(1, 1), trucks = c(0, 6))
 #' motorization_order_ok(historic = c(TRUE, FALSE), motorized = c(FALSE, TRUE))
 supply_unit_limits <- function(kind = c("supply unit", "dummy supply unit", "depot")) {
@@ -337,7 +344,8 @@ motorization_order_ok <- function(historic = TRUE, motorized = TRUE) {
 
 #' Anti-aircraft units without the air game
 #'
-#' What section 32.8 takes out of a game without the air game. The Commonwealth
+#' `abstract_anti_air()` tells for a unit type, or for one of its weapons, whether
+#' section 32.8 takes it out of a game without the air game. The Commonwealth
 #' loses all anti-air units and points (32.81). The Germans lose the units with
 #' codes z and bb and all light anti-air points, and keep the heavy ones (32.82).
 #' The Italians lose the units with codes ss, tt and uu, the anti-air points of

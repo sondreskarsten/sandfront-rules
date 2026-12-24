@@ -168,6 +168,37 @@ fought <- game |>
   fire_barrage("Guns", "Foot", roll = 65) |>
   close_assault("Tanks", "C2004", attacker_roll = 44, defender_roll = 33, morale_rolls = c(33, 33))
 game_log(fought)
+# Guns go back before combat begins (12.11)
+set_position(game, "Guns", "back") |>
+  game_log()
+# Losses of a barrage are taken off when all barrages are over (12.45)
+shelled <- fire_barrage(game, "Guns", "Foot", roll = 66)
+game_log(shelled)
+shelled$strength[, c("unit_id", "model", "toe")]
+settled <- resolve_barrages(shelled)
+game_log(settled, 1)
+settled$strength[, c("unit_id", "model", "toe")]
+# Anti-armor fire at the armor in a hex, then the capability points of combat (11.2)
+duel <- game |>
+  add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5)) |>
+  fire_anti_armor("Tanks", "C2004", roll = 66)
+game_log(duel)
+paid <- end_combat(duel)
+game_log(paid, 1)
+paid$units[, c("name", "cp_spent")]
+# The duty to attack belongs to the phasing side, here in its close assault step
+contact <- game |>
+  edit_unit("Foot", stacking = 3) |>
+  advance_to("declaration") |>
+  choose_player_a("commonwealth") |>
+  advance(rolls = c(34, 3)) |>
+  advance_to("assault")
+duty_to_attack(contact)
+unmet_duty(contact)
+unmet_duty(close_assault(contact, "Tanks", "C2004", attacker_roll = 44, defender_roll = 33,
+                         morale_rolls = c(33, 33), retreat_path = character()))
+settle_duty(contact, paths = list(Tanks = c("C2103", "C2203", "C2303"))) |>
+  game_log(3)
 }
 \seealso{
 Other combat: 

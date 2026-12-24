@@ -65,6 +65,13 @@ motorization_rate(medium = 40, heavy = 10, air = FALSE)
 starting_supply_units(80, air_facility = TRUE)
 starting_supply_units(100)
 attached_point_load(4, "fuel")
+loaded_points_may_detach(loaded = TRUE, same_parent = FALSE)
+loaded_points_may_detach(loaded = TRUE, same_parent = TRUE)
+game <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Foot", "Italian", "C2002", strength_of("s", 6, "Italian"),
+    trucks = c(10, 25, 10)) |>
+  add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
+setup_motorization(game)
 }
 \seealso{
 Other scenarios: 

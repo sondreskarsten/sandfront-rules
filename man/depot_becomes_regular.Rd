@@ -53,6 +53,7 @@ points (32.55, 32.56), the stacking limits of roads and tracks (32.9, 47.8,
 back for air facilities (58.41, 58.43).
 }
 \examples{
+depot_becomes_regular(fuel = 60)
 squadron_supplies("commonwealth", fighters = FALSE)
 depots_arriving("axis", supply_units = 2)
 supply_unit_airlift("axis", "part")

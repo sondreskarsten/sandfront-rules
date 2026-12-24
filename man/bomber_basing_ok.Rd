@@ -15,7 +15,8 @@ bomber_basing_ok(turn = 1, africa = 0, italy_sicily = 0, crete = 0)
 A logical.
 }
 \description{
-Tests where German He. 111, Ju. 88D and Fw. 200 C are based (43.0, 43.1): three
+\code{bomber_basing_ok()} tests where German He. 111, Ju. 88D and Fw. 200 C are based
+(43.0, 43.1): three
 quarters at Mediterranean bases (43.11), in Italy and Sicily until game-turn 35
 (43.12), and from then on half of them in Crete (43.13).
 }

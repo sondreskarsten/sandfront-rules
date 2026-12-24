@@ -92,6 +92,7 @@ chart 24.18, with the 120 stores and 25 fuel points that a dismantled repair
 facility returns (24.86) and the destruction of railroad hexes (24.66).
 }
 \examples{
+construction_projects()
 construction_plan("fortification")
 construction_site_ok("fortification", "clear")
 construction_site_ok("minefield", "clear", existing = "minefield")

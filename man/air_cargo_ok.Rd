@@ -68,6 +68,8 @@ air_cargo_ok("infantry", trucks = 2)
 droppable(c("ammunition", "fuel"))
 reveal_order(c("artillery", "infantry", "tank"))
 report_ok(3, 5)
+airdrop_due(stages_since = 8)
+dump_truck_loss(percent = 35)
 malta_from_africa(c("S.M. 81 Pipistrello" = 6), c("S.M. 81 Pipistrello" = 9, "Ju. 87B" = 4))
 }
 \seealso{

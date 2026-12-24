@@ -75,6 +75,28 @@ game <- game_new(example_map(), strict = FALSE) |>
   form_guards("Rifles", 2) |>
   march_prisoners("C2004", "C2005")
 game$prisoners
+
+# The free move right after the surrender, and guards that are not needed
+camp <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 12, "Italian")) |>
+  add_custom_unit("Rifles", "Commonwealth", "C2004", strength_of("m", 6, "Commonwealth")) |>
+  surrender_units("Foot", "commonwealth")
+move_prisoners_free(camp, "C2004", "C2001")$prisoners
+guarded <- form_guards(camp, "Rifles", 2)
+idle <- guarded
+idle$prisoners <- idle$prisoners[0, ]
+game_log(return_guards(idle, "Guards 1"), 1)[, c("case", "text")]
+# The guards leave: the prisoners escape, walk a stage without water and are retaken
+loose <- guarded |>
+  edit_unit(c("Rifles", "Guards 1"), hex = "C2009") |>
+  release_unguarded()
+loose$prisoners
+walked <- move_escapees(loose, "C2004", "C2104", water = FALSE)
+walked$prisoners
+caught <- walked |>
+  edit_unit("Rifles", hex = "C2104") |>
+  recapture_escapees("C2104")
+game_log(caught, 4)[, c("case", "text")]
 }
 \seealso{
 Other raiders and prisoners: 

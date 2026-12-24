@@ -138,6 +138,25 @@
 #'   return_planes()
 #' game_log(game)
 #' game$planes
+#' # A ground support unit readies its squadron: refit roll of 3, all refuelled
+#' ready <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn", refitted = 0, fuelled = 0) |>
+#'   add_sgsu("33 Sqn", "C2002") |>
+#'   ready_planes("33 Sqn", roll = 3)
+#' ready$planes[, c("squadron", "count", "refitted", "fuelled", "armed")]
+#' # Over the target: air combat, then flak, then the strafing itself
+#' raid <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
+#'   add_custom_unit("Foot", "Italian", "C2005", strength_of("s", 6, "Italian")) |>
+#'   add_planes("Bf. 109E", 3, "C2009", "German", "JG 27") |>
+#'   add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
+#'   fly_mission("JG 27", "C2005", "CAP-D") |>
+#'   fly_mission("33 Sqn", "C2005", "strafe", aim = "infantry") |>
+#'   fight_planes("JG 27", "33 Sqn", rolls = c(66, 11, 66, 66, 66, 66)) |>
+#'   fire_flak("C2005", "axis", rolls = c(66, 66)) |>
+#'   strafe_target("33 Sqn", "infantry", "Foot", roll = 66)
+#' game_log(raid)[, c("case", "text")]
+#' raid$planes[, c("squadron", "mission", "count")]
 add_planes <- function(state, plane = "Hurricane Mk. I", count = 12, base = "C2002", nation = plane_spec(plane)$nation[1],
                        squadron = paste(plane, "squadron"), refitted = count, fuelled = refitted, pilot = 0) {
   plane_spec(plane)
@@ -1061,6 +1080,94 @@ return_planes <- function(state, rolls = NULL) {
 #'   scramble_planes("33 Sqn", "C2004", roll = 2)
 #' game$planes
 #' game_log(game)
+#' air_game <- function(...) game_new(example_map(), air = TRUE, strict = FALSE, ...)
+#'
+#' # A pilot joins, planes change squadron, and an enemy reaches the base
+#' base <- air_game(turn = 30) |>
+#'   add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
+#'   add_planes("Hurricane Mk. I", 5, "C2002", squadron = "80 Sqn") |>
+#'   add_sgsu("33 Sqn", "C2002") |>
+#'   assign_pilot("33 Sqn", pilot = 3) |>
+#'   reassign_planes("33 Sqn", "80 Sqn", count = 2)
+#' base$planes[, c("squadron", "count", "pilot")]
+#' lost <- base |>
+#'   add_custom_unit("Panzer", "German", "C2003", strength_of("Pz III H", 5)) |>
+#'   emergency_flight_from("80 Sqn", "C2009", rolls = c(1, 3, 4, 6, 2)) |>
+#'   overrun_sgsu("33 Sqn")
+#' tail(game_log(lost)[, c("case", "text")], 4)
+#'
+#' # Upkeep with the logistics game and no dump, a withdrawal, a sandstorm
+#' hungry <- game_new(example_map(), air = TRUE, logistics = TRUE, strict = FALSE) |>
+#'   add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
+#'   add_sgsu("33 Sqn", "C2002") |>
+#'   supply_sgsus()
+#' tail(game_log(hungry)$text, 1)
+#' malta <- air_game() |>
+#'   add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn") |>
+#'   withdraw_squadron("261 Sqn")
+#' tail(game_log(malta)$text, 1)
+#' storm <- air_game() |> add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn")
+#' storm$weather <- list(kind = "sandstorm", sections = "C")
+#' storm_refits(storm)$planes[, c("squadron", "count", "refitted")]
+#'
+#' # Interception from an air zone, a night search, jettisoned bombs
+#' met <- air_game() |>
+#'   add_planes("Ju. 87B", 3, "C2009", "German", "StG") |>
+#'   add_planes("Hurricane Mk. I", 3, "C2002", squadron = "33 Sqn") |>
+#'   fly_mission("33 Sqn", "C2006", "CAP-O") |>
+#'   fly_mission("StG", "C2003", "bomb") |>
+#'   intercept_mission("33 Sqn", "StG", path = paste0("C200", 9:3),
+#'                     rolls = c(66, 11, 66, 66, 66, 66))
+#' tail(game_log(met)[, c("case", "text")], 2)
+#' dark <- air_game() |>
+#'   add_planes("Wellington Mk. I", 6, "C2002", squadron = "37 Sqn") |>
+#'   add_planes("C.R. 42 Falco", 3, "C2009", "Italian", "150a") |>
+#'   fly_mission("37 Sqn", "C2010", "bomb", configuration = 2, night = TRUE, aim = "port") |>
+#'   fly_mission("150a", "C2010", "CAP-O", night = TRUE) |>
+#'   search_at_night("150a", roll = 1)
+#' tail(game_log(dark)$text, 1)
+#' light <- air_game() |>
+#'   add_planes("Hurricane Mk. IIB", 6, "C2002", squadron = "274 Sqn") |>
+#'   fly_mission("274 Sqn", "C2005", "bomb", configuration = 3) |>
+#'   jettison("274 Sqn", "bombs")
+#' light$planes[, c("squadron", "mission", "configuration")]
+#'
+#' # A fighter shot down is recovered on a one; a base is lost while planes are up
+#' home <- air_game() |>
+#'   add_planes("Bf. 109E", 3, "C2009", "German", "JG 27") |>
+#'   add_planes("Hurricane Mk. I", 2, "C2002", squadron = "33 Sqn") |>
+#'   fly_mission("JG 27", "C2005", "CAP-O") |>
+#'   fly_mission("33 Sqn", "C2005", "CAP-D") |>
+#'   fight_planes("JG 27", "33 Sqn", rolls = c(66, 11, 66, 66, 66)) |>
+#'   return_planes() |>
+#'   recover_planes("33 Sqn", rolls = 1)
+#' tail(game_log(home)$text, 1)
+#' stray <- air_game() |>
+#'   add_planes("Hurricane Mk. I", 2, "C2002", squadron = "33 Sqn") |>
+#'   fly_mission("33 Sqn", "C2008", "CAP-O") |>
+#'   add_custom_unit("Panzer", "German", "C2002", strength_of("Pz III H", 5)) |>
+#'   land_elsewhere("33 Sqn")
+#' tail(game_log(stray)$text, 1)
+#'
+#' # Mines in a port, reconnaissance of a hex, an airborne drop
+#' mined <- air_game() |>
+#'   add_planes("He. 111", 12, "C2009", "German", "KG 26") |>
+#'   fly_mission("KG 26", "Tobruk", "mine", distance = 40) |>
+#'   lay_mines("KG 26", rolls = c(1, 6))
+#' mined$ports
+#' seen <- air_game() |>
+#'   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian")) |>
+#'   add_custom_unit("Tanks", "Italian", "C2004", strength_of("Pz III H", 5)) |>
+#'   add_planes("167 Maryland", 4, "C2002", squadron = "39 Sqn") |>
+#'   fly_mission("39 Sqn", "C2004", "reconnaissance") |>
+#'   reconnoitre_hex("39 Sqn", roll = 3)
+#' tail(game_log(seen)[, c("case", "text")], 2)
+#' dropped <- air_game() |>
+#'   add_custom_unit("Folgore para", "Italian", "C2009", strength_of("s", 4, "Italian")) |>
+#'   add_planes("Ju. 52/3m", 6, "C2009", "German", "KGzbV") |>
+#'   fly_mission("KGzbV", "C2005", "airdrop") |>
+#'   deliver_by_air("KGzbV", unit = "Folgore para")
+#' tail(game_log(dropped)$text, 1)
 add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", usaaf = FALSE) {
   local_rulings(state)
   hex <- hex_id(hex)
@@ -1587,6 +1694,20 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #'   add_ship("Queen Elizabeth", "BB", 6, 12) |>
 #'   hit_ship("Queen Elizabeth", 2)
 #' game$ships
+#' # A battleship shells a unit on the coast and is then due in Alexandria
+#' shelled <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Foot", "Italian", "C2305", strength_of("s", 6, "Italian")) |>
+#'   add_ship("Valiant", "BB", 6, 12) |>
+#'   sail("Valiant", "C2305", sea_hexes = 60) |>
+#'   bombard_from_sea("Valiant", "Foot", roll = 66) |>
+#'   recall_ships()
+#' game_log(shelled)[, c("case", "text")]
+#' shelled$ships[, c("ship", "hex", "fired")]
+#' # Troops go from port to port on the printed map
+#' shipped <- game_new(strict = FALSE) |>
+#'   add_custom_unit("Foot", "Commonwealth", "Alexandria", strength_of("m", 3, "Commonwealth")) |>
+#'   move_by_sea("Foot", from = "Alexandria", to = "Tobruk")
+#' tail(game_log(shipped)$text, 1)
 add_ship <- function(state, ship = "Queen Elizabeth", type = "BB", gun = 6, aa = 12, hex = "Alexandria") {
   local_rulings(state)
   state$ships <- bind_rows(state$ships, tibble(ship = ship, type = type, gun = gun, aa = aa, current = gun, hex = hex_id(hex), at_sea = 0, in_port = 2, fired = FALSE))

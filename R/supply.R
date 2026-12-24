@@ -43,7 +43,8 @@ evaporate <- function(amount = 100, nation = "German", turn = 1, hot = FALSE) {
 
 #' Ammunition
 #'
-#' Points spent by the strength points that fire, attack or defend (50.0, 50.1,
+#' `ammunition_use()` gives the points spent by the strength points that fire,
+#' attack or defend (50.0, 50.1,
 #' 50.11, 50.13, 50.14 and chart 50.2 with its errata): each function of a weapon has
 #' its own rate, and a player saves ammunition by using fewer points. Ammunition
 #' is used from the hex, from first line trucks or from a dump, not from convoys
@@ -135,6 +136,8 @@ starvation <- function(toe = 10, turns = 0) {
 #' water_use(infantry_units = 3, vehicles = 12, weather = "hot")
 #' draw_water("bir", roll = 5, check = 1)
 #' treat_well("sweeten", roll = 3)
+#' # Infantry points lost after one, two and three stages without water
+#' thirst_losses(stages = 1:3)
 water_use <- function(infantry_units = 0, vehicles = 0, weather = "normal", pasta = 0) {
   (infantry_units + vehicles) * weather_effects(weather)$water_multiplier + pasta
 }
@@ -160,8 +163,9 @@ thirst_losses <- function(stages = 0) as.numeric(stages >= 2)
 
 #' Units without supplies
 #'
-#' What a shortage forbids or changes: fuel (49.4 of the errata), ammunition (50.12
-#' with errata), stores (51.21, 51.23), water (52.51, 52.52) and pasta (52.6).
+#' `shortage()` gives what a shortage forbids or changes: fuel (49.4 of the
+#' errata), ammunition (50.12 with errata), stores (51.21, 51.23), water (52.51,
+#' 52.52) and pasta (52.6).
 #'
 #' @param lacks `"fuel"`, `"ammunition"`, `"stores"`, `"half rations"`, `"water"`
 #'   or `"pasta"`.
@@ -275,6 +279,9 @@ captured_supplies <- function(ammunition = 0, stores = 0, fuel = 0) {
 #' truck_load("medium", "fuel")
 #' trucks_needed(500, "fuel", "heavy")
 #' supply_tons(ammunition = 100, fuel = 800)
+#' # Allowance of light trucks in a convoy and of medium trucks that carry guns
+#' truck_cpa("light")
+#' truck_cpa("medium", line = 1, carries = "guns")
 truck_load <- function(type = "medium", cargo = "fuel") {
   column <- if (cargo %in% c("infantry", "artillery", "aa")) paste0("toe_", cargo) else cargo
   value <- charts[["54.2"]]$rows[[type]][[match(column, unlist(charts[["54.2"]]$columns))]]
@@ -318,6 +325,7 @@ supply_tons <- function(ammunition = 0, fuel = 0, stores = 0, water = 0) ammunit
 #' @examples
 #' rail_capacity("commonwealth")
 #' rail_units(stock = 7, hexes = 12)
+#' rolling_stock_cost(stock = 2)
 rail_capacity <- function(side = "commonwealth", stock = 0, hexes = 5, closed = FALSE) {
   if (closed) return(0)
   if (side == "commonwealth") return(1500)
@@ -334,9 +342,9 @@ rolling_stock_cost <- function(stock = 1) tibble(stores = 250 * stock, fuel = 10
 
 #' Trucks in a salt marsh
 #'
-#' What happens to vehicles abandoned in a salt marsh off a road or track (53.3, 53.31):
-#' with an enemy combat unit within three hexes and no friendly one, infantry
-#' surrenders and guns are captured.
+#' `abandoned()` gives what happens to the men and guns of vehicles abandoned in a
+#' salt marsh off a road or track (53.3, 53.31): with an enemy combat unit within
+#' three hexes and no friendly one, infantry surrenders and guns are captured.
 #'
 #' @param enemy_within_3,friendly_within_3 Whether combat units are that near.
 #'

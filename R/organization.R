@@ -149,6 +149,7 @@ attachment_kind_ok <- function(category = "infantry", held = character(), side =
 #' infantry_anti_tank_limit(motorized = TRUE, turn = 80)
 #' infantry_anti_tank_ok(points = 1, turn = 80)
 #' infantry_anti_tank_cpa(truck_cpa = 20)
+#' revive_headquarters(surviving = 2, assigned = 4, infantry_points = 2)
 battle_group_ok <- function(nation = "German", tank = 0, infantry = 0, other = 0, companies = 0, in_play = 0) {
   battalions <- tank + infantry + other
   if (nation == "German") battalions <= 4 && tank <= 1 && infantry <= 2 && companies <= 2
@@ -224,6 +225,13 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #'   attach_unit("1 Bn", "Bde HQ") |>
 #'   assign_unit("1 Bn", "Bde HQ", limit = 3)
 #' game_log(game)
+#' group <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("I Pz", "German", "C2102", strength_of("Pz III H", 6)) |>
+#'   add_custom_unit("I Inf", "German", "C2102", strength_of("s", 6, "Italian"),
+#'                   category = "infantry") |>
+#'   form_battle_group(c("I Pz", "I Inf"), "KG Test")
+#' group$units[, c("name", "headquarters", "attached_to")]
+#' tail(game_log(group), 1)
 assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)

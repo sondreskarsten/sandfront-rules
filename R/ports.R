@@ -27,6 +27,11 @@
 #' port_capacity("Benghazi", level = 1)
 #' port_capacity("Tobruk", stacking_in = 1)
 #' port_type(c("Tobruk", "Derna"))
+#' # Tobruk at three and at four of its five levels
+#' port_handles_troops("Tobruk", level = 3)
+#' port_handles_troops("Tobruk", level = 4)
+#' starting_port_level("Tobruk", group = 1)
+#' starting_port_level("Benghazi", group = 2)
 port_spec <- function(port = "Tobruk") {
   rows <- charts[["55.3"]]$rows
   row <- rows[[if (port %in% names(rows)) port else "all others"]]
@@ -92,6 +97,9 @@ starting_port_level <- function(port = "Tobruk", group = 1) {
 #' harbor_work("Tobruk", "block")
 #' clear_mines(c(2, 5))
 #' bizerta_opens(40, roll = 12)
+#' port_recovery("Tobruk", level = 3)
+#' # Levels lost to blocking do not come back by themselves
+#' port_recovery("Tobruk", level = 2, blocked = 3)
 harbor_work <- function(port = "Tobruk", work = c("block", "clear")) {
   work <- match.arg(work)
   barred <- c("Bizerta", "Tripoli", "Alexandria", "Aboukir", "Rosetta")
@@ -148,6 +156,7 @@ bizerta_opens <- function(turn = 35, roll = roll_2d6()) turn >= 35 && roll == 12
 #' convoy_lanes(10)
 #' convoy_losses(c(fuel = 805, stores = 90), percent = 20)
 #' convoy_reach(2, "Malta", range = 90)
+#' convoy_flak(tons = 3500)
 convoy_level <- function(turn = 1) {
   date <- turn_date(turn)
   value <- charts[["56.4"]]$months[[as.character(date$year)]][[month.abb[date$month]]]
@@ -203,7 +212,8 @@ rally_legs <- function(base) {
 
 #' Coastal shipping
 #'
-#' Points an Axis coastal ship spends: one for each sea hex and five each to load and
+#' `coastal_voyage()` adds up the points an Axis coastal ship spends and tests them
+#' against its allowance: one for each sea hex and five each to load and
 #' unload, within an allowance of 50 (56.3, 56.31, 56.34). The ships move only in the
 #' truck convoy phase (56.32), cannot be attacked and stay out of neutralized and
 #' enemy ports (56.33), and may call at several ports (56.35); see [sail_coastal()].
@@ -252,6 +262,11 @@ coastal_voyage <- function(sea_hexes = 0, loads = 0, unloads = 0) {
 #' damage_ship(gun = 4, aa = 8, damage = 2)
 #' ship_bombardment(6, "BB", distance = 1)
 #' chariot_raid(roll = 1, dice = c(3, 4, 5))
+#' coastal_battery(raw = 12, vulnerability = 6)
+#' coastal_battery(raw = 12, vulnerability = 4, emplaced = TRUE)
+#' # A ship below half of its gun rating stays in port
+#' ship_may_sail(gun = 6, current = 2)
+#' ship_may_sail(gun = 6, current = 4, stages_in_port = 4, stages_at_sea = 2)
 damage_ship <- function(gun = 6, aa = 12, damage = 0) {
   left <- pmax(0, gun - damage)
   tibble(aa = round_half_up(.env$aa * left / .env$gun), gun = left, sunk = left == 0) |>
@@ -287,8 +302,9 @@ chariot_raid <- function(roll = roll_d6(), dice = roll_d6(3)) {
 
 #' Sea transport of troops
 #'
-#' Tests a transfer between two ports (30.5): both friendly, neither bombed out,
-#' within the smaller of the two capacities. Landing costs the whole allowance
+#' `sea_transfer_allowed()` tests a transfer of troops between two ports (30.5):
+#' both friendly, neither bombed out, within the smaller of the two capacities.
+#' Landing costs the whole allowance
 #' (30.55).
 #'
 #' @param from,to Ports.

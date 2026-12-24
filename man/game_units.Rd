@@ -44,6 +44,7 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"),
     trucks = c(0, 6, 0))
 unit_cpa(game, "Foot")
+unit_mover(game, "Foot")
 game_units(game)
 }
 \seealso{

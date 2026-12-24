@@ -90,6 +90,7 @@ recce units, recce points to recce units (19.64, 19.65).
 replacement_limits("German", turn = 60)
 replacement_tons("Italian", "Infantry", 10, turn = 10)
 infantry_and_trucks(35, truck_rolls = c(3, 4, 5), infantry_roll = 5)
+replacement_lead("Commonwealth")
 split_by_stage(20)
 replacement_need("tank")
 replacement_fits("tank", "infantry")

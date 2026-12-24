@@ -108,6 +108,40 @@ game <- game_new(example_map(), strict = FALSE) |>
 check_breakdowns(game, "1 Test", rolls = 66)$vehicles
 reserve_limits(2, released = TRUE)
 reserve_assault_ok(game, "1 Test")
+held <- set_reserve(game, "1 Test")
+held$units[, c("name", "reserve", "released")]
+free <- release_reserve(held, "1 Test")
+game_log(free, 2)
+reserve_assault_ok(free, "1 Test")
+# A brigade headquarters with two battalions assigned to it
+foot <- strength_of("m", 6, "Commonwealth")
+brigade <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Bde HQ", "Commonwealth", "C2102", category = "headquarters", stacking = 2) |>
+  add_custom_unit("1 Bn", "Commonwealth", "C2102", foot) |>
+  add_custom_unit("2 Bn", "Commonwealth", "C2102", foot)
+brigade <- edit_unit(brigade, c("1 Bn", "2 Bn"), assigned_to = brigade$units$unit_id[1])
+joined <- brigade |>
+  attach_unit("1 Bn", "Bde HQ") |>
+  attach_unit("2 Bn", "Bde HQ")
+joined$units[, c("unit_id", "name", "attached_to", "cp_spent")]
+detach_unit(joined, "2 Bn") |>
+  game_log(1)
+apart <- detach_together(joined, c("1 Bn", "2 Bn"))
+apart$units[, c("unit_id", "name", "attached_to", "cp_spent")]
+# Trained replacement points and a truck convoy in the hex of a battalion
+depot <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Foot", "Commonwealth", "C2102", strength_of("m", 4, "Commonwealth")) |>
+  add_custom_unit("Drafts", "Commonwealth", "C2102", strength_of("m", 4, "Commonwealth"),
+                  category = "replacement", stacking = 0) |>
+  add_custom_unit("Convoy", "Commonwealth", "C2102", trucks = c(0, 10, 0)) |>
+  edit_unit("Foot", max_toe = 8) |>
+  edit_unit("Drafts", training = 3)
+rebuilt <- absorb_replacements(depot, "Foot", "Drafts", points = 3)
+rebuilt$strength[, c("unit_id", "model", "toe")]
+game_log(rebuilt, 1)
+lorried <- split_trucks(depot, "Foot", "Convoy", points = c(0, 6, 0))
+lorried$units[, c("name", "light", "medium", "heavy")]
+unit_cpa(lorried, "Foot")
 }
 \seealso{
 Other movement: 

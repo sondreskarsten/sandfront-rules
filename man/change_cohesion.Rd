@@ -80,6 +80,7 @@ idle_recovery(c(-8, -2, 4))
 earns_idle_recovery(cp_spent = c(0, 3, 0), by_rail = c(FALSE, FALSE, TRUE))
 group_cohesion(c(-4, -1, 3), stacking = c(2, 2, 2))
 formation_cohesion(c(0, 0, -4, -6, 2, 3), c(2, 2, 2, 1, 1, 1), 1:6, c(NA, NA, NA, 3, 3, 3))
+is_collapsed(c(-25, -26))
 collapsed_may("refuel", cohesion = -30)
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))

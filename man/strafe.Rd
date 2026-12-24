@@ -36,7 +36,8 @@ A number: strength points, truck points, percent of the dump, planes,
 armor protection points, or 1 for a destroyed pipeline.
 }
 \description{
-Resolves an attack on chart 40.8. The shifts for trucks in convoy, dumps and
+\code{strafe()} resolves a strafing attack on chart 40.8 (40.5, 40.6). The shifts for
+trucks in convoy, dumps and
 fortified units are applied here. Against grounded aircraft and armor the result
 is a number of dice whose sum counts (40.63, 40.65). A pipeline is destroyed by a
 result of 2 or more (40.67). A port is strafed only as part of a bombing raid, see

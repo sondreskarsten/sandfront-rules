@@ -32,6 +32,27 @@
 #'   add_ship("Queen Elizabeth", "BB", 6, 12) |>
 #'   plan_chariot_raid()
 #' game$marks
+#' # The attack comes seven operations stages later: stage 2 of game-turn 47
+#' game <- add_ship(game, "Valiant", "BB", 6, 12)
+#' game$clock$turn <- 47
+#' game$clock$step <- which(sequence_of_play()$stage == 2)[1]
+#' raided <- chariot_attack(game, roll = 2, dice = c(3, 3, 1),
+#'                          damage = c("Queen Elizabeth" = 3, Valiant = 3))
+#' game_log(raided, 3)
+#' raided$ships[, c("ship", "gun", "current", "hex")]
+#' # A damaged ship is worked on in Alexandria, one stage at a time (30.37)
+#' docked <- game_new(example_map(), strict = FALSE) |>
+#'   add_ship("Ajax", "CA", 4, 8) |>
+#'   hit_ship("Ajax", 2) |>
+#'   repair_ship("Ajax")
+#' game_log(docked)
+#' # Coastal guns fire at a ship in their hex (30.35)
+#' coast <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Battery", "Italian", "C2305", strength_of("105/28 Gun", 6, "Italian")) |>
+#'   add_ship("Ajax", "CA", 4, 8, hex = "C2305")
+#' fired <- fire_at_ships(coast, "Battery", "Ajax", roll = 66)
+#' game_log(fired)
+#' fired$ships[, c("ship", "gun", "current", "hex")]
 plan_chariot_raid <- function(state, campaign = TRUE) {
   local_rulings(state)
   require_rule(campaign, "30.45", "The raid is made only in the campaign game.")
@@ -169,6 +190,33 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
 #'   malta_raid(3, c("S.M. 79 Sparviero" = 12), roll = 6)
 #' game_log(game)
+#' cancel_malta_raid(game) |>
+#'   game_log(1)
+#' # Fields and flak on Malta
+#' malta <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn")
+#' malta$works <- tibble::tibble(hex = c("Luqa", "Hal Far"), kind = "airfield", level = c(3, 1),
+#'   max_level = 6, side = "commonwealth")
+#' malta <- malta |>
+#'   rebuild_air_facility("Luqa", standard = 6, roll = 6) |>
+#'   move_on_malta("261 Sqn", "Hal Far") |>
+#'   send_malta_flak("Luqa", heavy = 1)
+#' game_log(malta)
+#' malta$works
+#' malta$planes[, c("squadron", "base", "count")]
+#' # A convoy in lane 2 is searched for, found and bombed
+#' sea <- game_new(example_map(), turn = 20, air = TRUE, strict = FALSE) |>
+#'   add_planes("167 Maryland", 4, "Luqa", squadron = "69 Sqn") |>
+#'   add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn")
+#' sea$convoys <- tibble::tibble(turn = 20, lane = 2, tons = 4000, ammunition = 100, fuel = 100,
+#'   stores = 100, spotted = FALSE, lost_percent = 0, arrived = FALSE)
+#' sea <- sea |>
+#'   fly_mission("69 Sqn", "lane 2", "convoy reconnaissance", distance = 50) |>
+#'   fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
+#'   reconnoitre_lane("69 Sqn", lane = 2, roll = 11) |>
+#'   bomb_convoy("37 Sqn", lane = 2, roll = 66)
+#' game_log(sea, 2)
+#' sea$convoys[, c("turn", "lane", "tons", "spotted", "lost_percent")]
 malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2d6(), scenario = "Campaign Game (64.0, either)") {
   local_rulings(state)
   require_step(state, c("air planning", "malta raid"))

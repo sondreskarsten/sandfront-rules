@@ -92,6 +92,11 @@ game <- scenario_game("Graziani's Offensive")
 scenario_allows(game, "fleet")
 scenario_initiative(game)
 scenario_over(game)
+# The Commonwealth fleet stays in port in game-turn 1
+tryCatch(require_scenario(game, "fleet", "commonwealth"),
+  rule_violation = function(cnd) conditionMessage(cnd))
+convoy_lanes_allowed("Graziani's Offensive", turn = 1)
+game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
 }
 \seealso{
 Other scenarios: 

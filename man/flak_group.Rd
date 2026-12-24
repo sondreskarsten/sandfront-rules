@@ -61,7 +61,9 @@ point, four for a heavy one, to at most 48 (44.18).
 \examples{
 flak_group(c("bomb", "CAP-D", "strafe", "convoy reconnaissance"), "Ju. 88D")
 flak_unit_fires("tank", "other")
+flak_table(c("low", "fighter", "other"))
 flak_stacks_free("airfield")
+flak_trucks(points = 2.5)
 malta_flak(45, heavy = 1)
 }
 \seealso{

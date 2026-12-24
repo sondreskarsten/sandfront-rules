@@ -146,6 +146,11 @@ pilots_arriving <- function(nation = "Commonwealth", turn = 9, roll = roll_2d6()
 #' @examples
 #' refit_squadron(12, "German", roll = 3)
 #' maintenance_supplies(9, fuel_each = 1, bombs = 9)
+#' # One plane at a time: a German plane is refitted on a sum of 7 or less
+#' refit_plane("German", roll = 7)
+#' # Three ground support units at a facility of level 2 work as two
+#' maintenance_limit("Commonwealth", turn = 30, facility_level = 2, units = 3)
+#' sandstorm_refits(12)
 refit_squadron <- function(planes = 12, nation = "Commonwealth", other_squadron = FALSE, roll = roll_d6()) {
   total <- roll + c(Commonwealth = 0, German = 1, Italian = 2)[[nation]] + (if (other_squadron) 1 else 0)
   percent <- c(100, 80, 70, 60, 50, 40, 40, 33, 33)[total]
@@ -198,6 +203,9 @@ sandstorm_refits <- function(planes = 12) ceiling_safe(0.2 * planes)
 #' @examples
 #' scramble(4, roll = 5)
 #' may_abort(fighter = FALSE, maneuver = 20, best_enemy = 34, screen = 12, enemy_fighters = 40)
+#' air_zone(fighters = 3)
+#' air_zone(fighters = 3, night = TRUE)
+#' night_search(roll = 3, night_fighter = TRUE)
 scramble <- function(distance = 4, roll = roll_d6(), night = FALSE) {
   column <- chart_column("40.4", distance)
   if (column == 0) return(FALSE)
@@ -245,6 +253,8 @@ may_abort <- function(fighter = TRUE, maneuver = 30, best_enemy = 30, screen = 0
 #' @family aircraft
 #' @export
 #' @examples
+#' formation_bonus(bombers = 18)
+#' formation_bonus(bombers = 18, night = TRUE)
 #' air_differential(6, 6, maneuver = 28, enemy_maneuver = 32)
 #' air_kill(2, roll = 22)
 #' screened_attackers(19, 5)
@@ -321,6 +331,10 @@ screened_attackers <- function(own = 1, enemy = 0) pmax(0, own - enemy)
 #' @examples
 #' flak(14, "other", planes = 24, rolls = c(60, 20))
 #' suppress_flak(light = 6, fighters = 10)
+#' # The point of an airfield counts against planes that fly low
+#' guns <- strength_of("Heavy (88mm Flak)", 4, "German")
+#' flak_points(guns, facility = "airfield", low_level = TRUE)
+#' flak_points(guns, facility = "airfield", low_level = FALSE)
 flak <- function(points = 10, group = c("fighter", "other"), planes = 12, rolls = roll_d66(2), night = FALSE, overhead = planes) {
   group <- match.arg(group)
   density <- if (group == "other") max(0, overhead %/% 12 - 1) else 0
@@ -378,6 +392,9 @@ suppress_flak <- function(light = 0, fighters = 0) pmax(0, light - fighters %/% 
 #' bomb_points(rep(8, 20), torpedo_share = 0.5)
 #' bombard("axis convoy", 90, roll = 60)
 #' mine_harbor(12, rolls = c(2, 5))
+#' bombing_allowed("units", city_level = 3)
+#' bombing_allowed("trucks", city_level = 1)
+#' bombing_allowed("port", city_level = 3)
 bomb_points <- function(bombloads = 5, night = FALSE, strafing_tacair = 0, torpedo_share = 0) {
   total <- sum(bombloads)
   if (night) total <- floor(total / 2)
@@ -429,7 +446,8 @@ mine_harbor <- function(average_load = 10, rolls = roll_d6()) {
 
 #' Pinned from the air
 #'
-#' What a unit pinned by bombing may still do (41.9, 41.91, 41.92). The unit of player B
+#' `air_pin()` gives what a unit pinned by bombing may still do (41.9, 41.91,
+#' 41.92). The unit of player B
 #' may neither move nor fight during player A's part of the stage. `may_leave_zoc`
 #' is point 3 of 41.91: a unit pinned in an enemy zone of control may not leave it.
 #' `may_move` is `FALSE` where 41.92 bars every voluntary move, also a reaction
@@ -453,7 +471,8 @@ air_pin <- function(cpa = 20, player = "A", part = "A") {
 
 #' Strafing
 #'
-#' Resolves an attack on chart 40.8. The shifts for trucks in convoy, dumps and
+#' `strafe()` resolves a strafing attack on chart 40.8 (40.5, 40.6). The shifts for
+#' trucks in convoy, dumps and
 #' fortified units are applied here. Against grounded aircraft and armor the result
 #' is a number of dice whose sum counts (40.63, 40.65). A pipeline is destroyed by a
 #' result of 2 or more (40.67). A port is strafed only as part of a bombing raid, see
@@ -618,6 +637,7 @@ transport_planes <- function(toe = 0, tons = 0, plane = "Ju. 52/3m") {
 #' @examples
 #' malta_planes(3, c("Ju. 88D" = 36), roll = 6)
 #' malta_losses(8, in_play = 12, outside = 24)
+#' malta_commitment("Campaign Game (64.0, either)", level = 2)
 #' rebuild_malta(3, standard = 6, roll = 6)
 malta_planes <- function(level = 1, based = c("Ju. 88D" = 12), roll = roll_2d6()) {
   cell <- charts[["44.42"]]$rows[[as.character(roll)]][[level]]
@@ -646,7 +666,8 @@ rebuild_malta <- function(capacity = 0, standard = 6, roll = roll_d6()) {
 
 #' Axis Mediterranean bases
 #'
-#' Tests where German He. 111, Ju. 88D and Fw. 200 C are based (43.0, 43.1): three
+#' `bomber_basing_ok()` tests where German He. 111, Ju. 88D and Fw. 200 C are based
+#' (43.0, 43.1): three
 #' quarters at Mediterranean bases (43.11), in Italy and Sicily until game-turn 35
 #' (43.12), and from then on half of them in Crete (43.13).
 #'
@@ -794,6 +815,7 @@ drop_tanks_off <- function(plane = "Hurricane Mk. IIB", configuration = 1) {
 #' facility_capacity("flying boat basin")
 #' facility_handles("airfield", level = 2, squadrons = 2)
 #' sgsu_room("airfield")
+#' facility_barrage_ok(c("airfield", "alighting area"))
 #' malta_plane_capacity(6)
 #' offmap_facility("Ethiopia", turn = 20)
 facility_capacity <- function(kind = "airfield") {
@@ -984,6 +1006,7 @@ ace_rating <- function(kills = 0) kills %/% 5
 #' escort_ok("Crete", "Africa")
 #' crete_bombing_ok(8)
 #' refit_groups(31)
+#' tripoli_target_ok(c("port", "air facility", "dump"))
 convoy_cap_ok <- function(side = "axis", based = "Africa") {
   if (side == "axis") return(based %in% c("Italy", "Sicily", "Crete"))
   if (based == "Malta") return(TRUE)
@@ -1175,7 +1198,9 @@ air_battle <- function(attackers = tibble(tacair = 4, pilot = 0, maneuver = 30, 
 #' @examples
 #' flak_group(c("bomb", "CAP-D", "strafe", "convoy reconnaissance"), "Ju. 88D")
 #' flak_unit_fires("tank", "other")
+#' flak_table(c("low", "fighter", "other"))
 #' flak_stacks_free("airfield")
+#' flak_trucks(points = 2.5)
 #' malta_flak(45, heavy = 1)
 flak_group <- function(mission = "bomb", plane = "Ju. 88D") {
   spared <- mission %in% c("convoy reconnaissance", "aborted", "transfer") | is.na(mission) |
@@ -1242,6 +1267,8 @@ malta_flak <- function(current = 0, light = 0, heavy = 0) {
 #' droppable(c("ammunition", "fuel"))
 #' reveal_order(c("artillery", "infantry", "tank"))
 #' report_ok(3, 5)
+#' airdrop_due(stages_since = 8)
+#' dump_truck_loss(percent = 35)
 #' malta_from_africa(c("S.M. 81 Pipistrello" = 6), c("S.M. 81 Pipistrello" = 9, "Ju. 87B" = 4))
 air_cargo_ok <- function(category = "infantry", trucks = 0, motorcycle = FALSE, airborne = FALSE) {
   airborne || motorcycle || (category == "infantry" && trucks == 0)

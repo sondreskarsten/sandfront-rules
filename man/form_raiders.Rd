@@ -124,6 +124,59 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_dump("C2004", "axis", fuel = 100) |>
   raid_hex("LRDG 1", "C2004", "dump", roll = 1)
 game_log(game)
+
+# Movement, spotting and supply of a raider
+raiders <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+    category = "recce") |>
+  form_raiders("Cars", "LRDG") |>
+  add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 12), stacking = 2)
+moved <- move_raider(raiders, "LRDG 1", c("C2104", "C2105", "C2106"), rolls = c(3, 5, 5))
+game_log(moved)[, c("case", "text")]
+seen <- raiders |>
+  edit_unit("Panzer", hex = "C2003") |>
+  spot_raider("Panzer", "LRDG 1", roll = 6)
+game_log(seen, 1)[, c("case", "text")]
+fed <- raiders |>
+  add_dump("C2003", "commonwealth", ammunition = 3, fuel = 5, water = 2) |>
+  supply_raider("LRDG 1")
+game_log(fed, 1)[, c("case", "text")]
+# At the end of the game-turn a raider that drew no water is removed
+game_log(check_raider_supply(raiders), 1)[, c("case", "text")]
+game_log(check_raider_supply(fed), 1)[, c("case", "text")]
+
+# A truck convoy that passes close by, and the raid on Rommel
+convoy <- raiders |>
+  add_custom_unit("Column", "German", "C2005", category = "truck", trucks = c(0, 4, 0)) |>
+  intercept_convoy("LRDG 1", "Column", roll = 1, exit_path = "C2006")
+game_log(convoy)[, c("case", "text")]
+rommel <- raiders |>
+  add_custom_unit("Rommel", "German", "C2004", strength_of()[0, ], "headquarters", 0) |>
+  raid_on_rommel("LRDG 1", roll = 12)
+game_log(rommel, 2)[, c("case", "text")]
+
+# Layforce lands from Alexandria and goes back aboard a ship that stayed
+layforce <- '"A" Bn, Special Service Bde'
+commandos <- game_new(example_map(), turn = 20, strict = FALSE) |>
+  add_custom_unit(layforce, "Commonwealth", "Alexandria", strength_of("m", 6, "Commonwealth")) |>
+  add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
+    strength_of("m", 4, "Commonwealth"))
+commando_in_supply(commandos, layforce)
+ashore <- land_commandos(commandos, layforce, "C2305", sea_hexes = 60)
+commando_in_supply(ashore, layforce)
+ashore$ships <- dplyr::bind_rows(ashore$ships, data.frame(ship = "Glengyle",
+  type = "transport", gun = 0, aa = 1, current = 1, hex = "C2305", at_sea = 0, in_port = 0,
+  fired = FALSE))
+home <- reembark_commandos(ashore, layforce)
+game_log(home)[, c("case", "text")]
+# The SAS raids the planes on an Axis airfield
+commandos$works <- data.frame(hex = "C2004", kind = "airfield", level = 3, max_level = 6,
+  side = "axis")
+commandos$planes <- dplyr::bind_rows(commandos$planes, data.frame(plane = "Bf 109",
+  side = "axis", nation = "German", base = "C2004", count = 12, refitted = 12, fuelled = 12))
+hit <- sas_raid(commandos, "Special Air Service Bde", roll = 6)
+game_log(hit)[, c("case", "text")]
+hit$planes$count
 }
 \seealso{
 Other raiders and prisoners: 

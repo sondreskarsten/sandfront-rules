@@ -44,6 +44,7 @@
 #' replacement_limits("German", turn = 60)
 #' replacement_tons("Italian", "Infantry", 10, turn = 10)
 #' infantry_and_trucks(35, truck_rolls = c(3, 4, 5), infantry_roll = 5)
+#' replacement_lead("Commonwealth")
 #' split_by_stage(20)
 #' replacement_need("tank")
 #' replacement_fits("tank", "infantry")
@@ -185,10 +186,21 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #' upgrade_recce("German")
 #' recce_upgrade_ok("German", "gg", tank = "Pz II", turn = 40)
 #' upgrade_infantry_cost(6, turn = 92)
+#' withdrawal_ok(toe = 5, max_toe = 8)
 #' withdrawal_choice(c(0.5, 0.8, 0.9))
 #' voluntary_withdrawal_points(weeks = 9)
 #' benghazi_diversion_ok(battalions = 1, truck_points = 10)
 #' arrival_place("Commonwealth", "Tiger convoy")
+#' game <- game_new(example_map(), turn = 40, strict = FALSE) |>
+#'   add_custom_unit("Aufkl", "German", "C2102", strength_of("ff", 6, "German"),
+#'                   category = "recce") |>
+#'   add_custom_unit("Pz II points", "German", "C2102", strength_of("Pz II", 2),
+#'                   category = "replacement", stacking = 0) |>
+#'   edit_unit("Aufkl", max_toe = 8) |>
+#'   edit_unit("Pz II points", training = 6) |>
+#'   upgrade_recce_unit("Aufkl", "Pz II points")
+#' game$strength[, c("model", "toe", "anti_armor", "close_assault_attack")]
+#' tail(game_log(game), 1)
 upgrade_recce <- function(nation = "German") {
   tibble(points = list(switch(nation, Commonwealth = "Stuart M3", German = "Pz II", Italian = c("M11/39", "L 6/40", "Autoblinda 41"))),
          anti_armor = 1, close_assault_attack = 3)

@@ -42,6 +42,22 @@ the tanks that join 42 RTR in game-turn 58 (62.32).
 \examples{
 game <- scenario_game("The Race for Tobruk")
 sum(held_in_base(game, game$units$unit_id))
+# The Polish brigade sets up in Cairo and is held there
+game <- place_setup(game, which(game$setup$unit == "Polish Bde"), "E1829")
+tryCatch(require_released(game, "1st Polish Bn"),
+  rule_violation = function(cnd) conditionMessage(cnd))
+# From game-turn 27 one battalion is released in an operations stage
+game$clock$turn <- 27
+game <- release_from_base(game, "1st Polish Bn")
+polish <- game$units$unit_id[game$units$name \%in\% c("1st Polish Bn", "2nd Polish Bn")]
+held_in_base(game, polish)
+game_log(game, 1)[, c("case", "text")]
+\donttest{
+# 42 RTR takes on its tanks in game-turn 58; scenario_game() takes more than five seconds
+crusader <- scenario_game("Operation Crusader")
+crusader$clock$turn <- 58
+game_log(stage_events(crusader), 1)[, c("case", "text")]
+}
 }
 \seealso{
 Other scenarios: 

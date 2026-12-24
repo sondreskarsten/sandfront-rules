@@ -117,6 +117,22 @@ setup_pools(game)[, c("side", "pool", "kind", "area", "real", "dummy")]
 game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
 stock(game, "C4510", "axis")
 setup_open_items(game)
+# An entry that the set-up leaves open is placed and its units are organized
+entry <- which(game$setup$unit == "4 NZ Bde")
+game$setup[entry, c("side", "unit", "at", "placed")]
+game <- place_setup(game, entry, "E3613") |>
+  setup_attach("18th NZ Bn", "4th New Zealand Bde HQ") |>
+  setup_trucks("1st CCNN Div HQ", "129th Infantry Bn", c(0, 5, 0)) |>
+  place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
+game_log(game, 4)[, c("case", "text")]
+# Play cannot begin while a dump is still to be placed
+tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
+\donttest{
+# Works that a scenario grants; scenario_game() takes more than five seconds
+race <- scenario_game("The Race for Tobruk")
+race <- place_setup_work(race, "commonwealth", "fortifications", "C4806")
+race$works[race$works$hex == "C4806", ]
+}
 }
 \seealso{
 Other scenarios: 

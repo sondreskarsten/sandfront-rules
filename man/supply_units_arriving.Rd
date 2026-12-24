@@ -73,6 +73,8 @@ supply_units_arriving("axis", turn = 40, roll = 4)
 abstract_ammunition("barrage", phasing = TRUE, units = 2)
 abstract_fuel(tank_battalions = 3, gun_recce_battalions = 2)
 supply_range(45)
+destroy_supply_unit(roll = 3, stacking = 1)
+motorization_needed("depot")
 }
 \seealso{
 Other abstract rules: 

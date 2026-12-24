@@ -46,6 +46,21 @@
 #'   send_patrol("Cars", "C2004", points = 2, rolls = c(3, 4, 5))
 #' game_log(game)
 #' patrol_report(game, "C2004", count = 1)
+#' # A dummy tank battalion is reported like a real one and goes when it is assaulted
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4)) |>
+#'   place_dummy_tanks("C2003")
+#' game$works
+#' patrol_report(game, "C2003", count = 2)
+#' kept <- remove_dummy_tanks(game, "C2003", "anti-armor", armor_left = 3)
+#' nrow(kept$works)
+#' gone <- remove_dummy_tanks(game, "C2003", "close assault")
+#' game_log(gone)[, c("case", "text")]
+#' # A Commonwealth unit goes along the railroad
+#' train <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Rifles", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+#'   move_by_rail("Rifles", c("C2002", "C2003", "C2004"))
+#' game_log(train)[, c("case", "text")]
 send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
   local_rulings(state)
   require_step(state, "patrol")
@@ -243,6 +258,59 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #'   add_dump("C2004", "axis", fuel = 100) |>
 #'   raid_hex("LRDG 1", "C2004", "dump", roll = 1)
 #' game_log(game)
+#'
+#' # Movement, spotting and supply of a raider
+#' raiders <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+#'     category = "recce") |>
+#'   form_raiders("Cars", "LRDG") |>
+#'   add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 12), stacking = 2)
+#' moved <- move_raider(raiders, "LRDG 1", c("C2104", "C2105", "C2106"), rolls = c(3, 5, 5))
+#' game_log(moved)[, c("case", "text")]
+#' seen <- raiders |>
+#'   edit_unit("Panzer", hex = "C2003") |>
+#'   spot_raider("Panzer", "LRDG 1", roll = 6)
+#' game_log(seen, 1)[, c("case", "text")]
+#' fed <- raiders |>
+#'   add_dump("C2003", "commonwealth", ammunition = 3, fuel = 5, water = 2) |>
+#'   supply_raider("LRDG 1")
+#' game_log(fed, 1)[, c("case", "text")]
+#' # At the end of the game-turn a raider that drew no water is removed
+#' game_log(check_raider_supply(raiders), 1)[, c("case", "text")]
+#' game_log(check_raider_supply(fed), 1)[, c("case", "text")]
+#'
+#' # A truck convoy that passes close by, and the raid on Rommel
+#' convoy <- raiders |>
+#'   add_custom_unit("Column", "German", "C2005", category = "truck", trucks = c(0, 4, 0)) |>
+#'   intercept_convoy("LRDG 1", "Column", roll = 1, exit_path = "C2006")
+#' game_log(convoy)[, c("case", "text")]
+#' rommel <- raiders |>
+#'   add_custom_unit("Rommel", "German", "C2004", strength_of()[0, ], "headquarters", 0) |>
+#'   raid_on_rommel("LRDG 1", roll = 12)
+#' game_log(rommel, 2)[, c("case", "text")]
+#'
+#' # Layforce lands from Alexandria and goes back aboard a ship that stayed
+#' layforce <- '"A" Bn, Special Service Bde'
+#' commandos <- game_new(example_map(), turn = 20, strict = FALSE) |>
+#'   add_custom_unit(layforce, "Commonwealth", "Alexandria", strength_of("m", 6, "Commonwealth")) |>
+#'   add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
+#'     strength_of("m", 4, "Commonwealth"))
+#' commando_in_supply(commandos, layforce)
+#' ashore <- land_commandos(commandos, layforce, "C2305", sea_hexes = 60)
+#' commando_in_supply(ashore, layforce)
+#' ashore$ships <- dplyr::bind_rows(ashore$ships, data.frame(ship = "Glengyle",
+#'   type = "transport", gun = 0, aa = 1, current = 1, hex = "C2305", at_sea = 0, in_port = 0,
+#'   fired = FALSE))
+#' home <- reembark_commandos(ashore, layforce)
+#' game_log(home)[, c("case", "text")]
+#' # The SAS raids the planes on an Axis airfield
+#' commandos$works <- data.frame(hex = "C2004", kind = "airfield", level = 3, max_level = 6,
+#'   side = "axis")
+#' commandos$planes <- dplyr::bind_rows(commandos$planes, data.frame(plane = "Bf 109",
+#'   side = "axis", nation = "German", base = "C2004", count = 12, refitted = 12, fuelled = 12))
+#' hit <- sas_raid(commandos, "Special Air Service Bde", roll = 6)
+#' game_log(hit)[, c("case", "text")]
+#' hit$planes$count
 form_raiders <- function(state, unit, kind = c("LRDG", "Almasy")) {
   local_rulings(state)
   kind <- match.arg(kind)
@@ -625,6 +693,28 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
 #'   form_guards("Rifles", 2) |>
 #'   march_prisoners("C2004", "C2005")
 #' game$prisoners
+#'
+#' # The free move right after the surrender, and guards that are not needed
+#' camp <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 12, "Italian")) |>
+#'   add_custom_unit("Rifles", "Commonwealth", "C2004", strength_of("m", 6, "Commonwealth")) |>
+#'   surrender_units("Foot", "commonwealth")
+#' move_prisoners_free(camp, "C2004", "C2001")$prisoners
+#' guarded <- form_guards(camp, "Rifles", 2)
+#' idle <- guarded
+#' idle$prisoners <- idle$prisoners[0, ]
+#' game_log(return_guards(idle, "Guards 1"), 1)[, c("case", "text")]
+#' # The guards leave: the prisoners escape, walk a stage without water and are retaken
+#' loose <- guarded |>
+#'   edit_unit(c("Rifles", "Guards 1"), hex = "C2009") |>
+#'   release_unguarded()
+#' loose$prisoners
+#' walked <- move_escapees(loose, "C2004", "C2104", water = FALSE)
+#' walked$prisoners
+#' caught <- walked |>
+#'   edit_unit("Rifles", hex = "C2104") |>
+#'   recapture_escapees("C2104")
+#' game_log(caught, 4)[, c("case", "text")]
 march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   local_rulings(state)
   require_step(state, "truck convoy")

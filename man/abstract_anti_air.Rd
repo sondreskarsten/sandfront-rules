@@ -23,7 +23,8 @@ A tibble with \code{unit_removed}, \code{points_removed} and
 \code{replacements_per_month} (\code{NA} where the rule sets no limit).
 }
 \description{
-What section 32.8 takes out of a game without the air game. The Commonwealth
+\code{abstract_anti_air()} tells for a unit type, or for one of its weapons, whether
+section 32.8 takes it out of a game without the air game. The Commonwealth
 loses all anti-air units and points (32.81). The Germans lose the units with
 codes z and bb and all light anti-air points, and keep the heavy ones (32.82).
 The Italians lose the units with codes ss, tt and uu, the anti-air points of

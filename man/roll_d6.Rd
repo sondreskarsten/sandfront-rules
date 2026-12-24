@@ -36,6 +36,7 @@ default rolls the dice, so a result can be fixed or replayed with \code{\link[=s
 \examples{
 set.seed(1)
 roll_d6(3)
+roll_2d6(3)
 roll_d66()
 d66_sum(34)
 }
