@@ -576,7 +576,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     state$done <- c(state$done, paste("assault", hex), paste("duty", hex))
     state <- join_combat(state, units$unit_id, TRUE, assault = TRUE) |> reserve_fights(units$unit_id) |> set_mark(side, "assault made", 1, "stage")
     state <- note(state, "15.29", "the defender commits nothing in ", hex, " and must retreat three hexes")
-    moved <- force_retreat(state, defenders$unit_id, hex, 3, retreat_path)
+    moved <- force_retreat(state, defenders$unit_id, hex, 3, retreat_path, from)
     return(add_dp(moved$state, fighting$unit_id, 3, "15.29"))
   }
   everyone <- strength_in(state, fighting$unit_id) |> filter(.data$toe > 0)
@@ -658,7 +658,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
 
   short <- 0
   if (result$retreat > 0) {
-    moved <- force_retreat(state, defenders$unit_id, hex, result$retreat, retreat_path)
+    moved <- force_retreat(state, defenders$unit_id, hex, result$retreat, retreat_path, from)
     state <- moved$state
     short <- moved$short
   }
@@ -772,9 +772,9 @@ capture <- function(state, hex, captor, nation, model, class, toe) {
   note(state, "15.86", toe, " ", model, " captured")
 }
 
-force_retreat <- function(state, ids, hex, hexes, path = NULL) {
+force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
   named <- !is.null(path)
-  if (is.null(path)) path <- find_retreat(state, ids, hex, hexes)
+  if (is.null(path)) path <- find_retreat(state, ids, hex, hexes, from)
   if (length(path) == 0) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
   path <- if (path[1] == hex) hex_id(path) else c(hex, hex_id(path))
   if (named) {
@@ -786,7 +786,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL) {
     if (length(path) == 1) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
   }
   city <- state$map$hexes$place[match(path, state$map$hexes$hex)] %in% "major city"
-  gone <- hex_distance(hex, tail(path, 1))
+  gone <- min(hex_distance(c(hex, from), tail(path, 1)))
   short <- if (city[1] || tail(city, 1)) 0 else max(0, hexes - gone)
   for (id in ids) {
     unit <- unit_of(state, id)
@@ -802,7 +802,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL) {
   list(state = note(state, "15.82", "the defenders of ", hex, " retreat to ", tail(path, 1)), short = short)
 }
 
-find_retreat <- function(state, ids, hex, hexes) {
+find_retreat <- function(state, ids, hex, hexes, from = hex) {
   side <- unit_of(state, ids[1])$side
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) "foot" else "motorized"
@@ -811,7 +811,7 @@ find_retreat <- function(state, ids, hex, hexes) {
   held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)
   full <- held[!map_lgl(held, \(h) stack_ok(state, h, load))]
   found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)
-  found <- mutate(found, distance = map_dbl(.data$hex, \(h) hex_distance(.env$hex, h))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
+  found <- mutate(found, distance = map_dbl(.data$hex, \(h) min(hex_distance(c(.env$hex, .env$from), h)))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
   if (nrow(found) == 0) return(character())
   cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
   goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)

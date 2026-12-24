@@ -16411,8 +16411,9 @@
    "basic_morale": 1,
    "units": [
     {
-     "name": "Deutsches Afrika Korps HQ",
+     "name": "Rommel",
      "counter": "Rommel",
+     "note": "sheet name: Deutsches Afrika Korps HQ",
      "id_code": "a",
      "toe": {
       "strength": "maximum"

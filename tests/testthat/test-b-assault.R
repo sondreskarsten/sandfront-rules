@@ -280,6 +280,20 @@ test_that("15.29: a defender that commits nothing retreats three hexes with 3 di
   expect_false("15.79" %in% game_log(game)$case)
 })
 
+test_that("15.82: retreated hexes count from the hex left and from the attacker", {
+  game <- melee()
+  id <- unit(game, "Fanti")$unit_id
+  short <- \(hexes, path) sandfront:::force_retreat(game, id, "C2004", hexes, path, "C2003")$short
+  beside <- setdiff(intersect(hex_neighbours("C2004"), hex_neighbours("C2003")), c("C2003", "C2004"))[1]
+  expect_equal(short(1, "C2005"), 0)
+  expect_equal(short(1, character()), 1)
+  expect_equal(short(2, c("C2005", "C2006")), 0)
+  expect_equal(short(2, "C2005"), 1)
+  behind <- setdiff(hex_neighbours(beside), c("C2003", "C2004"))
+  behind <- behind[hex_distance(rep("C2004", length(behind)), behind) == 2 & hex_distance(rep("C2003", length(behind)), behind) == 1][1]
+  expect_equal(short(2, c(beside, behind)), 1)
+})
+
 test_that("15.29: an attacker that commits nothing makes no assault", {
   game <- close_assault(melee(), "Riflemen", "C2004", toe = 0)
   expect_equal(tail(game_log(game)$case, 1), "15.29")

@@ -285,6 +285,7 @@ setup_area <- function(at = "Tobruk C4807") {
     return(list(kind = "between", ends = c(hexes_of(between[, 2])[1], hexes_of(between[, 3])[1]), apart = coalesce(apart, 0)))
   }
   if (str_detect(at, "^attached to")) return(list(kind = "with", what = str_remove(at, "^attached to ")))
+  if (str_detect(at, "^with any")) return(list(kind = "beside", nation = str_extract(at, "\\w+(?= unit)")))
   if (str_detect(at, "^(anywhere|map|maps)")) {
     letters <- unlist(str_extract_all(coalesce(str_extract(at, "maps? .*$"), ""), "\\b[A-E]\\b"))
     if (str_detect(at, "[A-E] to [A-E]")) letters <- LETTERS[match(letters[1], LETTERS):match(letters[2], LETTERS)]
@@ -341,7 +342,8 @@ setup_hex_ok <- function(at = "Tobruk C4807", hex = "C4807", map = NULL) {
     triangle = real & map_lgl(hex, \(h) str_detect(h, "^[A-E]\\d{4}$") && in_triangle(h, area$corners)),
     maps = (real & str_sub(hex, 1, 1) %in% area$maps | hex %in% c("Tripoli", "Tripolitania") & area$country %in% "Libya") &
       (is.na(area$country) | in_country(hex, area$country, map)),
-    with = real,
+    with = ,
+    beside = real,
     rep(FALSE, length(hex))
   )
 }
@@ -1105,6 +1107,8 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
   if (area$kind == "with") {
     hosts <- filter(state$units, .data$side == line$side, .data$hex == .env$hex, .data$stacking >= 5, .data$nation == "Italian")
     require_rule(nrow(hosts) > 0, "62.41", "The unit starts attached to an Italian infantry division and goes to its hex.")
+  } else if (area$kind == "beside") {
+    require_rule(any(state$units$active & state$units$nation == area$nation & state$units$hex == hex), "31.0", paste("No", area$nation, "unit stands in", hex))
   } else {
     require_rule(setup_hex_ok(area, hex, state$map), "59.2", paste0(hex, " is outside the area of this entry: ", line$at, "."))
   }
@@ -1774,6 +1778,7 @@ setup_candidates <- function(state, entry, strict = TRUE) {
     maps = state$map$hexes$hex,
     with = unique(filter(state$units, .data$side == line$side, .data$stacking >= 5, .data$nation == "Italian", on_map(.data$hex),
                          !str_detect(coalesce(order_of_battle$sheet[match(.data$unit_id, order_of_battle$unit_id)], ""), "Armored|Tank"))$hex),
+    beside = unique(filter(state$units, .data$active, .data$side == line$side, .data$nation == area$nation, on_map(.data$hex))$hex),
     character()
   )
   foes <- unique(filter(state$units, .data$active, .data$side != line$side)$hex)
@@ -1836,7 +1841,7 @@ place_free_setup <- function(state) {
   waiting <- which(!state$setup$placed & lengths(state$setup$units) > 0)
   made <- tibble(entry = integer(), hex = character(), units = integer(), loose = logical(), attached = logical())
   choice <- map_int(waiting, \(entry) length(setup_candidates(state, entry)))
-  for (entry in waiting[order(state$setup$area[waiting] == "with", choice)]) {
+  for (entry in waiting[order(state$setup$area[waiting] %in% c("with", "beside"), choice)]) {
     line <- state$setup[entry, ]
     area <- setup_area(line$at)
     hexes <- setup_candidates(state, entry)

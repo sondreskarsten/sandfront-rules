@@ -1146,6 +1146,11 @@
       "at": "attached to any Italian Inf Div",
       "units": ["III(M) tank Bn", "LII(M) tank Bn"],
       "first_line_trucks": {"light": 4, "medium": 12, "heavy": 0}
+     },
+     {
+      "at": "with any German unit",
+      "units": ["Rommel"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
      }
     ],
     "land_notes": ["The trucks for III(M) and LII(M) are 2 light and 6 medium each."],
@@ -1690,6 +1695,11 @@
      {
       "at": "anywhere on maps A to D",
       "units": ["any four Oasis Coys", "778 Naval Engineers", "all other unassigned German artillery and AA units without a parent, with the 1 and 2 African, 155 and Arko 104 Arty HQs and their units"],
+      "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
+     },
+     {
+      "at": "with any German unit",
+      "units": ["Rommel"],
       "first_line_trucks": {"light": 0, "medium": 0, "heavy": 0}
      }
     ],
