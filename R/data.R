@@ -144,9 +144,8 @@
 #' of the five sheets by colour, then corrected by eye against the terrain key
 #' printed on sheet A: every mountain hex, heavy vegetation, swamp, the rivers of
 #' sheet E (major, minor, lake hexsides), and every village, bir and oasis symbol.
-#' Roads and railroads, finished and unfinished, were traced by eye hex by hex;
-#' tracks likewise where `data-raw/maps/` holds a tracks file, else they are the
-#' colour reading. Unfinished roads and railroads have `state` `"unbuilt"` (8.47,
+#' Roads, tracks and railroads, finished and unfinished, were traced by eye hex by
+#' hex. Unfinished roads and railroads have `state` `"unbuilt"` (8.47,
 #' 24.51). All 36 places of [locations] fall on a land hex and all 13 ports on a
 #' hex read as coastal. The map is not checked hex by hex.
 #'
@@ -155,14 +154,14 @@
 #' than clear covering at least a quarter of its land, which is this package's
 #' choice. `doubt` marks hexes whose corrected reading was uncertain. The key
 #' shows only a teal dot for a village or bir; black dots on sheet E are kept in
-#' `black_dot` and not treated as villages. The dotted border and the printed
+#' `black_dot` and not treated as villages. The printed
 #' airfield and training signs are not in the data. The Malta inset of section A
 #' is left out. Sea and lake hexes are not listed.
 #'
 #' @format `map_hexes`: one row per land hex with `hex`, `terrain`, `place`
 #'   (`"major city"`, `"village"`, `"bir"`, `"oasis"`), `name`, `printed_name` (as
-#'   on the sheet), `black_dot`, `doubt`, `coastal`, `region` (Libya for sections A
-#'   and B, Egypt for D and E, unknown for C), `section`, and `scan_terrain` and
+#'   on the sheet), `black_dot`, `doubt`, `coastal`, `region` (`"Libya"` or `"Egypt"`,
+#'   divided by the dotted line printed on sheet C), `section`, and `scan_terrain` and
 #'   `scan_coastal` as read before places were joined. `map_sides`: `from`, `to`,
 #'   `feature`; for slopes and escarpments `from` is the upper hex. `map_routes`:
 #'   `from`, `to`, `type`, `state`.

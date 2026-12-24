@@ -249,3 +249,7 @@ Land shares are estimates by eye from screenshots.
   side, apart from those named above.
 - `scratch/check.R` (not committed) checks adjacency of every side and that every place hex is a land
   hex of `map_hexes`. The regression suite was not run: no code or data changed.
+
+## Orchestrator note
+
+`C_border.txt` holds the 83 printed sides plus C4221/C4122, which is not printed: the line stops at the coast vertex of C4121, C4122 and C4221, and the extra side closes it so that `region` can be filled.

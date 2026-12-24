@@ -1100,8 +1100,7 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
     loose <- filter(state$units, .data$unit_id %in% ids, is.na(.data$attached_to), .data$unit_id != head$unit_id)$unit_id
     state <- set_units(state, loose, attached_to = head$unit_id)
   }
-  over <- overstacked(state)
-  require_rule(!hex %in% over$hex, "59.2", paste("Units are divided among their hexes within the stacking limit;", hex, "would be over it."))
+  require_rule(!on_map(hex) || !hex %in% state$map$hexes$hex || stack_ok(state, hex), "59.2", paste("Units are divided among their hexes within the stacking limit;", hex, "would be over it."))
   if (all(line$units[[1]] %in% state$units$unit_id)) state$setup$placed[entry] <- TRUE
   note(state, "59.2", line$unit, " sets up in ", hex)
 }
@@ -2115,11 +2114,11 @@ thin_stacks <- function(state) {
   for (hex in over$hex) {
     repeat {
       here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
-      if (!hex %in% overstacked(state)$hex || nrow(here) <= 1) break
+      if (stack_ok(state, hex) || nrow(here) <= 1) break
       spare <- here$unit_id[which.max(here$stacking)]
       around <- intersect(hex_neighbours(hex), state$map$hexes$hex)
       foes <- unique(filter(state$units, .data$side != here$side[1])$hex)
-      room <- setdiff(around, c(foes, overstacked(state)$hex))
+      room <- setdiff(around, foes) |> keep(\(h) stack_ok(state, h))
       if (length(room) == 0) break
       load <- map_dbl(room, \(h) sum(state$units$stacking[state$units$hex == h]))
       state <- set_units(state, with_attached(state, spare), hex = room[which.min(load)])

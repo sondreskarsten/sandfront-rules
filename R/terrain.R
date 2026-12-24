@@ -162,7 +162,7 @@ path_step <- function(map, from, to, mover = "motorized", weather = list(kind = 
   free <- to %in% off_road
   if (!(index$plain && simple_hex(from) && simple_hex(to))) return(as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index)))
   flat <- function(x) paste(x, collapse = "+")
-  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, sep = "|")
+  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, ruling("F102"), ruling("F36"), sep = "|")
   if (is.null(index$steps[[key]])) index$steps[[key]] <- as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index))
   index$steps[[key]]
 }
@@ -187,7 +187,8 @@ cached_weather_at <- function(weather, hex, terrain) {
 step_cache <- new.env(parent = emptyenv())
 
 cached_step_cost <- function(...) {
-  key <- paste(vapply(list(...), paste, character(1), collapse = "+"), collapse = "|")
+  key <- paste(vapply(list(...), paste, character(1), collapse = "+"), collapse = "|") |>
+    paste(ruling("F102"), ruling("F36"), sep = "|")
   if (is.null(step_cache[[key]])) step_cache[[key]] <- step_cost(...)
   step_cache[[key]]
 }

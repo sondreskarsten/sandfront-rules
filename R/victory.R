@@ -49,13 +49,15 @@ holds <- function(state, place = "Tobruk", side = "axis", all_hexes = FALSE) {
   local_rulings(state)
   hexes <- place_hexes(place)
   if (length(hexes) == 0) return(FALSE)
-  held <- map_lgl(hexes, \(hex) {
-    units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
-    if (nrow(units) == 0) return(FALSE)
-    table <- filter(strength_in(state, units$unit_id), .data$toe >= 1)
-    any(coalesce(table$close_assault_defense, 0) > 0 & !table$close_assault_defense_paren %in% TRUE)
-  })
+  held <- map_lgl(hexes, \(hex) has_unit(state, hex, side))
   if (all_hexes) all(held) else any(held)
+}
+
+has_unit <- function(state, hex, side = "axis") {
+  units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
+  if (nrow(units) == 0) return(FALSE)
+  table <- filter(strength_in(state, units$unit_id), .data$toe >= 1)
+  any(coalesce(table$close_assault_defense, 0) > 0 & !table$close_assault_defense_paren %in% TRUE)
 }
 
 place_hexes <- function(place) hexes_of(place)
@@ -231,7 +233,10 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
     if (has("Tobruk", "commonwealth")) return(result("commonwealth", if (has(c("Bardia", "Benghazi"), "commonwealth")) "smashing" else "victory"))
     if (!has("Tobruk", "axis")) return(result(NA_character_, "none"))
     towns <- locations$place[map_lgl(locations$hex, \(h) length(unlist(h)) > 0 && all(nzchar(unlist(h))) && in_country(hex_id(unlist(h)[1]), "Egypt"))]
-    egypt <- sum(map_lgl(setdiff(towns, "Halfaya Pass"), \(p) has(p, "axis")))
+    towns <- setdiff(towns, "Halfaya Pass")
+    villages <- filter(state$map$hexes, .data$place %in% "village", !.data$hex %in% unlist(map(towns, place_hexes)))$hex
+    villages <- villages[in_country(villages, "Egypt", state$map)]
+    egypt <- sum(map_lgl(towns, \(p) has(p, "axis"))) + sum(map_lgl(villages, \(hex) has_unit(state, hex, "axis")))
     if (has(c("Benghazi", "Bardia"), "axis") && egypt >= 2) return(result("axis", "strategic"))
     if (has("Bardia", "axis")) return(result("axis", "decisive"))
     return(result(if (ruling("F70") == "A") "axis" else "commonwealth", "victory"))

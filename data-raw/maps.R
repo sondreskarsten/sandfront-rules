@@ -167,7 +167,7 @@ side_fixes <- read_records("sides_fix", c("action", "rest")) |>
 
 rivers <- read_records("rivers", c("class", "a", "b")) |>
   transmute(from = sheet_name(.data$a), to = sheet_name(.data$b),
-            feature = c(major = "major river", minor = "minor river", lake = "lake")[.data$class])
+            feature = unname(c(major = "major river", minor = "minor river", lake = "lake")[.data$class]))
 
 pair_key <- function(from, to) paste(pmin(from, to), pmax(from, to))
 
@@ -199,8 +199,8 @@ path_types <- tribble(
   "unfinished_railroad", "railroad", "unbuilt"
 )
 
-read_paths <- function(section = "A") {
-  lines <- str_squish(readLines(file.path(map_dir, paste0(section, "_paths.txt"))))
+read_paths <- function(section = "A", suffix = "paths") {
+  lines <- str_squish(readLines(file.path(map_dir, paste0(section, "_", suffix, ".txt"))))
   lines <- lines[nzchar(lines)]
   map(lines, \(line) {
     part <- str_split_1(line, " ")
@@ -218,14 +218,40 @@ traced <- map(sections, read_paths) |>
   distinct(pair_key(.data$from, .data$to), .data$type, .keep_all = TRUE) |>
   select("from", "to", "type", "state")
 
-scanned_tracks <- edges |>
-  filter(.data$route %in% c("t", "c")) |>
-  transmute(from = .data$a, to = .data$b, type = "track", state = "open") |>
-  filter(!pair_key(.data$from, .data$to) %in% pair_key(traced$from, traced$to)) |>
+tracks <- map(sections, read_paths, suffix = "tracks") |>
+  list_rbind() |>
+  transmute(from = .data$from, to = .data$to, type = "track", state = "open") |>
+  filter(.data$from %in% map_hexes$hex, .data$to %in% map_hexes$hex) |>
+  filter(!pair_key(.data$from, .data$to) %in% pair_key(traced$from, traced$to)[traced$type == "road"]) |>
   distinct(pair_key(.data$from, .data$to), .keep_all = TRUE) |>
   select("from", "to", "type", "state")
 
-map_routes <- bind_rows(traced, scanned_tracks)
+map_routes <- bind_rows(traced, tracks)
+
+border <- read_records("border", c("a", "b")) |>
+  transmute(key = pair_key(sheet_name(.data$a), sheet_name(.data$b)))
+
+west_of_border <- function(hexes = map_hexes, start = "C0101") {
+  inside <- hexes$hex[str_sub(hexes$hex, 1, 1) == "C"]
+  reached <- start
+  front <- start
+  while (length(front) > 0) {
+    row <- as.integer(str_sub(front, 2, 3))
+    column <- as.integer(str_sub(front, 4, 5))
+    section <- str_sub(front, 1, 1)
+    steps <- map(neighbour_names(section, row, column), \(to) tibble(from = front, to = to)) |> list_rbind()
+    steps <- filter(steps, .data$to %in% inside, !.data$to %in% reached, !pair_key(.data$from, .data$to) %in% border$key)
+    front <- unique(steps$to)
+    reached <- c(reached, front)
+  }
+  reached
+}
+
+libya <- west_of_border()
+map_hexes <- mutate(map_hexes, region = case_when(
+  str_sub(.data$hex, 1, 1) %in% c("A", "B") | .data$hex %in% libya ~ "Libya",
+  .default = "Egypt"
+))
 
 save(map_hexes, file = "data/map_hexes.rda", compress = "xz")
 save(map_sides, file = "data/map_sides.rda", compress = "xz")

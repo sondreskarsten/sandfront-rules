@@ -121,6 +121,33 @@ test_that("the traced roads of the printed map are one connected network", {
   }
   expect_setequal(reached, unique(c(roads$from, roads$to)))
   expect_true(all(c("unbuilt", "open") %in% map_routes$state))
+  tracks <- map_routes[map_routes$type == "track", ]
+  expect_true(all(hex_distance(tracks$from, tracks$to) == 1))
   expect_true(all(c("swamp", "heavy vegetation") %in% map_hexes$terrain))
   expect_true(all(c("village", "bir", "oasis") %in% map_hexes$place))
+})
+
+test_that("the dotted line of sheet C divides the map into Libya and Egypt", {
+  region <- function(hex) map_hexes$region[match(hex, map_hexes$hex)]
+  expect_equal(region(c("A2629", "C4807", "C4021", "D3714", "E1930")), c("Libya", "Libya", "Egypt", "Egypt", "Egypt"))
+  expect_false(anyNA(map_hexes$region))
+})
+
+test_that("8.42: the ruling on roads over escarpments is asked anew in each game", {
+  map <- example_map()
+  map$routes <- rbind(map$routes, tibble::tibble(from = "C2208", to = "C2207", type = "road", state = "open"))
+  ask <- function(choice) rlang::with_options(sandfront.rulings = list(F102 = choice), path_cost(map, c("C2208", "C2207"), "motorized")$allowed)
+  expect_false(ask("B"))
+  expect_true(ask("A"))
+  expect_false(ask("B"))
+})
+
+test_that("61.8: villages printed in Egypt count towards the two of a strategic victory", {
+  game <- game_new(printed_map(), strict = FALSE)
+  game$options$scenario <- "The Race for Tobruk"
+  for (hex in c("C4807", "C4321", "A4827")) game <- add_custom_unit(game, paste("At", hex), "German", hex, strength_of("Pz III H", 6))
+  spots <- map_hexes$hex[map_hexes$place %in% "village" & map_hexes$region == "Egypt" & !map_hexes$hex %in% unlist(locations$hex)][1:2]
+  expect_equal(victory(game)$level, "decisive")
+  for (hex in spots) game <- add_custom_unit(game, paste("At", hex), "German", hex, strength_of("Pz III H", 6))
+  expect_equal(victory(game)$level, "strategic")
 })

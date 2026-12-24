@@ -9,15 +9,15 @@
 \format{
 \code{map_hexes}: one row per land hex with \code{hex}, \code{terrain}, \code{place}
 (\code{"major city"}, \code{"village"}, \code{"bir"}, \code{"oasis"}), \code{name}, \code{printed_name} (as
-on the sheet), \code{black_dot}, \code{doubt}, \code{coastal}, \code{region} (Libya for sections A
-and B, Egypt for D and E, unknown for C), \code{section}, and \code{scan_terrain} and
+on the sheet), \code{black_dot}, \code{doubt}, \code{coastal}, \code{region} (\code{"Libya"} or \code{"Egypt"},
+divided by the dotted line printed on sheet C), \code{section}, and \code{scan_terrain} and
 \code{scan_coastal} as read before places were joined. \code{map_sides}: \code{from}, \code{to},
 \code{feature}; for slopes and escarpments \code{from} is the upper hex. \code{map_routes}:
 \code{from}, \code{to}, \code{type}, \code{state}.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1968 rows and 3 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2193 rows and 4 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2458 rows and 4 columns.
 }
 \source{
 Map sheets A to E of the 1979 game, read from scans; \code{data-raw/maps.R}
@@ -39,9 +39,8 @@ Hex fills, slopes, escarpments, ridges and wadis were first read from the scans
 of the five sheets by colour, then corrected by eye against the terrain key
 printed on sheet A: every mountain hex, heavy vegetation, swamp, the rivers of
 sheet E (major, minor, lake hexsides), and every village, bir and oasis symbol.
-Roads and railroads, finished and unfinished, were traced by eye hex by hex;
-tracks likewise where \verb{data-raw/maps/} holds a tracks file, else they are the
-colour reading. Unfinished roads and railroads have \code{state} \code{"unbuilt"} (8.47,
+Roads, tracks and railroads, finished and unfinished, were traced by eye hex by
+hex. Unfinished roads and railroads have \code{state} \code{"unbuilt"} (8.47,
 24.51). All 36 places of \link{locations} fall on a land hex and all 13 ports on a
 hex read as coastal. The map is not checked hex by hex.
 
@@ -50,7 +49,7 @@ Known limits. The rules name no terrain that governs a hex showing several
 than clear covering at least a quarter of its land, which is this package's
 choice. \code{doubt} marks hexes whose corrected reading was uncertain. The key
 shows only a teal dot for a village or bir; black dots on sheet E are kept in
-\code{black_dot} and not treated as villages. The dotted border and the printed
+\code{black_dot} and not treated as villages. The printed
 airfield and training signs are not in the data. The Malta inset of section A
 is left out. Sea and lake hexes are not listed.
 }
