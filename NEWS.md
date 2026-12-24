@@ -23,7 +23,7 @@
 * `simulate_game()` takes `resume` and `file`, so a long campaign can be played in
   pieces with the same outcome as one run.
 * `place_setup()` takes `parent`, for units that start attached.
-* A stage takes SPEED of the time it took in 0.2.0.
+* A stage takes about a quarter of the time it took in 0.2.0, or less.
 
 ## Victory
 

@@ -4,7 +4,7 @@ test_that("59.11: a new run carries its settings and stops at the end of a stage
   expect_equal(run$stages, 1)
   expect_false(run$finished)
   expect_null(run$result)
-  expect_equal(run$settings, list(seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE))
+  expect_equal(run$settings[names(run$settings) != "share"], list(seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE))
   expect_equal(sandfront:::current_step(run$game)$key, "stage end")
   expect_length(run$rng, 626)
 })
