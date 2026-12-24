@@ -130,13 +130,44 @@ map_sides <- edges |>
   distinct(pmin(.data$from, .data$to), pmax(.data$from, .data$to), .keep_all = TRUE) |>
   select("from", "to", "feature")
 
-map_routes <- edges |>
-  filter(.data$route != "n") |>
-  mutate(type = route_codes[.data$route]) |>
-  unnest_longer("type") |>
-  transmute(from = .data$a, to = .data$b, type = .data$type, state = "open") |>
-  distinct(pmin(.data$from, .data$to), pmax(.data$from, .data$to), .data$type, .keep_all = TRUE) |>
+path_types <- tribble(
+  ~word, ~type, ~state,
+  "road", "road", "open",
+  "railroad", "railroad", "open",
+  "unfinished_road", "road", "unbuilt",
+  "dashedroad", "road", "unbuilt",
+  "unfinished_railroad", "railroad", "unbuilt"
+)
+
+read_paths <- function(section = "A") {
+  lines <- str_squish(readLines(file.path(map_dir, paste0(section, "_paths.txt"))))
+  lines <- lines[nzchar(lines)]
+  map(lines, \(line) {
+    part <- str_split_1(line, " ")
+    hex <- joined_name(str_sub(part[-1], 1, 1), as.integer(str_sub(part[-1], 2, 3)), as.integer(str_sub(part[-1], 4, 5)))
+    tibble(word = part[1], from = head(hex, -1), to = tail(hex, -1))
+  }) |>
+    list_rbind()
+}
+
+pair_key <- function(from, to) paste(pmin(from, to), pmax(from, to))
+
+traced <- map(sections, read_paths) |>
+  list_rbind() |>
+  left_join(path_types, by = "word") |>
+  filter(.data$from %in% map_hexes$hex, .data$to %in% map_hexes$hex) |>
+  arrange(.data$state != "open") |>
+  distinct(pair_key(.data$from, .data$to), .data$type, .keep_all = TRUE) |>
   select("from", "to", "type", "state")
+
+scanned_tracks <- edges |>
+  filter(.data$route %in% c("t", "c")) |>
+  transmute(from = .data$a, to = .data$b, type = "track", state = "open") |>
+  filter(!pair_key(.data$from, .data$to) %in% pair_key(traced$from, traced$to)) |>
+  distinct(pair_key(.data$from, .data$to), .keep_all = TRUE) |>
+  select("from", "to", "type", "state")
+
+map_routes <- bind_rows(traced, scanned_tracks)
 
 save(map_hexes, file = "data/map_hexes.rda", compress = "xz")
 save(map_sides, file = "data/map_sides.rda", compress = "xz")

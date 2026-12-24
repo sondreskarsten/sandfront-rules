@@ -1752,9 +1752,19 @@ stage_events <- function(state) {
 #' for them yet: the initiative of [scenario_initiative()], the hold on units in
 #' Cairo and Alexandria ([held_in_base()]) and [stage_events()].
 #'
+#' A long game can be played in pieces. A run stops at the end of an operations
+#' stage and carries the game, the checks so far, its settings and the state of
+#' the random number generator, so `simulate_game(resume = run, stages = n)` plays
+#' `n` more stages and ends where one uninterrupted run with the same seed ends.
+#' With `resume`, the scenario, seed, map, `moves`, `budget`, `max_units` and
+#' `combat` are those of the earlier run and the arguments are not read; `stages`
+#' counts the stages to add. With `file` the run is saved after every stage, so a
+#' run that was cut off loses at most the stage it was in, and
+#' `simulate_game(resume = file, stages = n, file = file)` takes it up again.
+#'
 #' @param name Name of a scenario.
-#' @param stages Operations stages to play; `Inf` plays to the last stage of the
-#'   scenario.
+#' @param stages Operations stages to play in this call; `Inf` plays to the last
+#'   stage of the scenario.
 #' @param seed Seed of the random choices and of the dice.
 #' @param map A map such as [printed_map()], or `NULL` for `open_map()`.
 #' @param moves Units moved in each movement segment.
@@ -1765,6 +1775,10 @@ stage_events <- function(state) {
 #' @param max_units Units played, half for each side, chosen at random from those
 #'   on the map; the rest are left out and counted in `not_played`. The sequence
 #'   of play takes minutes for each stage with some hundred units.
+#' @param resume An earlier result of `simulate_game()`, or the path of a file
+#'   one was saved to, to play on from; `NULL` starts a new game.
+#' @param file Path of a file the run is saved to with [saveRDS()] after every
+#'   operations stage, or `NULL` to save nothing.
 #' @param state A game.
 #' @param since An earlier state of the same game, to check the clock against.
 #' @param radius Hexes around each starting hex.
@@ -1772,8 +1786,9 @@ stage_events <- function(state) {
 #' @returns `simulate_game()` a list with `game`, `invariants` (one row for each
 #'   check and stage), `units` (how many units of each side stand on the map, in a
 #'   box, were set aside, left out or wait for free placement), `moves`,
-#'   `combats`, `stages`, `finished`, `result` (the outcome of [victory()] once
-#'   the last stage is played) and `ok`;
+#'   `combats`, `stages` (played so far, over all pieces), `finished`, `result`
+#'   (the outcome of [victory()] once the last stage is played), `ok`, `settings`
+#'   and `rng` (the random number generator's state at the end of the last stage);
 #'   `game_invariants()` a tibble; `open_map()` a map.
 #' @family scenarios
 #' @export
@@ -1786,11 +1801,24 @@ stage_events <- function(state) {
 #' run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 #' run$ok
 #' run$units
+#' more <- simulate_game(resume = run, stages = 1)
+#' more$stages
 #' }
-simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = NULL, moves = 3, budget = 4, max_units = Inf, combat = FALSE) {
+simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = NULL, moves = 3, budget = 4, max_units = Inf, combat = FALSE,
+                          resume = NULL, file = NULL) {
   dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
-  set.seed(seed)
+  run <- if (is.character(resume)) readRDS(resume) else resume
+  if (is.null(run)) {
+    set.seed(seed)
+    run <- simulation_start(name, seed, map, moves, budget, max_units, combat)
+  } else {
+    assign(".Random.seed", run$rng, envir = globalenv())
+  }
+  simulation_play(run, stages, file)
+}
+
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat) {
   state <- scenario_game(name, map %||% example_map(), strict = TRUE)
   if (is.null(map)) state$map <- open_map(state)
   local_rulings(state)
@@ -1817,6 +1845,16 @@ simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, m
   state$strength <- filter(state$strength, !.data$unit_id %in% gone)
   state <- thin_stacks(state)
   state <- apply_scenario_initiative(state)
+  checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
+  list(scenario = name, game = state, invariants = checks, units = units, moves = 0, combats = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
+       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat),
+       rng = get(".Random.seed", envir = globalenv()))
+}
+
+simulation_play <- function(run, stages = 1, file = NULL) {
+  if (run$finished) return(run)
+  state <- run$game
+  local_rulings(state)
   steps <- sequence_of_play(state$options$logistics, state$options$air)
   key <- function(game) steps$key[game$clock$step]
   phasing <- function(game) {
@@ -1825,39 +1863,45 @@ simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, m
     if (is.na(player) || is.na(first)) NA_character_ else if (player == "A") first else other_side(first)
   }
   stamp <- function(found, game) mutate(found, turn = game$clock$turn, stage = game$clock$stage, .before = 1)
-  checks <- stamp(game_invariants(state), state)
-  played <- 0
-  moved <- 0
-  fought <- 0
   last <- state$options$end
+  over <- function(game) game$clock$turn == last[1] && game$clock$stage == last[2]
+  target <- run$stages + stages
+  resting <- run$stages > 0
   repeat {
-    if (key(state) == "movement" && !is.na(phasing(state))) {
-      before <- nrow(state$log)
-      state <- random_moves(state, phasing(state), moves, budget)
-      moved <- moved + nrow(state$log) - before
+    if (!resting) {
+      if (key(state) == "movement" && !is.na(phasing(state))) {
+        before <- nrow(state$log)
+        state <- random_moves(state, phasing(state), run$settings$moves, run$settings$budget)
+        run$moves <- run$moves + nrow(state$log) - before
+      }
+      if (run$settings$combat && key(state) %in% c("barrage", "assault") && !is.na(phasing(state))) {
+        before <- nrow(state$log)
+        state <- random_combat(state, phasing(state), key(state))
+        run$combats <- run$combats + as.numeric(nrow(state$log) > before)
+      }
+      if (key(state) == "stage end") {
+        run$stages <- run$stages + 1
+        run$game <- state
+        run$finished <- over(state)
+        run$ok <- all(run$invariants$ok)
+        run$rng <- get(".Random.seed", envir = globalenv())
+        if (run$finished) run$result <- victory(state)
+        if (!is.null(file)) saveRDS(run, file)
+        if (run$stages >= target || run$finished) break
+      }
     }
-    if (combat && key(state) %in% c("barrage", "assault") && !is.na(phasing(state))) {
-      before <- nrow(state$log)
-      state <- random_combat(state, phasing(state), key(state))
-      fought <- fought + as.numeric(nrow(state$log) > before)
-    }
-    if (key(state) == "stage end") {
-      played <- played + 1
-      if (played >= stages || (state$clock$turn == last[1] && state$clock$stage == last[2])) break
-    }
+    resting <- FALSE
     earlier <- state
     state <- advance(state)
     if (key(state) %in% c("initiative", "declaration")) state <- apply_scenario_initiative(state)
     if (key(state) == "stage end") {
       state <- stage_events(state)
-      checks <- bind_rows(checks, stamp(game_invariants(state, earlier), state))
+      run$invariants <- bind_rows(run$invariants, stamp(game_invariants(state, earlier), state))
     } else if (!clock_ahead(state, earlier)) {
-      checks <- bind_rows(checks, tibble(turn = state$clock$turn, stage = state$clock$stage, check = "clock moves forward", ok = FALSE, detail = key(state)))
+      run$invariants <- bind_rows(run$invariants, tibble(turn = state$clock$turn, stage = state$clock$stage, check = "clock moves forward", ok = FALSE, detail = key(state)))
     }
   }
-  finished <- state$clock$turn == last[1] && state$clock$stage == last[2]
-  list(scenario = name, game = state, invariants = checks, units = units, moves = moved, combats = fought, stages = played, finished = finished,
-       result = if (finished) victory(state) else NULL, ok = all(checks$ok))
+  run
 }
 
 random_combat <- function(state, side, key) {

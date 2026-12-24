@@ -14,7 +14,9 @@ simulate_game(
   moves = 3,
   budget = 4,
   max_units = Inf,
-  combat = FALSE
+  combat = FALSE,
+  resume = NULL,
+  file = NULL
 )
 
 game_invariants(state, since = NULL)
@@ -24,8 +26,8 @@ open_map(state, radius = 2)
 \arguments{
 \item{name}{Name of a scenario.}
 
-\item{stages}{Operations stages to play; \code{Inf} plays to the last stage of the
-scenario.}
+\item{stages}{Operations stages to play in this call; \code{Inf} plays to the last
+stage of the scenario.}
 
 \item{seed}{Seed of the random choices and of the dice.}
 
@@ -43,6 +45,12 @@ of play takes minutes for each stage with some hundred units.}
 in its half of a stage, chosen at random; a choice the rules refuse is
 dropped.}
 
+\item{resume}{An earlier result of \code{simulate_game()}, or the path of a file
+one was saved to, to play on from; \code{NULL} starts a new game.}
+
+\item{file}{Path of a file the run is saved to with \code{\link[=saveRDS]{saveRDS()}} after every
+operations stage, or \code{NULL} to save nothing.}
+
 \item{state}{A game.}
 
 \item{since}{An earlier state of the same game, to check the clock against.}
@@ -53,8 +61,9 @@ dropped.}
 \code{simulate_game()} a list with \code{game}, \code{invariants} (one row for each
 check and stage), \code{units} (how many units of each side stand on the map, in a
 box, were set aside, left out or wait for free placement), \code{moves},
-\code{combats}, \code{stages}, \code{finished}, \code{result} (the outcome of \code{\link[=victory]{victory()}} once
-the last stage is played) and \code{ok};
+\code{combats}, \code{stages} (played so far, over all pieces), \code{finished}, \code{result}
+(the outcome of \code{\link[=victory]{victory()}} once the last stage is played), \code{ok}, \code{settings}
+and \code{rng} (the random number generator's state at the end of the last stage);
 \code{game_invariants()} a tibble; \code{open_map()} a map.
 }
 \description{
@@ -75,6 +84,16 @@ sheets. With any other map the units that start outside it are set aside
 before play and counted in \code{units}. The scenario's own rules are applied where the sequence has no call
 for them yet: the initiative of \code{\link[=scenario_initiative]{scenario_initiative()}}, the hold on units in
 Cairo and Alexandria (\code{\link[=held_in_base]{held_in_base()}}) and \code{\link[=stage_events]{stage_events()}}.
+
+A long game can be played in pieces. A run stops at the end of an operations
+stage and carries the game, the checks so far, its settings and the state of
+the random number generator, so \code{simulate_game(resume = run, stages = n)} plays
+\code{n} more stages and ends where one uninterrupted run with the same seed ends.
+With \code{resume}, the scenario, seed, map, \code{moves}, \code{budget}, \code{max_units} and
+\code{combat} are those of the earlier run and the arguments are not read; \code{stages}
+counts the stages to add. With \code{file} the run is saved after every stage, so a
+run that was cut off loses at most the stage it was in, and
+\code{simulate_game(resume = file, stages = n, file = file)} takes it up again.
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
@@ -85,6 +104,8 @@ open_map(game, radius = 1)
 run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 run$ok
 run$units
+more <- simulate_game(resume = run, stages = 1)
+more$stages
 }
 }
 \seealso{
