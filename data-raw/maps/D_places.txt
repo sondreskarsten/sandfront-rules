@@ -1,0 +1,18 @@
+D3714 village Mersa Matruh
+D3612 village "Charing Cross"
+D3516 village Gerawla
+D3517 village Qasara
+D3520 village Maaten Baggush
+D3418 village Sidi Haneish
+D3323 village Fuka
+D3326 village Galal
+D3328 village Ghaza
+D3329 village El Daba
+D3227 village Qotifya
+D3232 village Sidi Abd el Rahman
+D3115 village Minqar Qaim
+D3015 bir Bir Talab
+D2814 bir Bir Khadir
+D2909 bir Bir el Gellaz
+D2903 bir Bir el Qatrani
+D1109 village Qara

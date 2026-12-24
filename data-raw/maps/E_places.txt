@@ -1,0 +1,20 @@
+E2024 village Jebel Hamzi
+E2418 village Wadi Natrun
+E2520 bir Bir Victoria
+E3002 village El Alamein
+E3007 village El Hamman
+E3109 village Burg el Arab
+E3516 village Kafr el Douwar
+E1728 blackdot Mena
+E2031 blackdot Heliopolis
+E2132 blackdot Abassia
+E2133 blackdot Almaza
+E2632 blackdot Bilbeis
+E2829 blackdot Zagazig
+E3027 blackdot Tanta
+E3212 blackdot Amiriya
+E3512 blackdot Dekheila
+E3815 blackdot Aboukir
+E3817 blackdot Idku
+E4019 blackdot Rosetta
+E4227 blackdot Baltim

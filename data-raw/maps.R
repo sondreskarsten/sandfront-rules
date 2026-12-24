@@ -78,6 +78,34 @@ raw_hexes <- map(sections, read_hexes) |>
   ) |>
   distinct(.data$hex, .keep_all = TRUE)
 
+read_records <- function(suffix, fields) {
+  map(sections, \(section) {
+    file <- file.path(map_dir, paste0(section, "_", suffix, ".txt"))
+    if (!file.exists(file)) return(NULL)
+    lines <- str_squish(readLines(file))
+    tibble(line = lines[nzchar(lines)])
+  }) |>
+    list_rbind() |>
+    separate_wider_delim("line", " ", names = fields, too_many = "merge", too_few = "align_start")
+}
+
+sheet_name <- function(hex) joined_name(str_sub(hex, 1, 1), as.integer(str_sub(hex, 2, 3)), as.integer(str_sub(hex, 4, 5)))
+
+terrain_fixes <- read_records("terrain_fix", c("printed", "terrain")) |>
+  mutate(doubt = str_detect(.data$terrain, " \\?$"), terrain = str_remove(.data$terrain, " \\?$"),
+         terrain = if_else(.data$terrain == "lake", "sea", .data$terrain), hex = sheet_name(.data$printed)) |>
+  distinct(.data$hex, .keep_all = TRUE)
+
+raw_hexes <- raw_hexes |>
+  mutate(doubt = FALSE) |>
+  rows_upsert(
+    terrain_fixes |>
+      transmute(hex = .data$hex, terrain = .data$terrain, doubt = .data$doubt, section = str_sub(.data$printed, 1, 1),
+                row = as.integer(str_sub(.data$printed, 2, 3)), column = as.integer(str_sub(.data$printed, 4, 5))),
+    by = "hex"
+  ) |>
+  mutate(water_in_hex = coalesce(.data$water_in_hex, TRUE))
+
 sea <- filter(raw_hexes, .data$terrain == "sea")$hex
 land <- filter(raw_hexes, .data$terrain != "sea")
 
@@ -93,18 +121,28 @@ named <- locations |>
   mutate(hex = joined_name(str_sub(.data$hex, 1, 1), as.integer(str_sub(.data$hex, 2, 3)), as.integer(str_sub(.data$hex, 4, 5)))) |>
   distinct(.data$hex, .keep_all = TRUE)
 
+printed_places <- read_records("places", c("printed", "kind", "printed_name")) |>
+  mutate(hex = sheet_name(.data$printed), printed_name = na_if(.data$printed_name, "-")) |>
+  distinct(.data$hex, .keep_all = TRUE) |>
+  select("hex", "kind", "printed_name")
+
 map_hexes <- land |>
   mutate(coastal = .data$water_in_hex & beside_sea) |>
   left_join(named, by = "hex") |>
+  left_join(printed_places, by = "hex") |>
   transmute(
     hex = .data$hex,
     terrain = if_else(.data$major_city %in% TRUE, "major city", .data$terrain),
     place = case_when(
       .data$major_city %in% TRUE ~ "major city",
+      .data$kind %in% c("village", "bir", "oasis") ~ .data$kind,
       str_detect(.data$name, "^Bir ") ~ "bir",
       .default = NA_character_
     ),
-    name = .data$name,
+    name = coalesce(.data$name, .data$printed_name),
+    printed_name = .data$printed_name,
+    black_dot = .data$kind %in% "blackdot",
+    doubt = .data$doubt,
     coastal = .data$coastal | (.data$port %in% TRUE),
     region = case_when(str_sub(.data$hex, 1, 1) %in% c("A", "B") ~ "Libya",
                        str_sub(.data$hex, 1, 1) %in% c("D", "E") ~ "Egypt",
@@ -120,14 +158,36 @@ edges <- map(sections, read_edges) |>
          b = joined_name(.data$section, .data$row_to, .data$column_to)) |>
   filter(.data$a %in% map_hexes$hex, .data$b %in% map_hexes$hex)
 
-map_sides <- edges |>
+side_fixes <- read_records("sides_fix", c("action", "rest")) |>
+  mutate(
+    feature = str_extract(.data$rest, "^(major river|minor river|ridge|slope|escarpment|wadi)"),
+    hexes = str_extract_all(.data$rest, "[A-E]\\d{4}"),
+    from = sheet_name(map_chr(.data$hexes, 1)), to = sheet_name(map_chr(.data$hexes, 2))
+  )
+
+rivers <- read_records("rivers", c("class", "a", "b")) |>
+  transmute(from = sheet_name(.data$a), to = sheet_name(.data$b),
+            feature = c(major = "major river", minor = "minor river", lake = "lake")[.data$class])
+
+pair_key <- function(from, to) paste(pmin(from, to), pmax(from, to))
+
+scanned_sides <- edges |>
   filter(.data$side != "n") |>
   transmute(
     from = if_else(.data$side %in% c("e", "l"), .data$b, .data$a),
     to = if_else(.data$side %in% c("e", "l"), .data$a, .data$b),
     feature = unname(side_codes[str_to_upper(.data$side)])
   ) |>
-  distinct(pmin(.data$from, .data$to), pmax(.data$from, .data$to), .keep_all = TRUE) |>
+  filter(!(str_detect(.data$feature, "river") & str_sub(.data$from, 1, 1) %in% c("D", "E") & str_sub(.data$to, 1, 1) %in% c("D", "E") & (str_sub(.data$from, 1, 1) == "E" | str_sub(.data$to, 1, 1) == "E")))
+
+map_sides <- bind_rows(
+  filter(side_fixes, .data$action == "set") |> select("from", "to", "feature"),
+  rivers,
+  filter(scanned_sides, !pair_key(.data$from, .data$to) %in% pair_key(side_fixes$from, side_fixes$to))
+) |>
+  filter(.data$from %in% c(map_hexes$hex, sea), .data$to %in% c(map_hexes$hex, sea),
+         .data$from %in% map_hexes$hex | .data$to %in% map_hexes$hex) |>
+  distinct(pair_key(.data$from, .data$to), .data$feature, .keep_all = TRUE) |>
   select("from", "to", "feature")
 
 path_types <- tribble(
@@ -149,8 +209,6 @@ read_paths <- function(section = "A") {
   }) |>
     list_rbind()
 }
-
-pair_key <- function(from, to) paste(pmin(from, to), pmax(from, to))
 
 traced <- map(sections, read_paths) |>
   list_rbind() |>

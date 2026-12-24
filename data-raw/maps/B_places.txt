@@ -1,0 +1,35 @@
+B0513 oasis Jalo
+B0707 village Augila
+B0712 village El Ergh
+B2602 village Giuf el-Matar
+B3002 village Saunu
+B3208 village Maaten el-Grara
+B3406 bir Bir
+B3715 village Ben Gania
+B4004 village Msus
+B4223 bir Bir Tengeder
+B4432 village Rotunda Segnali
+B4810 village Charuba
+B4901 village el-Abiar
+B4921 village Mechili
+B4933 village Gazala
+B5229 village Tmimi
+B5331 village Bomba
+B5407 village Teonis
+B5410 village Maraua
+B5501 village Tocra
+B5504 village Barce
+B5518 village Chaulan
+B5526 village Martuba
+B5605 village Maddelena
+B5607 village El Garib
+B5610 village El Ebia
+B5717 village El Ghegab
+B5805 village Tolmeta
+B5916 village Cyrene
+B5917 village Zt. Tert
+B5919 village El Gubba
+B5920 village Giovanni Berta
+B5925 village Derna
+B6012 village El Hamia
+B6117 village Apollonia

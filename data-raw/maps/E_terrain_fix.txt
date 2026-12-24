@@ -1,0 +1,32 @@
+E0821 lake ?
+E2424 delta ?
+E3311 swamp
+E3312 swamp
+E3412 swamp
+E3413 swamp
+E3414 swamp
+E3512 clear
+E3613 clear
+E3817 clear
+E3921 swamp ?
+E3922 swamp
+E3923 swamp
+E3924 swamp
+E3925 swamp
+E3926 swamp
+E4019 swamp
+E4020 swamp
+E4021 swamp
+E4022 swamp
+E4024 swamp
+E4025 swamp
+E4119 swamp
+E4120 swamp
+E4122 swamp
+E4123 swamp
+E4124 swamp
+E4131 swamp
+E4132 swamp
+E4224 swamp
+E4225 swamp ?
+E4230 swamp

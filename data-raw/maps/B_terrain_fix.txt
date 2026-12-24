@@ -1,0 +1,18 @@
+B5101 mountain
+B5207 mountain
+B5230 swamp
+B5304 mountain
+B5416 mountain ?
+B5501 heavy vegetation
+B5601 heavy vegetation ?
+B5602 heavy vegetation
+B5609 mountain
+B5703 clear ?
+B5721 mountain
+B5804 clear ?
+B5827 rough ?
+B5908 rough ?
+B5909 rough ?
+B6011 rough ?
+B6118 rough
+B6120 rough ?

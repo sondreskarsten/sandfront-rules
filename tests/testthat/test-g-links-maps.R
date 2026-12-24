@@ -55,10 +55,11 @@ test_that("the printed map is a map the engine reads", {
   expect_s3_class(map, "sandfront_map")
   expect_equal(nrow(map$hexes), nrow(map_hexes))
   expect_true(all(map$hexes$terrain %in% terrain$terrain[terrain$kind == "hex"]))
-  expect_true(all(c(map$sides$from, map$sides$to, map$routes$from, map$routes$to) %in% map$hexes$hex))
+  expect_true(all(c(map$routes$from, map$routes$to) %in% map$hexes$hex))
+  expect_true(all(map$sides$from %in% map$hexes$hex | map$sides$to %in% map$hexes$hex))
   expect_true(all(hex_distance(map$sides$from, map$sides$to) == 1))
   expect_true(all(hex_distance(map$routes$from, map$routes$to) == 1))
-  expect_setequal(unique(map$sides$feature), c("escarpment", "slope", "ridge", "wadi", "major river", "minor river"))
+  expect_setequal(unique(map$sides$feature), c("escarpment", "slope", "ridge", "wadi", "major river", "minor river", "lake"))
   expect_equal(hex_terrain(map, "C4807"), "major city")
   expect_true(hex_same("A4834", "B4801"))
   expect_equal(sum(map$hexes$hex == "B4801"), 1)
@@ -108,4 +109,18 @@ test_that("47.23: without the logistics game a readied squadron draws abstract s
   expect_equal(sandfront:::get_mark(once, "33 Sqn", "abstract supply"), 1)
   again <- ready_planes(once, "33 Sqn", roll = 3)
   expect_equal(sum(again$log$case == "47.23"), 1)
+})
+
+test_that("the traced roads of the printed map are one connected network", {
+  roads <- map_routes[map_routes$type == "road", ]
+  reached <- roads$from[1]
+  repeat {
+    more <- unique(c(reached, roads$to[roads$from %in% reached], roads$from[roads$to %in% reached]))
+    if (length(more) == length(reached)) break
+    reached <- more
+  }
+  expect_setequal(reached, unique(c(roads$from, roads$to)))
+  expect_true(all(c("unbuilt", "open") %in% map_routes$state))
+  expect_true(all(c("swamp", "heavy vegetation") %in% map_hexes$terrain))
+  expect_true(all(c("village", "bir", "oasis") %in% map_hexes$place))
 })

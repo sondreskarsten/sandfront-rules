@@ -7,19 +7,21 @@
 \alias{map_routes}
 \title{The printed map}
 \format{
-\code{map_hexes}: one row per land hex with \code{hex}, \code{terrain}, \code{place}, \code{name},
-\code{coastal}, \code{region} (Libya for sections A and B, Egypt for D and E, unknown for
-C), \code{section}, and \code{scan_terrain} and \code{scan_coastal} as read before places were
-joined. \code{map_sides}: \code{from}, \code{to}, \code{feature}; for slopes and escarpments \code{from}
-is the upper hex. \code{map_routes}: \code{from}, \code{to}, \code{type}, \code{state}.
+\code{map_hexes}: one row per land hex with \code{hex}, \code{terrain}, \code{place}
+(\code{"major city"}, \code{"village"}, \code{"bir"}, \code{"oasis"}), \code{name}, \code{printed_name} (as
+on the sheet), \code{black_dot}, \code{doubt}, \code{coastal}, \code{region} (Libya for sections A
+and B, Egypt for D and E, unknown for C), \code{section}, and \code{scan_terrain} and
+\code{scan_coastal} as read before places were joined. \code{map_sides}: \code{from}, \code{to},
+\code{feature}; for slopes and escarpments \code{from} is the upper hex. \code{map_routes}:
+\code{from}, \code{to}, \code{type}, \code{state}.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1959 rows and 3 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1968 rows and 3 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1934 rows and 4 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2193 rows and 4 columns.
 }
 \source{
 Map sheets A to E of the 1979 game, read from scans; \code{data-raw/maps.R}
-and the text files in \verb{data-raw/maps/}.
+and the text files in \verb{data-raw/maps/}; reports in \verb{audit/}.
 }
 \usage{
 map_hexes
@@ -29,21 +31,28 @@ map_sides
 map_routes
 }
 \description{
-Hex terrain, hexside features and routes of map sections A to E, read from the
-scans of the five map sheets by colour, not typed in by hand. \code{\link[=printed_map]{printed_map()}}
+Hex terrain, hexside features and routes of map sections A to E. \code{\link[=printed_map]{printed_map()}}
 turns them into a map.
 }
 \details{
-The reading was checked against \link{locations}: all 36 named places fall on a land
-hex and all 13 ports on a hex read as coastal. It is not checked hex by hex.
-Known limits: a hex with several terrains gets the largest terrain other than
-clear that covers at least a quarter of its land, else clear; no hex is read as
-heavy vegetation or swamp; villages, birs and oases are not marked unless named
-in \link{locations}; nearly every river hexside is read as a major river. Routes are
-incomplete: the roads come out in 66 separate pieces and the railroad in 30, so
-they are not a connected network; dashed tracks have gaps, and routes inside
-rough and mountain hexes and inside the delta are the least reliable. The Malta inset of section A is left out. Sea hexes are not
-listed.
+Hex fills, slopes, escarpments, ridges and wadis were first read from the scans
+of the five sheets by colour, then corrected by eye against the terrain key
+printed on sheet A: every mountain hex, heavy vegetation, swamp, the rivers of
+sheet E (major, minor, lake hexsides), and every village, bir and oasis symbol.
+Roads and railroads, finished and unfinished, were traced by eye hex by hex;
+tracks likewise where \verb{data-raw/maps/} holds a tracks file, else they are the
+colour reading. Unfinished roads and railroads have \code{state} \code{"unbuilt"} (8.47,
+24.51). All 36 places of \link{locations} fall on a land hex and all 13 ports on a
+hex read as coastal. The map is not checked hex by hex.
+
+Known limits. The rules name no terrain that governs a hex showing several
+(14.33 and 15.35 speak of combat only); a hex has the largest terrain other
+than clear covering at least a quarter of its land, which is this package's
+choice. \code{doubt} marks hexes whose corrected reading was uncertain. The key
+shows only a teal dot for a village or bir; black dots on sheet E are kept in
+\code{black_dot} and not treated as villages. The dotted border and the printed
+airfield and training signs are not in the data. The Malta inset of section A
+is left out. Sea and lake hexes are not listed.
 }
 \seealso{
 Other map: 

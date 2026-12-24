@@ -1,0 +1,39 @@
+C4704 village Acroma
+C4303 village Knightsbridge
+C4507 village El Adem
+C4409 village Sidi Rezegh
+C4414 village Gambut
+C4716 village Mersa Gobes
+C4717 village Mersa Lucah
+C4218 village Sidi Azeiz
+C4122 village Emr Elvallis
+C4020 village Fort Capuzzo
+C4021 village Sollum
+C4102 bir Bir Hacheim
+C4108 bir Bir el Gubi
+C3714 village Gabr Saleh
+C3617 village Libyan Omar
+C3618 village Sidi Omar
+C3721 village Sidi Suleiman
+C3926 village Buq Buq
+C4131 village Sidi Barrani
+C3630 bir Bir Enba
+C3419 bir Bir el Sheferzen
+C3427 village Sofafi
+C3111 village El Cuasc
+C3019 village Fort Maddelenna
+C3020 bir Bir el esc Scegga
+C3125 village El Hamra
+C3029 bir Bir Khamsa
+C1715 village El Grein
+C1118 village Ain Melfa
+C1014 village Giarabub
+C0805 village El Meseeca
+C0812 bir Bir Bu Salama
+C0716 oasis El Qaqa
+C0718 oasis Giarabub Oasis ?
+C0919 oasis Giarabub Oasis ?
+C0224 oasis El Al Thed
+C0127 oasis Siwa
+C0130 oasis -
+C0233 oasis El Al Eqs

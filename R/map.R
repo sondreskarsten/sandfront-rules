@@ -155,7 +155,7 @@ printed_map <- function(sections = c("A", "B", "C", "D", "E")) {
   hexes <- filter(map_hexes, .data$section %in% .env$sections)
   campaign_map(
     select(hexes, "hex", "terrain", "place", "name", "coastal", "region"),
-    filter(map_sides, .data$from %in% hexes$hex, .data$to %in% hexes$hex),
+    filter(map_sides, .data$from %in% hexes$hex | .data$to %in% hexes$hex),
     filter(map_routes, .data$from %in% hexes$hex, .data$to %in% hexes$hex)
   )
 }

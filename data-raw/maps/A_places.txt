@@ -1,0 +1,30 @@
+A0817 village Maradah
+A1318 village Maaten Groter
+A1520 village Maaten Belclerbat
+A1622 bir Bir es Suera
+A1816 village El Agheila
+A1825 bir Bir el Ginn
+A1829 village El Gtafia
+A2005 village -
+A2010 village Ras el Ali
+A2021 village Mersa Brega
+A2032 village El Hosaiet
+A2109 village Marble Arch
+A2332 village Belindah
+A2629 village Agadabia
+A2703 village Nofilia
+A2928 village Zuetina
+A3233 village Antelat
+A3331 village Beda Fomm
+A3727 village Carcura
+A3729 village El Magrun
+A3933 village Sceleidima
+A4127 village Ghemines
+A4130 village Soluch
+A4232 village Sidi Brabrin
+A4329 village Giardina
+A4728 village El Berca
+A4829 village Benina
+A4830 village Er Regina
+A4934 village El Abiar
+A5534 village -
