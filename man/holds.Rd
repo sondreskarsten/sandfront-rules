@@ -72,7 +72,8 @@ campaign, water for a week. A line of supply back to a base (60.81, 60.82,
 64.71, 64.72) depends on the roads of the printed maps; \code{supply_line()} traces
 its first leg, from a hex to a dump of the side within a number of truck
 movement points over the map of the game, and \code{in_supply} and
-\code{axis_supply_line} tell \code{victory()} the rest. Without a Commonwealth or Italian
+\code{axis_supply_line} tell \code{victory()} the rest. The Halfaya Pass of 60.81 is the
+hex the case names, C3922. Without a Commonwealth or Italian
 condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 F70. \code{track_capitals()} is called at the end of a game-turn in the campaign and
 counts the turns in a row at whose end the Axis holds every hex of Alexandria

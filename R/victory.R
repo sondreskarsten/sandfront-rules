@@ -15,7 +15,8 @@
 #' 64.71, 64.72) depends on the roads of the printed maps; `supply_line()` traces
 #' its first leg, from a hex to a dump of the side within a number of truck
 #' movement points over the map of the game, and `in_supply` and
-#' `axis_supply_line` tell `victory()` the rest. Without a Commonwealth or Italian
+#' `axis_supply_line` tell `victory()` the rest. The Halfaya Pass of 60.81 is the
+#' hex the case names, C3922. Without a Commonwealth or Italian
 #' condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 #' F70. `track_capitals()` is called at the end of a game-turn in the campaign and
 #' counts the turns in a row at whose end the Axis holds every hex of Alexandria
@@ -207,7 +208,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
   local_rulings(state)
   scenario <- state$options$scenario
   case <- scenario_list()$victory[match(scenario, scenario_list()$name)]
-  has <- \(places, side) all(map_lgl(places, \(p) holds(state, p, side) && !isFALSE(unname(in_supply[p]))))
+  has <- \(places, side, hexes = places) all(map2_lgl(places, hexes, \(p, h) holds(state, h, side) && !isFALSE(unname(in_supply[p]))))
   score <- victory_points(state, in_supply)
   total <- \(side) sum(score$points[score$held & score$side == side])
   result <- function(winner, level, points = NULL) list(scenario = scenario, case = case, winner = winner, level = level, points = points)
@@ -217,7 +218,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
     if (has(c("Mersa Matruh", "Siwa"), "axis")) return(result("axis", "decisive"))
     if (has(c("Bardia", "Fort Maddalena", "Sidi Omar", "Sollum", "Siwa"), "commonwealth")) return(result("commonwealth", "decisive"))
     if (has(c("Sidi Barrani", "Sollum", "Fort Maddalena", "Giarabub"), "axis")) return(result("axis", "tactical"))
-    if (has(c("Sollum", "Halfaya Pass", "Siwa"), "commonwealth")) return(result("commonwealth", "tactical"))
+    if (has(c("Sollum", "Halfaya Pass", "Siwa"), "commonwealth", c("Sollum", "C3922", "Siwa"))) return(result("commonwealth", "tactical"))
     return(result(NA_character_, "none"))
   }
   if (case == "60.82") {
