@@ -21,7 +21,9 @@
 #' condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 #' F70. `track_capitals()` is called at the end of a game-turn in the campaign and
 #' counts the turns in a row at whose end the Axis holds every hex of Alexandria
-#' and Cairo, which wins outright after one full game-turn (64.71).
+#' and Cairo, which wins outright after one full game-turn (64.71); with the
+#' logistics game each of those hexes then needs a dump within 90 truck movement
+#' points.
 #'
 #' @param state A game started with [scenario_game()].
 #' @param place Name of a place in [locations] or the scenarios, or a hex.
@@ -135,6 +137,11 @@ supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   reach <- reachable_hexes(state$map, hex, max_mp, foes, enemy_controlled(state, side), "truck", state$weather, minefields_for(state, side), cpa = 30)
   any(dumps %in% reach$hex)
+}
+
+capitals_supplied <- function(state) {
+  if (!state$options$logistics) return(TRUE)
+  all(map_lgl(c(place_hexes("Alexandria"), place_hexes("Cairo")), \(hex) supply_line(state, hex, "axis", 90)))
 }
 
 axis_in_supply <- function(state) {
@@ -278,7 +285,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
     points <- total("axis")
     return(result(if (points >= 1) "axis" else "commonwealth", retreat_level(points), c(axis = points)))
   }
-  if (get_mark(state, "axis", "capitals held") >= 2) return(result("axis", "outright"))
+  if (get_mark(state, "axis", "capitals held") >= 2 && capitals_supplied(state)) return(result("axis", "outright"))
   if (!axis_supply_line && state$clock$turn >= 35) return(result("commonwealth", "automatic"))
   points <- c(axis = total("axis") + unused_replacements[["axis"]],
               commonwealth = total("commonwealth") + unused_replacements[["commonwealth"]] + withdrawal_points)

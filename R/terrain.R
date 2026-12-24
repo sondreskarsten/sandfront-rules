@@ -67,7 +67,7 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
   paved <- route == "road" && !rain
   halved <- route == "track" || (route == "road" && rain)
   sodden <- rain && terrain == "swamp" && route == "road"
-  if (sodden && ruling("F109") == "B") return(no("29.56"))
+  if (sodden && ruling("F163") == "B") return(no("29.56"))
   bed <- if (sodden) "clear" else terrain
   hex_cp <- row(bed)[[cp_column]]
   hex_bp <- row(bed)$breakdown_value
@@ -187,7 +187,7 @@ cached_weather_at <- function(weather, hex, terrain) {
   weather_cache[[key]]
 }
 
-cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F109")], collapse = "+")
+cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F163")], collapse = "+")
 
 step_cache <- new.env(parent = emptyenv())
 

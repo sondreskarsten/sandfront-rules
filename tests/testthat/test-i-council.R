@@ -49,10 +49,10 @@ test_that("8.71, 52.22: the line from Benghazi to Barce does not work", {
   expect_true("D3714" %in% sandfront:::rail_hexes(game))
 })
 
-test_that("29.56: a road through swamp costs a track in a rainstorm, or is closed under F109", {
+test_that("29.56: a road through swamp costs a track in a rainstorm, or is closed under F163", {
   wet <- step_cost("swamp", route = "road", weather = "rainstorm")
   expect_equal(c(wet$cp, wet$breakdown), c(1, 2))
-  local_rulings(list(F109 = "B"))
+  local_rulings(list(F163 = "B"))
   expect_false(step_cost("swamp", route = "road", weather = "rainstorm")$allowed)
 })
 
@@ -104,4 +104,18 @@ test_that("64.72: an Axis unit in Tripoli stands on its own line of supply", {
 test_that("8.85: units landed in Tripoli march onto the map in a simulated game", {
   game <- game_new(printed_map(), turn = 30, strict = FALSE) |> add_custom_unit("Landed", "German", "Tripoli", strength_of("Pz III H", 6))
   expect_match(sandfront:::random_marches(game, 1)$units$hex, "^in transit|^A28")
+})
+
+test_that("a unit without strength points of its own joins the game without a warning", {
+  bare <- order_of_battle$unit_id[!order_of_battle$unit_id %in% sandfront:::unit_strength(order_of_battle$unit_id, 111)$unit_id][1]
+  expect_no_warning(game <- add_units(game_new(example_map()), bare))
+  expect_equal(game$units$max_toe, 0)
+})
+
+test_that("64.71: with logistics the capitals need a dump within 90 truck movement points", {
+  game <- game_new(printed_map(), turn = 50, strict = FALSE, logistics = TRUE)
+  game$options$scenario <- "Full campaign"
+  game <- sandfront:::set_mark(game, "axis", "capitals held", 2, "game") |> add_custom_unit("Pz", "German", "E3613", strength_of("Pz III H", 6))
+  expect_false(victory(game, axis_supply_line = TRUE)$level == "outright")
+  expect_equal(victory(add_dump(game, "E1930", "axis", stores = 5) |> add_dump("E3613", "axis", stores = 5), axis_supply_line = TRUE)$level, "outright")
 })

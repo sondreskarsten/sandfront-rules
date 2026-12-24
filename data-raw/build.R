@@ -70,7 +70,7 @@ flag_text <- c(flag_text,
   F102 = "8.33 and 8.42 let vehicles cross an escarpment only downwards and by track, while note 6 of chart 8.37 has a road cancel hexside costs. Needs a decision for roads that cross an escarpment.",
   F103 = "Chart 8.37 shifts close assault against a level 2 fortification three columns. The worked example in 15.35 counts two. The package uses the chart. Needs confirmation.",
   F106 = "32.21 doubles ammunition for the phasing side, which gives 2 for an assault. Chart 50.2 gives 1 for a phasing assault. Needs a decision.",
-  F109 = "29.56 gives roads the cost of tracks in a rainstorm, but chart 8.37 has no cost for a track through swamp, which is entered only by road or railroad. The package takes the cost of a track through clear terrain.",
+  F163 = "29.56 gives roads the cost of tracks in a rainstorm, but chart 8.37 has no cost for a track through swamp, which is entered only by road or railroad. The package takes the cost of a track through clear terrain.",
   F107 = "Gun and flak ratings are printed on the ship counters. Only those of the Queen Elizabeth (6 and 12) and the gun rating of the Ajax (4) were extracted.",
   F105 = "35.23 gives Commonwealth squadrons 18 ready and 6 reserve planes from July 1941, its chart from 1942. The errata prefers the chart for the first capacity and does not mention the date. Needs a decision.",
   F104 = "14.35 sends a shift below column 1 to column 0. The note to chart 14.6 keeps column 0 for attacks with 1 to 4 raw points before terrain. The package uses 14.35. Needs confirmation.")

@@ -97,7 +97,7 @@ print.sandfront_game <- function(x, ...) {
 add_units <- function(state, unit_id = 1, hex = "C2002") {
   local_rulings(state)
   known <- order_of_battle[match(unit_id, order_of_battle$unit_id), ]
-  table <- unit_strength(unit_id, state$clock$turn)
+  table <- bind_rows(state$strength[0, ], unit_strength(unit_id, state$clock$turn))
   rows <- pmap(list(seq_along(unit_id), rep_len(hex, length(unit_id))), \(i, at) {
     unit <- known[i, ]
     type <- unit_types[unit_types$nation == unit$nation & unit_types$id_code %in% unit$id_code, ]

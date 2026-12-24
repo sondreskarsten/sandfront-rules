@@ -81,7 +81,9 @@ hex the case names, C3922. Without a Commonwealth or Italian
 condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 F70. \code{track_capitals()} is called at the end of a game-turn in the campaign and
 counts the turns in a row at whose end the Axis holds every hex of Alexandria
-and Cairo, which wins outright after one full game-turn (64.71).
+and Cairo, which wins outright after one full game-turn (64.71); with the
+logistics game each of those hexes then needs a dump within 90 truck movement
+points.
 }
 \examples{
 victory_table("Operation Crusader")

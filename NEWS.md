@@ -39,10 +39,11 @@
   the links to hexes that are built (24.53). A railhead can be destroyed
   (24.66). The Benghazi to Barce line is out of use everywhere (8.71).
 * A road through swamp no longer has a missing cost in a rainstorm; new ruling
-  F109.
+  F163.
 * `legal_moves()` leaves out hexes barred by 8.15, 8.17, 8.19, 12.44 and 18.22.
 * `place_setup()` refuses sea hexes and hexes with enemy units.
 * `sail()` accepts all-sea hexes (30.15). `coastal` is every hex beside the sea.
+* 64.71: with the logistics game the capitals need supply.
 * 61.8: with nobody in Tobruk the Commonwealth wins.
 * Capturing a dump without limit no longer stops the game.
 * Movement costs kept between calls now follow the rulings F36 and F102 of the
