@@ -1,0 +1,120 @@
+derived_cache <- new.env(parent = emptyenv())
+
+unit_facts <- function(state) {
+  units <- unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "attached_to", "light", "medium", "heavy", "active")]
+  strength <- unclass(state$strength)[c("unit_id", "class", "toe", "cpa")]
+  marks <- state$marks
+  led <- marks$subject[marks$mark == "began stage with Rommel" & coalesce(marks$value, 0) != 0]
+  seen <- list(units = units, strength = strength, led = led)
+  kept <- derived_cache$kept
+  for (i in seq_along(kept)) {
+    if (identical(kept[[i]]$seen, seen)) {
+      if (i > 1) derived_cache$kept <- c(kept[i], kept[-i])
+      return(kept[[i]]$facts)
+    }
+  }
+  facts <- derive_units(units, strength, led)
+  derived_cache$kept <- head(c(list(list(seen = seen, facts = facts)), kept), 6)
+  facts
+}
+
+least_by <- function(x, group, n) {
+  out <- rep(Inf, n)
+  at <- order(group, x)
+  first <- at[!duplicated(group[at])]
+  out[group[first]] <- x[first]
+  out[unique(group[is.na(x)])] <- NA
+  out
+}
+
+sum_by <- function(x, group, n) {
+  out <- numeric(n)
+  if (length(group) == 0) return(out)
+  total <- rowsum(x, group)
+  out[as.integer(rownames(total))] <- total[, 1]
+  out
+}
+
+formation_pairs <- function(units) {
+  n <- length(units$unit_id)
+  parent <- match(units$attached_to, units$unit_id)
+  parent[!units$active | is.na(units$attached_to)] <- NA
+  over <- member <- top <- at <- seq_len(n)
+  repeat {
+    top <- parent[top]
+    on <- which(!is.na(top))
+    top <- top[on]
+    at <- at[on]
+    new <- which(!(top * (n + 1) + at) %in% (over * (n + 1) + member))
+    if (length(new) == 0) break
+    top <- top[new]
+    at <- at[new]
+    over <- c(over, top)
+    member <- c(member, at)
+  }
+  list(over = over, member = member)
+}
+
+own_allowance <- function(units, strength) {
+  n <- length(units$unit_id)
+  live <- which(strength$toe > 0)
+  row <- match(strength$unit_id[live], units$unit_id)
+  live <- live[!is.na(row)]
+  row <- row[!is.na(row)]
+  cpa <- strength$cpa[live]
+  toe <- strength$toe[live]
+  walks <- strength$class[live] %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0
+  on_foot <- tabulate(row[walks], n) > 0
+  guns <- on_foot & tabulate(row[walks & cpa != 0], n) == 0
+  room <- if_else(guns, units$medium + units$heavy, 0.5 * units$light + units$medium + 2 * units$heavy)
+  carry <- map(c("light", "medium", "heavy"), \(type) {
+    rate <- if_else(guns, truck_cpa(type, 1, "guns"), truck_cpa(type, 1, "infantry"))
+    if_else(units[[type]] > 0, coalesce(rate, Inf), Inf)
+  })
+  carried <- pmin(carry[[1]], carry[[2]], carry[[3]], least_by(cpa[!walks], row[!walks], n))
+  rides <- on_foot & room >= sum_by(toe[walks], row[walks], n)
+  out <- if_else(rides, carried, least_by(cpa, row, n))
+  bare <- which(tabulate(row, n) == 0)
+  known <- paste(unit_types$nation, unit_types$id_code)
+  single <- which(!known %in% known[duplicated(known)])
+  type <- single[match(paste(units$nation, units$id_code)[bare], known[single])]
+  out[bare] <- if_else(is.na(type), if_else(units$category[bare] == "sgsu", 30, Inf), as.numeric(unit_types$cpa)[type])
+  out <- if_else(units$category == "truck", if_else(units$medium + units$heavy > 0, 30, 40), out)
+  raiders <- which(units$category == "raider")
+  out[raiders] <- map_dbl(raiders, \(i) raider_limits(str_extract(units$name[i], "LRDG|Almasy|Layforce|SAS"))$cpa)
+  out[units$name == "Rommel" & units$side == "axis"] <- 60
+  out
+}
+
+derive_units <- function(units, strength, led = character()) {
+  n <- length(units$unit_id)
+  pairs <- formation_pairs(units)
+  over <- pairs$over
+  member <- pairs$member
+  within <- function(test) tabulate(over[test[member]], n)
+  cpa <- least_by(own_allowance(units, strength)[member], over, n)
+  cpa[!is.finite(cpa)] <- 30
+  rommel <- which(units$name == "Rommel" & units$active)
+  if (length(rommel) == 1) {
+    beside <- units$hex == units$hex[rommel] & as.character(units$unit_id) %in% led
+    cpa[beside] <- cpa[beside] + 5
+  }
+  size <- tabulate(over, n)
+  heavier <- sum_by((units$medium + units$heavy)[member], over, n)
+  light <- sum_by(units$light[member], over, n)
+  mover <- case_when(
+    cpa <= 10 ~ "foot",
+    within(units$category == "truck") > 0 & heavier > 0 ~ "truck",
+    within(units$category == "truck") > 0 ~ "light truck",
+    light > 0 & within(units$category %in% c("infantry", "engineer")) > 0 ~ "light truck",
+    within(units$category == "recce") == size ~ "recce",
+    .default = "motorized"
+  )
+  split <- unique(units$hex[over[units$hex[over] != units$hex[member]]])
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = size, split = split)
+}
+
+fact_of <- function(state, id, fact) {
+  facts <- unit_facts(state)
+  facts[[fact]][match(id, facts$unit_id)]
+}

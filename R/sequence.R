@@ -174,7 +174,10 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
     if (!is.na(side)) {
       mine <- filter(state$units, .data$active, .data$side == .env$side)
       foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
-      near <- map_lgl(mine$hex, \(h) any(map_lgl(foes, \(f) isTRUE(on_map(h) && on_map(f) && hex_distance(h, f) <= 2))))
+      seen <- foes[on_map(foes)]
+      close <- unique(mine$hex[on_map(mine$hex)])
+      close <- close[map_lgl(close, \(h) any(hex_distance(rep(h, length(seen)), seen) <= 2))]
+      near <- mine$hex %in% close
       state <- set_units(state, mine$unit_id, near_enemy = near, released = FALSE)
     }
   }
@@ -262,9 +265,7 @@ leave_duty <- function(state, paths = list()) {
   side <- phasing_side(state)
   able <- integer()
   for (hex in unmet_duty(state)) {
-    alone <- state
-    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$hex)
-    zone <- controlled_hexes(alone, other_side(side))
+    zone <- zone_alone(state, hex, side)
     owing <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% .env$zone, must_attack(.data$category, .data$pinned))
     ground <- hex_terrain(state$map, hex)
     barred <- map_lgl(seq_len(nrow(owing)), \(i) {

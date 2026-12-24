@@ -110,25 +110,26 @@ formation_is_shell <- function(size = "division", allowed = 3, present = 3, shel
 stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = NULL) {
   local_rulings(state)
   hex <- hex_id(hex)
-  here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to) | !.data$attached_to %in% state$units$unit_id[state$units$active])
-  if (!is.null(side)) here <- filter(here, .data$side == .env$side)
-  if (!is.null(units)) here <- filter(here, .data$unit_id %in% .env$units)
-  if (nrow(here) == 0) return(0)
+  all <- state$units
+  here <- which(all$active & all$hex == hex)
+  here <- here[is.na(all$attached_to[here]) | !all$attached_to[here] %in% all$unit_id[all$active]]
+  if (!is.null(side)) here <- here[all$side[here] == side]
+  if (!is.null(units)) here <- here[all$unit_id[here] %in% units]
+  if (length(here) == 0) return(0)
+  here <- all[here, ]
   place <- state$map$hexes$place[match(hex, state$map$hexes$hex)]
   fields <- state$works$kind[state$works$hex == hex]
   free <- max(free_anti_air(c(place %|NA|% "other", fields, "other")))
-  with <- map_dbl(here$unit_id, \(id) length(with_attached(state, id)) - 1)
-  towed <- map_lgl(here$unit_id, \(id) {
-    table <- strength_in(state, id)
-    nrow(table) > 0 && all(table$cpa == 0) && unit_cpa(state, id) == 0
-  })
+  with <- fact_of(state, here$unit_id, "size") - 1
+  armed <- state$strength$unit_id
+  towed <- here$unit_id %in% armed & !here$unit_id %in% armed[state$strength$cpa != 0] & fact_of(state, here$unit_id, "cpa") == 0
   value <- stacking_value(here$stacking, here$headquarters, with, here$garrison %in% hex, towed)
   value[here$category %in% c("truck", "sgsu", "replacement")] <- 0
   flak <- which(here$category == "anti-air")
   spared <- flak[order(-value[flak])][seq_len(min(length(flak), free))]
   value[spared] <- 0
   points <- sum(strength_in(state, here$unit_id[here$category == "replacement"])$toe)
-  trucks <- filter(here, .data$category == "truck")
+  trucks <- here[here$category == "truck", ]
   sum(value) + ceiling(points / 5) + if (road) 0.5 * ceiling(sum(trucks$light + trucks$medium + trucks$heavy) / 5) else 0
 }
 
@@ -139,7 +140,7 @@ stack_ok <- function(state, hex = "C2002", extra = 0) {
   hex <- hex_id(hex)
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   if (is.na(spot$hex)) return(TRUE)
-  here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
+  here <- state$units[which(state$units$active & state$units$hex == hex & is.na(state$units$attached_to)), ]
   small <- sum(here$stacking == 0 & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
   stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
 }

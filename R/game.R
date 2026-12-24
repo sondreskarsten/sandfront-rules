@@ -204,8 +204,8 @@ set_mark <- function(state, subject, mark, value = 1, until = c("segment", "stag
 }
 
 get_mark <- function(state, subject, mark, missing = 0) {
-  rows <- filter(state$marks, .data$mark == .env$mark)
-  coalesce(rows$value[match(as.character(subject), rows$subject)], missing)
+  rows <- which(state$marks$mark == mark)
+  coalesce(state$marks$value[rows][match(as.character(subject), state$marks$subject[rows])], missing)
 }
 
 clear_marks <- function(state, until = c("segment", "stage", "turn")) {
@@ -234,8 +234,11 @@ with_rommel <- function(state, id) {
 other_side <- function(side) if_else(side == "axis", "commonwealth", "axis")
 
 with_attached <- function(state, id) {
+  own <- state$units$unit_id
+  over <- state$units$attached_to
+  active <- state$units$active
   repeat {
-    more <- state$units$unit_id[state$units$active & state$units$attached_to %in% id]
+    more <- own[active & over %in% id]
     all <- union(id, more)
     if (length(all) == length(id)) return(id)
     id <- all
@@ -307,6 +310,7 @@ unit_share <- function(state, id) {
 unit_cpa <- function(state, unit) {
   local_rulings(state)
   id <- find_unit(state, unit)
+  if (length(id) == 1) return(fact_of(state, id, "cpa"))
   parts <- with_attached(state, id)
   own <- map_dbl(parts, \(part) {
     row <- unit_of(state, part)
@@ -342,6 +346,7 @@ unit_cpa <- function(state, unit) {
 unit_mover <- function(state, unit) {
   local_rulings(state)
   id <- find_unit(state, unit)
+  if (length(id) == 1) return(fact_of(state, id, "mover"))
   parts <- with_attached(state, id)
   rows <- state$units[match(parts, state$units$unit_id), ]
   if (unit_cpa(state, id) <= 10) return("foot")
@@ -350,7 +355,7 @@ unit_mover <- function(state, unit) {
   if (all(rows$category == "recce")) "recce" else "motorized"
 }
 
-strength_in <- function(state, id) filter(state$strength, .data$unit_id %in% id)
+strength_in <- function(state, id) state$strength[state$strength$unit_id %in% id, ]
 
 lose_toe <- function(state, id, lost) {
   rows <- which(state$strength$unit_id %in% id)

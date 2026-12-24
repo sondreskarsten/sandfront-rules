@@ -875,11 +875,7 @@ duty_to_attack <- function(state) {
   mine <- filter(state$units, .data$active, .data$side == .env$side, !.data$pinned,
                  !.data$category %in% c(non_combat, "artillery", "anti-tank", "anti-air"))
   foes <- unique(combat_units(state, other_side(side))$hex)
-  keep(foes, \(foe) {
-    alone <- state
-    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$foe)
-    any(mine$hex %in% controlled_hexes(alone, other_side(side)))
-  })
+  keep(foes, \(foe) any(mine$hex %in% zone_alone(state, foe, side)))
 }
 
 #' @rdname set_position
@@ -903,9 +899,7 @@ settle_duty <- function(state, paths = list()) {
   local_rulings(state)
   side <- phasing_side(state)
   for (hex in unmet_duty(state)) {
-    alone <- state
-    alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$hex)
-    zone <- controlled_hexes(alone, other_side(side))
+    zone <- zone_alone(state, hex, side)
     owing <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% .env$zone, must_attack(.data$category, .data$pinned))
     if (nrow(owing) == 0) next
     state <- note(state, "10.31", "the enemy in ", hex, " was not attacked")

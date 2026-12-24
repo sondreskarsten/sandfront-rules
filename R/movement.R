@@ -54,22 +54,27 @@ exerts_zoc <- function(stacking = 2, raw_defence = 10, cohesion = 0, ammunition 
 non_combat <- c("truck", "sgsu", "engineer", "construction", "headquarters", "replacement", "tank recovery", "raider")
 
 combat_units <- function(state, side = NULL, hex = NULL) {
-  units <- filter(state$units, .data$active, !.data$category %in% non_combat | map_lgl(.data$unit_id, \(id) length(with_attached(state, id)) > 1))
-  if (!is.null(side)) units <- filter(units, .data$side == .env$side)
-  if (!is.null(hex)) units <- filter(units, .data$hex %in% .env$hex)
-  units
+  units <- state$units
+  found <- units$active & (!units$category %in% non_combat | unit_facts(state)$size > 1)
+  if (!is.null(side)) found <- found & units$side == side
+  if (!is.null(hex)) found <- found & units$hex %in% hex
+  units[which(found), ]
 }
 
 #' @rdname exerts_zoc
 #' @export
 controlled_hexes <- function(state, side = "axis") {
   local_rulings(state)
+  as.character(unique(zone_edges(state, side)$to))
+}
+
+zone_edges <- function(state, side) {
   seen <- list(state = state[names(state) != "log"], side = side, rulings = active_rulings())
-  for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$hexes)
+  for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$edges)
   units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
   blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
   index <- map_index(state$map)
-  hexes <- map(split(units, units$hex), \(stack) {
+  reached <- map(split(units, units$hex), \(stack) {
     here <- stack$hex[1]
     able <- filter(stack, .data$cohesion > -26)
     if (nrow(able) == 0) return(NULL)
@@ -85,12 +90,20 @@ controlled_hexes <- function(state, side = "axis") {
       !any(sides %in% blocked) &&
         any(map_lgl(movers, \(m) hex_distance(from, there) == 1 && path_step(state$map, from, there, m, state$weather, index = index)$allowed))
     })
-  }) |>
-    unlist() |>
-    unique() |>
-    as.character()
-  zone_cache$kept <- head(c(list(list(seen = seen, hexes = hexes)), zone_cache$kept), 6)
-  hexes
+  })
+  edges <- list(from = rep(names(reached), lengths(reached)), to = unlist(reached, use.names = FALSE))
+  zone_cache$kept <- head(c(list(list(seen = seen, edges = edges)), zone_cache$kept), 6)
+  edges
+}
+
+zone_alone <- function(state, foe, side) {
+  if (!foe %in% unit_facts(state)$split) {
+    edges <- zone_edges(state, other_side(side))
+    return(as.character(unique(edges$to[edges$from == foe])))
+  }
+  alone <- state
+  alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$foe)
+  controlled_hexes(alone, other_side(side))
 }
 
 zone_cache <- new.env(parent = emptyenv())
