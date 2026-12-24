@@ -1,3 +1,22 @@
+# sandfront 0.3.1
+
+Review against the play-through video "The 1,500 Hour Board Game" (603 claims, three council rounds),
+merged onto 0.3.0. Details: `video-review/HANDOVER.md` beside the package files.
+
+* State actions now enforce rules that existed only as data or pure functions: barrage and bombing pins
+  in movement, reaction and retreat before assault (12.44, 41.91), the two-hex rule over movement
+  segments (8.23), duty to attack (10.31 to 10.36), pasta and water limits (52.5, 52.6), forced retreat
+  distance (15.82), pilot ratings per plane (40.11), Malta raids (44.2), convoy flak and reconnaissance
+  (41.65, 42.54), ship recall after a bombardment (30.25), headquarters without guns (3.34), unit
+  ammunition loads (50.0), turn-dependent weapon ratings.
+* `advance()` runs the breakdown segment, the duty to attack, the first initiative, Rommel's recall
+  (31.0), ground support upkeep (35.14), monthly truck losses, sandstorm refits and the end of a scenario.
+* Open points F109 to F162 added; rows without a documentary answer have status `"ruling needed"` and
+  no default. No default is taken from the video's house rules.
+* Errata rows 59.2 and 11.32 completed; aircraft chart key 4.44 added.
+* `arrive()` gains `pilot_rolls`; `fire_barrage()` gains `target_hex`; `fight_planes()` gains `count`;
+  new `unmet_duty()`, `settle_duty()`, `recall_ships()`, `roll_convoy_tonnage()`.
+
 # sandfront 0.3.0
 
 ## The printed map
