@@ -21,12 +21,11 @@
 #' hex_distance("C4807", "C4321")
 #' hex_neighbours("C4807")
 #' hex_same("A4834", "B4801")
-hex_xy <- function(hex = "C4807") {
-  tibble(
-    x = 33 * (match(str_sub(hex, 1, 1), LETTERS) - 1) + as.integer(str_sub(hex, 4, 5)),
-    y = as.integer(str_sub(hex, 2, 3))
-  )
-}
+hex_xy <- function(hex = "C4807") tibble::new_tibble(list(x = hex_column(hex), y = hex_row(hex)), nrow = length(hex))
+
+hex_column <- function(hex) 33 * (match(substr(hex, 1, 1), LETTERS) - 1) + as.integer(substr(hex, 4, 5))
+
+hex_row <- function(hex) as.integer(substr(hex, 2, 3))
 
 #' @rdname hex_xy
 #' @export
@@ -35,37 +34,38 @@ hex_name <- function(x = 73, y = 48) {
   sprintf("%s%02d%02d", LETTERS[section + 1], as.integer(y), as.integer(x - 33 * section))
 }
 
-hex_axial <- function(hex) {
-  p <- hex_xy(hex)
-  tibble(q = p$y, r = -p$x - (p$y - p$y %% 2) / 2)
+hex_slant <- function(hex) {
+  y <- hex_row(hex)
+  -hex_column(hex) - (y - y %% 2) / 2
 }
 
 #' @rdname hex_xy
 #' @export
 hex_distance <- function(from = "C4807", to = "C4321") {
-  a <- hex_axial(from)
-  b <- hex_axial(to)
-  dq <- a$q - b$q
-  dr <- a$r - b$r
+  dq <- hex_row(from) - hex_row(to)
+  dr <- hex_slant(from) - hex_slant(to)
   pmax(abs(dq), abs(dr), abs(dq + dr))
 }
 
 #' @rdname hex_xy
 #' @export
 hex_neighbours <- function(hex = "C4807") {
-  p <- hex_xy(hex)
-  step <- if (p$y %% 2 == 0) c(0, 1) else c(-1, 0)
-  x <- p$x + c(1, step[2], step[1], -1, step[1], step[2])
-  y <- p$y + c(0, 1, 1, 0, -1, -1)
+  column <- hex_column(hex)
+  row <- hex_row(hex)
+  step <- if (row %% 2 == 0) c(0, 1) else c(-1, 0)
+  x <- column + c(1, step[2], step[1], -1, step[1], step[2])
+  y <- row + c(0, 1, 1, 0, -1, -1)
   hex_name(x[y >= 0 & x >= 1], y[y >= 0 & x >= 1])
 }
 
 #' @rdname hex_xy
 #' @export
 hex_ring <- function(hex = "C4807", radius = 1) {
-  p <- hex_xy(hex)
-  grid <- expand_grid(x = seq(max(1, p$x - radius), p$x + radius), y = seq(max(0, p$y - radius), p$y + radius))
-  names <- hex_name(grid$x, grid$y)
+  column <- hex_column(hex)
+  row <- hex_row(hex)
+  x <- seq(max(1, column - radius), column + radius)
+  y <- seq(max(0, row - radius), row + radius)
+  names <- hex_name(rep(x, each = length(y)), rep(y, times = length(x)))
   names[hex_distance(rep(hex, length(names)), names) <= radius]
 }
 
