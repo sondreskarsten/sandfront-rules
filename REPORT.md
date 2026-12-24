@@ -276,8 +276,8 @@ table).
 ## Verification
 
 - Frozen suite (`verify.sh`, `NOT_CRAN=false`): 3,419 expectations, 1 failed, 0 errors, 17 skipped. Baseline 3,355 and
-  13 skipped; the 64 more are `test-h-victory.R` (49) and the two quick tests of `test-h-placement.R` (15), the 4 more
-  skips are its slow tests.
+  13 skipped; of the 64 more, 45 are `test-h-victory.R`, 18 `test-h-placement.R` (its 4 slow tests count as skips
+  here) and 1 is the extra expectation of the failing test below.
 - The one failure is `test-e-sorties.R`, "5.2: in a strict game air actions keep to their segments". It is not in my
   files and does not touch set-up, simulation or victory code. Run alone three times with this build it passed twice
   and failed once, so it is intermittent (the test flies a mission without fixed dice). I did not run it on the base
