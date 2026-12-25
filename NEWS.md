@@ -16,6 +16,15 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   39.16); a strict game asks for it. `malta_raid()` reads the scenario and the planes in Italy and Sicily from the
   game (44.23, 44.25, 44.41), bombers in Crete stay out of the raid (44.21), and a storm of the last operations
   stage no longer grounds the strategic missions of the next game-turn (29.0).
+* `plan_convoy()` and `roll_convoy_tonnage()` work before play for the convoys a scenario starts with (60.37, 61.44;
+  `turn`), take the tonnage of truck replacement points into account (56.24, 20.66), let the tonnage of a lane go to
+  several operations stages (erratum 56.25), refuse negative cargo, and at shipping rate G send any tonnage to
+  Tripoli (erratum to chart 55.3). Every booking of a bombed lane takes its losses (41.67), not only the first.
+* Replacement points of a convoy land at the port of its lane and not always in Tripoli, five to a stacking point of
+  the port, the rest in the next stage; each stacking point takes a tenth of the tonnage (chart 55.3, 20.45, erratum
+  30.57). Troops the Commonwealth moves by sea cut the tonnage of their port as well.
+* `set_half_rations()` looks at the need of all units in the hex (51.23). Stores and pasta water are issued before
+  fuel and water evaporate (48.0), and a hot stage spares what units carry for their own use (29.34).
 * `choose_player_a()` takes one of the two sides, once a stage (7.11, 7.16).
 * Bombers and fighters fly to a convoy lane only after the search has located a convoy there, and all bombers
   of a lane attack together, once a game-turn (41.65, 41.66). `fly_mission()` took them before the search.

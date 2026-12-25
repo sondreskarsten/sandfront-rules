@@ -79,7 +79,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
   state$pool$landed <- coalesce(state$pool$landed, 0)
   state$pool <- shipping_columns(state$pool)
-  points <- which(state$pool$arrives_turn == turn & !state$pool$arrived)
+  points <- which((state$pool$arrives_turn == turn | state$pool$arrives_turn < turn & state$pool$ashore > 0) & !state$pool$arrived)
   shipped <- points[!state$pool$lane[points] %in% c(NA, 0)]
   points <- setdiff(points, shipped[get_mark(state, convoy_key(turn, state$pool$lane[shipped]), "losses taken") == 0])
   # 20.74: the Commonwealth points of a game-turn, all types together, come in three shares as even as possible.
@@ -87,10 +87,12 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   share <- if (stage %in% 1:3) sum(split_by_stage(sum(state$pool$points[ours]))[seq_len(stage)]) - sum(state$pool$landed[ours]) else Inf
   for (row in points) {
     batch <- state$pool[row, ]
-    left <- batch$points - batch$lost - batch$landed
+    by_convoy <- state$options$logistics && !batch$lane %in% c(NA, 0)
+    left <- if (by_convoy) batch$ashore - batch$landed else batch$points - batch$lost - batch$landed
+    landing <- if (by_convoy) port_hexes(convoy_lanes(batch$arrives_turn)$port[convoy_lanes(batch$arrives_turn)$lane == batch$lane])[1] else axis
     now <- if (batch$nation == "Commonwealth") min(left, share) else left
     if (batch$nation == "Commonwealth") share <- share - now
-    if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation == "Commonwealth") commonwealth else axis)
+    if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation == "Commonwealth") commonwealth else landing)
     state$pool$landed[row] <- batch$landed + now
     state$pool$arrived[row] <- state$pool$landed[row] >= batch$points - batch$lost
   }

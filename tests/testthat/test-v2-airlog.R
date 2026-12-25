@@ -134,7 +134,7 @@ test_that("56.21, 56.22: bookings are tested against the tonnage rolled for the 
 
 test_that("erratum 56.25: tonnage assigned to an operations stage unloads in that stage (R2-L-06)", {
   game <- convoy_v2(54) |> plan_convoy(3, stores = 1000, roll = 4, stage = 2) |> plan_convoy(2, stores = 500)
-  expect_equal(case_of(plan_convoy(game, 3, stores = 10, stage = 3)), "56.11")
+  expect_equal(plan_convoy(game, 3, stores = 10, stage = 3)$convoys$stage, c(2, NA, 3))
   expect_equal(case_of(plan_convoy(game, 6, stores = 10, stage = 4)), "56.25")
   first <- arrive_v2(game, 1)
   expect_equal(first$clock$turn, 55)
