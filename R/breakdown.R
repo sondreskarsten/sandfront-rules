@@ -116,7 +116,7 @@ repair <- function(kind = c("tank", "recce", "truck"), state = c("broken down", 
     return(tibble(repaired = sum(cells == "R"), junked = sum(cells == "J")))
   }
   modifier <- if (squad && kind == "tank" && place == "field") -1 else 0
-  if (place == "major") modifier <- modifier + c(0, 1, 2, 2)[city_levels_lost + 1]
+  if (place != "field") modifier <- modifier + c(0, 1, 2, 2)[city_levels_lost + 1]
   row <- charts[["22.8"]]$rows[[max(1, roll + modifier)]]
   if (place == "field" && kind != "tank") {
     return(tibble(repaired = min(as.numeric(row[[if (kind == "truck") 2 else 3]]), toe), junked = 0))

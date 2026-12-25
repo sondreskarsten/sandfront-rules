@@ -290,3 +290,9 @@ test_that("24.9: a dump is built with build_dump, not as a project", {
   expect_error(begin_construction(build_game(), "dump", "RE"), class = "rule_violation")
   expect_equal(construction_plan("dump")$cp, 3)
 })
+
+test_that("22.34: a facility of either kind in a city that lost levels repairs less", {
+  expect_equal(repair("tank", place = "temporary", toe = 20, roll = 1, city_levels_lost = 1), repair("tank", place = "temporary", toe = 20, roll = 2))
+  expect_equal(repair("tank", place = "major", toe = 20, roll = 1, city_levels_lost = 3), repair("tank", place = "major", toe = 20, roll = 3))
+  expect_equal(repair("tank", place = "temporary", toe = 20, roll = 6, city_levels_lost = 2)$repaired, 2)
+})
