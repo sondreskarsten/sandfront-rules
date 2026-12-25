@@ -432,6 +432,8 @@ test_that("54.32, 54.33, 54.34, 54.35: supplies by rail", {
     add_dump("C2002", "commonwealth", fuel = 20000, stores = 100) |>
     add_dump("C2008", "commonwealth") |>
     add_custom_unit("Convoy", "Commonwealth", "C2008", category = "truck", trucks = c(0, 10, 0))
+  expect_equal(expect_error(rail_supplies(game, "C2002", "C2008", "fuel", 5001), class = "rule_violation")$case, "54.13")
+  game$map$hexes$place[game$map$hexes$hex == "C2008"] <- "major city"
   sent <- rail_supplies(game, "C2002", "C2008", "fuel", 12000)
   expect_equal(stock(sent, "C2008", "commonwealth")$fuel, 12000)
   expect_equal(tail(sent$log$case, 1), "54.35")
@@ -453,7 +455,8 @@ test_that("54.31: supplies do not go the way troops went by rail that stage", {
   game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
     add_dump("C2002", "commonwealth", fuel = 2000) |>
     add_dump("C2008", "commonwealth", fuel = 2000) |>
-    sandfront:::note("54.3", "Foot go by rail from C2002 to C2004")
+    add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+    rail_move("Foot", c("C2002", "C2003", "C2004"))
   condition <- expect_error(rail_supplies(game, "C2002", "C2008", "fuel", 100), class = "rule_violation")
   expect_equal(condition$case, "54.31")
   expect_equal(stock(rail_supplies(game, "C2008", "C2002", "fuel", 100), "C2002", "commonwealth")$fuel, 2100)
@@ -461,11 +464,14 @@ test_that("54.31: supplies do not go the way troops went by rail that stage", {
 
 test_that("54.43, 54.45: the Axis runs trains with rolling stock it brings to the line", {
   game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
-    add_dump("C2002", "axis", fuel = 5000, stores = 500)
+    add_dump("C2002", "axis", fuel = 5100, stores = 500) |>
+    add_dump("C2008", "axis")
   expect_error(rail_supplies(game, "C2002", "C2008", "fuel", 100, side = "axis"), class = "rule_violation")
-  stocked <- buy_rolling_stock(game, "C2002", sets = 2, hexes = 9)
+  game <- add_custom_unit(game, "Pz", "German", "C2002", strength_of("Pz III H", 5)) |>
+    move_unit("Pz", sprintf("C20%02d", 2:8))
+  stocked <- buy_rolling_stock(game, "C2002", sets = 2)
   expect_equal(stock(stocked, "C2002", "axis")$stores, 0)
-  expect_equal(stock(stocked, "C2002", "axis")$fuel, 4800)
+  expect_equal(stock(stocked, "C2002", "axis")$fuel, stock(game, "C2002", "axis")$fuel - 200)
   expect_equal(tail(stocked$log$case, 1), "54.43")
   sent <- rail_supplies(stocked, "C2002", "C2008", "fuel", 4800, side = "axis")
   expect_equal(stock(sent, "C2008", "axis")$fuel, 4800)

@@ -734,9 +734,9 @@ start_strengths <- function(state, group) {
 
 place_supply <- function(state, side, hex, entry, logistics) {
   if (logistics) return(add_dump(state, hex, side, entry$ammo %||% 0, entry$fuel %||% 0, entry$stores %||% 0, entry$water %||% 0))
-  count <- entry$supply_units %||% 1
-  state <- add_dump(state, hex, side, count * (entry$ammo_each %||% 0), count * (entry$fuel_each %||% 0), kind = "supply unit")
-  set_mark(state, paste(side, hex), "supply units", get_mark(state, paste(side, hex), "supply units") + count, "game")
+  reduce(seq_len(entry$supply_units %||% 1), \(state, i) {
+    new_supply_unit(state, hex, side, "supply unit", entry$ammo_each %||% 0, entry$fuel_each %||% 0)
+  }, .init = state)
 }
 
 start_supplies <- function(state, group) {
@@ -776,9 +776,9 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
     setup$placed[i] <- TRUE
   }
   state$setup <- setup
-  state <- start_strengths(state, group)
+  state <- start_raiders(state) |> start_strengths(group)
   state <- start_supplies(state, group)
-  state <- start_works(state, group)
+  state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()
   state$setup_pools <- setup_pool_table(group, logistics, air)
   state <- set_mark(state, "game", "setup open", 1, "segment")
@@ -786,6 +786,20 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
   apply_scenario_initiative(state)
 }
+
+# 61.31: "one LRDG unit" is a raider that starts formed, not a unit of the order of battle.
+start_raiders <- function(state) {
+  for (i in which(str_detect(state$setup$unit, "LRDG") & !is.na(state$setup$hex))) {
+    line <- state$setup[i, ]
+    state <- add_custom_unit(state, "LRDG 1", "Commonwealth", line$hex, strength_of()[0, ], "raider", 0) |>
+      set_mark("LRDG 1", "on map", 1, "game") |>
+      note("61.31", "LRDG 1 starts in ", line$hex)
+    state$setup$placed[i] <- TRUE
+    state$setup$unresolved[i] <- ""
+  }
+  state
+}
+
 #' Strength changes of the scenarios
 #'
 #' `reduced_toe()` cuts strength points to a fraction and rounds up, as 63.41 does
@@ -982,12 +996,81 @@ start_works <- function(state, group) {
 }
 
 pool_row <- function(side, pool, kind, case, area = NA_character_, real = 0, dummy = 0, amounts = NULL, trucks = NULL, max_pct = NA, min_pct = NA,
-                     min_each = NA, away = NA, special = NA_character_, level = NA) {
+                     min_each = NA, away = NA, special = NA_character_, level = NA, together = 1, per_hex = Inf) {
   pick <- function(x, key) as.numeric(x[[key]] %||% 0)
   tibble(side = side, pool = pool, kind = kind, case = case, area = area, real = real, dummy = dummy,
          ammunition = pick(amounts, "ammo"), fuel = pick(amounts, "fuel"), stores = pick(amounts, "stores"), water = pick(amounts, "water"),
          light = pick(trucks, "light"), medium = pick(trucks, "medium"), heavy = pick(trucks, "heavy"), max_pct = as.numeric(max_pct),
-         min_pct = as.numeric(min_pct), min_each = as.numeric(min_each), away = as.numeric(away), special = as.character(special), level = as.numeric(level))
+         min_pct = as.numeric(min_pct), min_each = as.numeric(min_each), away = as.numeric(away), special = as.character(special), level = as.numeric(level),
+         together = as.numeric(together), per_hex = as.numeric(per_hex))
+}
+
+# 60.51, 61.72, 62.62, 63.82: the supply units and dummies that the players place themselves, and with the air game those at air facilities.
+supply_unit_pools <- function(group, air = TRUE) {
+  units <- function(side, i) group[[side]]$abstract_supply$units[[i]]
+  row <- function(side, pool, entry, area, case, dummy = 0, kind = "supply unit", ...) {
+    pool_row(side, pool, kind, case, area, real = entry$supply_units %||% 0, dummy = dummy,
+             amounts = list(ammo = entry$ammo_each, fuel = entry$fuel_each), ...)
+  }
+  dumps <- unlist(group$commonwealth$supply$pool$at)
+  front <- switch(group$group,
+    list(row("axis", "Dump 1", units("axis", 6), "anywhere on map C in Libya", "60.34", away = 5, together = 3),
+         row("axis", "Dump 2", units("axis", 7), "anywhere on map C in Libya", "60.34", away = 5, together = 3),
+         row("axis", "dummies", list(), "anywhere on map C in Libya", "60.34", dummy = 6, away = 5, together = 3),
+         row("commonwealth", "Dump 1", units("commonwealth", 3), "anywhere on map D", "60.44", special = "west of D3714", together = 3),
+         row("commonwealth", "dummies", list(), "anywhere on map D", "60.44", dummy = 3, special = "west of D3714", together = 3)),
+    list(row("axis", "supply units", units("axis", 1), "between El Agheila A1816 and Nofilia A2703", "61.72", dummy = 3, special = "road"),
+         row("commonwealth", "supply units", units("commonwealth", 3), paste(dumps, collapse = ", "), "61.72", dummy = 4, per_hex = 2)),
+    list(row("axis", "Group 1", units("axis", 7), "Gazala B4933, Rotunda Segnali B4432", "62.62", dummy = 2, special = "or maps: B 99"),
+         row("commonwealth", "Group 1", units("commonwealth", 6), "Oxford Circus C3532, Bir al Sheferzen C3419, Sidi Suleiman C3721", "62.62", dummy = 2,
+             special = "or maps: D 2", per_hex = 1)),
+    list(row("commonwealth", "front line", units("commonwealth", 1), "anywhere on map D or E", "63.82", special = "front"),
+         row("commonwealth", "rear", units("commonwealth", 2), "anywhere on map E", "63.82", special = "behind front"),
+         row("axis", "other dumps", units("axis", 1), "anywhere on maps A to D", "63.82", dummy = 2, special = "four in the rear"),
+         row("axis", "map D dumps", units("axis", 2), "anywhere on maps A to C", "63.82", dummy = 1))
+  )
+  if (!air) return(front)
+  given <- function(side) group[[side]]$abstract_supply$air_game_extra
+  fields <- switch(group$group,
+    list(row("axis", "air facilities", given("axis"), "air facility", "60.34", special = "air facility"),
+         row("commonwealth", "air facilities", given("commonwealth"), "air facility", "60.44", special = "air facility")),
+    list(row("axis", "air facilities", given("axis"), "air facility", "61.73", special = "air facility"),
+         row("commonwealth", "air facilities", given("commonwealth"), "air facility", "61.73", special = "air facility")),
+    list(),
+    list(row("axis", "air facilities", list(supply_units = 9, ammo_each = 30, fuel_each = 50), "air facility", "63.83", special = "air facility"),
+         row("commonwealth", "depots", list(supply_units = 2, ammo_each = 40, fuel_each = 180), "air facility", "63.83", kind = "depot", special = "air facility", per_hex = 1))
+  )
+  c(front, fields)
+}
+
+# 62.63, 63.83: with the air game these stand at every air facility of the kind named.
+start_facility_supplies <- function(state, group) {
+  if (state$options$logistics || !state$options$air) return(state)
+  if (group$group == 4) for (hex in c("D3714", "C4807")) state <- new_supply_unit(state, hex, "axis", "depot", 40, 180)
+  if (group$group == 3) {
+    fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
+    main <- fields$kind == "airfield"
+    fields <- fields[if_else(fields$side == "axis", main, TRUE), ]
+    big <- fields$kind == "airfield"
+    for (i in seq_len(nrow(fields))) state <- new_supply_unit(state, fields$hex[i], fields$side[i], "supply unit", if (big[i]) 30 else 5, if (big[i]) 40 else 15)
+  }
+  state
+}
+
+road_between <- function(map, from, to) {
+  roads <- filter(map$routes, .data$type == "road")
+  before <- set_names(NA_character_, from)
+  edge <- from
+  while (length(edge) > 0 && !to %in% names(before)) {
+    ahead <- bind_rows(tibble(at = roads$from, to = roads$to), tibble(at = roads$to, to = roads$from)) |>
+      filter(.data$at %in% edge, !.data$to %in% names(before)) |>
+      distinct(.data$to, .keep_all = TRUE)
+    before <- c(before, set_names(ahead$at, ahead$to))
+    edge <- ahead$to
+  }
+  way <- intersect(to, names(before))
+  while (length(way) > 0 && !is.na(before[[way[1]]])) way <- c(before[[way[1]]], way)
+  way
 }
 
 truck_area <- function(label) {
@@ -1011,6 +1094,12 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     if (!air && !is.null(group[[side]]$trucks_air_abstracted)) {
       lump <- group[[side]]$trucks_air_abstracted
       convoys <- if (is.list(lump[[1]])) lump else list(`any purpose` = lump)
+    }
+    listed <- if (!logistics) unlist(group[[side]]$abstract_supply$unattached_motorization_points)
+    if (!is.null(listed)) {
+      where <- if (length(listed) == 1) "anywhere on maps A to E" else if_else(names(listed) == "elsewhere", "anywhere on maps A to E", "Alexandria and/or Cairo")
+      for (i in seq_along(listed)) add(side, paste("motorization points", if (length(listed) > 1) names(listed)[i]) |> str_squish(), "trucks", "61.72", where[i], trucks = list(medium = listed[[i]]))
+      convoys <- NULL
     }
     for (label in names(convoys)) {
       if (!is.list(convoys[[label]]) || is.null(convoys[[label]]$medium)) next
@@ -1061,6 +1150,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     add("axis", "other dumps", "dump", "63.45", "anywhere on maps A to C", real = axis$pool$dumps - axis$pool$dummies, dummy = axis$pool$dummies,
         amounts = detect(axis$dumps, \(d) d$at == "other dumps"), max_pct = axis$pool$max_pct_per_dump)
   }
+  if (!logistics) rows <- c(rows, supply_unit_pools(group, air))
   if (number == 2) {
     add("commonwealth", "fortifications", "fortification", "61.6", "within two hexes of Tobruk C4807", real = 4, level = 1)
     add("commonwealth", "landing strips", "landing strip", "61.33", "anywhere on maps A to E", real = 3, level = 1)
@@ -1117,6 +1207,9 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' 63.45, 63.81), dummies never with an air facility (59.53), air facility supplies
 #' only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
 #' and Axis dumps of 60.34 not within four hexes of the Commonwealth.
+#' Without the logistics rules `place_setup_supply_unit()` places supply units,
+#' depots and dummies instead of dumps, those that stand together in one order
+#' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
 #' `place_setup_work()` places fortifications, air facilities, repair facilities
 #' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 #' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
@@ -1156,6 +1249,10 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #'   setup_load("129th Infantry Bn", c(fuel = 20)) |>
 #'   place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
 #' game_log(game, 4)[, c("case", "text")]
+#' # Without the logistics rules
+#' scenario_game("Graziani's Offensive") |>
+#'   place_setup_supply_unit("axis", "Dump 1", "C4510") |>
+#'   supply_units("axis", "C4510")
 #' # Play cannot begin while a dump is still to be placed
 #' tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
 #' \donttest{
@@ -1210,7 +1307,8 @@ pool_hex_ok <- function(state, pool, hex) {
   where <- case_when(
     special %in% "front" ~ hex %in% front_line(state),
     special %in% "behind front" ~ on_map(hex) && min(hex_distance(hex, front_line(state))) > 1,
-    special %in% "west of A1816" ~ on_map(hex) && hex_xy(hex)$x < hex_xy("A1816")$x,
+    str_detect(coalesce(special, ""), "^west of ") ~ on_map(hex) && hex_xy(hex)$x < hex_xy(coalesce(str_extract(special, "[A-E]\\d{4}$"), "A1816"))$x,
+    special %in% "road" ~ hex %in% road_between(state$map, "A1816", "A2703"),
     special %in% "not near Tobruk" ~ on_map(hex) && hex_distance(hex, "C4807") > 5,
     special %in% "village" ~ !hex %in% state$map$hexes$hex || state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% c("village", "major city"),
     .default = TRUE
@@ -1343,7 +1441,7 @@ place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", h
     off_map <- side == "axis" && hex %in% boxes && str_detect(spec$area, "^anywhere on maps A to E")
     require_rule(off_map || pool_hex_ok(state, spec, hex), spec$case, paste0(hex, " is outside the area of these trucks: ", spec$area, "."))
     company <- nrow(combat_units(state, side, hex)) > 0
-    dump <- any(state$supplies$hex == hex & state$supplies$side == side & is.na(state$supplies$holder))
+    dump <- any(state$supplies$hex == hex & state$supplies$side == side & (is.na(state$supplies$holder) | state$supplies$kind == "supply unit"))
     town <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% c("major city", "village", "oasis") || hex %in% unlist(gazetteer()$hexes)
     box <- side == "axis" && hex %in% boxes
     require_rule(company || dump || town || box, "59.44", "Supply trucks start with a friendly combat unit, at a dump, in a city, village or oasis, or for the Axis off the map.")
@@ -1355,6 +1453,7 @@ place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", h
     require_rule(all(total <= c(10, 20, 10)), "62.34", "At most 10 light, 20 medium and 10 heavy truck points start within five hexes of Tobruk.")
   }
   load <- utils::modifyList(list(ammunition = 0, fuel = 0, stores = 0, water = 0), as.list(load))
+  require_rule(state$options$logistics || sum(unlist(load)) == 0, "32.0", "Without the logistics rules only supply units hold supplies.")
   share <- cargo_share(points, load$ammunition, load$fuel, load$stores, load$water)
   require_rule(share <= 1 + 1e-9, "59.45", paste0("The load is ", round(100 * share), "% of what these trucks carry."))
   state$setup_pools[row, types] <- as.list(left)
@@ -1362,6 +1461,36 @@ place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", h
   id <- max(state$units$unit_id)
   if (sum(unlist(load)) > 0) state <- put_supplies(state, hex, side, "cargo", as.character(id), load$ammunition, load$fuel, load$stores, load$water)
   note(state, if (sum(unlist(load)) > 0) "59.45" else spec$case, "a convoy of ", paste(points, types, collapse = ", "), " truck points starts in ", hex)
+}
+
+#' @rdname setup_pools
+#' @export
+place_setup_supply_unit <- function(state, side = "axis", pool = "Dump 1", hex = "C4510", dummy = FALSE) {
+  local_rulings(state)
+  row <- pool_of(state, side, pool)
+  spec <- state$setup_pools[row, ]
+  require_rule(setup_is_open(state), spec$case, "Supply units are placed before play begins.")
+  require_rule(spec$kind %in% c("supply unit", "depot"), spec$case, "This pool holds no supply units.")
+  hex <- hex_id(hex)
+  require_rule(pool_hex_ok(state, spec, hex), spec$case, paste0(hex, " is not a place for this pool: ", spec$area, "."))
+  what <- if (dummy) "dummy" else "real"
+  require_rule(spec[[what]] >= spec$together, spec$case, paste("No", if (dummy) "dummy" else spec$kind, "is left in this pool."))
+  kind <- if (dummy) "dummy supply unit" else spec$kind
+  here <- paste(side, pool, hex)
+  if (!dummy) require_rule(get_mark(state, here, "supply units placed") < spec$per_hex, spec$case, paste("At most", spec$per_hex, "units of this pool stand in a hex."))
+  if (spec$special %in% "four in the rear" && on_map(hex) && str_sub(hex, 1, 1) != "D") {
+    require_rule(get_mark(state, paste(side, pool), "supply units in the rear") < 4, spec$case, "At most four units and dummies of this pool stand on maps A to C.")
+    state <- set_mark(state, paste(side, pool), "supply units in the rear", get_mark(state, paste(side, pool), "supply units in the rear") + 1, "game")
+  }
+  state <- count_free_site(state, spec, hex)
+  for (i in seq_len(spec$together)) {
+    require_rule(supply_stack_ok(state, hex, kind), "32.14", paste("Too many supply units in", hex))
+    state <- new_supply_unit(state, hex, side, kind, if (dummy) 0 else spec$ammunition, if (dummy) 0 else spec$fuel)
+  }
+  if (!dummy) state <- set_mark(state, here, "supply units placed", get_mark(state, here, "supply units placed") + 1, "game")
+  if (dummy) state <- set_mark(state, side, "dummies placed", get_mark(state, side, "dummies placed") + spec$together, "game")
+  state$setup_pools[[what]][row] <- spec[[what]] - spec$together
+  note(state, spec$case, side, " places ", spec$together, " ", kind, " in ", hex)
 }
 
 #' @rdname setup_pools
@@ -2150,7 +2279,8 @@ place_free_setup <- function(state) {
 #' @param seed Seed of the random choices and of the dice.
 #' @param map A map such as [printed_map()], or `NULL` for `open_map()`.
 #' @param moves How often a player may give the orders that repeat within a step,
-#'   such as a move, a barrage or a flight.
+#'   such as a move, a truck convoy, a barrage or a flight; `Inf` lets a player go
+#'   on until it has no order left.
 #' @param budget Capability points a moving unit may spend at most; the random
 #'   player stops at half of the allowance of the unit in any case.
 #' @param combat Whether barrages, anti-armor fire and close assaults are played.
@@ -2346,7 +2476,7 @@ add_orders <- function(run, tally) {
 }
 
 random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
-  due <- filter(arrival_dates(), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
+  due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
   side <- if_else(due$nation == "Commonwealth", "commonwealth", "axis")
   chosen <- due$unit_id[stats::runif(nrow(due)) < share[side]]
   thin_stacks(arrive(state, units = chosen), "20.12", " lands beside ")
@@ -2380,7 +2510,7 @@ thin_stacks <- function(state, case = "59.2", words = " sets up beside ") {
 game_invariants <- function(state, since = NULL) {
   local_rulings(state)
   both <- state$units |>
-    filter(.data$active, on_map(.data$hex)) |>
+    filter(.data$active, on_map(.data$hex), .data$category != "raider") |>
     summarise(sides = dplyr::n_distinct(.data$side), .by = "hex") |>
     filter(.data$sides > 1)
   placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% c(boxes, "Germany") | str_starts(state$units$hex, "in transit")
