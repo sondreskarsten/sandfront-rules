@@ -162,7 +162,7 @@ positions <- list(
     add_planes("Bf. 109E", 12, "C2004", "German", "JG 27"),
   spot_raider = \() raiders() |> add_custom_unit("Panzer", "German", "C2003", strength_of("Pz III H", 5)),
   reembark_commandos = \() land(turn = 20) |> add_custom_unit("\"A\" Bn, Special Service Bde", "Commonwealth", "Alexandria", rifles()) |>
-    add_ship("Ajax", "CA", 4, 8) |> land_commandos("\"A\" Bn, Special Service Bde", "C2305") |> sail("Ajax", "C2305", 60),
+    add_ship("Ajax", "CA", 4, 8, hex = "C2305") |> land_commandos("\"A\" Bn, Special Service Bde", "C2305"),
   demolish_dump = \() land(logistics = TRUE) |> add_custom_unit("Pz", "German", "C2004", strength_of("Pz III H", 5)) |> add_dump("C2004", "axis", fuel = 1000) |>
     add_custom_unit("Rifles", "Commonwealth", "C2005", rifles()),
   destroy_supply_units = \() land() |> add_custom_unit("Tanks", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>

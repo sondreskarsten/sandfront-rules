@@ -286,7 +286,8 @@ test_that("27.65: family ties add one to the dice", {
 commando_game <- function() {
   game_new(example_map(), turn = 20, strict = FALSE) |>
     add_custom_unit("\"A\" Bn, Special Service Bde", "Commonwealth", "Alexandria", strength_of("m", 6, "Commonwealth")) |>
-    add_custom_unit("Special Air Service Bde", "Commonwealth", "C2003", strength_of("m", 4, "Commonwealth"))
+    add_custom_unit("Special Air Service Bde", "Commonwealth", "C2003", strength_of("m", 4, "Commonwealth")) |>
+    add_ship("Ajax", "CA", 4, 8, hex = "C2305")
 }
 
 test_that("27.72, 27.73, 27.75: Layforce lands from Alexandria in a coastal hex", {
@@ -334,9 +335,9 @@ test_that("27.77: Layforce goes back aboard ships that stayed", {
   game <- commando_game()
   layforce <- "\"A\" Bn, Special Service Bde"
   ashore <- land_commandos(game, layforce, "C2305")
-  expect_error(reembark_commandos(ashore, layforce), class = "rule_violation")
-  ashore$ships <- dplyr::bind_rows(ashore$ships, tibble::tibble(ship = "Glengyle", type = "transport", gun = 0, aa = 1, current = 1, hex = "C2305",
-                                                                at_sea = 0, in_port = 0, fired = FALSE))
+  away <- ashore
+  away$ships$hex <- "Alexandria"
+  expect_error(reembark_commandos(away, layforce), class = "rule_violation")
   home <- reembark_commandos(ashore, layforce)
   expect_equal(unit_of(home, layforce)$hex, "Alexandria")
   expect_equal(home$ships$hex, "Alexandria")
@@ -355,6 +356,40 @@ test_that("27.81, 27.83, 27.88: the SAS by sea, by air and with the LRDG", {
   expect_error(land_commandos(edit_unit(game, "Special Air Service Bde", medium = 4), "Special Air Service Bde", "C2105", by = "air"), class = "rule_violation")
   expect_error(land_commandos(game |> add_custom_unit("Plain", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")), "Plain", "C2305"),
                class = "rule_violation")
+})
+
+test_that("8.37, 27.73, 27.83: a landing needs a hex that a unit on foot may enter, and only Layforce pays for its terrain", {
+  game <- commando_game()
+  swamp <- game
+  swamp$map$hexes$terrain[swamp$map$hexes$hex == "C2305"] <- "swamp"
+  aboard <- edit_unit(game, "Special Air Service Bde", hex = "Alexandria")
+  expect_error(land_commandos(swamp, "\"A\" Bn, Special Service Bde", "C2305"), "8.37", class = "rule_violation")
+  ashore <- land_commandos(aboard, "Special Air Service Bde", "C2305", sea_hexes = 60)
+  expect_equal(unit_of(ashore, "Special Air Service Bde")$cp_spent, 10)
+})
+
+test_that("27.77, 27.83, 30.15: a Commonwealth ship carries the commandos", {
+  game <- commando_game()
+  layforce <- "\"A\" Bn, Special Service Bde"
+  expect_error(land_commandos(game, "Special Air Service Bde", "C2305"), "27.83", class = "rule_violation")
+  game$ships$hex <- "Alexandria"
+  expect_error(land_commandos(game, layforce, "C2305"), "27.77", class = "rule_violation")
+})
+
+test_that("27.83, 42.43 to 42.48: the SAS is dropped as other airborne units are", {
+  game <- commando_game()
+  sas <- "Special Air Service Bde"
+  rough <- game
+  rough$map$hexes$terrain[rough$map$hexes$hex == "C2105"] <- "rough"
+  expect_error(land_commandos(rough, sas, "C2105", by = "air"), "42.43", class = "rule_violation")
+  expect_error(land_commandos(game, sas, "C2105", by = "air", feature_distance = 3), "42.43", class = "rule_violation")
+  storm <- game
+  storm$weather <- list(kind = "rainstorm", sections = "C")
+  expect_error(land_commandos(storm, sas, "C2105", by = "air"), "42.43", class = "rule_violation")
+  watched <- add_custom_unit(game, "Wall", "Italian", "C2106", strength_of("s", 9, "Italian"), stacking = 2)
+  expect_error(land_commandos(watched, sas, "C2105", by = "air"), "42.43", class = "rule_violation")
+  dropped <- land_commandos(game, sas, "C2105", by = "air")
+  expect_error(land_commandos(dropped, sas, "C2105", by = "air"), "42.48", class = "rule_violation")
 })
 
 test_that("27.82, 27.85, 27.86, 27.87: the SAS raids planes on the ground", {

@@ -1708,7 +1708,9 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
   if (!is.null(unit)) {
     state <- set_units(state, ids, hex = hex)
     if (drop) {
-      state <- set_mark(state, me$unit_id, "dropped", stage_index(state), "game") |> set_mark(ids, "air landed", 1, "stage")
+      state <- spend_cp(state, ids, action_cost("airdrop troops")) |>
+        set_mark(me$unit_id, "dropped", stage_index(state), "game") |>
+        set_mark(ids, "air landed", 2, "stage")
     } else {
       state <- spend_cp(state, ids, unit_cpa(state, me$unit_id)) |> set_mark(ids, "air landed", 1, "stage")
     }

@@ -1156,9 +1156,12 @@ random_orders <- list(
     me <- pick_row(units)
     if (nrow(me) == 0) return(list())
     foes <- active_units(state, "axis")$hex
-    fields <- setdiff(state$works$hex[state$works$side == "axis" & state$works$kind %in% air_facilities & on_map(state$works$hex)], foes)
+    fields <- setdiff(state$works$hex[state$works$side == "axis" & state$works$kind %in% air_facilities & on_map(state$works$hex)], controlled_hexes(state, "axis"))
+    fields <- fields[hex_terrain(state$map, fields) %in% c("clear", "gravel", "desert")]
     if (commando_kind(me$name) == "SAS" && length(fields) > 0) return(list(order_of("land_commandos", me$unit_id, pick_some(fields), by = "air")))
-    coast <- setdiff(state$map$hexes$hex[state$map$hexes$coastal %in% TRUE], foes)
+    ships <- state$ships$hex[state$ships$type != "SG" & state$ships$current > 0]
+    coast <- setdiff(state$map$hexes$hex[state$map$hexes$coastal %in% TRUE & !state$map$hexes$terrain %in% "swamp" & state$map$hexes$hex %in% ships], foes)
+    if (length(coast) == 0 || !me$hex %in% base) return(list())
     list(order_of("land_commandos", me$unit_id, pick_some(coast), 50, "sea"))
   },
   reembark_commandos = function(state, side) {

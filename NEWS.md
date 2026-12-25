@@ -4,6 +4,13 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
+  missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A
+  Commonwealth ship has to stand off the hex, and takes the SAS aboard in Alexandria (27.77, 27.83, 30.15). The SAS is dropped
+  under the airdrop rules: open ground, no enemy zone of control, no storm, once in twelve stages (42.43 to 42.48).
+* A dropped unit has used 5 points and may move and fight, but not choose to pass its allowance (42.47); it was charged
+  nothing and could not assault. A unit flown in does not move, fight, react or retreat by choice (42.34).
+* Checks of stacking and zones of control are faster; a stage of a campaign takes about a third less time.
 * Commonwealth replacement points that fit in no single hex of Cairo or Alexandria are divided among the hexes of both
   cities (20.76), because points cannot march out in the movement segment (9.14, 20.46).
 * The simulated player sends trained replacement points to units that need them in the truck convoy phase (20.44, 20.46)

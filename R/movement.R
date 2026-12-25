@@ -323,21 +323,23 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
     require_rule(held$may_enter_zoc || !any(path[-1] %in% enemy_controlled(state, me$side)), "41.91", paste(me$name, "is pinned from the air."))
   }
   state <- walk_path(state, me, path, mover, cpa, breaking, short$limit, engineers, convoy, off_road = off_road,
-                     limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else "8.17", rolls = rolls)
+                     limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else landed_case(state, carried[which.min(left)]), rolls = rolls)
   if (!convoy && state$options$strict) state <- count_movement_segment(state, me)
   clear_no_contact(state, me)
 }
 
 # 8.17, 18.23, 18.24: the points a unit may still choose to spend. A unit
 # released from reserve is held to its allowance, which covers both parts of the
-# stage (6.14); a unit on foot only to what it spends in its own part.
+# stage (6.14); a unit on foot only to what it spends in its own part. A unit
+# flown in or dropped this stage keeps to its allowance (42.34, 42.47).
 voluntary_left <- function(state, id) {
   row <- match(id, state$units$unit_id)
   cpa <- unit_cpa(state, id)
   if (cpa == 0 || state$units$category[row] %in% non_combat) return(Inf)
   from_reserve <- get_mark(state, id, "released from")
-  limit <- movement_limit(cpa, unit_mover(state, id) != "foot", from_reserve)
-  other <- if (from_reserve == 0) get_mark(state, id, "spent in other part") else 0
+  landed <- landed_limit(state, id, cpa)
+  limit <- min(movement_limit(cpa, unit_mover(state, id) != "foot", from_reserve), landed)
+  other <- if (from_reserve == 0 && landed == Inf) get_mark(state, id, "spent in other part") else 0
   max(0, limit + other - state$units$cp_spent[row])
 }
 
@@ -714,9 +716,11 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
       note("8.56", me$name, " is detached from ", over$name, " to react")
     me <- unit_of(state, me$unit_id)
   }
-  pasta <- pasta_limit(state, me, Inf)
+  landed <- landed_limit(state, me$unit_id, cpa)
+  pasta <- pasta_limit(state, me, landed)
   short <- supply_bars(state, me, pasta)
-  walk_path(state, me, path, mover, cpa, limit = short$limit, case = "8.51", limit_case = short$case %|NA|% "52.6") |>
+  walk_path(state, me, path, mover, cpa, limit = short$limit, case = "8.51",
+            limit_case = short$case %|NA|% if (pasta < landed) "52.6" else landed_case(state, me$unit_id)) |>
     require_stacking(tail(path, 1)) |>
     mark_vacated(me$hex, me$side)
 }
@@ -746,13 +750,13 @@ retreat_before_assault <- function(state, unit, path) {
   adjacent <- any(combat_units(state, other_side(me$side))$hex %in% hex_neighbours(me$hex))
   rommel <- is_rommel(state, me)
   if (rommel) breaking <- 0
-  limit <- if (adjacent || length(path) == 2) Inf else me$cp_spent + 4
+  limit <- min(if (adjacent || length(path) == 2) Inf else me$cp_spent + 4, landed_limit(state, me$unit_id, cpa))
   pasta <- pasta_limit(state, me, limit)
   short <- supply_bars(state, me, min(limit, pasta))
   require_rule(is.na(short$zoc) || !any(path[-1] %in% enemy_controlled(state, me$side)), "51.23",
                paste(short$zoc, "is on half rations and may not choose to enter an enemy zone of control."))
   walk_path(state, me, path, mover, cpa, breaking, short$limit, case = "13.0",
-            limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else "8.17", through_zoc = rommel) |>
+            limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else landed_case(state, me$unit_id), through_zoc = rommel) |>
     require_stacking(tail(path, 1)) |>
     clear_no_contact(me) |>
     set_units(carried_with(state, me$unit_id), retreated = TRUE) |>
@@ -1519,6 +1523,12 @@ require_air_pin_allows <- function(state, me) {
   require_rule(held$may_leave_zoc || !air_pinned_in_zone(state, me), "41.91", paste(me$name, "is pinned from the air and may not leave the enemy zone of control it is in."))
   invisible(state)
 }
+
+# 42.34, 42.47: a unit flown in or dropped this stage does not choose to pass its
+# allowance, and one flown in has spent all of it.
+landed_limit <- function(state, id, cpa) if (get_mark(state, id, "air landed") > 0) cpa else Inf
+
+landed_case <- function(state, id) c("8.17", "42.34", "42.47")[get_mark(state, id, "air landed") + 1]
 
 # 52.6: the points an Italian battalion without its pasta point may still spend
 # by choice, as a limit on what the moving unit has spent.
