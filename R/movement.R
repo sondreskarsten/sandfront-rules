@@ -1405,8 +1405,10 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
   place <- if (done >= needed) goal else if (done <= 0) from else paste("in transit from", from, "to", goal)
   if (place == "Nofilia") {
     own <- stack_points(state, me$hex, units = ids)
-    road <- road_from(state$map, "A2802", 10)
-    place <- detect(road, \(h) stack_points(state, h, side = "axis") + own <= 5) %||% road[1]
+    road <- road_from(state$map, "A2802", 100)
+    held <- road %in% state$units$hex[state$units$active & state$units$side != me$side]
+    place <- detect(road[cumsum(held) == 0], \(h) stack_points(state, h, side = "axis") + own <= 5)
+    require_rule(!is.null(place), "8.85", paste("The road from A2802 has no room for", me$name))
   }
   state$units$hex[rows] <- place
   state |>

@@ -1826,7 +1826,7 @@ random_player <- function(state, action, side) {
   if (action %in% stack_actions && length(orders) > 0 && !keeps_stacks(state, orders)) list() else orders
 }
 
-stack_actions <- c("attach_unit", "detach_unit", "detach_together", "return_guards", "rebuild_headquarters", "form_battle_group", "form_raiders", "form_guards", "split_trucks")
+stack_actions <- c("absorb_replacements", "attach_unit", "detach_unit", "detach_together", "return_guards", "rebuild_headquarters", "form_battle_group", "form_raiders", "form_guards", "split_trucks")
 
 # 59.2, F160 A: a stack that the printed set-up puts over the limit stands, also before play begins.
 crowded_hexes <- function(state) {
@@ -1843,11 +1843,12 @@ keeps_stacks <- function(state, orders) {
 
 # 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
 way_out <- function(state, id) {
-  points <- unit_cpa(state, id)
+  points <- detect(seq(floor(unit_cpa(state, id)), 0), \(cp) can_run(state, id, cp))
+  if (is.null(points)) return(NULL)
   reach <- legal_moves(state, id, points)
   weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
   room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
-  for (hex in unique(c(pick_some(room, 5), head(room, 10)))) {
+  for (hex in unique(c(pick_some(room, 5), head(room, 40)))) {
     way <- way_to(state, id, hex, points, reach)
     if (!is.null(way)) return(way)
   }

@@ -186,7 +186,7 @@ tank_delivery_squadron <- function() {
 #' @rdname tank_delivery_squadron
 #' @export
 squadron_may_repair <- function(nation = "Commonwealth", tank_nation = "Commonwealth", captured = FALSE, towed = FALSE, overextended = FALSE) {
-  nation == tank_nation && !captured && !towed && !overextended
+  nation == tank_nation & !captured & !towed & !overextended
 }
 
 #' @rdname tank_delivery_squadron
