@@ -329,8 +329,19 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   }
   state <- walk_path(state, me, path, mover, cpa, breaking, short$limit, engineers, convoy, off_road = off_road,
                      limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else landed_case(state, carried[which.min(left)]), rolls = rolls)
-  if (!convoy && state$options$strict) state <- count_movement_segment(state, me)
+  if (!convoy && state$options$strict) state <- count_movement_segment(require_room_in_zone(state, me, carried), me)
   clear_no_contact(state, me)
+}
+
+# 9.31, 10.23: a stack that enters an enemy zone of control ends its movement there, so it may not be over the
+# limit of the hex by itself. Beside a friendly combat unit there is no such stop (10.26) and 9.32 decides later.
+require_room_in_zone <- function(state, me, ids) {
+  hex <- unit_of(state, me$unit_id)$hex
+  if (!on_map(hex) || get_mark(state, me$unit_id, "stopped") == 0) return(state)
+  spot <- pick_rows(state$map$hexes, match(hex, state$map$hexes$hex))
+  require_rule(stack_points(state, hex, units = ids) <= stacking_limit(spot$terrain), "9.31",
+               paste(me$name, "would stop in the enemy zone of control in", hex, "over the stacking limit."))
+  state
 }
 
 # 8.17, 18.23, 18.24: the points a unit may still choose to spend. A unit
