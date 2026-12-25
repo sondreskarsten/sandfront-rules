@@ -121,3 +121,20 @@ test_that("30.5: only the Commonwealth moves troops by sea, between ports it hol
   expect_true(port_handles_troops("Tobruk", level = port_spec("Tobruk")$level))
   expect_lt(port_capacity("Benghazi", stacking_in = 1)$tons, port_capacity("Benghazi")$tons)
 })
+
+test_that("30.18, 30.36: ships go between Alexandria and Valletta by the stage", {
+  game <- at_fleet <- game_new(example_map(), strict = FALSE)
+  for (i in 1:6) game <- add_ship(game, paste("Ship", i), "CA", 4, 8, "Alexandria")
+  for (i in 1:5) game <- sail(game, paste("Ship", i), "Valletta")
+  expect_equal(sum(game$ships$hex == "Valletta"), 5)
+  case_of <- \(x) expect_error(x, class = "rule_violation")$case
+  expect_equal(case_of(sail(game, "Ship 6", "Valletta")), "30.18")
+  expect_equal(case_of(sail(game, "Ship 1", "Alexandria")), "30.18")
+  expect_equal(case_of(sail(game, "Ship 1", "C2305", 60)), "30.18")
+  later <- clear_marks(game, "stage")
+  expect_equal(sail(later, "Ship 1", "Alexandria")$ships$hex[1], "Alexandria")
+  later$ships$current[1] <- 1
+  expect_equal(case_of(sail(later, "Ship 1", "Alexandria")), "30.36")
+  out <- add_ship(at_fleet, "Valiant", "BB", 6, 12, "Alexandria") |> sail("Valiant", "C2305", 60)
+  expect_equal(case_of(sail(out, "Valiant", "Valletta")), "30.18")
+})

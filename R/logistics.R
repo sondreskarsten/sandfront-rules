@@ -157,6 +157,13 @@ take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0
   state
 }
 
+# 49.12: motorcycles use no fuel.
+fuelled_strength <- function(state, id) {
+  table <- strength_in(state, id)
+  if (str_detect(unit_mover(state, id), "motorcycle")) table$fuel_rate <- 0
+  table
+}
+
 burn_fuel <- function(state, me, ids, moving) {
   if (!state$options$logistics) return(abstract_move_fuel(state, me, ids, moving))
   if (me$category == "sgsu") return(state)
@@ -172,10 +179,11 @@ burn_fuel <- function(state, me, ids, moving) {
   }
   steps <- function(id, cp) {
     row <- match(id, state$units$unit_id)
-    fuel_use(strength_in(state, id), cp, state$units$light[row] + state$units$medium[row] + state$units$heavy[row])
+    fuel_use(fuelled_strength(state, id), cp, state$units$light[row] + state$units$medium[row] + state$units$heavy[row])
   }
   for (id in ids) {
-    needed <- steps(id, me$cp_moved + moving) - steps(id, me$cp_moved)
+    moved <- state$units$cp_moved[match(id, state$units$unit_id)]
+    needed <- steps(id, moved + moving) - steps(id, moved)
     if (me$category == "truck") {
       own <- which(state$supplies$holder %in% as.character(id))
       if (sum(state$supplies$fuel[own]) >= needed && length(own) > 0) {
@@ -245,7 +253,7 @@ fuel_load <- function(state, unit) {
   local_rulings(state)
   me <- unit_of(state, unit)
   if (me$category == "sgsu") return(0)
-  fuel_capacity(strength_in(state, me$unit_id)) + sum(trucks_of(state, me$unit_id) * map_dbl(truck_types, truck_load, cargo = "fuel_capacity"))
+  fuel_capacity(fuelled_strength(state, me$unit_id)) + sum(trucks_of(state, me$unit_id) * map_dbl(truck_types, truck_load, cargo = "fuel_capacity"))
 }
 
 #' @rdname add_dump

@@ -280,7 +280,26 @@ barrage_load <- function(state, guns, toe = NULL) {
   list(used = used, raw = raw, fired = fired)
 }
 
+# 8.17, 18.23, 18.24: fighting is spending too, so a unit does not choose a fight
+# whose points it may no longer spend.
+fight_cp <- function(state, id, assault = FALSE, probe = FALSE, barrages = FALSE) {
+  row <- pick_rows(state$combat, which(state$combat$unit_id == id))
+  combat_cp(TRUE, any(row$assault) || assault, any(row$probe) || probe, any(row$barrages) || barrages, any(row$barraged))
+}
+
+may_fight <- function(state, id, ...) {
+  !is_phasing(state, state$units$side[match(id, state$units$unit_id)]) || fight_cp(state, id, ...) <= voluntary_left(state, id)
+}
+
+require_points_to_fight <- function(state, ids, ...) {
+  for (id in ids) {
+    require_rule(may_fight(state, id, ...), c("8.17", "18.23", "18.24")[get_mark(state, id, "released from") + 1],
+                 paste(state$units$name[match(id, state$units$unit_id)], "may not choose to spend the points of this fight."))
+  }
+}
+
 spend_barrage <- function(state, guns, load) {
+  require_points_to_fight(state, guns$unit_id, barrages = TRUE)
   for (i in seq_len(nrow(guns))) {
     points <- sum(load$used[[i]]$toe)
     state <- spend_ammunition(state, guns[i, ], ammunition_use(points, "barrage"), "barrage")
@@ -591,7 +610,7 @@ assault_party <- function(state, attackers, hex, toe = NULL) {
       own <- state$units[match(setdiff(with_attached(state, id), ids), state$units$unit_id), ]
       if (nrow(own) == 0) next
       able <- !own$category %in% c("truck", "sgsu") & map_lgl(own$hex, \(h) hexes_adjacent(h, hex)) & own$reserve < 1 & !is_back(own) &
-        !is_withheld(state, own$unit_id)
+        !is_withheld(state, own$unit_id) & map_lgl(own$unit_id, \(each) may_fight(state, each, assault = TRUE))
       ids <- c(ids, own$unit_id[able])
       state <- note(state, "15.22", unit_of(state, id)$name, " assaults with ", paste(own$name[able], collapse = ", "),
                     if (any(!able)) paste0("; ", paste(own$name[!able], collapse = ", "), " cannot assault ", hex))
@@ -682,6 +701,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   mine <- strength_in(state, units$unit_id)
   available <- sum(mine$toe[coalesce(mine$close_assault_attack, 0) > 0])
   probe <- is_probe(sum(attack$toe) + sum(spent), available)
+  require_points_to_fight(state, units$unit_id, assault = !probe, probe = probe)
   alone_a <- !any(coalesce(attack$close_assault_attack, 0) > 0 & attack$toe > 0 & !attack$close_assault_attack_paren %in% TRUE)
   raw_a <- raw_points(attack, "close_assault_attack", alone_a)
 
