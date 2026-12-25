@@ -70,6 +70,12 @@ their kind in the hex (17.35). The Commonwealth points planned for a game-turn
 arrive in three shares as even as possible, one in each operations stage,
 counted over all types together (20.74).
 }
+\details{
+Three headquarters take the place of another counter on their date: the 32nd
+Army Tank Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor
+Brigade (68/2). The new counter keeps the hex, the state, the units and the stores of
+the old one; it arrives as a reinforcement if the old one is out of play.
+}
 \examples{
 game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
   arrive()

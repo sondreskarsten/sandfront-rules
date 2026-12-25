@@ -6,6 +6,25 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 * A disbanded battle group leaves its trucks and their load behind as a convoy of its own (19.71, 53.11), and guards that
   go back bring theirs along (28.22). The load stayed with a unit out of play.
+* Strengths printed with a scenario (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42) also hold for units the
+  player places with `place_setup()`; only units with a printed hex had them. The 6th Royal Tank Regiment starts Rommel's
+  arrival with its captured M 13/40 tanks, and the lists of II/5 Panzer, the Queen's Bays and the Nottingham Yeomanry
+  are no longer skipped.
+* Set-up entries: a headquarters printed alone starts alone, battalions start where they are listed also when their unit
+  sheet belongs to a later headquarters, and the 2/15 Australian, the garrison of Soluch, the 4th Fanterie and the
+  battalions of 2nd Artillery Raggruppamento are placed.
+* The nine Italian tank battalions of the sheet "Unassigned Armored Units" are tank battalions. The sheet prints no ID
+  code, so the package took them for headquarters without a movement allowance of their own.
+* The II/155 Artillery Battalion starts with the guns of the I/75, whose place it takes.
+* Headquarters that the unit sheets replace on a date get their new counter in the arrival phase: the 32nd Army Tank
+  Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor Brigade (68/2) take over place, state, units and
+  stores of the 3rd Armored Brigade, the 5th Light Division and the 7th Support Group. Both stood on the map side by
+  side before. With the 21st Panzer the 104th and 155th Regiments join the division and the II/155 replaces the I/75.
+* The 2/1 Australian Pioneers have all capabilities of an engineer battalion, as their unit sheet says: they build, clear
+  and lead others through minefields, work in ports and still fight as infantry. Before, only the organization limits knew it.
+* The two thirds of 63.41 are taken of the maximum on the chart of unit characteristics, not of the strength on the
+  unit sheet, and a heading of a unit sheet that is no unit is never set up.
+* An engineer company clears its own way through a minefield but leads no other unit (26.24).
 * Two tank delivery squadrons in one hex repair there (22.62); a game stopped when they did.
 * Commonwealth planes may arrive in Cairo and Alexandria whatever the squadron capacity there (34.81); it limits
   arrivals on Malta and at the fields off the map only. A game stopped when all of them were full.

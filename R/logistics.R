@@ -862,7 +862,7 @@ start_project <- function(state, project = "minefield", units) {
     kind = case_when(
       crew$headquarters & crew$engineering ~ "engineer hq",
       crew$category == "engineer" & crew$stacking < 1 ~ "engineer company",
-      crew$category == "engineer" ~ "engineer battalion",
+      crew$category == "engineer" | crew$category == "infantry" & crew$engineering ~ "engineer battalion",
       crew$category == "construction" ~ "railroad",
       crew$category %in% c("infantry", "sgsu") ~ crew$category,
       .default = "other"
@@ -1786,7 +1786,7 @@ known_port <- function(state, port) {
 
 harbour_crew <- function(state, units, port, case) {
   crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
-  able <- crew$category == "engineer" & crew$stacking >= 1 | crew$side == "commonwealth" & crew$headquarters & crew$engineering
+  able <- (crew$category == "engineer" | crew$category == "infantry" & crew$engineering) & crew$stacking >= 1 | crew$side == "commonwealth" & crew$headquarters & crew$engineering
   require_rule(all(able) && all(crew$hex %in% port_hexes(port)), case, "The work takes an engineer battalion or a Commonwealth headquarters with engineers in the port hex.")
   require_rule(all(get_mark(state, crew$unit_id, "harbour work") == 0), "55.27", "These engineers do other harbour work this stage.")
   crew

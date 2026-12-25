@@ -27,6 +27,11 @@
 #' arrive in three shares as even as possible, one in each operations stage,
 #' counted over all types together (20.74).
 #'
+#' Three headquarters take the place of another counter on their date: the 32nd
+#' Army Tank Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor
+#' Brigade (68/2). The new counter keeps the hex, the state, the units and the stores of
+#' the old one; it arrives as a reinforcement if the old one is out of play.
+#'
 #' @param state A game.
 #' @param commonwealth,axis Hex or box of arrival.
 #' @param units Which of the units due to bring on, by number; `NULL` for all.
@@ -59,6 +64,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   require_step(state, "arrival")
   turn <- state$clock$turn
   stage <- current_step(state)$stage
+  state <- replace_counters(state)
   state <- land_pilots(state, turn, stage, pilot_rolls)
   state <- land_planes(state, turn, stage, planes)
   state <- land_ships(state, turn, stage)
@@ -73,6 +79,8 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
     site <- case_when(alexandria ~ port, due$nation == "Commonwealth" ~ hex_id(commonwealth), .default = hex_id(axis))
     state <- add_units(state, due$unit_id, site) |>
       arrive_attached(due$unit_id) |>
+      settle_homes() |>
+      join_panzer_division(due$name) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
   state <- land_listed_trucks(state, due, hex_id(commonwealth), hex_id(axis)) |> land_tiger_convoy() |> land_squadrons(hex_id(commonwealth), hex_id(axis))
@@ -103,6 +111,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
 # action, because the place of arrival is his to name for some units (20.14 Cairo or Alexandria, 20.15
 # Tripoli or Benghazi) and the pilots take his dice: advance() lands nothing and says what waits.
 announce_arrivals <- function(state) {
+  state <- replace_counters(state)
   turn <- state$clock$turn
   stage <- current_step(state)$stage
   units <- sum(arrival_dates(state$options$scenario)$arrives_turn %in% turn & arrival_dates(state$options$scenario)$arrives_stage %in% stage & !arrival_dates(state$options$scenario)$unit_id %in% state$units$unit_id)
@@ -116,6 +125,44 @@ announce_arrivals <- function(state) {
   waiting <- c(if (units > 0) paste(units, "units"), if (planes > 0) paste(planes, "planes"), if (ships > 0) paste(ships, "warships"), if (points > 0) paste(points, "lots of replacement points"), if (pilots) "the pilots of the month")
   note(state, "20.12", paste(waiting, collapse = ", "), " are due in this phase and land with arrive(), which takes the place of arrival (20.14, 20.15)",
        if (pilots) " and the pilot dice (34.83)" else "")
+}
+
+# Notes of the unit sheets: a headquarters that is reorganized on a date gets another counter. What belonged to the
+# old one belongs to the new one. A new counter whose old one is out of play arrives as a reinforcement. With the 21st Panzer Division come the 104th and 155th Regiments, and the II/155 takes
+# the place of the I/75.
+replace_counters <- function(state) {
+  row <- match(names(taken_over), order_of_battle$name)
+  now <- c(state$clock$turn, current_step(state)$stage)
+  if (!now[2] %in% 1:3) return(state)
+  due <- order_of_battle$arrives_turn[row] * 10 + order_of_battle$arrives_stage[row] <= now[1] * 10 + now[2]
+  for (name in names(taken_over)[due]) {
+    before <- state$units$name
+    state <- replace_counter(state, taken_over[[name]], name)
+    state <- join_panzer_division(state, setdiff(state$units$name, before))
+  }
+  state
+}
+
+join_panzer_division <- function(state, arrived) {
+  if (!"21st Panzer Div HQ" %in% arrived) return(state)
+  ids <- order_of_battle$unit_id[match(c("21st Panzer Div HQ", "104th Schutzen Regt HQ", "155th Artillery Regt HQ"), order_of_battle$name)]
+  state$units$assigned_to[state$units$unit_id %in% ids[-1]] <- ids[1]
+  if (ids[3] %in% state$units$unit_id) replace_counter(state, "I/75 Artillery Bn", "II/155 Artillery Bn") else state
+}
+
+replace_counter <- function(state, old, new) {
+  ids <- order_of_battle$unit_id[match(c(old, new), order_of_battle$name)]
+  row <- match(ids[1], state$units$unit_id)
+  if (!state$units$active[row] %in% TRUE || ids[2] %in% state$units$unit_id) return(state)
+  counter <- cached_units(ids[2], state$clock$turn)$units
+  same <- c("unit_id", "name", "id_code", "stacking", "basic_morale", "engineering")
+  state$units[row, same] <- counter[same]
+  if (new == "II/155 Artillery Bn") state$units$assigned_to[row] <- counter$assigned_to
+  for (link in c("assigned_to", "attached_to")) state$units[[link]][state$units[[link]] %in% ids[1]] <- ids[2]
+  state$strength$unit_id[state$strength$unit_id == ids[1]] <- ids[2]
+  state$supplies$holder[state$supplies$holder %in% as.character(ids[1])] <- as.character(ids[2])
+  state$marks$subject[state$marks$subject %in% as.character(ids[1])] <- as.character(ids[2])
+  note(state, "19.24", "the counter of ", new, " replaces that of ", old)
 }
 
 # 34.83: rated pilots arrive in the naval convoy arrival phase of the first operations stage of a month, two dice
