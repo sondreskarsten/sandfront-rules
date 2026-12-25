@@ -4,6 +4,10 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Commonwealth replacement points that fit in no single hex of Cairo or Alexandria are divided among the hexes of both
+  cities (20.76), because points cannot march out in the movement segment (9.14, 20.46).
+* The simulated player sends trained replacement points to units that need them in the truck convoy phase (20.44, 20.46)
+  and moves points in training out of a full city hex to Helwan (17.32). They stayed where they landed.
 * The delta is spared a sandstorm (29.41) everywhere: flights, refits, patrols, repairs and construction asked only for
   the map section. In a rainstorm a unit cannot leave the delta either (29.58).
 * A sandstorm shifts the breakdown roll when at least half of the points of the *phase* were spent in it (29.45), not

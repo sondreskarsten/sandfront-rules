@@ -38,6 +38,43 @@ test_that("20.14, 20.76: arrivals take room inside Cairo and Alexandria and nowh
   expect_equal(head(none$units$hex, -2), rep(cairo, each = 8))
 })
 
+test_that("20.76, 9.14: points that fit in no hex of Cairo or Alexandria are divided among them", {
+  game <- game_new(printed_map(), strict = FALSE)
+  battalion <- strength_of("m", 6, "Commonwealth")
+  cities <- c(sandfront:::hexes_of("Cairo"), sandfront:::hexes_of("Alexandria"))
+  for (hex in cities) for (i in seq_len(7)) game <- add_custom_unit(game, paste(hex, i), "Commonwealth", hex, battalion)
+  game <- sandfront:::add_replacements(game, "Commonwealth", "Infantry", 20, "E1730")
+  expect_equal(overstacked(game)$hex, "E1730")
+  landed <- sandfront:::place_arrivals(game, tail(game$units$unit_id, 1))
+  lots <- landed$units[landed$units$category == "replacement", ]
+  toe <- landed$strength$toe[match(lots$unit_id, landed$strength$unit_id)]
+  expect_equal(nrow(overstacked(landed)), 0)
+  expect_equal(toe, rep(5, 4))
+  expect_true(all(lots$hex %in% cities) && !anyDuplicated(lots$hex))
+  expect_equal(lots$basic_morale, rep(-3, 4))
+})
+
+test_that("20.44, 20.46, 17.32: trained points go to a unit that needs them, and points in training leave a full hex for Helwan", {
+  game <- game_new(printed_map(), strict = FALSE)
+  battalion <- strength_of("m", 6, "Commonwealth")
+  weak <- battalion
+  weak$toe <- 3
+  game <- add_custom_unit(game, "Weak battalion", "Commonwealth", "E1831", weak)
+  game$units$max_toe[1] <- 6
+  for (i in seq_len(7)) game <- add_custom_unit(game, paste("Battalion", i), "Commonwealth", "E1730", battalion)
+  game$units$max_toe[-1] <- 6
+  game <- sandfront:::add_replacements(game, "Commonwealth", "Infantry", 3, "E1730")
+  game <- sandfront:::add_replacements(game, "Commonwealth", "Infantry", 3, "E1730")
+  lots <- tail(game$units$unit_id, 2)
+  game$units$training[game$units$unit_id == lots[1]] <- 3
+  steps <- sequence_of_play(FALSE, FALSE)
+  game$clock$step <- which(steps$key == "truck convoy")[1]
+  game$clock$player_a <- "commonwealth"
+  orders <- sandfront:::random_orders$march_points(game, "commonwealth")
+  after <- purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = game)
+  expect_equal(after$units$hex[match(lots, after$units$unit_id)], c("E1831", "E1430"))
+})
+
 test_that("9.14, 20.12: units that found no room in Cairo march out in the movement segment", {
   game <- game_new(printed_map(), strict = FALSE)
   battalion <- strength_of("m", 6, "Commonwealth")
