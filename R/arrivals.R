@@ -20,7 +20,8 @@
 #' the squadrons the Commonwealth gives up at the start of the month (34.85), which
 #' [withdraw_squadron()] takes off; [advance()] does not leave the step while a due
 #' squadron with twelve planes for the mission is left. `withdraw_unit()` takes a unit off the map in Cairo or Alexandria
-#' (20.8, 20.9). `train_replacements()` counts one stage of training for replacement
+#' (20.8, 20.9). `return_unit()` brings back there a unit that was withdrawn by choice, as it left
+#' (20.14), which costs two victory points and keeps it in play for six months (64.75). `train_replacements()` counts one stage of training for replacement
 #' points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
 #' places of 17.32 for the Commonwealth, and with an instructing battalion of
 #' their kind in the hex (17.35). The Commonwealth points planned for a game-turn
@@ -58,6 +59,12 @@
 #' gone <- withdraw_unit(game, "42nd Royal Tank Regt")
 #' gone$units[, c("name", "active")]
 #' tail(game_log(gone), 1)
+#' # Withdrawn by choice in game-turn 40 and brought back in 44
+#' away <- game_new(example_map(), turn = 40, strict = FALSE) |>
+#'   add_custom_unit("Bn", "Commonwealth", "Cairo", strength_of("m", 8, "Commonwealth")) |>
+#'   withdraw_unit("Bn", voluntary = TRUE)
+#' away$clock$turn <- 44
+#' return_unit(away, "Bn")$units[, c("name", "active", "hex")]
 #' withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL, planes = NULL) {
   local_rulings(state)
@@ -311,12 +318,35 @@ withdraw_unit <- function(state, unit, voluntary = FALSE) {
   ok <- withdrawal_ok(formation_share(state, gone), 1, me$hex %in% c(base, "Cairo", "Alexandria"))
   if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
   if (voluntary) {
+    back <- get_mark(state, me$unit_id, "returned in game-turn")
+    require_rule(back == 0 || may_withdraw_again(state$clock$turn, back), "64.75", paste(me$name, "came back less than six months ago."))
     sent <- gone[state$units$category[match(gone, state$units$unit_id)] %in% c("infantry", "tank", "artillery", "anti-tank", "recce")]
     sent <- sent[map_dbl(sent, \(id) formation_share(state, id)) >= 0.75]
     state <- set_mark(state, sent, "withdrawn in game-turn", state$clock$turn, "game")
   }
   leave_play(state, gone) |>
     note(if (voluntary) "20.9" else "20.84", me$name, if (ok) " is withdrawn" else " is eliminated because it could not withdraw as required")
+}
+
+#' @rdname arrive
+#' @export
+return_unit <- function(state, unit, hex = "E1730") {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  hex <- hex_id(hex)
+  since <- get_mark(state, me$unit_id, "withdrawn in game-turn")
+  require_rule(!me$active && since > 0, "20.9", paste(me$name, "was not withdrawn by choice."))
+  require_rule(hex %in% home_bases(), "20.14", "Returning units arrive in Cairo or Alexandria.")
+  size <- order_of_battle$stacking_points[match(me$unit_id, order_of_battle$unit_id)] %|NA|% me$stacking
+  room <- stacking_limit(state$map$hexes$terrain[match(hex, state$map$hexes$hex)] %|NA|% "major city")
+  require_rule(stack_points(state, hex) + size <= room, "20.14", paste("There is no room for", me$name, "in", hex))
+  state |>
+    set_mark(me$unit_id, "weeks withdrawn", get_mark(state, me$unit_id, "weeks withdrawn") + state$clock$turn - since, "game") |>
+    set_mark(me$unit_id, "withdrawn in game-turn", 0, "game") |>
+    set_mark(me$unit_id, "returned in game-turn", state$clock$turn, "game") |>
+    set_mark(me$unit_id, "brought back", get_mark(state, me$unit_id, "brought back") + 1, "game") |>
+    set_units(me$unit_id, active = TRUE, hex = hex, attached_to = NA_integer_) |>
+    note("64.75", me$name, " is brought back to ", hex, " for two victory points")
 }
 
 #' @rdname arrive

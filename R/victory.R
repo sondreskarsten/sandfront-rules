@@ -15,8 +15,9 @@
 #' campaign, water for a week. A line of supply back to a base (60.81, 60.82,
 #' 64.71, 64.72) depends on the roads of the printed maps; `supply_line()` traces
 #' its first leg, from a hex to a dump of the side within a number of truck
-#' movement points over the map of the game, and `in_supply` and
-#' `axis_supply_line` tell `victory()` the rest. The Halfaya Pass of 60.81 is the
+#' movement points over the map of the game. In the campaign that dump must itself
+#' have an open way, of any length, to Tobruk while no enemy holds it or to Nofilia,
+#' where the road to Tripoli leaves the map (64.71, 64.72). The Halfaya Pass of 60.81 is the
 #' hex the case names, C3922. Without a Commonwealth or Italian
 #' condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 #' F70. `track_capitals()` is called at the end of a game-turn in the campaign and
@@ -34,14 +35,16 @@
 #' @param unused_replacements Points of 64.74 for the Axis and the Commonwealth, or
 #'   `NULL` to count what the production charts still hold.
 #' @param withdrawal_points Points of 64.75 for the Commonwealth; `NULL` counts them from
-#'   the battalions that [withdraw_unit()] took out by choice.
+#'   the battalions that [withdraw_unit()] took out by choice and [return_unit()]
+#'   brought back.
 #' @param axis_supply_line Whether any Axis combat unit can trace a line of supply
 #'   (60.82, 64.72). `NULL` works it out as far as the game holds it: no Axis
 #'   combat unit on the map or in Tripoli is no line, and in a campaign with the
-#'   logistics game a unit needs a dump within 60 truck movement points. The leg
-#'   from that dump back to Tobruk or Tripoli is not traced.
+#'   logistics game a unit needs a dump within 60 truck movement points that Tobruk
+#'   or Tripoli can supply.
 #' @param hex Hex to trace from.
 #' @param max_mp Truck movement points allowed.
+#' @param dumps Hexes of the dumps that count; `NULL` for every dump of the side.
 #'
 #' @returns `holds()` and `supply_line()` a logical, `victory_table()` and
 #'   `victory_points()` a tibble, `victory()` a list with `winner`, `level` and
@@ -147,10 +150,10 @@ victory_points <- function(state, in_supply = NULL) {
 
 #' @rdname holds
 #' @export
-supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
+supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60, dumps = NULL) {
   local_rulings(state)
   hex <- hex_id(hex)
-  dumps <- unique(state$supplies$hex[state$supplies$side == side & (state$supplies$kind == "supply unit" | state$supplies$kind == "dump" & is.na(state$supplies$holder))])
+  dumps <- dumps %||% dump_hexes(state, side)
   if (hex %in% dumps) return(TRUE)
   dumps <- intersect(dumps, state$map$hexes$hex)
   if (!hex %in% state$map$hexes$hex || length(dumps) == 0) return(FALSE)
@@ -159,16 +162,54 @@ supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
   any(dumps %in% reach$hex)
 }
 
+dump_hexes <- function(state, side = "axis") {
+  unique(state$supplies$hex[state$supplies$side == side & (state$supplies$kind == "supply unit" | state$supplies$kind == "dump" & is.na(state$supplies$holder))])
+}
+
+# 64.71, 64.72: the dumps on open roads and tracks that lead to Tobruk, or to Nofilia, where the road to Tripoli leaves the map.
+road_fed_dumps <- function(state) {
+  dumps <- dump_hexes(state, "axis")
+  if (!any(place_hexes("Nofilia") %in% state$map$hexes$hex)) return(dumps)
+  foes <- supply_foes(state)
+  known <- edge <- base_sources(foes)
+  hostile <- setdiff(enemy_controlled(state, "axis"), known)
+  routes <- filter(state$map$routes, .data$state == "open", !.data$from %in% foes, !.data$to %in% foes)
+  while (length(edge) > 0) {
+    edge <- setdiff(edge, hostile)
+    edge <- setdiff(c(routes$to[routes$from %in% edge], routes$from[routes$to %in% edge]), known)
+    known <- c(known, edge)
+  }
+  dumps[dumps %in% c("Tripoli", known)]
+}
+
+supply_foes <- function(state) unique(filter(state$units, .data$active, .data$side != "axis")$hex)
+
+base_sources <- function(foes) setdiff(c(place_hexes("Tobruk"), place_hexes("Nofilia")), foes)
+
+# The dump that a hex draws on must itself be supplied. The whole map is searched only for a dump off the roads.
+fed_line <- function(state, hex, max_mp) {
+  if (!supply_line(state, hex, "axis", max_mp)) return(FALSE)
+  on_roads <- road_fed_dumps(state)
+  if (supply_line(state, hex, "axis", max_mp, on_roads)) return(TRUE)
+  near <- keep(setdiff(dump_hexes(state, "axis"), on_roads), \(dump) supply_line(state, hex, "axis", max_mp, dump))
+  if (length(near) == 0) return(FALSE)
+  foes <- supply_foes(state)
+  hostile <- enemy_controlled(state, "axis")
+  mines <- minefields_for(state, "axis")
+  any(map_lgl(base_sources(foes), \(from) any(near %in% reachable_hexes(state$map, from, 1e6, foes, hostile, "truck", state$weather, mines, cpa = 30)$hex)))
+}
+
 capitals_supplied <- function(state) {
   if (!state$options$logistics) return(TRUE)
-  all(map_lgl(c(place_hexes("Alexandria"), place_hexes("Cairo")), \(hex) supply_line(state, hex, "axis", 90)))
+  all(map_lgl(c(place_hexes("Alexandria"), place_hexes("Cairo")), \(hex) fed_line(state, hex, 90)))
 }
 
 axis_in_supply <- function(state) {
   units <- filter(state$units, .data$active, .data$side == "axis", !.data$category %in% non_combat, .data$hex == "Tripoli" | on_map(.data$hex))
   if (nrow(units) == 0) return(FALSE)
   if (!state$options$logistics || state$options$scenario %in% "The Italian Campaign" || "Tripoli" %in% units$hex) return(TRUE)
-  any(map_lgl(unique(units$hex), \(hex) supply_line(state, hex, "axis", 60)))
+  campaign <- scenario_list()$victory[match(state$options$scenario, scenario_list()$name)] %in% "64.7"
+  any(map_lgl(unique(units$hex), \(hex) if (campaign) fed_line(state, hex, 60) else supply_line(state, hex, "axis", 60)))
 }
 
 #' @rdname holds
@@ -260,6 +301,13 @@ unused_points <- function(state, side) {
 #' @export
 withdrawal_victory_points <- function(weeks = 0, returns = 0) sum(pmin(3, 0.5 * weeks)) - 2 * returns
 
+# 64.75: the weeks each battalion was away, over all its absences.
+weeks_away <- function(state) {
+  marks <- filter(state$marks, .data$mark %in% c("withdrawn in game-turn", "weeks withdrawn"), .data$value > 0)
+  weeks <- if_else(marks$mark == "withdrawn in game-turn", state$clock$turn - marks$value, marks$value)
+  as.numeric(tapply(weeks, marks$subject, sum))
+}
+
 #' @rdname crusader_level
 #' @export
 may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_turn >= 24
@@ -268,8 +316,7 @@ may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_tu
 #' @export
 victory <- function(state, in_supply = NULL, unused_replacements = NULL, withdrawal_points = NULL, axis_supply_line = NULL) {
   local_rulings(state)
-  away <- filter(state$marks, .data$mark == "withdrawn in game-turn")
-  withdrawal_points <- withdrawal_points %||% withdrawal_victory_points(state$clock$turn - away$value)
+  withdrawal_points <- withdrawal_points %||% withdrawal_victory_points(weeks_away(state), sum(state$marks$value[state$marks$mark == "brought back"]))
   axis_supply_line <- axis_supply_line %||% axis_in_supply(state)
   scenario <- state$options$scenario
   case <- scenario_list()$victory[match(scenario, scenario_list()$name)]

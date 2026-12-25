@@ -15,7 +15,7 @@ victory_table(name = "The Italian Campaign")
 
 victory_points(state, in_supply = NULL)
 
-supply_line(state, hex = "C2002", side = "axis", max_mp = 60)
+supply_line(state, hex = "C2002", side = "axis", max_mp = 60, dumps = NULL)
 
 track_capitals(state)
 
@@ -44,17 +44,20 @@ victory(
 
 \item{max_mp}{Truck movement points allowed.}
 
+\item{dumps}{Hexes of the dumps that count; \code{NULL} for every dump of the side.}
+
 \item{unused_replacements}{Points of 64.74 for the Axis and the Commonwealth, or
 \code{NULL} to count what the production charts still hold.}
 
 \item{withdrawal_points}{Points of 64.75 for the Commonwealth; \code{NULL} counts them from
-the battalions that \code{\link[=withdraw_unit]{withdraw_unit()}} took out by choice.}
+the battalions that \code{\link[=withdraw_unit]{withdraw_unit()}} took out by choice and \code{\link[=return_unit]{return_unit()}}
+brought back.}
 
 \item{axis_supply_line}{Whether any Axis combat unit can trace a line of supply
 (60.82, 64.72). \code{NULL} works it out as far as the game holds it: no Axis
 combat unit on the map or in Tripoli is no line, and in a campaign with the
-logistics game a unit needs a dump within 60 truck movement points. The leg
-from that dump back to Tobruk or Tripoli is not traced.}
+logistics game a unit needs a dump within 60 truck movement points that Tobruk
+or Tripoli can supply.}
 }
 \value{
 \code{holds()} and \code{supply_line()} a logical, \code{victory_table()} and
@@ -78,8 +81,9 @@ ammunition for the shots named, fuel for 20 capability points and, in the
 campaign, water for a week. A line of supply back to a base (60.81, 60.82,
 64.71, 64.72) depends on the roads of the printed maps; \code{supply_line()} traces
 its first leg, from a hex to a dump of the side within a number of truck
-movement points over the map of the game, and \code{in_supply} and
-\code{axis_supply_line} tell \code{victory()} the rest. The Halfaya Pass of 60.81 is the
+movement points over the map of the game. In the campaign that dump must itself
+have an open way, of any length, to Tobruk while no enemy holds it or to Nofilia,
+where the road to Tripoli leaves the map (64.71, 64.72). The Halfaya Pass of 60.81 is the
 hex the case names, C3922. Without a Commonwealth or Italian
 condition met, 60.81 gives no winner; who wins 61.8 with Tobruk alone is ruling
 F70. \code{track_capitals()} is called at the end of a game-turn in the campaign and

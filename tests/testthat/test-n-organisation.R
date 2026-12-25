@@ -115,7 +115,7 @@ test_that("the 2/1 Australian Pioneers are infantry with the capabilities of an 
   kind <- engineer_kind(me$category, me$stacking, me$headquarters, me$engineering, me$name)
   expect_equal(kind, "engineer battalion")
   expect_equal(engineer_kind("infantry"), "infantry")
-  crew <- tibble::tibble(kind = c(kind, "engineer company"), nation = "Commonwealth", toe = c(6, 1))
+  crew <- tibble::tibble(kind = c(kind, "engineer company"), nation = "Commonwealth", toe = c(6, 1), foot = c(TRUE, FALSE))
   expect_true(construction_crew_ok("fortification", crew))
   expect_false(construction_crew_ok("fortification", crew[1, ]))
   expect_true(construction_crew_ok("pipeline", crew[1, ]))

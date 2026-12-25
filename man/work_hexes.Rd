@@ -29,7 +29,8 @@ work_stores(work = "road", hexes = 1)
 
 \item{crew}{A tibble with \code{kind} (\code{"engineer battalion"}, \code{"engineer company"},
 \code{"engineer hq"}, \code{"sgsu"}, \code{"infantry"}, \code{"railroad"}, \code{"road construction"},
-\code{"other"}), \code{nation} and \code{toe}.}
+\code{"other"}), \code{nation} and \code{toe}; \code{foot} marks an engineering unit that is also an
+infantry battalion, such as the Pioneers.}
 
 \item{state_of_hex}{\code{"unbuilt"}, \code{"destroyed"} or \code{"open"}.}
 
