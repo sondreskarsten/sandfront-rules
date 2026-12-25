@@ -4,6 +4,10 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Commonwealth replacement points that fit in no single hex of Cairo or Alexandria are divided among the hexes of both
+  cities (20.76), because points cannot march out in the movement segment (9.14, 20.46).
+* The simulated player sends trained replacement points to units that need them in the truck convoy phase (20.44, 20.46)
+  and moves points in training out of a full city hex to Helwan (17.32). They stayed where they landed.
 * `game_invariants()` counts tank points repaired in the repair phase against the stacking limit from the next movement
   segment on (9.14, 9.31), where it called the hex overfilled at once.
 * The third battalion of a Bersaglieri regiment is a motorcycle battalion or another Bersaglieri infantry battalion,

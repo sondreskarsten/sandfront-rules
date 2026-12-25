@@ -144,6 +144,7 @@ step_plan <- tribble(
   "truck convoy", "phasing", "rail_move",
   "truck convoy", "phasing", "ship_supply_unit",
   "truck convoy", "phasing", "move_by_sea",
+  "truck convoy", "phasing", "march_points",
   "truck convoy", "phasing", "march_prisoners",
   "truck convoy", "phasing", "move_escapees",
   "truck convoy", "phasing", "move_supply_unit",
@@ -1426,6 +1427,35 @@ random_orders <- list(
     units <- units[!held_in_base(state, units$unit_id), ]
     if (any(port_hexes("Tobruk") %in% active_units(state, "axis")$hex)) return(list())
     map(pick_some(units$unit_id), \(id) order_of("move_by_sea", id))
+  },
+  # 20.44, 20.46: trained points go to a unit that needs them, in the truck convoy phase only. Points that still
+  # train leave a full city hex for Helwan, the training place nearest to it (17.32).
+  march_points = function(state, side) {
+    spare <- filter(free_units(state, side), .data$category == "replacement", .data$cp_spent == 0)
+    if (nrow(spare) == 0) return(list())
+    lots <- state$strength[match(spare$unit_id, state$strength$unit_id), ]
+    class <- if_else(lots$class %in% c("tank", "recce", "infantry"), lots$class, "gun")
+    trained <- spare$training >= training_stages(class)
+    crowded <- !map_lgl(spare$hex, \(hex) stack_ok(state, hex, 1))
+    units <- filter(free_units(state, side), !.data$category %in% non_combat)
+    units <- units[map_dbl(units$unit_id, \(id) sum(strength_in(state, id)$toe)) < units$max_toe, ]
+    wanted <- map(seq_len(nrow(spare)), \(i) if (trained[i]) unique(units$hex[units$nation == spare$nation[i] & replacement_fits(lots$class[i], units$category)]) else
+      if (crowded[i] && side == "commonwealth") hexes_of("Helwan"))
+    going <- which(lengths(wanted) > 0 & !map2_lgl(spare$hex, wanted, \(hex, goals) hex %in% goals))
+    held <- unique(state$units$hex[state$units$active & on_map(state$units$hex)])
+    orders <- list()
+    for (i in head(going[order(!crowded[going], stats::runif(length(going)))], 6)) {
+      points <- unit_cpa(state, spare$unit_id[i])
+      reach <- legal_moves(state, spare$unit_id[i], points)
+      reach <- reach[!reach$hex %in% held | map_lgl(reach$hex, \(hex) !hex %in% held || stack_ok(state, hex, ceiling(lots$toe[i] / 5))), ]
+      way <- way_to(state, spare$unit_id[i], wanted[[i]], points, reach)
+      if (is.null(way)) next
+      order <- order_of("move_unit", spare$unit_id[i], way$path, off_road = way$off_road)
+      done <- carry_out(state, order)
+      if (is.na(done$case)) orders <- c(orders, list(order))
+      state <- done$state
+    }
+    orders
   },
   march_prisoners = function(state, side) {
     held <- pick_row(filter(state$prisoners, .data$side == .env$side, .data$points > 0, on_map(.data$hex)))

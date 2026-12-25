@@ -2724,6 +2724,7 @@ random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
 # hex of the two cities, where they train (17.32, 20.43). The player takes a hex with room. The limit counts at the end of
 # a movement segment (9.14, 9.31) and units may move in the stage they land (20.12), so units without room wait in the city
 # and march out in that segment. Points cannot, for they move in the truck convoy phase only (20.46), and take room first.
+# A lot of points that fits in no hex of the two cities is divided among them, for each point may land in any of them.
 place_arrivals <- function(state, landed) {
   cities <- map(list(hexes_of("Cairo"), hexes_of("Alexandria")), \(town) intersect(town, state$map$hexes$hex))
   new <- filter(state$units, .data$unit_id %in% landed, .data$active, .data$side == "commonwealth", is.na(.data$attached_to), .data$hex %in% unlist(cities))
@@ -2732,9 +2733,32 @@ place_arrivals <- function(state, landed) {
     if (stack_ok(state, me$hex) || stack_points(state, me$hex, units = with_attached(state, id)) == 0) next
     town <- if (me$category == "replacement") unlist(cities) else unlist(keep(cities, \(town) me$hex %in% town))
     room <- detect(setdiff(town, me$hex), \(hex) stack_ok(set_units(state, with_attached(state, id), hex = hex), hex))
+    if (is.null(room) && me$category == "replacement") state <- divide_points(state, id, setdiff(town, me$hex))
     if (is.null(room)) next
     state <- set_units(state, with_attached(state, id), hex = room) |>
       note(if (me$category == "replacement") "20.76" else "20.14", me$name, " lands in ", room)
+  }
+  state
+}
+
+# Points that a hex takes before it is over its limit, five to a stacking point (20.45); below zero, the points over it.
+points_room <- function(state, hex) {
+  here <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$category == "replacement"]
+  points <- sum(strength_in(state, here)$toe)
+  limit <- stacking_limit(state$map$hexes$terrain[match(hex, state$map$hexes$hex)])
+  5 * (limit - stack_points(state, hex) + ceiling(points / 5)) - points
+}
+
+divide_points <- function(state, id, town) {
+  me <- unit_of(state, id)
+  for (hex in town) {
+    lot <- strength_in(state, id)
+    go <- min(points_room(state, hex), -points_room(state, me$hex), sum(lot$toe) - 1)
+    if (go <= 0 || nrow(lot) != 1) next
+    state$strength$toe[state$strength$unit_id == id] <- lot$toe - go
+    lot$toe <- go
+    state <- add_custom_unit(state, paste(str_remove(me$name, " \\d+$"), nrow(state$units) + 1), me$nation, hex, select(lot, -"unit_id"), "replacement", 0, basic_morale = me$basic_morale) |>
+      note("20.76", go, " of the points of ", me$name, " land in ", hex)
   }
   state
 }
