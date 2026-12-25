@@ -177,6 +177,37 @@ test_that("34.82: ground support units are limited by the planes on the map", {
   expect_error(add_sgsu(air_game(turn = 50), "57 FG", "C2002", "Commonwealth", usaaf = TRUE), class = "rule_violation")
 })
 
+test_that("34.82, 35.12: a ground support unit arrives in a box or at Alexandria or Cairo and drives to its planes", {
+  game <- game_new(printed_map(), turn = 10, air = TRUE, logistics = FALSE) |>
+    add_planes("Hurricane Mk. I", 12, "E3110", squadron = "33 Sqn") |>
+    add_planes("C.R. 42 Falco", 12, "A2805", "Italian", "9 Gruppo")
+  refused <- function(expr) tryCatch({ expr; NA_character_ }, rule_violation = \(e) e$case)
+  expect_equal(refused(add_sgsu(game, "33 Sqn", "E3714")), "5.2")
+  game$clock$step <- match("arrival", sequence_of_play(FALSE, TRUE)$key)
+  expect_equal(refused(add_sgsu(game, "33 Sqn", "E3110")), "34.82")
+  expect_equal(refused(add_sgsu(game, "9 Gruppo", "A2805", "Italian")), "34.82")
+  expect_equal(unit_of(add_sgsu(game, "9 Gruppo", "Tripoli", "Italian"), "9 Gruppo")$hex, "Tripoli")
+  landed <- add_sgsu(game, "33 Sqn", "E3714")
+  landed$options$strict <- FALSE
+  landed <- add_custom_unit(landed, "No planes", "Commonwealth", "E3714", category = "sgsu")
+  orders <- withr::with_seed(1, sandfront:::random_orders$move_sgsu(landed, "commonwealth"))
+  expect_length(orders, 1)
+  moved <- sandfront:::carry_out(landed, orders[[1]])
+  expect_true(is.na(moved$case))
+  expect_lt(hex_distance(unit_of(moved$state, "33 Sqn")$hex, "E3110"), hex_distance("E3714", "E3110"))
+})
+
+test_that("34.82, 35.27: planes the Axis has captured get an Axis ground support unit and count for its nation", {
+  game <- air_game(turn = 30) |> add_planes("Blenheim Mk. IVF", 9, "C2002", "Commonwealth", "captured 45 Sqn")
+  game$planes$side <- "axis"
+  expect_error(add_sgsu(game, "captured 45 Sqn", "Tripoli"), class = "rule_violation")
+  taken <- add_sgsu(game, "captured 45 Sqn", "Tripoli", "Italian")
+  expect_equal(taken$units$side[taken$units$name == "captured 45 Sqn"], "axis")
+  orders <- withr::with_seed(1, sandfront:::random_orders$add_sgsu(game, "axis"))
+  expect_equal(orders[[1]]$arguments[[3]], "Italian")
+  expect_true(orders[[1]]$arguments[[2]] %in% c("Tripoli", "Tripolitania", "Tunis", "Gabes", "Tunisia"))
+})
+
 test_that("35.12 and 35.27: an exposed ground support unit is lost and its planes captured", {
   game <- air_game(turn = 30) |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
