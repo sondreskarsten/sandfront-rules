@@ -14,6 +14,16 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `check_breakdowns()` takes all units that stopped in a hex and rolls once for each type, rating and column (21.28, 21.36).
 * Truck points lost past those of the target come off its parent unit (12.46).
 * `barrage_targets()` lists a dummy tank formation as an armored unit, and it can be shelled (12.22, 16.4).
+* The capability points of an assault, and the cohesion they cost, count for the morale of that assault (6.22). They were
+  counted only at the end of the segment.
+* The organization size of 15.53 is that of the units that commit points, not of all that stand in the hex.
+* A unit at cohesion -26 or worse fires neither barrage nor anti-armor (6.26).
+* Units hit by anti-armor fire pay the points of an assault (11.27).
+* `repeat_movement()` marks the segment as a repeated one, so 8.23 holds for units that did not move in the first.
+* Each type of vehicle has one die in a repair phase (22.25, 22.34): a second `repair_vehicles()` or `repair_hex()` for it is
+  refused. `repair_vehicles(place = )` needs a facility of that kind in the hex (22.31).
+* The repair facilities of the scenarios work (60.33, 61.36, 62.5, 63.45). They were stored under a name that no repair rule
+  read, so only facilities built in play repaired anything, and Benghazi was no major facility in Crusader.
 * Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);
   only the five points were counted. The simulated player moves such units out of a hex with too many of them.
 * The simulated player tries another unit when the one it picked cannot move, and in later segments picks among the units

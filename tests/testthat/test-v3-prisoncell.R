@@ -133,3 +133,91 @@ test_that("12.22, 16.4: a dummy tank formation is listed and shelled like an arm
   expect_equal(case_of(fire_barrage(shelled, "Guns", "armor 2", toe = 3, roll = 66)), "12.32")
   expect_no_error(fire_barrage(shelled, "Guns", "armor 1", toe = 3, roll = 66))
 })
+
+test_that("6.22: the capability points of an assault count for its own morale", {
+  game <- advance_to(line(), "assault", "axis")
+  spent <- unit_cpa(game, game$units$unit_id[match("Foot", game$units$name)])
+  tired <- edit_unit(game, "Foot", cp_spent = spent)
+  before <- game$units$cohesion[match("Foot", game$units$name)]
+  id <- game$units$unit_id[match("Foot", game$units$name)]
+  foes <- game$units$unit_id[game$units$hex %in% "C2004"]
+  after <- after_fight(tired, id, foes, FALSE)$units
+  expect_lt(after$cohesion[match("Foot", after$name)], before)
+  probe <- after_fight(tired, id, foes, TRUE)$units
+  expect_gt(probe$cohesion[match("Foot", probe$name)], after$cohesion[match("Foot", after$name)])
+  expect_equal(attack(game)$units$cp_spent, game$units$cp_spent)
+  paid <- end_combat(attack(tired))$units
+  expect_gt(paid$cp_spent[match("Foot", paid$name)], spent)
+})
+
+test_that("15.53: only the units that commit points count for the organization size", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Div", "German", "C2005", strength_of("h", 1, "German"), category = "headquarters", stacking = 5) |>
+    add_custom_unit("I", "German", "C2005", strength_of("h", 7, "German"), stacking = 1) |>
+    add_custom_unit("II", "German", "C2005", strength_of("h", 7, "German"), stacking = 1) |>
+    add_custom_unit("III", "German", "C2005", strength_of("h", 7, "German"), stacking = 1)
+  id <- \(name) game$units$unit_id[match(name, game$units$name)]
+  for (name in c("I", "II", "III")) game <- edit_unit(game, name, attached_to = id("Div"))
+  all <- game$units$unit_id
+  committed <- \(..., toe = 7) tibble::tibble(unit_id = map_int(c(...), id), toe = toe)
+  whole <- fighting_size(game, all, committed("I", "II", "III"))
+  one <- fighting_size(game, all, committed("I"))
+  expect_equal(one, group_size(edit_unit(game, "I", attached_to = NA), id("I"))$size)
+  expect_false(identical(whole, one))
+  expect_equal(fighting_size(game, all, committed("I", toe = 2)), "company")
+})
+
+test_that("6.26: a unit at cohesion -26 fires no barrage and no anti-armor", {
+  game <- edit_unit(line(), "Guns", cohesion = -26) |> edit_unit("Tanks", cohesion = -26) |> edit_unit("Panzer", cohesion = -26)
+  expect_equal(case_of(fire_barrage(advance_to(game, "barrage", "commonwealth"), "Guns", "infantry 1", roll = 33)), "6.26")
+  expect_equal(case_of(fire_anti_armor(advance_to(game, "anti-armor", "axis"), "Panzer", "C2004", roll = 33)), "6.26")
+  expect_equal(case_of(attack(advance_to(game, "assault", "axis"), "Panzer")), "6.26")
+})
+
+test_that("11.27: defenders hit by anti-armor fire pay for an assault, not for a barrage", {
+  game <- advance_to(line(), "anti-armor", "axis") |> fire_anti_armor("Panzer", "C2004", roll = 33)
+  hit <- game$combat[game$combat$unit_id == game$units$unit_id[match("Rifles", game$units$name)], ]
+  expect_true(hit$assault)
+  expect_false(hit$barraged)
+})
+
+test_that("8.23: a unit that did not move cannot start in a second segment far from the enemy", {
+  game <- game_new(example_map()) |>
+    add_custom_unit("Far", "German", "C2001", strength_of("h", 7, "German")) |>
+    add_custom_unit("Near", "German", "C2005", strength_of("h", 7, "German")) |>
+    add_custom_unit("Foot", "Commonwealth", "C2007", strength_of("m", 3, "Commonwealth")) |>
+    advance_to("release", "axis")
+  again <- repeat_movement(game)
+  expect_equal(get_mark(again, phasing_side(again), "movement repeated"), 1)
+  expect_equal(case_of(move_unit(again, "Far", "C2002")), "8.23")
+  expect_true(is.na(case_of(move_unit(again, "Near", "C2004"))))
+})
+
+test_that("22.25: each type of vehicle has one die in a repair phase", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 Test", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4))
+  game$vehicles <- tibble::tibble(hex = "C2003", nation = "Commonwealth", model = c("Matilda Mk.II", "A9 Cruiser"),
+                                  status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
+  tried <- repair_vehicles(game, "C2003", "Matilda Mk.II", roll = 6)
+  expect_equal(case_of(repair_vehicles(tried, "C2003", "Matilda Mk.II", roll = 1)), "22.25")
+  expect_no_error(repair_vehicles(tried, "C2003", "A9 Cruiser", roll = 1))
+  rest <- repair_hex(tried, "C2003", rolls = 1)
+  expect_equal(rest$vehicles$toe[rest$vehicles$model == "Matilda Mk.II"], 4)
+  expect_equal(case_of(repair_hex(rest, "C2003", rolls = 1)), "22.25")
+})
+
+test_that("22.31: a facility repairs only where there is one, those of the set-up included", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 Test", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4))
+  game$vehicles <- tibble::tibble(hex = "C2003", nation = "Commonwealth", model = "Matilda Mk.II",
+                                  status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
+  expect_equal(case_of(repair_vehicles(game, "C2003", "Matilda Mk.II", place = "temporary", roll = 1)), "22.31")
+  expect_equal(case_of(repair_vehicles(game, "C2003", "Matilda Mk.II", place = "major", roll = 1)), "22.31")
+  built <- add_work(game, "C2003", "temporary repair facility", 1, "commonwealth")
+  expect_no_error(repair_vehicles(built, "C2003", "Matilda Mk.II", place = "temporary", roll = 1))
+  crusader <- scenario_game("Operation Crusader")
+  spot <- \(place, side) repair_site(crusader, hex_id(unlist(locations$hex[locations$place == place]))[1], side)
+  expect_equal(spot("Derna", "axis"), "temporary")
+  expect_equal(spot("Benghazi", "axis"), "major")
+  expect_equal(spot("Benghazi", "commonwealth"), "field")
+})

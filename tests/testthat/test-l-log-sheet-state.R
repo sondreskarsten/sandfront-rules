@@ -124,7 +124,7 @@ test_that("21.43#1, 21.45#1, 21.66: broken trucks keep the cargo that the others
   expect_true(all(sound(down)))
   towed <- tow_vehicles(down, "C2002", "medium truck", "C2003")
   expect_equal(wreck(towed)$hex, "C2003")
-  mended <- repair_vehicles(down, "C2002", "medium truck", place = "major", roll = 1)
+  mended <- add_work(down, "C2002", "major repair facility", 2, "commonwealth") |> repair_vehicles("C2002", "medium truck", place = "major", roll = 1)
   back <- 120 * sum(mended$units$medium[mended$units$name != "Column"])
   expect_equal(sum(mended$supplies$fuel[mended$supplies$kind == "cargo"]), aboard(down, "Column") + back)
 })

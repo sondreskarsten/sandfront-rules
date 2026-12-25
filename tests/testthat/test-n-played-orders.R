@@ -187,7 +187,7 @@ positions <- list(
   move_by_sea = \() land() |> add_custom_unit("Foot", "Commonwealth", "E3613", rifles(3)),
   move_escapees = \() camp() |> edit_unit("Rifles", hex = "C2009") |> release_unguarded() |> add_custom_unit("Fanti", "Italian", "C2001", foot()),
   squadron_tow = \() land() |> add_custom_unit("1 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0) |> wrecked("C2003", "Matilda Mk.II", 4) |>
-    field("C2008", "commonwealth", "repair facility"),
+    field("C2008", "commonwealth", "temporary repair facility"),
   intercept_convoy = \() raiders() |> add_custom_unit("Column", "German", "C2005", category = "truck", trucks = c(0, 4, 0)),
   barrage_facility = \() land() |> add_custom_unit("Guns", "Commonwealth", "C2004", strength_of("25-pounder Gun", 6)) |> field("C2005", "axis"),
   fly_supply_unit = \() land() |> add_supply_unit("C2001", "commonwealth", name = "S2") |> add_custom_unit("7 Armd Div", "Commonwealth", "C2006", category = "headquarters", stacking = 5),

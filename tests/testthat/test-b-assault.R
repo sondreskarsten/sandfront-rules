@@ -264,7 +264,7 @@ test_that("15.16: a unit splits its points and the points used do not assault ag
 })
 
 test_that("15.25: fewer than half the points make a probe, which costs 2 points to each side", {
-  game <- close_assault(melee(), "Riflemen", "C2004", toe = 3, attacker_roll = 66, defender_roll = 66, morale_rolls = c(11, 11))
+  game <- close_assault(melee(), "Riflemen", "C2004", toe = 3, defender_toe = c(2, 0), attacker_roll = 66, defender_roll = 66, morale_rolls = c(11, 11))
   expect_match(game_log(game)$text[game_log(game)$case == "15.79"], "^probe of")
   paid <- end_combat(game)
   expect_equal(unit(paid, "Riflemen")$cp_spent, 2)

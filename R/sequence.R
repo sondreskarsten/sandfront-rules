@@ -169,7 +169,7 @@ repeat_movement <- function(state) {
   local_rulings(state)
   require_step(state, "release")
   sequence <- sequence_of_play(state$options$logistics, state$options$air)
-  state <- leave_step(state, again = TRUE)
+  state <- leave_step(state, again = TRUE) |> set_mark(phasing_side(state), "movement repeated", 1, "stage")
   state$clock$step <- max(which(sequence$key == "movement" & sequence$step < state$clock$step))
   enter_step(state, NULL)
 }

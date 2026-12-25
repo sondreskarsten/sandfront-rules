@@ -1192,7 +1192,7 @@ start_works <- function(state, group) {
   shops <- filter(facts, .data$what == "repair facility")
   for (i in seq_len(nrow(shops))) {
     hex <- hexes_of(shops$where[i])
-    if (length(hex) > 0) state <- add_work(state, hex[1], "repair facility", shops$value[i], shops$side[i])
+    if (length(hex) > 0) state <- add_work(state, hex[1], paste(c("temporary", "major")[shops$value[i]], "repair facility"), shops$value[i], shops$side[i])
   }
   forts <- filter(facts, .data$what == "fortification")
   for (i in seq_len(nrow(forts))) {
@@ -1372,10 +1372,10 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
   }
   if (number == 3) {
     add("commonwealth", "flying boat basin", "flying boat basin", "62.33", "anywhere on map D or E", real = 1, level = 3)
-    add("commonwealth", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
+    add("commonwealth", "repair facility", "temporary repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
     add("axis", "landing strips", "landing strip", "62.43", "anywhere on maps A to C", real = 3, level = 1)
     add("axis", "flying boat basin", "flying boat basin", "62.43", "anywhere on map A or B", real = 1, level = 3)
-    add("axis", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
+    add("axis", "repair facility", "temporary repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
   }
   if (number == 4) {
     add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 1, level = 6, away = 6)

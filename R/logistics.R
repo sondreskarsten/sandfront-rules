@@ -814,7 +814,9 @@ spend_water <- function(state) {
 #' `start_project()` checks the site and crew, takes the supplies and opens a project
 #' (24.1). `work_projects()` counts the stage for every project whose crew stayed in
 #' the hex and spent no points, and finishes those that are ready.
-#' `repair_vehicles()` tries to repair marked vehicles in a hex (22.0) and
+#' `repair_vehicles()` tries to repair marked vehicles in a hex (22.0), each type
+#' once in a repair phase (22.23 to 22.25, 22.34) and at a facility only where there
+#' is one (22.31), and
 #' `tow_vehicles()` moves them (21.6), toward the nearest temporary or major repair
 #' facility (21.67) and never in a hex the enemy controls unless a friendly unit is
 #' there (21.64). A failed field repair cannot come before the towing of the same
@@ -940,6 +942,9 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   hostile <- hex %in% controlled_hexes(state, other_side(side))
   ok <- repair_allowed(place, hostile, weather_over(state, hex), marker$towed_phase, marker$towed_stage, city)
   require_rule(ok, "22.13", paste("No repair is possible in", hex))
+  require_rule(place %in% c("field", repair_site(state, hex, side)), "22.31", paste("There is no", place, "repair facility in", hex))
+  require_rule(!repair_rolled(state, hex, marker, side, place), "22.25", paste("The", model, "in", hex, "have had their die in this repair phase."))
+  state <- mark_repair(state, hex, marker, side, place)
   toe <- min(toe %||% marker$toe, marker$toe)
   class <- weapons$class[match(model, weapons$weapon)]
   kind <- if (str_detect(model, " truck$")) "truck" else if (class %in% "recce" || model %in% unit_types$id_code) "recce" else "tank"
@@ -997,7 +1002,7 @@ require_tow <- function(state, path, side) {
 }
 
 repair_distance <- function(state, hex, side) {
-  facilities <- state$works$hex[state$works$kind == "temporary repair facility" & state$works$side == side]
+  facilities <- state$works$hex[state$works$kind %in% c("temporary repair facility", "major repair facility") & state$works$side == side]
   major <- if (side == "commonwealth") unlist(map(c("Alexandria", "Cairo"), hexes_of)) else character()
   tobruk <- hexes_of("Tobruk")
   held <- !any(state$units$active & state$units$side != side & state$units$hex %in% tobruk)

@@ -106,17 +106,45 @@ repair_groups <- function(vehicles = tibble(nation = "Commonwealth", model = "Ma
   out <- vehicles |>
     mutate(
       kind = repair_kind(.data$model),
-      owner = case_when(.data$status == "captured" ~ "captured", .env$side == "commonwealth" ~ "all", .default = .data$nation),
-      key = case_when(
-        .data$status == "destroyed" ~ paste(.data$owner, .data$model, "destroyed"),
-        .env$place == "field" & .data$kind != "tank" ~ paste(.data$owner, .data$kind),
-        .default = paste(.data$owner, .data$model)
-      ),
+      owner = repair_owner(.data$status, .data$nation, .env$side),
+      key = repair_key(.data$status, .data$nation, .data$model, .env$side, .env$place),
       dice = if_else(.data$status == "destroyed", .data$toe, 1)
     )
   out |>
     mutate(roll = match(.data$key, unique(.data$key))) |>
     select(-"key")
+}
+
+repair_site <- function(state, hex, side) {
+  kinds <- state$works$kind[state$works$hex == hex & state$works$side == side]
+  tobruk <- hex_id(unlist(locations$hex[locations$place == "Tobruk"]))
+  held <- !any(state$units$active & state$units$side != side & state$units$hex %in% tobruk)
+  if ("major repair facility" %in% kinds) "major" else repair_place(hex, "temporary repair facility" %in% kinds, held)
+}
+
+repair_owner <- function(status, nation, side) {
+  case_when(status == "captured" ~ "captured", side == "commonwealth" ~ "all", .default = nation)
+}
+
+# 22.14, 22.23 to 22.25, 22.34: the vehicles that share one die.
+repair_key <- function(status, nation, model, side, place) {
+  owner <- repair_owner(status, nation, side)
+  kind <- repair_kind(model)
+  case_when(
+    status == "destroyed" ~ paste(owner, model, "destroyed"),
+    place == "field" & kind != "tank" ~ paste(owner, kind),
+    .default = paste(owner, model)
+  )
+}
+
+repair_rolled <- function(state, hex, vehicles, side, place) {
+  keys <- repair_key(vehicles$status, vehicles$nation, vehicles$model, side, place)
+  get_mark(state, paste(hex, side, keys), "repair rolled") > 0
+}
+
+mark_repair <- function(state, hex, vehicles, side, place) {
+  keys <- unique(repair_key(vehicles$status, vehicles$nation, vehicles$model, side, place))
+  set_mark(state, paste(hex, side, keys), "repair rolled", 1, "stage")
 }
 
 repair_kind <- function(model) {
@@ -500,9 +528,9 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
   require_rule(length(rows) > 0, "22.11", paste("There is nothing to repair in", hex))
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   city <- spot$place %in% "major city"
-  facility <- filter(state$works, .data$hex == .env$hex, .data$kind == "temporary repair facility", .data$side == .env$side)
-  tobruk <- hex_id(unlist(locations$hex[locations$place == "Tobruk"]))
-  place <- repair_place(hex, nrow(facility) > 0, !any(state$units$active & state$units$side != side & state$units$hex %in% tobruk))
+  place <- repair_site(state, hex, side)
+  rows <- rows[!repair_rolled(state, hex, state$vehicles[rows, ], side, place)]
+  require_rule(length(rows) > 0, "22.25", paste("Every type of vehicle in", hex, "has had its die in this repair phase."))
   hostile <- hex %in% controlled_hexes(state, other_side(side))
   weather <- weather_at(state$weather, hex, spot$terrain %|NA|% "clear")
   lost <- if (city) max(0, max_fortification(spot$place, spot$name) - fort_level(state, hex)) else get_mark(state, hex, "facility hit")
@@ -556,6 +584,7 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
       }
     }
     if (sum(tried) == 0) next
+    state <- mark_repair(state, hex, first, side, place)
     attempted[members[tried > 0]] <- TRUE
     if (status == "destroyed") {
       for (k in which(tried > 0)) {
