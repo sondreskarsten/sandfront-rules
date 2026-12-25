@@ -118,7 +118,7 @@ It cannot be attacked (58.1).
 water in Cairo (57.0).
 }
 \examples{
-game <- game_new(example_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
+game <- game_new(printed_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
   set_port("Tobruk") |>
   add_dump("Tripoli", "axis", fuel = 8000) |>
   add_coastal_ship("Coaster", "Tripoli", tons = 500) |>

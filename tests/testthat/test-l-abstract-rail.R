@@ -14,6 +14,7 @@ held_line <- function(sets = 3) {
 test_that("54.31: units do not go the way supplies went by rail that stage", {
   game <- game_new(example_map(), stage = 1, logistics = TRUE, strict = FALSE) |>
     add_dump("C2002", "commonwealth", fuel = 2000) |>
+    add_dump("C2008", "commonwealth") |>
     add_custom_unit("Foot", "Commonwealth", "C2002", foot()) |>
     add_custom_unit("West", "Commonwealth", "C2008", foot()) |>
     rail_supplies("C2002", "C2008", "fuel", 100)
@@ -45,6 +46,17 @@ test_that("24.9, 54.13: supplies laid down in a hex without a dump make no dump"
   laid <- load_supplies(game, "Convoy", stores = 30, unload = TRUE)
   expect_equal(sandfront:::dump_place(laid, "C2105", "commonwealth"), "no dump")
   expect_equal(expect_error(load_supplies(laid, "Convoy", stores = 10), class = "rule_violation")$case, "24.9")
+})
+
+test_that("49.14, 53.24: a convoy unloads its cargo and not the fuel in its tanks", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Convoy", "Commonwealth", "C2104", trucks = c(0, 20, 0)) |>
+    add_dump("C2104", "commonwealth", fuel = 500, stores = 60) |>
+    fill_tanks("Convoy") |>
+    load_supplies("Convoy", stores = 40) |>
+    load_supplies("Convoy", stores = 30, unload = TRUE)
+  expect_true(all(game$supplies$stores >= 0))
+  expect_equal(sum(game$supplies$stores), 60)
 })
 
 test_that("28.16: Axis prisoners leave the game through the Sirte box", {

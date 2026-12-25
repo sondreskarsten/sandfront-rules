@@ -155,7 +155,7 @@ pick_some <- function(x, n = 1) x[sample.int(length(x), min(n, length(x)))]
 
 pick_row <- function(x) x[sample.int(nrow(x), min(1, nrow(x))), ]
 
-active_units <- function(state, side) filter(state$units, .data$active, .data$side == .env$side)
+active_units <- function(state, side) pick_rows(state$units, which(state$units$active & state$units$side == side))
 
 free_units <- function(state, side) {
   filter(active_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$cohesion > -26)
@@ -278,7 +278,9 @@ with_ammunition <- function(state, units, action = "barrage") {
     phasing <- phasing_side(state) %in% units$side[1]
     return(units[map_lgl(units$unit_id, \(id) in_supply(state, id, abstract_need(state, id, action, phasing))), ])
   }
-  units[map2_lgl(units$unit_id, units$hex, \(id, hex) usable_stock(state, hex, units$side[1], id)$ammunition >= max(1, ammunition_load(state, id))), ]
+  if (nrow(units) == 0) return(units)
+  held <- map2_dbl(units$unit_id, units$hex, \(id, hex) sum(state$supplies$ammunition[usable_supplies(state, hex, units$side[1], id)]))
+  units[held >= pmax(1, ammunition_loads(state, units$unit_id)), ]
 }
 
 can_run <- function(state, id, points) {
@@ -315,7 +317,7 @@ needy_hexes <- function(state, side) {
   short <- map_lgl(hexes, \(hex) {
     held <- usable_stock(state, hex, side)
     here <- units$unit_id[units$hex == hex]
-    held$stores < 20 || held$ammunition < sum(map_dbl(here, \(id) ammunition_load(state, id))) || held$fuel < sum(map_dbl(here, \(id) fuel_load(state, id))) / 2
+    held$stores < 20 || held$ammunition < sum(ammunition_loads(state, here)) || held$fuel < sum(map_dbl(here, \(id) fuel_load(state, id))) / 2
   })
   setdiff(hexes[short], supplied_by_convoy(state, side))
 }
@@ -1204,7 +1206,9 @@ random_orders <- list(
     if (length(goals) == 0) return(list())
     unload <- function(hex) {
       free <- pmax(0, unlist(dump_capacity(dump_place(state, hex, side))) - unlist(stock_of_dumps(state, hex, side)))
-      brought <- pmin(c(load[["ammunition"]], max(0, floor(load[["fuel"]] - 30)), load[["stores"]], load[["water"]]), free)
+      own <- me$light + me$medium + me$heavy
+      spare <- c(0, own * ceiling_safe(unit_cpa(state, me$unit_id) / 5), 0, own)
+      brought <- pmin(floor(pmax(0, c(load[["ammunition"]], load[["fuel"]], load[["stores"]], load[["water"]]) - spare)), free)
       if (sum(brought) == 0) return(list())
       list(order_of("load_supplies", me$unit_id, ammunition = brought[1], fuel = brought[2], stores = brought[3], water = brought[4], unload = TRUE))
     }

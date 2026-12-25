@@ -138,7 +138,7 @@ unit_category <- function(type) {
 
 unit_row <- function(unit_id, name, nation, category, hex, stacking = 1, basic_morale = 0, max_toe = 0, id_code = NA_character_,
                      assigned_to = NA_integer_, morale = basic_morale, trucks = c(0, 0, 0), engineering = FALSE) {
-  tibble(
+  tibble::new_tibble(list(
     unit_id = as.integer(unit_id), name = name, nation = nation, side = if (nation == "Commonwealth") "commonwealth" else "axis",
     category = category, id_code = id_code, headquarters = category == "headquarters", hex = hex_id(hex), stacking = stacking,
     max_toe = max_toe, assigned_to = as.integer(assigned_to), attached_to = NA_integer_, basic_morale = basic_morale, morale = morale,
@@ -146,7 +146,7 @@ unit_row <- function(unit_id, name, nation, category, hex, stacking = 1, basic_m
     pinned = FALSE, reserve = 0, released = FALSE, near_enemy = FALSE, moved_now = FALSE, halted = FALSE, assaults = 0, bp = 0, bp_checked = 0,
     garrison = NA_character_, engineering = engineering, back = FALSE, air_pinned = FALSE, training = 0, patrolled = FALSE, retreated = FALSE, no_water = 0, no_stores = 0,
     active = TRUE
-  )
+  ), nrow = 1)
 }
 
 #' @rdname game_new

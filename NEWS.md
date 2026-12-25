@@ -17,6 +17,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   rolling stock with them. The step in which it could do so was skipped before. Open points F206, F207.
 * 24.9, 54.13: supplies unloaded in a hex without a dump no longer make one. The hex keeps the small
   limit of chart 54.12, and truck convoys do not load there.
+* `load_supplies(unload = TRUE)` took the load from the fuel tanks of the convoy as well as from its cargo.
 * 28.16: Axis prisoners leave the game through the Sirte box from A2802. 61.31: the LRDG unit at Jalo
   starts on the map. 61.38: the 18th Australian Brigade arrives in April 1941 in The Race for Tobruk
   (`arrival_dates()` has a new argument `scenario`).
@@ -108,6 +109,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   zones of control are kept per hex. With 230 to 400 units on the printed map the stores, water and
   ammunition of all units take 7 to 20 times less time, truck convoys 3 to 9 times, fights 2 to 6 times
   and air missions 1.4 to 4 times. The resulting game states are identical.
+* `simulate_game()` sets up a game and plays its first two stages in about half the time. Places in the
+  scenario texts, the front line, formations and the cost of each step on the map are kept once worked out.
 
 # sandfront 0.3.1
 

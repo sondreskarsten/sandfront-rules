@@ -296,9 +296,14 @@ require_room <- function(state, hex, side, amounts) {
 }
 
 cargo_share <- function(trucks, ammunition = 0, fuel = 0, stores = 0, water = 0) {
-  room <- \(cargo) sum(trucks * map_dbl(c("light", "medium", "heavy"), \(type) truck_load(type, cargo)))
   amounts <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
-  sum(map2_dbl(names(amounts), amounts, \(cargo, amount) if (amount == 0) 0 else amount / room(cargo)))
+  used <- names(amounts)[amounts != 0]
+  sum(vapply(used, \(cargo) amounts[[cargo]] / sum(trucks * room_rates(cargo)), numeric(1)))
+}
+
+room_rates <- function(cargo) {
+  if (is.null(derived_cache$room[[cargo]])) derived_cache$room[[cargo]] <- map_dbl(c("light", "medium", "heavy"), \(type) truck_load(type, cargo))
+  derived_cache$room[[cargo]]
 }
 
 #' @rdname add_dump
@@ -307,7 +312,7 @@ load_supplies <- function(state, unit, ammunition = 0, fuel = 0, stores = 0, wat
   local_rulings(state)
   me <- unit_of(state, unit)
   free <- current_step(state)$key == "supply distribution"
-  own <- state$supplies[state$supplies$holder %in% as.character(me$unit_id), ]
+  own <- state$supplies[state$supplies$holder %in% as.character(me$unit_id) & state$supplies$kind != "load", ]
   trucks <- c(me$light, me$medium, me$heavy)
   amounts <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
   cost <- if (free) 0 else action_cost("load or unload trucks")
@@ -317,7 +322,7 @@ load_supplies <- function(state, unit, ammunition = 0, fuel = 0, stores = 0, wat
   if (unload) {
     require_rule(nrow(own) > 0 && all(c(own$ammunition, own$fuel, own$stores, own$water) >= c(ammunition, fuel, stores, water)), "53.24", paste(me$name, "does not carry that much."))
     require_room(state, me$hex, me$side, amounts)
-    row <- which(state$supplies$holder %in% as.character(me$unit_id))
+    row <- which(state$supplies$holder %in% as.character(me$unit_id) & state$supplies$kind != "load")
     state$supplies[row, c("ammunition", "fuel", "stores", "water")] <- state$supplies[row, c("ammunition", "fuel", "stores", "water")] - list(ammunition, fuel, stores, water)
     state <- put_supplies(state, me$hex, me$side, "dump", NA_character_, ammunition, fuel, stores, water)
     for (kind in names(amounts)[amounts > 0]) {

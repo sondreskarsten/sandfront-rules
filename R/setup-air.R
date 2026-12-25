@@ -248,7 +248,11 @@ base_room <- function(state, base, side) {
 }
 
 setup_rows <- function(state, side, plane, base) {
-  rows <- mutate(state$setup_planes, row = row_number())
+  waiting <- state$setup_planes
+  at <- which(waiting$side == side & waiting$plane == plane & waiting$left > 0)
+  rows <- pick_rows(waiting, at)
+  rows$row <- at
+  if (length(at) == 0) return(rows)
   region <- base_region(base)
   fits <- case_when(
     !is.na(rows$base) & rows$base == "Malta" ~ region == "Malta",
@@ -257,7 +261,7 @@ setup_rows <- function(state, side, plane, base) {
     rows$area == "Africa" ~ region %in% c("Africa", "Tripoli"),
     .default = region %in% c("Africa", "Tripoli", "Italy", "Sicily") | (region == "Crete" & state$clock$turn >= 35)
   )
-  filter(rows, .data$side == .env$side, .data$plane == .env$plane, .data$left > 0, fits)
+  pick_rows(rows, which(fits))
 }
 
 #' @rdname scenario_planes

@@ -270,6 +270,11 @@ descendants <- function(id) {
 }
 
 gazetteer <- function() {
+  if (is.null(derived_cache$places)) derived_cache$places <- read_gazetteer()
+  derived_cache$places
+}
+
+read_gazetteer <- function() {
   text <- unname(unlist(scenarios))
   text <- text[is.character(text)]
   found <- stringr::str_match_all(text, "((?:[A-Z][a-z']+|Bir)(?: (?:[A-Z][a-z']+|el|al|es|er))*) ([A-E]\\d{4})")
@@ -326,6 +331,12 @@ word_number <- function(x) {
 #' setup_hex_ok("within one hex of El Agheila A1816, not east of it", c("A1815", "A1817", "A2020"))
 #' setup_hex_ok("anywhere on map D or E", c("D3714", "C4807"))
 setup_area <- function(at = "Tobruk C4807") {
+  if (length(at) != 1 || is.na(at)) return(read_area(at))
+  if (is.null(derived_cache$areas[[at]])) derived_cache$areas[[at]] <- read_area(at)
+  derived_cache$areas[[at]]
+}
+
+read_area <- function(at) {
   if (is.na(at)) return(list(kind = "unknown"))
   bare <- str_squish(str_remove(at, ",? ?printed.*$"))
   if (str_detect(at, "^\\d{4}, printed without")) return(list(kind = "hex", hexes = hex_id(paste0("E", str_extract(at, "^\\d{4}")))))
@@ -1268,12 +1279,14 @@ air_facility_at <- function(state, hex, side) {
 }
 
 front_line <- function(state) {
-  axis <- unique(filter(state$units, .data$active, .data$side == "axis", on_map(.data$hex))$hex)
-  near <- unique(unlist(map(axis, \(h) {
-    around <- hex_neighbours(h)
-    around[hex_xy(around)$x > hex_xy(h)$x]
-  })))
-  union(setdiff(near, axis), hex_id(c("E3002", "E2805", "E2403")))
+  axis <- unique(state$units$hex[which(state$units$active & state$units$side == "axis" & on_map(state$units$hex))])
+  keep_recent("front", axis, \() {
+    near <- unique(unlist(map(axis, \(h) {
+      around <- hex_neighbours(h)
+      around[hex_column(around) > hex_column(h)]
+    })))
+    union(setdiff(near, axis), hex_id(c("E3002", "E2805", "E2403")))
+  })
 }
 
 pool_hex_ok <- function(state, pool, hex) {
@@ -1289,11 +1302,11 @@ pool_hex_ok <- function(state, pool, hex) {
     taken <- get_mark(state, paste(pool$side, pool$pool, section), "free sites")
     inside <- on_map(hex) && !is.na(limit) && taken < limit
   }
-  foes <- unique(filter(state$units, .data$active, .data$side != pool$side, on_map(.data$hex))$hex)
-  far <- is.na(pool$away) || !on_map(hex) || length(foes) == 0 || min(map_dbl(foes, \(f) hex_distance(hex, f))) >= pool$away
+  foes <- unique(state$units$hex[which(state$units$active & state$units$side != pool$side & on_map(state$units$hex))])
+  far <- is.na(pool$away) || !on_map(hex) || length(foes) == 0 || min(hex_distance(hex, foes)) >= pool$away
   where <- case_when(
     special %in% "front" ~ hex %in% front_line(state),
-    special %in% "behind front" ~ on_map(hex) && min(map_dbl(front_line(state), \(f) hex_distance(hex, f))) > 1,
+    special %in% "behind front" ~ on_map(hex) && min(hex_distance(hex, front_line(state))) > 1,
     str_detect(coalesce(special, ""), "^west of ") ~ on_map(hex) && hex_xy(hex)$x < hex_xy(coalesce(str_extract(special, "[A-E]\\d{4}$"), "A1816"))$x,
     special %in% "road" ~ hex %in% road_between(state$map, "A1816", "A2703"),
     special %in% "not near Tobruk" ~ on_map(hex) && hex_distance(hex, "C4807") > 5,
