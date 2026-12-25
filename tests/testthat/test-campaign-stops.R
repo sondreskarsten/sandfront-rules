@@ -91,6 +91,20 @@ test_that("9.14, 20.12: units that found no room in Cairo march out in the movem
   expect_true(all(after$units$cp_spent[after$units$hex != "E1730"] > 0))
 })
 
+test_that("9.14, 49.13: a unit without fuel for its whole allowance still leaves a full hex", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
+  for (i in seq_len(9)) game <- add_custom_unit(game, paste("Tanks", i), "Commonwealth", "E1730", strength_of("Pz III H", 6))
+  game <- add_dump(game, "E1730", "commonwealth", fuel = 25)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "commonwealth"
+  game$options$play <- list(budget = Inf, combat = TRUE, tries = 3)
+  id <- game$units$unit_id[1]
+  expect_false(sandfront:::can_run(game, id, unit_cpa(game, id)))
+  orders <- sandfront:::random_orders$unstack(game, "commonwealth")
+  expect_length(orders, 1)
+  expect_equal(nrow(overstacked(sandfront:::carry_out(game, orders[[1]])$state)), 0)
+})
+
 test_that("9.4, 9.28, 19.41: a shell stacks at the value of the next lower size", {
   tobruk <- simulate_game("Short campaign", 0, 7)$game
   division <- tobruk$units$unit_id[tobruk$units$name == "9th Australian Div HQ"]

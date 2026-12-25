@@ -4,6 +4,10 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A unit that comes onto the map from the west goes on along the road until a hex has room for it (8.85). It was put in
+  hex A2802, over the limit, when ten road hexes were full.
+* The simulated player moves a unit out of a full hex (9.14) also when it has fuel for the short way only or the roads
+  around are full (9.33), and lets no unit absorb points that would fill its hex over the limit.
 * `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
   missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A
   Commonwealth ship has to stand off the hex, and takes the SAS aboard in Alexandria (27.77, 27.83, 30.15). The SAS is dropped
