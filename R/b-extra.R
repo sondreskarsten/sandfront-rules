@@ -45,8 +45,8 @@ withhold_units <- function(state, units) {
 #' @export
 barrage_targets <- function(state, hex = "C2003", known = integer()) {
   local_rulings(state)
-  units <- filter(state$units, .data$active, .data$hex == hex_id(.env$hex))
-  units <- units[map_lgl(seq_len(nrow(units)), \(i) barrage_target(state, units[i, ])), ]
+  units <- pick_rows(state$units, which(state$units$active & state$units$hex == hex_id(hex)))
+  units <- pick_rows(units, which(map_lgl(seq_len(nrow(units)), \(i) barrage_target(state, pick_rows(units, i)))))
   class <- map_chr(seq_len(nrow(units)), \(i) target_class(strength_in(state, units$unit_id[i]), units$category[i])[1])
   number <- map_int(seq_along(class), \(i) sum(class[seq_len(i)] == class[i]))
   seen <- units$unit_id %in% known

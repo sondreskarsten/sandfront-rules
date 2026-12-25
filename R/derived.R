@@ -1,3 +1,27 @@
+pick_rows <- function(table, rows) {
+  out <- lapply(unclass(table), `[`, rows)
+  attributes(out) <- list(names = names(table), row.names = .set_row_names(length(rows)), class = class(table))
+  out
+}
+
+add_rows <- function(table, new) {
+  if (!identical(names(table), names(new))) return(bind_rows(table, as_tibble(new)))
+  size <- lengths(new)
+  n <- if (any(size == 0)) 0 else max(size)
+  out <- unclass(table)
+  for (column in names(new)) out[[column]] <- c(out[[column]], rep_len(new[[column]], n))
+  attributes(out) <- list(names = names(table), row.names = .set_row_names(length(out[[1]])), class = class(table))
+  out
+}
+
+set_cells <- function(table, column, rows, value) {
+  kind <- class(table)
+  out <- unclass(table)
+  out[[column]][rows] <- value
+  class(out) <- kind
+  out
+}
+
 derived_cache <- new.env(parent = emptyenv())
 
 unit_facts <- function(state) {

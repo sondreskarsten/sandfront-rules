@@ -183,7 +183,7 @@ game_log <- function(state, n = 20) tail(state$log, n)
 
 note <- function(state, case, ...) {
   now <- current_step(state)
-  state$log <- bind_rows(state$log, tibble(turn = state$clock$turn, stage = as.numeric(now$stage), step = now$key, case = case, text = paste0(...)))
+  state$log <- add_rows(state$log, list(turn = state$clock$turn, stage = as.numeric(now$stage), step = now$key, case = case, text = paste0(...)))
   state
 }
 
@@ -193,20 +193,22 @@ find_unit <- function(state, unit) {
   id
 }
 
-unit_of <- function(state, unit) state$units[match(find_unit(state, unit), state$units$unit_id), ]
+unit_of <- function(state, unit) pick_rows(state$units, match(find_unit(state, unit), state$units$unit_id))
 
 set_units <- function(state, id, ...) {
   rows <- match(id, state$units$unit_id)
   changes <- list(...)
-  for (column in names(changes)) state$units[[column]][rows] <- changes[[column]]
+  for (column in names(changes)) state$units <- set_cells(state$units, column, rows, changes[[column]])
   state
 }
 
 set_mark <- function(state, subject, mark, value = 1, until = c("segment", "stage", "turn", "game")) {
-  until <- arg_match(until)
+  if (length(until) != 1 || !until %in% c("segment", "stage", "turn", "game")) until <- arg_match(until)
   subject <- as.character(subject)
-  kept <- filter(state$marks, !(.data$subject %in% .env$subject & .data$mark == .env$mark))
-  state$marks <- bind_rows(kept, tibble(subject = subject, mark = mark, value = value, until = until))
+  marks <- state$marks
+  old <- marks$mark == mark & marks$subject %in% subject
+  if (any(old)) marks <- pick_rows(marks, which(!old))
+  state$marks <- add_rows(marks, list(subject = subject, mark = mark, value = value, until = until))
   state
 }
 
@@ -304,7 +306,7 @@ game_units <- function(state, side = NULL, hex = NULL) {
 unit_share <- function(state, id) {
   unit <- unit_of(state, id)
   if (unit$headquarters && unit$stacking >= 2) {
-    assigned <- filter(state$units, .data$assigned_to %in% id)
+    assigned <- pick_rows(state$units, which(state$units$assigned_to %in% id))
     if (nrow(assigned) == 0) return(1)
     weight <- pmax(assigned$stacking, 0)
     return(if (sum(weight) == 0) 1 else sum(weight[assigned$active & assigned$attached_to %in% id]) / sum(weight))
@@ -329,7 +331,7 @@ unit_mover <- function(state, unit) {
   fact_of(state, id, "mover")
 }
 
-strength_in <- function(state, id) state$strength[state$strength$unit_id %in% id, ]
+strength_in <- function(state, id) pick_rows(state$strength, which(state$strength$unit_id %in% id))
 
 lose_toe <- function(state, id, lost) {
   rows <- which(state$strength$unit_id %in% id)

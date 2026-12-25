@@ -32,6 +32,10 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   size, zones of control) is worked out for the whole table at once. A stage of `simulate_game()` takes
   about a fifth to a third of the time; seeded games give the same result as 0.3.1. The game state,
   the exported functions and their arguments are unchanged.
+* The logistics game, truck convoys, combat and air missions read the state's tables as plain vectors, and
+  zones of control are kept per hex. With 230 to 400 units on the printed map the stores, water and
+  ammunition of all units take 7 to 20 times less time, truck convoys 3 to 9 times, fights 2 to 6 times
+  and air missions 1.4 to 4 times. The resulting game states are identical.
 
 # sandfront 0.3.1
 
