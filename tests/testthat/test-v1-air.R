@@ -301,3 +301,14 @@ test_that("30.18, 30.36: the trip to or from Valletta takes the stage, and a cri
   expect_equal(sandfront:::get_mark(hit, "Warspite", "below half"), 1)
   expect_equal(sandfront:::get_mark(sandfront:::hit_ship(game, "Valiant", 3), "Valiant", "below half"), 0)
 })
+
+test_that("33.0 II.A, 41.0: the automatic player sets squadrons aside for either side", {
+  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> add_planes("Ju. 88D", 12, "Italy", "German", "KG 26") |>
+    add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |> add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn") |> to("air planning")
+  axis <- random_orders$designate_strategic(game, "axis")
+  commonwealth <- random_orders$designate_strategic(game, "commonwealth")
+  expect_length(axis, 1)
+  expect_length(commonwealth, 1)
+  expect_match(paste(unlist(axis), collapse = " "), "KG 30.*KG 26|KG 26.*KG 30")
+  expect_match(paste(unlist(commonwealth), collapse = " "), "37 Sqn.*261 Sqn|261 Sqn.*37 Sqn")
+})

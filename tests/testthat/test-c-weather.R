@@ -15,6 +15,13 @@ test_that("29.1: seasons start in the third week of March, June, September and D
   expect_equal(turn_season(date_turn(1942, 3, 2)), "winter")
 })
 
+test_that("29.1: spring runs to the second week of June in the rule and in its erratum", {
+  seasons <- rules$params[[which(rules$id == "29.1")]]$seasons
+  expect_equal(unlist(seasons$spring), c("March III", "June II"))
+  expect_equal(seasons$spring, errata$params[[which(errata$id == "29.1")]]$spring)
+  expect_equal(turn_season(date_turn(1941, 6, 2:3)), c("spring", "summer"))
+})
+
 test_that("29.61, 29.7: chart cells", {
   cells <- dplyr::filter(chart_results, chart == "29.61")
   expect_equal(cells$result[cells$part == "winter" & cells$low == 53], "rainstorm")

@@ -44,7 +44,7 @@ is one of the Commonwealth training areas (17.32, 17.37).
 for Commonwealth units below their basic morale (17.3, 17.31). The unit must
 stand in a training area, must not have spent capability points in the stage
 (17.33), and needs an instructor in its hex: a battalion at its full basic morale
-with at least half its strength, a tank battalion for a unit with tanks and an
+with at least a third of its strength, a tank battalion for a unit with tanks and an
 infantry battalion otherwise (17.35). Six stages raise morale by one (17.34).
 Training is not compulsory (17.36), so nothing trains unless this is called; with
 \code{units} left out every unit that qualifies trains, with units named a unit that

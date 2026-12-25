@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* An instruction battalion needs a third of its strength to train other units, not half (17.35).
+* The `rules` data give spring as the third week of March to the second week of June (29.1), as printed. They said
+  the first week of June. `turn_season()` already used the right week, so no game changes.
+* The `rules` data give the first upgrade of armored cars as stage 1 of game-turn 39 (20.55), which the package
+  already played, instead of calling the date unreadable.
 * Capability limits count per unit and for the whole stage. A Reserve I unit moves one hex in a segment, not
   one per order (18.22). Infantry on foot stops at one and a half times its own allowance whatever its parent
   is, and points spent in the enemy half do not use up that limit (8.17). Released Reserve II units have half
