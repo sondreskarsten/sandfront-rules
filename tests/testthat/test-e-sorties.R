@@ -208,6 +208,25 @@ test_that("34.85: a Commonwealth squadron is withdrawn from Malta", {
   expect_error(withdraw_squadron(axis, "JG 27"), class = "rule_violation")
 })
 
+test_that("34.85, 34.86: a squadron leaves as a whole and the schedule names some of the planes", {
+  game <- game_new(printed_map(), turn = 47, air = TRUE, strict = FALSE)
+  game$clock$stage <- 0
+  asked <- withdrawals_due(game)
+  expect_match(asked$condition[asked$type == "combat air patrol"], "Beaufighters")
+  game <- game |>
+    add_planes("Hurricane Mk. I", 12, "E1730", squadron = "33 Sqn") |>
+    add_planes("Hurricane Mk. I", 12, "E1730", squadron = "80 Sqn") |>
+    add_planes("Hurricane Mk. I", 2, "C4807", squadron = "80 Sqn")
+  expect_equal(sandfront:::withdrawal_candidates(game, "combat air patrol")$squadron, "33 Sqn")
+  expect_error(withdraw_squadron(game, "80 Sqn"), "34.85", class = "rule_violation")
+  expect_equal(withdrawals_due(withdraw_squadron(game, "33 Sqn"))$due, 0)
+  both <- add_planes(game, "Beaufighter Mk. IF", 12, "E1730", squadron = "252 Sqn")
+  expect_error(withdraw_squadron(both, "33 Sqn"), "34.86", class = "rule_violation")
+  expect_equal(withdrawals_due(withdraw_squadron(both, "252 Sqn"))$due, 0)
+  order <- sandfront:::random_orders$withdraw_squadron(both, "commonwealth")
+  expect_equal(order[[1]]$arguments[[1]], "252 Sqn")
+})
+
 test_that("45.5: fighters fight in a hex and the side with more fighters attacks", {
   game <- air_game() |>
     add_planes("Bf. 109E", 3, "C2009", "German", "JG 27") |>
