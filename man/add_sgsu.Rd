@@ -106,6 +106,9 @@ deliver_by_air(
 
 \item{count}{Number of planes.}
 
+\item{type}{Which of the withdrawals due the squadron counts for; the first it
+fits if \code{NULL}.}
+
 \item{roll, rolls}{Dice.}
 
 \item{night}{Whether the mission is flown at night.}

@@ -55,7 +55,7 @@ game <- scenario_game("Operation Crusader") |>
 game
 #> Game-turn 57, operations stage 3
 #> Now: movement and combat, movement (commonwealth)
-#> Units: 126 Commonwealth, 113 Axis
+#> Units: 120 Commonwealth, 112 Axis
 ```
 
 `simulate_game()` plays a scenario with orders drawn at random, in every
@@ -90,12 +90,12 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9306872
+#> [1] 0.9324645
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        112
+#> 1 inferred        114
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9

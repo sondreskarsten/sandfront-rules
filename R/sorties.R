@@ -92,13 +92,14 @@
 #'   each plane that must crash land.
 #' @param other_squadron Whether the ground unit belongs to another squadron.
 #' @param refuel,refit,arm Which parts of the maintenance are done.
+#' @param by_plane Whether each waiting plane is refitted on its own roll of two dice
+#'   ([refit_plane()]) and not the squadron on one die ([refit_squadron()]); `roll` then
+#'   holds one roll for each waiting plane, or the dice are rolled.
 #' @param mission `"CAP-O"`, `"CAP-D"`, `"bomb"`, `"strafe"`, `"strafe and bomb"`,
 #'   `"mine"`, `"reconnaissance"`, `"convoy reconnaissance"`, `"flak suppression"`,
 #'   `"transport"`, `"airdrop"` or `"transfer"`.
 #' @param configuration Configuration of the plane, see [plane_spec()].
 #' @param distance Distance flown, in hexes; that of [flight_distance()] if left out.
-#' @param type Which of the withdrawals due the squadron counts for; the first it
-#'   fits if `NULL`.
 #' @param aim Kind of target the planes are sent against (40.52, 41.12, 30.33).
 #' @param attacker,defender Squadrons.
 #' @param pairing For each attacking plane the number of the defending plane it
@@ -1089,6 +1090,8 @@ return_planes <- function(state, rolls = NULL) {
 #' @param pilot Pilot rating.
 #' @param moved Whether the pilot comes from another squadron.
 #' @param new_type Whether he must learn another type of plane.
+#' @param type Which of the withdrawals due the squadron counts for; the first it
+#'   fits if `NULL`.
 #' @param aces Whether pilots earn their own ratings (40.18).
 #' @param unit Unit number or name.
 #' @param ammunition,fuel,stores,water Supplies carried.

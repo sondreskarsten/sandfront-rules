@@ -85,16 +85,20 @@ game <- game_new(example_map(), strict = FALSE) |>
     trucks = c(10, 25, 10)) |>
   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
 setup_motorization(game)
+\donttest{
+# scenario_game() on the printed map takes more than five seconds
 # Before a scenario begins: a convoy with a supply unit, a battery with ammunition
 crusader <- scenario_game("Operation Crusader", printed_map())
 crusader <- crusader |>
   add_custom_unit("Column", "German", "C4210", trucks = c(0, 40, 0)) |>
   add_custom_unit("Battery", "German", "C4210",
-    strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery", trucks = c(0, 10, 0)) |>
+    strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery",
+    trucks = c(0, 10, 0)) |>
   load_starting_points("Column") |>
   load_starting_points("Battery", ammunition = 2)
 supply_units(crusader, "axis", "C4210")
 game_log(crusader, 2)
+}
 }
 \seealso{
 Other scenarios: 

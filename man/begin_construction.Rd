@@ -50,7 +50,8 @@ is called in the last step before the stage ends.
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
-  add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1), category = "engineer") |>
+  add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1),
+    category = "engineer") |>
   begin_construction("minefield", "RE") |>
   progress_construction()
 game$works
