@@ -153,11 +153,11 @@ construction_crew_ok <- function(project = "fortification", crew = tibble(kind =
   company <- crew$kind == "engineer company"
   allied_hq <- crew$kind == "engineer hq" & crew$nation == "Commonwealth"
   allied_sgsu <- crew$kind == "sgsu" & crew$nation == "Commonwealth"
-  infantry <- crew$kind == "infantry" & crew$toe >= 3
+  infantry <- (crew$kind == "infantry" | battalion) & crew$toe >= 3
   switch(
     project,
     fortification = ,
-    `rebuild fortification` = any(engineers) && any(infantry),
+    `rebuild fortification` = any(engineers) && any(infantry) && sum(engineers | infantry) >= 2,
     minefield = ,
     `dummy minefield` = any(battalion | company | allied_hq),
     railroad = any(crew$kind == "railroad"),

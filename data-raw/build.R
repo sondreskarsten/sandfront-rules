@@ -353,7 +353,7 @@ order_of_battle <- map(unit_sheets, \(s) {
       stacking_points = value_of(u$stacking_points), stacking_paren = flag_of(u$stacking_parenthesized),
       basic_morale = suppressWarnings(as.numeric(u$basic_morale %||% s$basic_morale)),
       arrival_morale = suppressWarnings(as.numeric(u$arrival_morale %||% s$arrival_morale %||% NA)),
-      engineering = !is.null(u$engineering) && !identical(u$engineering, FALSE),
+      engineering = !is.null(u$engineering) && !identical(u$engineering, FALSE) || any(grepl("capabilities of an engineer battalion", unlist(u$note))),
       heading_only = flag_of(u$heading_only), details_on_other_sheet = !is.null(u$details_on_other_sheet) && !identical(u$details_on_other_sheet, FALSE),
       note = paste(unlist(u$note) %||% NA_character_, collapse = " ")
     )

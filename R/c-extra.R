@@ -235,13 +235,13 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #' engineer_strength(defence = 1, with_combat_unit = TRUE)
 #' engineer_may_enter(enemy_zoc = TRUE, friendly_units = FALSE)
 #' engineer_rebuild_ok(eliminated = TRUE)
-engineer_kind <- function(category = "engineer", stacking = 1, headquarters = FALSE, engineering = TRUE, name = "") {
+engineer_kind <- function(category = "engineer", stacking = 1, headquarters = FALSE, engineering = category == "engineer", name = "") {
   case_when(
     headquarters & engineering ~ "engineer hq",
     category == "construction" & str_detect(name, "(?i)road") & !str_detect(name, "(?i)RR|rail") ~ "road construction",
     category == "construction" ~ "railroad",
     category == "engineer" & stacking < 1 ~ "engineer company",
-    category == "engineer" ~ "engineer battalion",
+    category == "engineer" | category == "infantry" & engineering ~ "engineer battalion",
     category %in% c("infantry", "sgsu") ~ category,
     .default = "other"
   )
@@ -692,7 +692,7 @@ clear_minefields <- function(state) {
     hex <- state$works$hex[row]
     here <- filter(state$units, .data$active, .data$hex == .env$hex)
     scorpions <- map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe[strength_in(state, id)$model == "Scorpion"]))
-    sappers <- here$category == "engineer" | (here$headquarters & here$engineering)
+    sappers <- here$category == "engineer" | here$engineering
     dummy <- get_mark(state, hex, "dummy minefield") == 1
     able <- pmap_lgl_safe(list(sappers, scorpions, here$cp_spent), \(e, s, cp) minefield_cleared(e, cp, TRUE, s, dummy))
     if (any(able %in% TRUE)) {

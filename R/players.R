@@ -692,7 +692,7 @@ random_orders <- list(
     map(seq_len(nrow(pair)), \(i) order_of("rearrange_supply", pair$from, pair$to, ammunition = 1))
   },
   start_project = function(state, side) {
-    crew <- filter(engineers_of(state, side), .data$category == "engineer", .data$stacking >= 1)
+    crew <- filter(engineers_of(state, side), .data$engineering, !.data$headquarters, .data$stacking >= 1)
     crew <- crew[map_lgl(crew$hex, \(hex) pipeline_site_ok(state, hex, side)) %in% TRUE, ]
     if (!state$options$logistics || get_mark(state, side, "pipeline started") > 0) return(list())
     map(pick_some(crew$unit_id), \(id) order_of("start_project", "pipeline", id))

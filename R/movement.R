@@ -1582,7 +1582,7 @@ engineer_escort <- function(state, me, path, engineers = FALSE) {
   flails <- state$strength[state$strength$model %in% "Scorpion", ]
   flails <- unique(flails$unit_id[map_dbl(flails$unit_id, \(id) sum(flails$toe[flails$unit_id == id])) >= 6])
   sapper <- state$units$active & state$units$side == me$side &
-    ((state$units$category == "engineer" & (state$units$stacking >= 1 | state$units$unit_id == me$unit_id)) | (state$units$headquarters & state$units$engineering & state$units$side == "commonwealth") |
+    ((state$units$engineering & !state$units$headquarters & (state$units$stacking >= 1 | state$units$unit_id == me$unit_id)) | (state$units$headquarters & state$units$engineering & state$units$side == "commonwealth") |
        (state$units$unit_id %in% flails & state$units$side == "commonwealth"))
   inside <- any(sapper & state$units$unit_id %in% with_attached(state, me$unit_id))
   beside <- any(sapper & state$units$hex %in% c(me$hex, intersect(path[-1], fields)))

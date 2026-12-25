@@ -18,6 +18,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor Brigade (68/2) take over place, state, units and
   stores of the 3rd Armored Brigade, the 5th Light Division and the 7th Support Group. Both stood on the map side by
   side before. With the 21st Panzer the 104th and 155th Regiments join the division and the II/155 replaces the I/75.
+* The 2/1 Australian Pioneers have all capabilities of an engineer battalion, as their unit sheet says: they build, clear
+  and lead others through minefields, work in ports and still fight as infantry. Before, only the organization limits knew it.
 * The two thirds of 63.41 are taken of the maximum on the chart of unit characteristics, not of the strength on the
   unit sheet, and a heading of a unit sheet that is no unit is never set up.
 * An engineer company clears its own way through a minefield but leads no other unit (26.24).

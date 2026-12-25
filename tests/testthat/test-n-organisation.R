@@ -105,3 +105,18 @@ test_that("notes of the unit sheets: a headquarters gets another counter on its 
   expect_equal(unit_of(lost, "155th Artillery Regt HQ")$assigned_to, id_of("21st Panzer Div HQ"))
   expect_equal(nrow(after$units), nrow(state$units))
 })
+
+test_that("the 2/1 Australian Pioneers are infantry with the capabilities of an engineer battalion", {
+  state <- game_new(example_map(), turn = 30, strict = FALSE) |>
+    add_units(order_of_battle$unit_id[match("2/1 Pioneer Bn", order_of_battle$name)], "C2004")
+  me <- unit_of(state, "2/1 Pioneer Bn")
+  expect_true(me$engineering)
+  expect_equal(me$category, "infantry")
+  kind <- engineer_kind(me$category, me$stacking, me$headquarters, me$engineering, me$name)
+  expect_equal(kind, "engineer battalion")
+  expect_equal(engineer_kind("infantry"), "infantry")
+  crew <- tibble::tibble(kind = c(kind, "engineer company"), nation = "Commonwealth", toe = c(6, 1))
+  expect_true(construction_crew_ok("fortification", crew))
+  expect_false(construction_crew_ok("fortification", crew[1, ]))
+  expect_true(construction_crew_ok("pipeline", crew[1, ]))
+})
