@@ -13,7 +13,9 @@
 #' logistics game (16.16). Losses of the patrol are taken at once and captured
 #' points become prisoners (16.31, 16.33); the owner of the hex then loses a point
 #' on the objective loss table, from a combat unit or else from trucks, anti-air,
-#' engineers or headquarters (16.34). `patrol_report()` gives what the owner of the
+#' engineers or headquarters (16.34); the owner names the combat unit with
+#' `victim`. Light tanks in a mixed unit or with a headquarters patrol, its other
+#' points stay behind (16.11, 16.12). `patrol_report()` gives what the owner of the
 #' hex must tell (16.5, 16.51 to 16.55), a dummy tank battalion included (16.45).
 #' `place_dummy_tanks()` puts a dummy tank battalion in a hex in the construction
 #' segment for 10 stores (16.4, 16.41, 16.42, 16.43) and `remove_dummy_tanks()`
@@ -27,6 +29,8 @@
 #' @param hex Hex.
 #' @param points Points taken from each unit.
 #' @param rolls Three dice, see [patrol()].
+#' @param victim The unit in the hex that takes the objective loss (16.34); the
+#'   first combat unit if `NULL`.
 #' @param count Units to describe, the result of the patrol.
 #' @param unwanted Names the patrolling player excludes (16.55).
 #' @param chosen Names the owner picks (16.52).
@@ -63,17 +67,16 @@
 #'   add_custom_unit("Rifles", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
 #'   move_by_rail("Rifles", c("C2002", "C2003", "C2004"))
 #' game_log(train)[, c("case", "text")]
-send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
+send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victim = NULL) {
   local_rulings(state)
   require_step(state, "patrol")
   hex <- hex_id(hex)
   crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
   points <- rep_len(points, nrow(crew))
   side <- crew$side[1]
-  model <- map_chr(crew$unit_id, \(id) strength_in(state, id)$model[1])
-  motorized <- map_lgl(crew$unit_id, \(id) unit_mover(state, id) != "foot")
-  require_rule(all(patrol_eligible(crew$category, model, motorized)), "16.11", "Only recce, light tanks and motorized infantry patrol.")
-  held <- map_dbl(crew$unit_id, \(id) sum(strength_in(state, id)$toe))
+  fit <- map(crew$unit_id, \(id) patrol_points(state, id))
+  held <- map_dbl(fit, sum)
+  require_rule(all(held > 0), "16.11", "Only recce, light tanks and motorized infantry patrol.")
   require_rule(all(points >= 1 & points <= held), "16.12", "Patrol points are strength points of the units.")
   per_hex <- map_dbl(split(points, crew$hex), sum)
   sent <- per_hex + get_mark(state, names(per_hex), "patrol points sent")
@@ -107,19 +110,14 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
   lost <- seen$killed + seen$captured
   for (i in seq_len(nrow(crew))) {
     part <- min(lost, points[i])
-    if (part > 0) state <- lose_points(state, crew$unit_id[i], part)
+    if (part > 0) state <- lose_toe(state, crew$unit_id[i], pmin(fit[[i]], pmax(0, part - cumsum(fit[[i]]) + fit[[i]])))
     lost <- lost - part
   }
   if (seen$captured > 0) {
     state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = other_side(side), nation = crew$nation[1], points = seen$captured, guards = 0))
   }
   if (seen$killed + seen$captured > 0) state <- note(state, "16.33", "the patrol loses ", seen$killed, " killed and ", seen$captured, " captured")
-  victim <- patrol_loss_unit(foes$category)
-  if (seen$enemy_killed + seen$enemy_captured > 0 && !is.na(victim)) {
-    state <- if (foes$category[victim] == "truck") lose_trucks(state, foes$unit_id[victim], 1) else lose_points(state, foes$unit_id[victim], 1)
-    if (seen$enemy_captured > 0) state$prisoners <- bind_rows(state$prisoners, tibble(hex = crew$hex[1], side = side, nation = foes$nation[victim], points = 1, guards = 0))
-    state <- note(state, "16.34", foes$name[victim], " loses a point, ", if (seen$enemy_captured > 0) "captured" else "killed")
-  }
+  if (seen$enemy_killed + seen$enemy_captured > 0) state <- patrol_hits(state, foes, victim, seen, crew$hex[1], side)
   state <- set_mark(state, names(per_hex), "patrol points sent", unname(sent), until = "stage")
   state <- set_mark(state, hex, "patrol points received", total + get_mark(state, hex, "patrol points received"), until = "stage")
   set_units(state, crew$unit_id, patrolled = TRUE) |>
@@ -153,6 +151,30 @@ hexes_within <- function(state, from, to, steps = 5, closed = character(), mover
   FALSE
 }
 
+patrol_points <- function(state, id) {
+  own <- strength_in(state, id)
+  own$toe * patrol_eligible(unit_of(state, id)$category, own$model, unit_mover(state, id) != "foot")
+}
+
+patrol_hits <- function(state, foes, victim, seen, home, side) {
+  trucks <- map_dbl(foes$unit_id, \(id) sum(trucks_of(state, id)))
+  men <- map_dbl(foes$unit_id, \(id) sum(strength_in(state, id)$toe))
+  fighting <- patrol_counts_as_combat(foes$category)
+  kind <- if_else(!any(fighting) & trucks > 0, "truck", foes$category)
+  open <- which(men > 0 | kind == "truck")
+  if (length(open) == 0) return(state)
+  one <- open[patrol_loss_unit(kind[open])]
+  if (!is.null(victim)) {
+    named <- match(unit_of(state, victim)$unit_id, foes$unit_id)
+    same <- if (fighting[one]) fighting else kind == kind[one]
+    require_rule(named %in% open && same[named], "16.34", "The owner takes the loss from a combat unit, or else from trucks, anti-air, engineers or headquarters.")
+    one <- named
+  }
+  state <- if (kind[one] == "truck") lose_trucks(state, foes$unit_id[one], 1) else lose_points(state, foes$unit_id[one], 1)
+  if (seen$enemy_captured > 0 && kind[one] != "truck") state$prisoners <- bind_rows(state$prisoners, tibble(hex = home, side = side, nation = foes$nation[one], points = 1, guards = 0))
+  note(state, "16.34", foes$name[one], " loses a ", if (kind[one] == "truck") "truck point, " else "point, ", if (seen$enemy_captured > 0) "captured" else "killed")
+}
+
 #' @rdname send_patrol
 #' @export
 patrol_report <- function(state, hex, count = 1, unwanted = character(), chosen = NULL, reported_toe = NULL,
@@ -163,10 +185,11 @@ patrol_report <- function(state, hex, count = 1, unwanted = character(), chosen 
   units <- tibble(name = here$name, category = here$category, size = unit_size(here$stacking),
                   toe = map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe)),
                   motorized = map_lgl(here$unit_id, \(id) unit_mover(state, id) != "foot"))
-  if (any(state$works$hex == hex & state$works$kind == "dummy tanks")) units <- bind_rows(units, dummy_tank_report(dummy_name, dummy_toe))
+  units$dummy <- rep(FALSE, nrow(units))
+  if (any(state$works$hex == hex & state$works$kind == "dummy tanks")) units <- bind_rows(units, mutate(dummy_tank_report(dummy_name, dummy_toe), dummy = TRUE))
   told <- patrol_report_units(units, count, unwanted, chosen)
   given <- map2_dbl(told$name, told$toe, \(name, toe) if (name %in% names(reported_toe)) reported_toe[[name]] else toe)
-  honest <- patrol_report_ok(given, told$toe) | told$name == dummy_name
+  honest <- patrol_report_ok(given, told$toe) | told$dummy
   require_rule(all(honest), "16.51", "A reported strength is within two points of the true one.")
   transmute(told, name = .data$name, type = .data$category, motorized = .data$motorized, toe = .env$given)
 }
