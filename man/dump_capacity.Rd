@@ -51,7 +51,7 @@ percentage destroyed.
 \code{dump_capacity()} reads chart 54.12, which the rules call 54.13 (54.0, 54.1,
 54.11): any hex can hold a dump, major cities are natural ones, and either side
 uses the dumps it holds (54.15). Dumps belong within one stage of truck travel
-(54.16). \code{blow_dump()} resolves a demolition (54.14, 54.17); a modified roll of -1 or +7 is ruling F77. \code{captured_supplies()} is what
+(54.16). \code{blow_dump()} resolves a demolition (54.14, 54.17). \code{captured_supplies()} is what
 a captor can use: a third of the ammunition, rounded up, and half of the stores,
 whose rounding is ruling F60 (50.16, 51.16).
 }

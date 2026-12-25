@@ -1,6 +1,6 @@
 Package: sandfront
 Title: Rules Engine for a North African Campaign Board Game
-Version: 0.3.1
+Version: 0.3.1.9000
 Authors@R: person("Sondre", role = c("aut", "cre"), email = "maintainer@example.com")
 Description: Functions, charts and a game state for the 1979 board game 'The
     Campaign for North Africa'. Each function carries out one or more numbered

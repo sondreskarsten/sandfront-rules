@@ -93,7 +93,7 @@ dplyr::count(open_points, status)
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9
-#> 5 <NA>             18
+#> 5 <NA>             19
 ```
 
 `vignette("sandfront")` walks through the tables, the rule functions and

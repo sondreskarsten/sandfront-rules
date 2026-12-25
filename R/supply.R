@@ -202,7 +202,7 @@ shortage <- function(lacks = "water", class = "infantry") {
 #' `dump_capacity()` reads chart 54.12, which the rules call 54.13 (54.0, 54.1,
 #' 54.11): any hex can hold a dump, major cities are natural ones, and either side
 #' uses the dumps it holds (54.15). Dumps belong within one stage of truck travel
-#' (54.16). `blow_dump()` resolves a demolition (54.14, 54.17); a modified roll of -1 or +7 is ruling F77. `captured_supplies()` is what
+#' (54.16). `blow_dump()` resolves a demolition (54.14, 54.17). `captured_supplies()` is what
 #' a captor can use: a third of the ammunition, rounded up, and half of the stores,
 #' whose rounding is ruling F60 (50.16, 51.16).
 #'
@@ -241,7 +241,6 @@ blow_dump <- function(roll = roll_d6(), extra_thirds = 0, division = FALSE, stac
     (!major_city && points <= 500) - (!major_city && points >= 4000) + just_captured - (!just_captured && enemy_cp >= 20)
   if (total < -1) return(0)
   if (total > 7) return(100)
-  if (total %in% c(-1, 7) && ruling("F77") == "B") return(if (total == -1) 0 else 100)
   as.numeric(charts[["54.17"]]$percent_destroyed[[as.character(total)]])
 }
 
