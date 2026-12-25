@@ -12,6 +12,9 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   the map section. In a rainstorm a unit cannot leave the delta either (29.58).
 * A sandstorm shifts the breakdown roll when at least half of the points of the *phase* were spent in it (29.45), not
   of the whole stage, and points spent in a retreat count.
+* All Commonwealth airfields off the map have the weather of map E (29.1), not only Deversoir. No supply dump is built
+  in a storm (29.42, 29.54), and a stage does not count for a road or railroad when the storm lies on the hex worked on
+  (24.22), even if the crew stands beside it.
 * Movement by road or railroad costs at least half a point a hex (8.31), infantry on foot pays nothing extra for a
   bridged major river, and a railroad through a swamp no longer cancels a minor river.
 * `game_invariants()` counts tank points repaired in the repair phase against the stacking limit from the next movement

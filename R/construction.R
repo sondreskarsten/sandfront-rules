@@ -502,7 +502,7 @@ progress_construction <- function(state) {
       next
     }
     worked <- all(crew$cp_spent == 0) && !any(crew$pinned | crew$air_pinned) &&
-      weather_effects(weather_at(state$weather, spot, hex_terrain(state$map, spot)))$construction
+      all(map_lgl(weather_over(state, unique(c(spot, job$hex))), \(kind) weather_effects(kind)$construction))
     jobs$done[i] <- job$done + worked
     if (!worked) state <- note(state, "24.12", "the stage does not count for the ", job$project, " in ", job$hex)
     if (jobs$done[i] >= job$needed) {
