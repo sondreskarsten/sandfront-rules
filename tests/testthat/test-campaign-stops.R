@@ -15,6 +15,22 @@ test_that("34.81: arriving Commonwealth planes go on to the next base when one i
   expect_equal(ours(landed) - ours(game), sum(due$this_turn[!is.na(vapply(due$plane, sandfront:::plane_model, ""))]))
 })
 
+test_that("34.81: with every squadron full, planes still arrive in Cairo or Alexandria and not over the capacity off the map", {
+  game <- game_new(printed_map(), strict = FALSE, air = TRUE)
+  game$clock$turn <- 60
+  fields <- c(setdiff(sandfront:::off_map_fields, "Port Said"), sandfront:::hexes_of("Cairo"), sandfront:::hexes_of("Alexandria"))
+  room <- function(state) vapply(fields, \(base) sandfront:::base_room(state, base, "commonwealth"), 0)
+  size <- sum(sandfront:::squadron_capacity("Commonwealth", 60))
+  for (base in fields) for (i in seq_len(max(1, room(game)[[base]]))) {
+    game <- sandfront:::add_planes(game, "Hurricane Mk. I", size, base, "Commonwealth", paste("Holding", base, i))
+  }
+  landed <- sandfront:::land_planes(game, 60, 1)
+  new <- setdiff(landed$planes$squadron[landed$planes$side == "commonwealth"], game$planes$squadron)
+  expect_gt(length(new), 0)
+  expect_true(all(landed$planes$base[landed$planes$squadron %in% new] %in% c("Port Said", fields[sandfront:::on_map(fields)])))
+  expect_error(sandfront:::station_planes(game, "commonwealth", "Commonwealth", "Hurricane Mk. I", "Fayid", 5), "34.81", class = "rule_violation")
+})
+
 test_that("20.14, 20.76: arrivals take room inside Cairo and Alexandria and nowhere else", {
   game <- game_new(printed_map(), strict = FALSE)
   battalion <- strength_of("m", 6, "Commonwealth")

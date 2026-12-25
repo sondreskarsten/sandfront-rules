@@ -4,6 +4,9 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Two tank delivery squadrons in one hex repair there (22.62); a game stopped when they did.
+* Commonwealth planes may arrive in Cairo and Alexandria whatever the squadron capacity there (34.81); it limits
+  arrivals on Malta and at the fields off the map only. A game stopped when all of them were full.
 * A unit that comes onto the map from the west goes on along the road until a hex has room for it (8.85). It was put in
   hex A2802, over the limit, when ten road hexes were full.
 * The simulated player moves a unit out of a full hex (9.14) also when it has fuel for the short way only or the roads
