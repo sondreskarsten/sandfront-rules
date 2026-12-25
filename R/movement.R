@@ -1297,8 +1297,9 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' chart 8.89), and in each of them the unit spends exactly its allowance, uses
 #' fuel and collects no breakdown points (8.83, 21.15). A unit that needs more
 #' than one stage waits in transit, where it may stay or turn back (8.84). A
-#' unit that enters the map goes to A2802, or to the next road hex east when
-#' more than five stacking points would be there (8.85). Units may leave a box
+#' unit that enters the map goes to A2802, or along the road east to the first
+#' hex where it leaves no more than five stacking points (8.85); it stops with a
+#' rule violation when no hex before the enemy has room. Units may leave a box
 #' in the stage in which they arrive (errata to 8.86). The boxes have no
 #' stacking limit, and supplies and water without end (8.87, 8.88).
 #' `in_transit()` tells where a unit off the map is.

@@ -40,7 +40,8 @@ Numbers; \code{alamein_upgrades()} a tibble, \code{upgrade_at_start()} a game.
 }
 \description{
 \code{reduced_toe()} cuts strength points to a fraction and rounds up, as 63.41 does
-with the Axis infantry at El Alamein. \code{alamein_upgrades()} gives what the
+with the Axis infantry at El Alamein; a game takes the fraction of the maximum
+on the chart of unit characteristics. \code{alamein_upgrades()} gives what the
 Commonwealth (63.31) and the Axis (63.48) may change before play without
 spending replacement points: 6-pounder points for infantry battalions by their
 capability point allowance, the share of anti-tank units that may change guns,
