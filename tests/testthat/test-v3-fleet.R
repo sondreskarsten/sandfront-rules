@@ -46,6 +46,7 @@ test_that("30.37: a ship back from sea is worked on in the stage it comes in", {
 test_that("32.74: without a spread of the Axis no damage point is lost on a ship already sunk", {
   game <- fleet_game() |> add_ship("Ajax", "CL", 3, 6)
   game$ships$current <- c(1, 3)
+  game$weather <- list(kind = "normal", sections = LETTERS[1:5])
   hit <- raid_alexandria(game, roll = 6, dice = 66, plan_roll = 6, campaign = TRUE)
   expect_identical(nrow(hit$ships) < 2 || sum(hit$ships$current) < 3, TRUE)
 })

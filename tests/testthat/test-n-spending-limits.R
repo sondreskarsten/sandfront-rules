@@ -96,3 +96,13 @@ test_that("49.12: a headquarters with its strength in parentheses and motorcycle
   expect_equal(strength_of("e", 4, "Italian")$fuel_rate, 1)
   expect_equal(strength_of("bbb", 1, "Italian")$fuel_rate, 1)
 })
+
+test_that("3.4, 8.45, 49.12: units with the motorcycle symbol use no fuel and never enter desert", {
+  riders <- order_of_battle$unit_id[order_of_battle$symbol %in% c("mcinf", "mcrec")]
+  expect_length(riders, 10)
+  game <- base_game() |> add_units(riders, "C2004")
+  as_what <- purrr::map_chr(riders, \(id) unit_mover(game, id))
+  expect_setequal(as_what, c("motorcycle", "motorcycle recce"))
+  expect_true(all(purrr::map_dbl(riders, \(id) sum(sandfront:::fuelled_strength(game, id)$fuel_rate)) == 0))
+  expect_false(step_cost("desert", mover = as_what[1])$allowed)
+})

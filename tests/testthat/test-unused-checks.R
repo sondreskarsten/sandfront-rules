@@ -202,6 +202,21 @@ test_that("20.81 to 20.84: a formation of the schedule leaves with its transport
   expect_equal(sum(back$strength$toe), sum(brigade()$strength$toe))
 })
 
+test_that("20.85: a similar unit at 75% goes in place of one below it, and comes back for it", {
+  game <- brigade() |> add_units(4, "E1730")
+  weak <- game$units$name[2]
+  game$strength$toe[game$strength$unit_id == 15] <- 1
+  expect_equal(case_of(withdraw_formations(game, substitutes = setNames("10th Royal Hussars", "1st Armored Bde HQ"))), "20.85")
+  expect_equal(case_of(withdraw_formations(brigade(), substitutes = setNames(16, 15))), "20.85")
+  gone <- withdraw_formations(game, substitutes = setNames("10th Royal Hussars", weak))
+  expect_true("20.85" %in% log_cases(gone))
+  expect_equal(gone$units$name[gone$units$active], weak)
+  gone$clock[c("turn", "stage")] <- list(31, 1)
+  back <- return_formations(gone)
+  expect_true(all(back$units$active))
+  expect_equal(sum(back$strength$toe[back$strength$unit_id == 15]), 2)
+})
+
 test_that("20.82, 20.83, 20.85: a formation that is away or below 75% is eliminated and does not return", {
   away <- withdraw_formations(brigade("C2102"))
   expect_true("20.83" %in% log_cases(away))

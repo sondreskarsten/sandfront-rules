@@ -8,7 +8,7 @@
 \usage{
 withdrawals_listed(state)
 
-withdraw_formations(state, infantry = NULL)
+withdraw_formations(state, infantry = NULL, substitutes = NULL)
 
 return_formations(state, hex = "E1730")
 }
@@ -18,6 +18,9 @@ return_formations(state, hex = "E1730")
 \item{infantry}{Unit numbers or names of the infantry battalions to give up
 when the schedule asks for any; the strongest in Cairo and Alexandria if left
 out.}
+
+\item{substitutes}{Units that go in place of due ones, named by the unit they
+replace: \code{c("4th Hussars" = "10th Royal Hussars")}.}
 
 \item{hex}{Where the formations return: Cairo or Alexandria.}
 }
@@ -32,7 +35,10 @@ their units in the game, their strength as a share of the maximum and whether
 they stand in Cairo or Alexandria. \code{withdraw_formations()} takes the formations
 that leave off the map (20.84). A unit that is not in Cairo or Alexandria, and
 a formation below 75\% of its strength, is eliminated and never returns (20.82,
-20.83, 20.85); the test is made on the formation as a whole. With each
+20.83, 20.85); the test is made on the formation as a whole. A unit below 75\%
+may stay if a similar one at 75\% goes in its place, named in \code{substitutes}
+(20.85). When the schedule brings the first one back, the one that went comes
+instead (open point F211). With each
 formation go the trucks that the schedule asks for, from its own first line
 and then from the truck convoys in the hex; with abstract supply trucks count
 as motorization points. \code{\link[=advance]{advance()}} calls it at the end of the stage if the

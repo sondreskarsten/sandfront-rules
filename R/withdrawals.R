@@ -7,7 +7,10 @@
 #' they stand in Cairo or Alexandria. `withdraw_formations()` takes the formations
 #' that leave off the map (20.84). A unit that is not in Cairo or Alexandria, and
 #' a formation below 75% of its strength, is eliminated and never returns (20.82,
-#' 20.83, 20.85); the test is made on the formation as a whole. With each
+#' 20.83, 20.85); the test is made on the formation as a whole. A unit below 75%
+#' may stay if a similar one at 75% goes in its place, named in `substitutes`
+#' (20.85). When the schedule brings the first one back, the one that went comes
+#' instead (open point F211). With each
 #' formation go the trucks that the schedule asks for, from its own first line
 #' and then from the truck convoys in the hex; with abstract supply trucks count
 #' as motorization points. [advance()] calls it at the end of the stage if the
@@ -20,6 +23,8 @@
 #' @param infantry Unit numbers or names of the infantry battalions to give up
 #'   when the schedule asks for any; the strongest in Cairo and Alexandria if left
 #'   out.
+#' @param substitutes Units that go in place of due ones, named by the unit they
+#'   replace: `c("4th Hussars" = "10th Royal Hussars")`.
 #'
 #' @returns `withdrawals_listed()` a tibble, the others a game.
 #' @family replacements
@@ -57,6 +62,8 @@ formation_share <- function(state, ids) {
 
 # A unit comes back if the schedule took it off the map, in the game or before the scenario began.
 returning <- function(state, ids) {
+  other <- get_mark(state, ids, "stood in by")
+  if (ruling("F211") == "A") ids <- if_else(other > 0, as.integer(other), as.integer(ids))
   known <- ids %in% state$units$unit_id
   left <- get_mark(state, ids, "sent away") > 0
   start <- state$options$start %||% c(1, 1)
@@ -66,16 +73,22 @@ returning <- function(state, ids) {
 
 #' @rdname withdrawals_listed
 #' @export
-withdraw_formations <- function(state, infantry = NULL) {
+withdraw_formations <- function(state, infantry = NULL, substitutes = NULL) {
   local_rulings(state)
   key <- paste("withdrawals", state$clock$turn, state$clock$stage)
   if (get_mark(state, key, "done") > 0) return(state)
   due <- filter(withdrawals_listed(state), .data$action == "withdraw")
   if (nrow(due) == 0) return(state)
+  weak <- map_int(names(substitutes), \(unit) find_unit(state, utils::type.convert(unit, as.is = TRUE)))
+  instead <- map_int(unname(substitutes), \(unit) find_unit(state, unit))
+  for (i in seq_along(weak)) state <- stand_in(state, weak[i], instead[i], unlist(due$units))
+  require_rule(!anyDuplicated(weak) && !anyDuplicated(instead), "20.85", "Each substitute goes for one unit.")
   for (i in seq_len(nrow(due))) {
     ids <- due$units[[i]]
     if (length(ids) == 0) next
-    state <- send_away(state, ids, due$name[i], due$share[i])
+    swapped <- ids %in% weak
+    ids[swapped] <- instead[match(ids[swapped], weak)]
+    state <- send_away(state, ids, due$name[i], if (any(swapped)) formation_share(state, ids) else due$share[i])
   }
   asked <- max(due$any_infantry)
   if (asked > 0) {
@@ -84,6 +97,18 @@ withdraw_formations <- function(state, infantry = NULL) {
   if (!is.null(state$sent)) state <- send_trucks(state, due)
   state$sent <- NULL
   set_mark(state, key, "done", 1, "turn")
+}
+
+stand_in <- function(state, weak, instead, due) {
+  units <- pick_rows(state$units, match(c(weak, instead), state$units$unit_id))
+  require_rule(weak %in% due && !instead %in% due, "20.85", paste(units$name[1], "is not due, or", units$name[2], "is."))
+  require_rule(formation_share(state, weak) < 0.75, "20.85", paste(units$name[1], "is strong enough to go itself."))
+  require_rule(units$active[2] && units$side[2] == units$side[1] && formation_share(state, instead) >= 0.75, "20.85",
+               paste(units$name[2], "is not at 75% of its strength."))
+  alike <- map_lgl(c("category", "headquarters", "stacking"), \(column) identical(units[[column]][1], units[[column]][2]))
+  require_rule(all(alike), "20.85", paste(units$name[2], "is not a unit like", units$name[1]))
+  set_mark(state, weak, "stood in by", instead, "game") |>
+    note("20.85", units$name[2], " is withdrawn in place of ", units$name[1])
 }
 
 send_away <- function(state, ids, name, share) {
@@ -166,7 +191,8 @@ return_formations <- function(state, hex = "E1730") {
     state$strength <- bind_rows(state$strength[!state$strength$unit_id %in% ids, ], full)
     state <- set_units(state, ids, active = TRUE, hex = hex, light = 0, medium = 0, heavy = 0, cohesion = 0, engaged = FALSE, pinned = FALSE,
                        attached_to = NA_integer_, cp_spent = 0, bp = 0) |>
-      set_mark(ids, "sent away", 0, "game")
+      set_mark(ids, "sent away", 0, "game") |>
+      set_mark(now$unit_ids[[i]], "stood in by", 0, "game")
     for (type in names(trucks)) state <- set_mark(state, ids, paste("sent", type), 0, "game")
     state <- set_units(state, first, light = trucks[["light"]], medium = trucks[["medium"]], heavy = trucks[["heavy"]]) |>
       attach_at_start(ids) |>
