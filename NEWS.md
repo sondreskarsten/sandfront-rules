@@ -12,6 +12,18 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   (`load_starting_points()`, 59.66), anti-aircraft units leave games without the air rules (32.8). Air:
   German bombers must keep their share in Crete (43.1), squadrons in the Mediterranean boxes refit without a
   limit (43.22), a squadron flies one sortie.
+* The trucks of a headquarters carry the units of its formation that stand with it (8.95, 8.96). Only the
+  trucks attached to a battalion itself counted before, so no division whose trucks were with its
+  headquarters was ever motorized.
+* Units with an asterisk after their allowance in the characteristics charts keep it, whatever weapons
+  they have (4.46): most headquarters, 74 units in all.
+* `fuel_load()`: a tank holds the fuel for the allowance of its own model, a truck what chart 54.2 says
+  (49.14). The allowance of the slowest part of the formation was used for all of them.
+* Men who ride in the trucks of the headquarters above them count as riding: halftrack infantry has its armor
+  protection, and the trucks are lost with the men (12.46, 14.48, 40.61).
+* `deliver_by_air()` goes by the unit sheets and the counters: the battalions of the Folgore division and of the
+  Ramcke brigade may be dropped, the Libyan parachute regiment may not (42.41), and motorcycle units may
+  be flown (42.37). It looked for words in the names of the units and got all of these wrong.
 * `lay_mines()`: mines laid from the air close the port as the case says. They were logged and did nothing.
 * `random_player()` gives twelve more orders, among them supplies for raiders, supply units by air, towing of
   captured vehicles, guards that go home and anti-tank batteries.
