@@ -58,7 +58,11 @@ A game.
 (24.1). \code{work_projects()} counts the stage for every project whose crew stayed in
 the hex and spent no points, and finishes those that are ready.
 \code{repair_vehicles()} tries to repair marked vehicles in a hex (22.0) and
-\code{tow_vehicles()} moves them (21.6). Cargo left with broken down trucks moves and
+\code{tow_vehicles()} moves them (21.6), toward the nearest temporary or major repair
+facility (21.67) and never in a hex the enemy controls unless a friendly unit is
+there (21.64). A failed field repair cannot come before the towing of the same
+phase, because the towing step is played first (21.66). When no facility is on the
+map the direction is free. Cargo left with broken down trucks moves and
 comes back with them.
 }
 \examples{

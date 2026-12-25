@@ -93,10 +93,11 @@ barrage_facility <- function(state, firing, hex, facility = c("fortification", "
     fortification = any(state$works$hex == hex & state$works$kind == "fortification" & state$works$level > 0),
     `major city` = state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city",
     dump = any(state$supplies$hex == hex & state$supplies$kind == "dump" & state$supplies$side != side),
-    `air facility` = any(state$works$hex == hex & state$works$kind %in% c("airfield", "landing strip", "flying boat basin")),
+    `air facility` = any(state$works$hex == hex & state$works$kind %in% c("airfield", "landing strip", "flying boat basin", "alighting area")),
     any(state$map$routes$type == facility & (state$map$routes$from == hex | state$map$routes$to == hex))
   )
   require_rule(there, "12.51", paste0("There is no ", facility, " in ", hex, "."))
+  if (facility == "air facility") require_rule(facility_barrage_ok(facility_at(state, hex)$kind), "36.4", paste("Artillery does not harm the alighting area in", hex))
   shots <- paste("barrage", guns$hex, facility, hex)
   require_rule(!any(shots %in% state$done), "12.32", paste("The", facility, "has been barraged from that hex."))
   load <- barrage_load(state, guns, toe)

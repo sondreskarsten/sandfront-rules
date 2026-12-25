@@ -76,12 +76,14 @@ lose_cargo <- function(state, id, before, picked = NULL, carried_men = FALSE) {
   note(state, if (is.null(picked)) "12.46" else "27.58", "with the trucks go ", paste(gone[gone > 0], names(gone)[gone > 0], collapse = ", "))
 }
 
-strand_cargo <- function(state, id) {
+strand_cargo <- function(state, id, start = NULL, share = 0) {
   me <- state$units[match(id, state$units$unit_id), ]
   over <- cargo_too_much(state, id)
   if (sum(over) == 0) return(state)
+  back <- round(over * share)
   take_cargo(state, id, over) |>
-    put_cargo(me$hex, me$side, "wreck", "broken down trucks", over) |>
+    put_cargo(me$hex, me$side, "wreck", "broken down trucks", over - back) |>
+    put_cargo(start %||% me$hex, me$side, "wreck", "broken down trucks", back) |>
     note("21.43", "the broken down trucks of ", me$name, " keep ", paste(over[over > 0], names(over)[over > 0], collapse = ", "))
 }
 
@@ -172,6 +174,7 @@ release_attached <- function(state, ids) {
 pass_on_trucks <- function(state, id) {
   me <- state$units[match(id, state$units$unit_id), ]
   trucks <- trucks_of(state, id)
+  if (me$headquarters || me$engineering) state <- set_mark(state, id, "eliminated", 1, "game")
   if (sum(trucks) == 0) return(leave_play(state, id))
   over <- state$units[state$units$active & state$units$unit_id %in% me$attached_to & state$units$hex == me$hex, ]
   if (nrow(over) == 0 && ruling("F203") == "A") return(leave_play(state, id) |> note("19.62", "the trucks of ", me$name, " leave play with it"))

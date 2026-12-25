@@ -354,10 +354,13 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
       state <- note(state, "35.14", crew$name, " lacks its own supplies and refits no planes")
     }
   }
-  limit <- sum(squadron_capacity(crew_nation, state$clock$turn))
+  boxed <- mine$nation == "German" && base_region(mine$base) %in% c("Italy", "Sicily", "Crete")
+  limit <- if (boxed) Inf else sum(squadron_capacity(crew_nation, state$clock$turn))
   room <- function(mark) if (is.null(crew)) limit else max(0, limit - get_mark(state, crew$unit_id, mark))
   waiting <- if (refit) min(room("refitted"), mine$count - mine$refitted) else 0
-  mended <- min(waiting, refit_squadron(waiting, plane_spec(mine$plane, 1)$nation, other_squadron, roll))
+  groups <- if (boxed) refit_groups(waiting) else waiting
+  rolls <- c(roll, if (length(groups) > length(roll)) roll_d6(length(groups) - length(roll)))[seq_along(groups)]
+  mended <- min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, plane_spec(mine$plane, 1)$nation, other_squadron, die))))
   thirsty <- if (refuel) min(room("refuelled"), mine$count - mine$fuelled) else 0
   empty <- if (arm) mine$count - mine$armed else 0
   arming <- empty > 0
@@ -513,7 +516,13 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   if (transfer) {
     flown <- mutate(flown, base = .env$hex, mission = NA_character_, target = NA_character_, refitted = if (ruling("F55") == "A") 0 else min(.env$mine$refitted, .env$count))
   }
+  before <- state
+  before$planes <- bind_rows(state$planes, mutate(flown, base = mine$base))
   state$planes <- filter(bind_rows(state$planes, flown), .data$count > 0)
+  if (transfer && mine$plane %in% based_bombers && !bomber_shares_ok(state)) {
+    homeward <- !bomber_shares_ok(before) && base_region(hex) %in% if (state$clock$turn < 35) c("Italy", "Sicily", "Crete") else "Crete"
+    require_rule(homeward, "43.1", "Too few German bombers would be based in Italy, Sicily and Crete.")
+  }
   key <- flight_key(squadron, hex)
   if (night && !transfer) state <- set_mark(state, key, "night", 1, "stage")
   if (!is.null(aim) && !transfer) state <- set_mark(state, key, paste("aim", aim), 1, "stage")
@@ -1581,9 +1590,7 @@ lay_mines <- function(state, squadron, rolls = NULL) {
   tries <- planes %/% 6
   rolls <- rolls %||% roll_d6(tries)
   laid <- sum(map_lgl(seq_len(tries), \(i) mine_harbor(mean(loads[6 * i - 5:0]), rolls[i])))
-  if (!port %in% state$ports$port) state$ports <- bind_rows(state$ports, tibble(port = port, level = port_spec(port)$level, blocked = 0, bombed = FALSE))
-  at <- match(port, state$ports$port)
-  state$ports$blocked[at] <- state$ports$blocked[at] + laid
+  if (laid > 0) state <- mine_port(state, port, laid)
   state$planes$armed[rows] <- 0
   set_mark(state, flight_key(state$planes$squadron[rows], hex), "acted", 1, "stage") |>
     note("41.39", planes, " bombers lay ", laid, " mines in ", port)

@@ -5,6 +5,7 @@
 \alias{motorization_rate}
 \alias{starting_supply_units}
 \alias{attached_point_load}
+\alias{load_starting_points}
 \alias{loaded_points_may_detach}
 \alias{setup_motorization}
 \title{Motorization points and starting loads}
@@ -16,6 +17,8 @@ motorization_rate(medium = 0, heavy = 0, air = FALSE)
 starting_supply_units(points = 100, air_facility = FALSE)
 
 attached_point_load(points = 1, load = c("ammunition", "fuel"))
+
+load_starting_points(state, unit, ammunition = 0, fuel = 0, depot = FALSE)
 
 loaded_points_may_detach(loaded = TRUE, same_parent = FALSE)
 
@@ -32,14 +35,20 @@ setup_motorization(state)
 
 \item{load}{\code{"ammunition"} or \code{"fuel"}.}
 
+\item{state}{A game.}
+
+\item{unit}{Unit number or name.}
+
+\item{ammunition, fuel}{Points loaded on the attached motorization points.}
+
+\item{depot}{Whether the convoy starts with a depot.}
+
 \item{loaded}{Whether the points still carry their starting supplies.}
 
 \item{same_parent}{Whether they go to a combat unit of the same parent.}
-
-\item{state}{A game.}
 }
 \value{
-Numbers, a tibble or a logical.
+Numbers, a tibble or a logical; \code{load_starting_points()} a game.
 }
 \description{
 When the logistics game is not played, trucks become motorization points and
@@ -54,6 +63,10 @@ the start: a regular supply unit for each full 30, and at an air facility a
 depot for each full 50 first (59.66); points left over carry nothing, and the
 Tripoli and Tunisia boxes count as hexes. \code{attached_point_load()} is the load
 of attached points that carry no men or guns, 1 ammunition or 3 fuel a point.
+\code{load_starting_points()} makes such loads before play begins: a convoy gives 30 of
+its points a full supply unit, or 50 at an air facility a depot, and the attached
+points of another unit take ammunition or fuel, which the unit uses before it
+draws on a supply unit (59.66).
 \code{loaded_points_may_detach()} tells whether such points may leave their unit
 while loaded: only to stay with another combat unit of the same parent.
 \code{setup_motorization()} counts the points of a game hex by hex, with the trucks
@@ -72,6 +85,16 @@ game <- game_new(example_map(), strict = FALSE) |>
     trucks = c(10, 25, 10)) |>
   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
 setup_motorization(game)
+# Before a scenario begins: a convoy with a supply unit, a battery with ammunition
+crusader <- scenario_game("Operation Crusader", printed_map())
+crusader <- crusader |>
+  add_custom_unit("Column", "German", "C4210", trucks = c(0, 40, 0)) |>
+  add_custom_unit("Battery", "German", "C4210",
+    strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery", trucks = c(0, 10, 0)) |>
+  load_starting_points("Column") |>
+  load_starting_points("Battery", ammunition = 2)
+supply_units(crusader, "axis", "C4210")
+game_log(crusader, 2)
 }
 \seealso{
 Other scenarios: 

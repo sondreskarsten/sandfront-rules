@@ -1611,6 +1611,10 @@ require_setup_complete <- function(state) {
 #' depot for each full 50 first (59.66); points left over carry nothing, and the
 #' Tripoli and Tunisia boxes count as hexes. `attached_point_load()` is the load
 #' of attached points that carry no men or guns, 1 ammunition or 3 fuel a point.
+#' `load_starting_points()` makes such loads before play begins: a convoy gives 30 of
+#' its points a full supply unit, or 50 at an air facility a depot, and the attached
+#' points of another unit take ammunition or fuel, which the unit uses before it
+#' draws on a supply unit (59.66).
 #' `loaded_points_may_detach()` tells whether such points may leave their unit
 #' while loaded: only to stay with another combat unit of the same parent.
 #' `setup_motorization()` counts the points of a game hex by hex, with the trucks
@@ -1623,9 +1627,12 @@ require_setup_complete <- function(state) {
 #' @param load `"ammunition"` or `"fuel"`.
 #' @param loaded Whether the points still carry their starting supplies.
 #' @param same_parent Whether they go to a combat unit of the same parent.
+#' @param unit Unit number or name.
+#' @param ammunition,fuel Points loaded on the attached motorization points.
+#' @param depot Whether the convoy starts with a depot.
 #' @param state A game.
 #'
-#' @returns Numbers, a tibble or a logical.
+#' @returns Numbers, a tibble or a logical; `load_starting_points()` a game.
 #' @family scenarios
 #' @export
 #' @examples
@@ -1641,6 +1648,16 @@ require_setup_complete <- function(state) {
 #'     trucks = c(10, 25, 10)) |>
 #'   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
 #' setup_motorization(game)
+#' # Before a scenario begins: a convoy with a supply unit, a battery with ammunition
+#' crusader <- scenario_game("Operation Crusader", printed_map())
+#' crusader <- crusader |>
+#'   add_custom_unit("Column", "German", "C4210", trucks = c(0, 40, 0)) |>
+#'   add_custom_unit("Battery", "German", "C4210",
+#'     strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery", trucks = c(0, 10, 0)) |>
+#'   load_starting_points("Column") |>
+#'   load_starting_points("Battery", ammunition = 2)
+#' supply_units(crusader, "axis", "C4210")
+#' game_log(crusader, 2)
 motorization_points <- function(light = 0, medium = 0, heavy = 0) medium + heavy + 0 * light
 
 #' @rdname motorization_points
@@ -1657,6 +1674,58 @@ starting_supply_units <- function(points = 100, air_facility = FALSE) {
 #' @rdname motorization_points
 #' @export
 attached_point_load <- function(points = 1, load = c("ammunition", "fuel")) points * c(ammunition = 1, fuel = 3)[[match.arg(load)]]
+
+#' @rdname motorization_points
+#' @export
+load_starting_points <- function(state, unit, ammunition = 0, fuel = 0, depot = FALSE) {
+  local_rulings(state)
+  require_rule(setup_is_open(state) && !state$options$logistics, "59.66", "Motorization points are loaded before play begins, in a game without logistics.")
+  me <- unit_of(state, unit)
+  if (me$category == "truck") {
+    field <- state$options$air && air_facility_at(state, me$hex, me$side)
+    require_rule(field || !depot, "59.66", "Depots start only on motorization points at an air facility, with the air game.")
+    kind <- if (depot) "depot" else "supply unit"
+    limits <- supply_unit_limits(kind)
+    full <- starting_supply_units(motorization_points(me$light, me$medium, me$heavy), depot)
+    require_rule(if (depot) full$depots > 0 else full$regular > 0, "59.66", paste("A", kind, "takes", limits$motorization, "unattached motorization points in the hex."))
+    require_rule(supply_stack_ok(state, me$hex, kind), "32.14", paste("Too many supply units in", me$hex))
+    medium <- min(me$medium, limits$motorization)
+    state <- set_units(state, me$unit_id, medium = me$medium - medium, heavy = me$heavy - (limits$motorization - medium)) |>
+      new_supply_unit(me$hex, me$side, kind, limits$ammunition, limits$fuel, limits$motorization) |>
+      note("59.66", limits$motorization, " motorization points of ", me$name, " start with a ", kind)
+    if (sum(trucks_of(state, me$unit_id)) <= 0) state <- leave_play(state, me$unit_id)
+    return(state)
+  }
+  load <- c(ammunition = ammunition, fuel = fuel) + c(get_mark(state, me$unit_id, "starting ammunition"), get_mark(state, me$unit_id, "starting fuel"))
+  taken <- load[["ammunition"]] / attached_point_load(1, "ammunition") + load[["fuel"]] / attached_point_load(1, "fuel")
+  require_rule(all(c(ammunition, fuel) >= 0) && taken <= empty_points(state, me$unit_id) + 1e-9, "59.66",
+               paste(me$name, "has", empty_points(state, me$unit_id), "motorization points that carry no men or guns."))
+  state |>
+    set_mark(me$unit_id, "starting ammunition", load[["ammunition"]], "game") |>
+    set_mark(me$unit_id, "starting fuel", load[["fuel"]], "game") |>
+    note("59.66", me$name, " starts with ", ammunition, " ammunition and ", fuel, " fuel on its motorization points")
+}
+
+empty_points <- function(state, id) {
+  trucks <- trucks_of(state, id)
+  points <- motorization_points(trucks[["light"]], trucks[["medium"]], trucks[["heavy"]])
+  if (points <= 0) return(0)
+  carried <- filter(strength_in(state, keep(with_attached(state, id), \(one) one == id || sum(trucks_of(state, one)) == 0)), is.na(.data$bar))
+  toe <- c(infantry = sum(carried$toe[carried$class == "infantry"]), artillery = sum(carried$toe[carried$class %in% c("artillery", "anti-tank")]),
+           aa = sum(carried$toe[carried$class == "anti-air"]))
+  floor_safe(max(0, points - sum(toe / map_dbl(names(toe), \(cargo) truck_load("medium", cargo)))))
+}
+
+use_starting_load <- function(state, ids, kind, amount) {
+  for (id in ids) {
+    part <- min(amount, get_mark(state, id, paste("starting", kind)))
+    if (part <= 0) next
+    amount <- amount - part
+    state <- set_mark(state, id, paste("starting", kind), get_mark(state, id, paste("starting", kind)) - part, "game") |>
+      note("59.66", unit_of(state, id)$name, " uses ", part, " of its starting ", kind)
+  }
+  list(state = state, left = amount)
+}
 
 #' @rdname motorization_points
 #' @export

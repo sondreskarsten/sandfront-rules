@@ -260,7 +260,7 @@ layforce_may_land <- function(in_alexandria = TRUE, turns_there = 1, coastal = T
 
 #' @rdname raider_limits
 #' @export
-commando_supplied <- function(stages_since_landing = 0) stages_since_landing >= 0 && stages_since_landing < 3
+commando_supplied <- function(stages_since_landing = 0) stages_since_landing >= 0 & stages_since_landing < 3
 
 #' @rdname raider_limits
 #' @export

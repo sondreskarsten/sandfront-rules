@@ -615,13 +615,12 @@ tow_captured <- function(state, unit, hex, model, path) {
   require_rule(free, "21.55", "The path may not cross enemy units, enemy zones of control or terrain closed to vehicles.")
   state <- tow_wreck(state, rows, tail(path, 1))
   state$vehicles$hex[rows] <- tail(path, 1)
-  state <- set_mark(state, paste("vehicles", tail(path, 1)), "captured", me$unit_id, "segment")
   note(state, "21.55", me$name, " places captured ", model, " in ", tail(path, 1))
 }
 
 spend_cp <- function(state, ids, cost, cpa = NULL) {
   rows <- match(ids, state$units$unit_id)
-  allowance <- cpa %||% map_dbl(ids, \(id) unit_cpa(state, id))
+  allowance <- effective_cpa(cpa %||% map_dbl(ids, \(id) unit_cpa(state, id)))
   dp <- disorganization(allowance, state$units$cp_spent[rows], cost)
   state$units$cp_spent[rows] <- state$units$cp_spent[rows] + cost
   state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp)
@@ -946,6 +945,7 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
     if (!needs_breakdown_check(me$bp, me$bp_checked)) next
     kind <- weather_at(state$weather, me$hex)
     rows <- if (me$headquarters) integer() else which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$toe > 0)
+    lorries <- c(0, 0)
     trucks <- c("light", "medium", "heavy")[c(me$light, me$medium, me$heavy) > 0]
     storm_cp <- if (me$cp_moved > 0) get_mark(state, id, "storm cp") / me$cp_moved else as.numeric(kind == "sandstorm")
     storm_bp <- if (me$bp > 0) get_mark(state, id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
@@ -967,10 +967,12 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
       down <- breakdown_check(points, breakdown_shift(-2, stormy, storm_cp, storm_bp), held, die(used))$lost
       if (down == 0) next
       state$units[[trucks[i]]][match(me$unit_id, state$units$unit_id)] <- held - down
+      behind <- if (began > 0) vehicle_side(down, enemy_near = TRUE) else 0
+      lorries <- lorries + c(behind, down)
       state <- drop_broken(state, me, paste(trucks[i], "truck"), down, began)
       state <- note(state, "21.3", me$name, " loses ", down, " ", trucks[i], " truck points to breakdown")
     }
-    state <- strand_cargo(state, id) |> set_units(me$unit_id, bp_checked = me$bp)
+    state <- strand_cargo(state, id, if (began > 0) state$map$hexes$hex[began], if (lorries[2] > 0) lorries[1] / lorries[2] else 0) |> set_units(me$unit_id, bp_checked = me$bp)
   }
   state
 }
@@ -1144,18 +1146,24 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
   me <- unit_of(state, unit)
   from <- unit_of(state, replacement)
   require_step(state, "reorganization")
-  require_rule(me$active, "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  lost <- !me$active && me$category == "engineer" && get_mark(state, me$unit_id, "eliminated") > 0
+  require_rule(me$active || lost && engineer_rebuild_ok(lost), "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  if (lost) me$hex <- from$hex
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   source <- strength_in(state, from$unit_id)
   require_rule(replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
-  need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
-  require_rule(from$training >= need, "20.43", paste("The points need", need, "stages of training."))
+  commando <- commando_kind(me$name)
+  special <- !is.na(commando) && source$class[1] == "infantry"
+  special_case <- if (special) c(Layforce = "27.76", SAS = "27.89")[[commando]]
+  if (commando %in% "Layforce") require_rule(me$hex %in% c("Alexandria", hexes_of("Alexandria")), "27.76", paste(me$name, "takes replacements in Alexandria."))
+  need <- if (special) training_stages("commando") else training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
+  require_rule(from$training >= need, special_case %||% "20.43", paste("The points need", need, "stages of training."))
   own <- strength_in(state, me$unit_id)
   have <- sum(own$toe[!(me$category == "infantry" & me$nation == "Commonwealth" & own$class == "anti-tank")])
   most <- toe_limit(me, own, source$model[1])
   require_rule(have + points <= most, if (most < me$max_toe) "4.46" else "19.61", paste(me$name, "has room for", max(0, most - have), "points."))
-  price <- rebuild_price(state, me, source$class[1])
-  require_rule(points * price$points <= source$toe[1], if (price$points > 1) "20.3" else "20.41",
+  price <- if (special) list(points = commando_replacement_need(1, commando)$infantry_points, guns = 0) else rebuild_price(state, me, source$class[1])
+  require_rule(points * price$points <= source$toe[1], special_case %||% if (price$points > 1) "20.3" else "20.41",
                paste0("There are not that many points; ", me$name, " needs ", price$points, " for each strength point."))
   if (price$guns > 0) {
     require_rule(!is.null(guns), "20.3", paste(me$name, "needs a gun point beside each infantry point."))
@@ -1175,6 +1183,10 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
     state
   }
   over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
+  if (lost) {
+    state <- set_units(state, me$unit_id, active = TRUE, hex = me$hex, attached_to = NA_integer_, cohesion = 0, cp_spent = 0, engaged = FALSE, pinned = FALSE) |>
+      set_mark(me$unit_id, "eliminated", 0, "game")
+  }
   state |>
     spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
     lose_toe(from$unit_id, points * price$points) |>
@@ -1199,6 +1211,10 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
   types <- c("light", "medium", "heavy")
   held <- unlist(from[types]) - points
   own <- unlist(me[types]) + points
+  if (any(points < 0)) {
+    loaded <- get_mark(state, me$unit_id, "starting ammunition") + get_mark(state, me$unit_id, "starting fuel") > 0
+    require_rule(loaded_points_may_detach(loaded, FALSE), "59.66", paste("The motorization points of", me$name, "still carry their starting supplies."))
+  }
   require_rule(all(held >= 0) && all(own >= 0), "8.95", "There are not that many truck points.")
   if (!state$options$logistics && any(points > 0) && !historically_motorized(me)) {
     foot <- filter(state$units, .data$active, .data$side == me$side, .data$category == "infantry", on_map(.data$hex))

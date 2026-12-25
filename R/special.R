@@ -620,9 +620,10 @@ commando_kind <- function(name) {
 #' @export
 commando_in_supply <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  commando_supplied(repair_stage_index(state) - get_mark(state, me$unit_id, "landed", missing = -Inf))
+  on_own_supplies(state, unit_of(state, unit)$unit_id)
 }
+
+on_own_supplies <- function(state, ids) commando_supplied(repair_stage_index(state) - get_mark(state, ids, "landed", missing = -Inf))
 
 #' @rdname form_raiders
 #' @export
@@ -830,6 +831,7 @@ move_prisoners_free <- function(state, from, to) {
   closed <- unique(c(state$units$hex[state$units$active & state$units$side != group$side], enemy_controlled(state, group$side)))
   require_rule(!to %in% closed && hexes_within(state, from, to, limits$free_hexes, closed, "foot"), "28.12",
                paste("Prisoners move three hexes, clear of the enemy and of impassable ground, not to", to))
+  require_rule(get_mark(state, from, "prisoners taken") > 0, "28.12", "The free move is made right after the surrender.")
   held <- sum(state$prisoners$points[state$prisoners$hex == to & state$prisoners$side == group$side])
   require_rule(from == to || held + group$points <= limits$max_per_hex, "28.14", paste("No more than", limits$max_per_hex, "prisoner points fit in", to))
   state$prisoners$hex[row] <- to

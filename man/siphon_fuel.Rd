@@ -130,6 +130,7 @@ allows (54.13); dumps should lie within a stage of truck travel (54.16).
 \examples{
 game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
   add_dump("C2002", "commonwealth", fuel = 4000) |>
+  add_dump("C2008", "commonwealth") |>
   rail_supplies("C2002", "C2008", "fuel", 4000)
 stock(game, "C2008", "commonwealth")
 siphon_source_ok("destroyed")

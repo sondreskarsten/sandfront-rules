@@ -7,6 +7,7 @@ step_plan <- tribble(
   "air planning", "commonwealth", "raid_on_rommel",
   "air planning", "axis", "malta_raid",
   "air planning", "commonwealth", "fly_over_malta",
+  "malta raid", "axis", "cancel_malta_raid",
   "malta raid", "axis", "fly_mission",
   "malta raid", "both", "fight_planes",
   "malta raid", "both", "fire_flak",
@@ -34,6 +35,11 @@ step_plan <- tribble(
   "reorganization", "both", "attach_unit",
   "reorganization", "both", "absorb_replacements",
   "reorganization", "both", "assign_unit",
+  "reorganization", "both", "augment_anti_tank",
+  "reorganization", "both", "detach_together",
+  "reorganization", "both", "return_guards",
+  "reorganization", "commonwealth", "move_on_malta",
+  "reorganization", "both", "fly_supply_unit",
   "reorganization", "axis", "form_battle_group",
   "reorganization", "both", "split_trucks",
   "reorganization", "both", "reassign_planes",
@@ -96,6 +102,7 @@ step_plan <- tribble(
   "movement", "phasing", "unstack",
   "movement", "other", "react",
   "movement", "phasing", "off_map_move",
+  "movement", "phasing", "supply_raider",
   "movement", "phasing", "move_raider",
   "movement", "phasing", "raid_hex",
   "movement", "phasing", "sas_raid",
@@ -103,6 +110,8 @@ step_plan <- tribble(
   "movement", "phasing", "land_commandos",
   "movement", "phasing", "reembark_commandos",
   "movement", "phasing", "enter_minefield",
+  "movement", "phasing", "tow_captured",
+  "movement", "phasing", "move_prisoners_free",
   "movement", "phasing", "demolish_dump",
   "movement", "phasing", "siphon_fuel",
   "movement", "phasing", "treat_water",
@@ -121,6 +130,7 @@ step_plan <- tribble(
   "assignment", "both", "withhold_units",
   "anti-armor", "both", "fire_anti_armor",
   "assault", "phasing", "close_assault",
+  "assault", "both", "move_prisoners_free",
   "release", "phasing", "release_reserve",
   "release", "phasing", "repeat_movement",
   "truck convoy", "phasing", "move_to_map",
@@ -221,6 +231,8 @@ sortie <- function(state, side, mission, hexes, aim = NULL, planes = ready_squad
   list(order_of("fly_mission", planes$squadron, hexes[1], mission, count = min(planes$ready, limit), aim = aim))
 }
 
+one_each <- function(orders) orders[!duplicated(map_chr(orders, \(order) as.character(order$arguments[[1]])))]
+
 way_to <- function(state, id, goals = NULL, budget = 4) {
   me <- unit_of(state, id)
   side <- me$side
@@ -265,8 +277,11 @@ in_supply <- function(state, id, ammunition = 0, fuel = 0) {
   near <- which(state$supplies$side == me$side & state$supplies$kind == "supply unit")
   near <- near[state$supplies$hex[near] == me$hex | on_map(state$supplies$hex[near]) & on_map(me$hex)]
   near <- near[hex_distance(rep(me$hex, length(near)), state$supplies$hex[near]) <= 2 * supply_range(unit_cpa(state, id))]
+  ids <- with_attached(state, id)
+  ammunition <- ammunition - sum(get_mark(state, ids, "starting ammunition"))
+  fuel <- fuel - sum(get_mark(state, ids, "starting fuel"))
   enough <- \(rows) sum(state$supplies$ammunition[rows]) >= ammunition && sum(state$supplies$fuel[rows]) >= fuel
-  ammunition <= 0 && fuel <= 0 || enough(near) && enough(unit_sources(state, me))
+  on_own_supplies(state, id) || ammunition <= 0 && fuel <= 0 || enough(near) && enough(unit_sources(state, me))
 }
 
 abstract_need <- function(state, id, action = "barrage", phasing = TRUE) {
@@ -283,7 +298,7 @@ with_ammunition <- function(state, units, action = "barrage") {
   }
   if (nrow(units) == 0) return(units)
   held <- map2_dbl(units$unit_id, units$hex, \(id, hex) sum(state$supplies$ammunition[usable_supplies(state, hex, units$side[1], id)]))
-  units[held >= pmax(1, ammunition_loads(state, units$unit_id)), ]
+  units[held >= pmax(1, ammunition_loads(state, units$unit_id)) | on_own_supplies(state, units$unit_id), ]
 }
 
 can_run <- function(state, id, points) {
@@ -378,6 +393,10 @@ random_orders <- list(
     near <- raiders$unit_id[map_lgl(raiders$hex, \(hex) length(rommel) == 1 && on_map(hex) && on_map(rommel) && hex_distance(hex, rommel) <= 1)]
     map(head(near, 1), \(id) order_of("raid_on_rommel", id))
   },
+  cancel_malta_raid = function(state, side) {
+    open <- get_mark(state, "Malta", "raid level") > 0 && get_mark(state, "Malta", "raid cancelled") == 0
+    if (open && sample(20, 1) == 1) list(order_of("cancel_malta_raid")) else list()
+  },
   malta_raid = function(state, side) {
     chart <- c("Graziani's Offensive (60.0)", "Race for Tobruk (61.0)", "Crusader (62.0)", "Last Chance (63.0; no Malta)", "Campaign Game (64.0, either)")
     scenario <- chart[state$options$group]
@@ -457,7 +476,7 @@ random_orders <- list(
   },
   search_lanes = function(state, side) {
     lanes <- lanes_open(state)
-    unlist(map(pick_some(lanes, 2), \(lane) sortie(state, side, "convoy reconnaissance", paste("lane", lane), role = 2)), recursive = FALSE)
+    one_each(unlist(map(pick_some(lanes, 2), \(lane) sortie(state, side, "convoy reconnaissance", paste("lane", lane), role = 2)), recursive = FALSE))
   },
   reconnoitre_lane = function(state, side) {
     flown <- filter(busy_planes(state), .data$mission == "convoy reconnaissance")
@@ -469,7 +488,7 @@ random_orders <- list(
   },
   bomb_lanes = function(state, side) {
     lanes <- unique(state$convoys$lane[state$convoys$turn == state$clock$turn & state$convoys$spotted])
-    unlist(map(lanes, \(lane) c(sortie(state, side, "bomb", paste("lane", lane), role = 2), sortie(state, side, "CAP-O", paste("lane", lane), role = 2))), recursive = FALSE)
+    one_each(unlist(map(lanes, \(lane) c(sortie(state, side, "bomb", paste("lane", lane), role = 2), sortie(state, side, "CAP-O", paste("lane", lane), role = 2))), recursive = FALSE))
   },
   bomb_convoy = function(state, side) {
     flown <- filter(busy_planes(state), .data$mission == "bomb", .data$side == .env$side, str_starts(.data$target, "lane "))
@@ -510,9 +529,16 @@ random_orders <- list(
       from <- unit_of(state, id)
       source <- strength_in(state, id)
       if (nrow(source) == 0 || source$toe[1] < 1) next
+      special <- source$class[1] == "infantry" & !is.na(commando_kind(active_units(state, side)$name))
+      special <- active_units(state, side)[special & active_units(state, side)$hex == from$hex, ]
+      special <- special[map_lgl(special$unit_id, \(unit) sum(strength_in(state, unit)$toe) + 1 <= special$max_toe[match(unit, special$unit_id)]) %in% TRUE, ]
+      if (nrow(special) > 0 && from$training >= training_stages("commando") && source$toe[1] >= 3) {
+        out <- c(out, list(order_of("absorb_replacements", special$unit_id[1], id, 1)))
+        next
+      }
       need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
       if (from$training < need) next
-      units <- filter(active_units(state, side), .data$hex == from$hex, .data$nation == from$nation, .data$category != "replacement")
+      units <- filter(active_units(state, side), .data$hex == from$hex, .data$nation == from$nation, .data$category != "replacement", is.na(commando_kind(.data$name)))
       units <- units[map_lgl(units$category, \(category) replacement_fits(source$class[1], category)), ]
       units <- units[map_lgl(seq_len(nrow(units)), \(i) {
         price <- rebuild_price(state, units[i, ], source$class[1])
@@ -529,6 +555,65 @@ random_orders <- list(
     me <- pick_row(held)
     map(seq_len(nrow(me)), \(i) order_of("assign_unit", me$unit_id, me$attached_to))
   },
+  rebuild_headquarters = function(state, side) {
+    lost <- filter(state$units, !.data$active, .data$side == .env$side, .data$headquarters)
+    lost <- lost[get_mark(state, lost$unit_id, "eliminated") > 0, ]
+    if (nrow(lost) == 0) return(list())
+    spare <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("infantry"), on_map(.data$hex))
+    spare <- spare[map_lgl(spare$unit_id, \(id) any(strength_in(state, id)$class == "infantry" & strength_in(state, id)$toe >= 2)), ]
+    left <- map_lgl(lost$unit_id, \(id) {
+      own <- filter(state$units, .data$assigned_to %in% id)
+      nrow(own) > 0 && revive_headquarters(sum(own$active & (is.na(own$attached_to) | own$attached_to %in% own$unit_id)), nrow(own))
+    })
+    pair <- pick_row(inner_join(select(lost[left, ], "unit_id", "nation"), select(spare, from = "unit_id", "nation"), by = "nation", relationship = "many-to-many"))
+    map(seq_len(nrow(pair)), \(i) order_of("rebuild_headquarters", pair$unit_id, pair$from))
+  },
+  augment_anti_tank = function(state, side) {
+    guns <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("gun"))
+    guns <- guns[map_lgl(guns$unit_id, \(id) any(strength_in(state, id)$class == "anti-tank" & strength_in(state, id)$toe > 0)), ]
+    if (nrow(guns) == 0) return(list())
+    units <- filter(active_units(state, side), if (side == "axis") .data$headquarters & .data$stacking < 5 else .data$category == "infantry" & .env$state$clock$turn >= 75)
+    pair <- pick_row(inner_join(select(units, "unit_id", "hex", "nation"), select(guns, from = "unit_id", "hex", "nation"), by = c("hex", "nation"), relationship = "many-to-many"))
+    map(seq_len(nrow(pair)), \(i) order_of("augment_anti_tank", pair$unit_id, pair$from, if (side == "axis") 3 else 1))
+  },
+  detach_together = function(state, side) {
+    held <- filter(active_units(state, side), !is.na(.data$attached_to), on_map(.data$hex), .data$stacking == 1, .data$category != "replacement")
+    pairs <- filter(held, n() >= 2, .by = "attached_to")
+    if (nrow(pairs) == 0) return(list())
+    list(order_of("detach_together", head(pairs$unit_id[pairs$attached_to == pick_some(pairs$attached_to)], 2)))
+  },
+  return_guards = function(state, side) {
+    guards <- filter(active_units(state, side), str_starts(.data$name, "Guards "))
+    guards <- guards[!guards$hex %in% state$prisoners$hex[state$prisoners$side == side & state$prisoners$points > 0], ]
+    home <- get_mark(state, guards$unit_id, "guards of", missing = NA)
+    back <- guards[which(state$units$hex[match(home, state$units$unit_id)] == guards$hex & state$units$active[match(home, state$units$unit_id)]), ]
+    map(pick_some(back$unit_id), \(id) order_of("return_guards", id))
+  },
+  move_on_malta = function(state, side) {
+    planes <- filter(state$planes, base_region(.data$base) == "Malta", .data$base %in% malta_fields, .data$count > 0, is.na(.data$mission))
+    planes <- pick_row(planes[get_mark(state, planes$squadron, "role") == 0, ])
+    if (nrow(planes) == 0) return(list())
+    map(pick_some(setdiff(malta_fields, planes$base)), \(field) order_of("move_on_malta", planes$squadron, field))
+  },
+  fly_supply_unit = function(state, side) {
+    if (state$options$logistics || get_mark(state, side, "supply unit flown") > 0) return(list())
+    field <- function(hex) !on_map(hex) | state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% c("major city", "village")
+    tanked <- summarise(filter(state$supplies, .data$side == .env$side, .data$kind == "supply unit"), fuel = sum(.data$fuel), .by = "hex")
+    foes <- combat_units(state, other_side(side))$hex
+    foes <- foes[on_map(foes)]
+    units <- filter(supply_units(state, side), .data$kind != "depot", !is.na(.data$name), field(.data$hex), .data$hex %in% tanked$hex[tanked$fuel >= 12])
+    units <- pick_row(units[map_lgl(units$hex, \(hex) !on_map(hex) || !any(hex_distance(rep(hex, length(foes)), foes) <= 5)), ])
+    if (nrow(units) == 0) return(list())
+    staff <- unique(filter(active_units(state, side), .data$headquarters, .data$stacking >= 2)$hex)
+    staff <- setdiff(staff[field(staff)], units$hex)
+    front <- hex_xy(filter(active_units(state, side), .data$stacking >= 5, on_map(.data$hex))$hex)$x
+    staff <- staff[map_lgl(staff, \(hex) !on_map(hex) || length(front) > 0 && if (side == "axis") hex_xy(hex)$x <= max(front) else hex_xy(hex)$x >= min(front))]
+    planes <- if (state$options$air) sum(filter(ready_squadrons(state, side), .data$plane %in% unique(state$planes$plane[map_lgl(state$planes$plane, mission_capable, mission = "transport")]))$ready) else 0
+    staff <- staff[map_lgl(staff, \(hex) supply_stack_ok(state, hex, units$kind))]
+    lift <- supply_unit_airlift(side, if (units$kind == "supply unit") "full" else "dummy")$planes
+    if (state$options$air && planes < lift) return(list())
+    map(pick_some(staff), \(hex) order_of("fly_supply_unit", units$name, hex, planes))
+  },
   form_battle_group = function(state, side) {
     units <- filter(free_units(state, side), .data$nation == "German", .data$stacking == 1, .data$category %in% c("infantry", "tank"))
     pairs <- filter(units, n() >= 2, .by = "hex")
@@ -539,6 +624,11 @@ random_orders <- list(
   split_trucks = function(state, side) {
     convoys <- convoy_units(state, side)
     units <- filter(free_units(state, side), .data$category == "infantry", .data$cohesion > -5)
+    if (!state$options$logistics) {
+      first <- filter(active_units(state, side), .data$category == "infantry", on_map(.data$hex))
+      first <- first[historically_motorized(first) & first$light + first$medium + first$heavy == 0, ]
+      if (nrow(first) > 0) units <- units[units$unit_id %in% first$unit_id, ]
+    }
     pair <- pick_row(inner_join(select(units, "unit_id", "hex"), select(filter(convoys, .data$medium >= 2), convoy = "unit_id", "hex"), by = "hex", relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("split_trucks", pair$unit_id, pair$convoy, c(0, 1, 0)))
   },
@@ -579,12 +669,6 @@ random_orders <- list(
     if (state$clock$turn < 87 || nrow(spare) == 0 || nrow(units) == 0) return(list())
     pair <- pick_row(inner_join(select(units, "unit_id", "hex"), select(spare, from = "unit_id", "hex"), by = "hex", relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("upgrade_infantry_unit", pair$unit_id, pair$from))
-  },
-  rebuild_headquarters = function(state, side) {
-    gone <- pick_rows(state$units, which(state$units$side == side & state$units$headquarters & !state$units$active & state$units$unit_id %in% state$units$assigned_to))
-    spare <- filter(active_units(state, side), .data$category == "replacement", str_detect(.data$name, "(?i)infantry"))
-    pair <- pick_row(inner_join(select(gone, "unit_id", "nation"), select(spare, from = "unit_id", "nation"), by = "nation", relationship = "many-to-many"))
-    map(seq_len(nrow(pair)), \(i) order_of("rebuild_headquarters", pair$unit_id, pair$from))
   },
   upgrade_recce_unit = function(state, side) {
     spare <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("tank"))
@@ -776,6 +860,11 @@ random_orders <- list(
     list(order_of("sail", ship$ship, pick_some(near), sea_hexes = 60))
   },
   transfer_planes = function(state, side) {
+    if (side == "axis" && !bomber_shares_ok(state)) {
+      away <- filter(state$planes, .data$plane %in% based_bombers, .data$fuelled > 0, is.na(.data$mission), base_region(.data$base) != "Crete")
+      away <- away[get_mark(state, away$squadron, "role") %in% c(0, 1), ]
+      return(map(pick_some(away$squadron), \(squadron) order_of("fly_mission", squadron, "Crete", "transfer")))
+    }
     planes <- filter(ready_squadrons(state, side), !on_map(.data$base), base_region(.data$base) != "Malta", .data$role %in% c(0, 1))
     planes <- pick_row(planes[map_lgl(planes$squadron, \(squadron) get_mark(state, squadron, "role") == 0), ])
     if (nrow(planes) == 0) return(list())
@@ -985,6 +1074,20 @@ random_orders <- list(
     here <- filter(movers(state, side), .data$hex == "A2802", .data$cp_spent == 0)
     map(pick_some(here$unit_id), \(id) order_of("off_map_move", id, "Tripolitania"))
   },
+  supply_raider = function(state, side) {
+    raiders <- filter(active_units(state, side), .data$category == "raider", on_map(.data$hex))
+    raiders <- raiders[get_mark(state, raiders$unit_id, "raider fuel") == 0 | get_mark(state, raiders$unit_id, "raider water") == 0, ]
+    wells <- state$map$hexes$hex[state$map$hexes$place %in% c("oasis", "bir")]
+    dumps <- dumps_of(state, side)$hex
+    if (state$options$logistics) {
+      stocked <- map_lgl(raiders$hex, \(hex) hex %in% dumps && raider_supply_ok(usable_stock(state, hex, side)$ammunition, usable_stock(state, hex, side)$fuel))
+      fuelled <- get_mark(state, raiders$unit_id, "raider fuel") == 1
+      raiders <- raiders[stocked | fuelled & raiders$hex %in% wells, ]
+    } else {
+      raiders <- raiders[raiders$hex %in% c(wells, dumps), ]
+    }
+    map(raiders$unit_id, \(id) order_of("supply_raider", id))
+  },
   move_raider = function(state, side) {
     raiders <- filter(active_units(state, side), .data$category == "raider", on_map(.data$hex), .data$cp_spent < raider_values()$cpa / 2)
     if (state$options$logistics) raiders <- raiders[get_mark(state, raiders$unit_id, "raider fuel") == 1, ]
@@ -1049,6 +1152,27 @@ random_orders <- list(
     dumps <- state$supplies$hex[state$supplies$kind == "dump" & is.na(state$supplies$holder) & state$supplies$side != side]
     units <- filter(free_units(state, side), .data$hex %in% dumps, !.data$category %in% c("artillery", "anti-tank", "anti-air", "truck", "sgsu"), .data$cp_spent == 0)
     map(pick_some(units$unit_id), \(id) order_of("demolish_dump", id))
+  },
+  tow_captured = function(state, side) {
+    taken <- filter(state$marks, .data$mark == "captured", str_starts(.data$subject, "vehicles "))
+    if (nrow(taken) == 0) return(list())
+    lots <- inner_join(tibble(hex = str_remove(taken$subject, "^vehicles "), unit_id = taken$value),
+                       filter(state$vehicles, .data$status %in% c("broken down", "captured"), held_by(.env$state$vehicles) == .env$side), by = "hex", relationship = "many-to-many")
+    lot <- pick_row(lots[lots$unit_id %in% active_units(state, side)$unit_id, ])
+    if (nrow(lot) == 0) return(list())
+    around <- setdiff(intersect(hex_neighbours(lot$hex), state$map$hexes$hex), c(active_units(state, other_side(side))$hex, enemy_controlled(state, side)))
+    around <- around[map_lgl(around, \(hex) all(path_cost(state$map, c(lot$hex, hex), "truck", state$weather, minefields_for(state, side))$allowed))]
+    map(pick_some(around), \(hex) order_of("tow_captured", lot$unit_id, lot$hex, lot$model, c(lot$hex, hex)))
+  },
+  move_prisoners_free = function(state, side) {
+    held <- filter(state$prisoners, .data$side == .env$side, .data$points > 0, on_map(.data$hex))
+    held <- pick_row(held[get_mark(state, held$hex, "prisoners taken") > 0, ])
+    if (nrow(held) == 0) return(list())
+    closed <- unique(c(active_units(state, other_side(side))$hex, enemy_controlled(state, side)))
+    near <- setdiff(intersect(hex_neighbours(held$hex), state$map$hexes$hex), closed)
+    near <- near[map_lgl(near, \(hex) hexes_within(state, held$hex, hex, prisoner_limits()$free_hexes, closed, "foot"))]
+    exit <- if (side == "axis") "A2802" else "E1730"
+    if (length(near) == 0) list() else list(order_of("move_prisoners_free", held$hex, near[which.min(hex_distance(near, rep(exit, length(near))))]))
   },
   siphon_fuel = function(state, side) {
     if (!state$options$logistics) return(list())
@@ -1344,6 +1468,7 @@ random_orders <- list(
     if (nrow(one) == 0) return(list())
     around <- setdiff(intersect(hex_neighbours(one$hex), state$map$hexes$hex), c(active_units(state, other_side(side))$hex, enemy_controlled(state, side)))
     around <- around[map_lgl(around, \(hex) all(path_cost(state$map, c(one$hex, hex), "truck", state$weather, minefields_for(state, side))$allowed))]
+    around <- around[map_lgl(around, \(hex) tow_heads_home(repair_distance(state, one$hex, side), repair_distance(state, hex, side)))]
     map(pick_some(around), \(hex) order_of("tow_vehicles", one$hex, one$model, c(one$hex, hex), side))
   },
   squadron_tow = function(state, side) {
@@ -1353,6 +1478,7 @@ random_orders <- list(
     if (nrow(pair) == 0) return(list())
     around <- setdiff(intersect(hex_neighbours(pair$hex), state$map$hexes$hex), enemy_controlled(state, side))
     around <- around[map_lgl(around, \(hex) all(path_cost(state$map, c(pair$hex, hex), "truck", state$weather)$allowed))]
+    around <- around[map_lgl(around, \(hex) tow_heads_home(repair_distance(state, pair$hex, side), repair_distance(state, hex, side)))]
     map(pick_some(around), \(hex) order_of("squadron_tow", pair$unit_id, pair$model, c(pair$hex, hex)))
   },
   repair_hex = function(state, side) {
@@ -1395,6 +1521,22 @@ pool_site <- function(state, pool, first = character(), fits = NULL) {
   if (!is.null(fits)) sites <- intersect(sites, fits)
   sites <- pick_some(sites, length(sites))
   detect(sites[order(!sites %in% first)], \(hex) isTRUE(pool_hex_ok(state, pool, hex))) %||% character()
+}
+
+starting_loads <- function(state) {
+  units <- filter(state$units, .data$active, .data$medium + .data$heavy > 0, .data$category != "sgsu")
+  convoys <- filter(units, .data$category == "truck", .data$medium + .data$heavy >= 30)
+  convoys <- convoys[map_lgl(convoys$hex, \(hex) supply_stack_ok(state, hex, "supply unit")), ]
+  if (nrow(convoys) > 0) {
+    me <- convoys[1, ]
+    field <- state$options$air && air_facility_at(state, me$hex, me$side)
+    return(list(order_of("load_starting_points", me$unit_id, depot = field && me$medium + me$heavy >= 50 && supply_stack_ok(state, me$hex, "depot"))))
+  }
+  units <- units[units$category != "truck" & get_mark(state, units$unit_id, "starting ammunition") + get_mark(state, units$unit_id, "starting fuel") == 0, ]
+  id <- detect(units$unit_id, \(id) empty_points(state, id) >= 1)
+  if (is.null(id)) return(list())
+  points <- empty_points(state, id)
+  list(order_of("load_starting_points", id, ammunition = points %/% 2, fuel = attached_point_load(points - points %/% 2, "fuel")))
 }
 
 setup_orders <- list(
@@ -1458,7 +1600,7 @@ setup_orders <- list(
     list(order_of("setup_trucks", "pool", pick_some(units$unit_id), unname(pmin(left, ceiling(left / 4)))))
   },
   loads = function(state) {
-    if (!state$options$logistics) return(list())
+    if (!state$options$logistics) return(starting_loads(state))
     units <- filter(state$units, .data$active, on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "infantry", "engineer"),
                     .data$light + .data$medium + .data$heavy > 0, !.data$unit_id %in% state$supplies$holder)
     if (nrow(units) == 0) return(list())

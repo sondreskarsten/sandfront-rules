@@ -199,6 +199,7 @@ is_phasing <- function(state, side) {
 }
 
 spend_ammunition <- function(state, unit, amount, action = "assault") {
+  if (on_own_supplies(state, unit$unit_id)) return(state)
   if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action))
   if (amount <= 0) return(state)
   take_supplies(state, unit$hex, unit$side, ammunition = amount, holder = unit$unit_id, case = "50.15")
@@ -464,7 +465,8 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   }
   state <- reserve_fights(state, guns$unit_id)
   if (phasing) state <- set_mark(state, side, "anti-armor made", 1, "stage")
-  armor_present <- nrow(armor_rows(state, foes)) > 0 || any(foes$category == "dummy tank")
+  dummy <- any(state$works$hex == hex & state$works$kind == "dummy tanks" & state$works$side != side)
+  armor_present <- nrow(armor_rows(state, foes)) > 0 || dummy
   for (i in seq_len(nrow(guns))) {
     points <- sum(used[[i]]$toe)
     state <- join_combat(state, guns$unit_id[i], phasing, fired = points - reassign_anti_armor(points, armor_present), spread = FALSE)
@@ -487,6 +489,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
     if (!is.na(row)) state$combat$fired[row] <- max(0, state$combat$fired[row] - hit$lost[i])
     state <- note(state, "14.43", owner$name, " loses ", hit$lost[i], " ", hit$model[i])
   }
+  if (dummy) state <- remove_dummy_tanks(state, hex, "anti-armor", sum(armor_rows(state, foes)$toe))
   state
 }
 
@@ -639,7 +642,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     return(surrender_units(state, defenders$unit_id, side))
   }
 
-  if (if (state$options$logistics) stock(state, hex, defenders$side[1])$ammunition <= 0 else out_of_ammunition(state, fighting)) {
+  if (if (state$options$logistics) stock(state, hex, defenders$side[1])$ammunition <= 0 && !any(on_own_supplies(state, fighting$unit_id)) else out_of_ammunition(state, fighting)) {
     state <- note(state, "15.15", "the units in ", hex, " are out of ammunition")
     return(surrender_units(state, defenders$unit_id, side))
   }
@@ -751,6 +754,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     state <- join_combat(state, units$unit_id[i], TRUE, fired = sum(attack$toe[attack$unit_id == units$unit_id[i]]), spread = FALSE)
   }
   state <- join_combat(state, units$unit_id, TRUE, assault = !probe, probe = probe, differential = final) |> reserve_fights(units$unit_id) |> set_mark(side, "assault made", 1, "stage")
+  if (any(state$works$hex == hex & state$works$kind == "dummy tanks")) state <- remove_dummy_tanks(state, hex)
   state <- join_combat(state, fighting$unit_id, FALSE, assault = !probe, probe = probe, differential = final)
   state <- set_units(state, units$unit_id, assaults = units$assaults + 1)
   met <- unlist(map(c(units$unit_id, fighting$unit_id), \(id) with_attached(state, id)))
@@ -875,7 +879,7 @@ capture <- function(state, hex, captor, nation, model, class, toe) {
   if (class %in% c("infantry", "engineer", "construction", "headquarters")) {
     state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = captor, nation = nation, points = toe, guards = 0)) |>
       join_prisoners()
-    return(note(state, "15.86", toe, " prisoner points taken"))
+    return(set_mark(state, hex, "prisoners taken", 1, "segment") |> note("15.86", toe, " prisoner points taken"))
   }
   state <- drop_vehicles(state, hex, nation, model, "captured", toe, captor)
   note(state, "15.86", toe, " ", model, " captured")
@@ -975,6 +979,7 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
     kept <- if (!is.null(destroy_first) && me$category != "truck" && spoilt$all > 0) spoilt$left / spoilt$all else 1
     state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id)
+    if (me$headquarters || me$engineering) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
     state <- note(state, "17.5", me$name, " surrenders")
   }
   state

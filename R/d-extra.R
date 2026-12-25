@@ -208,7 +208,7 @@ settle_supply_units <- function(state) {
 }
 
 abstract_move_fuel <- function(state, me, ids, moving, exceeding = FALSE) {
-  if (!abstract_supply_on(state) || moving <= 0 || !on_map(me$hex)) return(state)
+  if (!abstract_supply_on(state) || moving <= 0 || !on_map(me$hex) || on_own_supplies(state, me$unit_id)) return(state)
   rows <- state$units[match(ids, state$units$unit_id), ]
   each <- abstract_unit_fuel(rows$category, rows$stacking, rows$light + rows$medium + rows$heavy, rows$name)
   cpa <- unit_cpa(state, me$unit_id)
@@ -217,6 +217,9 @@ abstract_move_fuel <- function(state, me, ids, moving, exceeding = FALSE) {
   if (times <= paid) return(state)
   state <- set_mark(state, ids, "abstract fuel", times, "stage")
   due <- (times - paid) * sum(each)
+  own <- use_starting_load(state, ids, "fuel", due)
+  state <- own$state
+  due <- own$left
   if (due <= 0) return(state)
   state |>
     draw_supply(unit_sources(state, me), me$name, fuel = due, case = "32.23") |>
@@ -246,6 +249,10 @@ spend_abstract_ammunition <- function(state, unit, action = c("assault", "barrag
   phasing <- phasing %||% ((phasing_side(state) %|NA|% me$side) == me$side)
   need <- abstract_ammunition(action, phasing, max(1, counters))
   case <- if (action == "anti-air") "47.21" else "32.21"
+  own <- use_starting_load(state, ids, "ammunition", need)
+  state <- own$state
+  need <- own$left
+  if (need <= 0) return(state)
   state |>
     draw_supply(unit_sources(state, me), me$name, ammunition = need, case = case) |>
     note(case, me$name, " takes ", need, " ammunition from a supply unit for ", action)
@@ -854,11 +861,12 @@ raid_alexandria <- function(state, ships = NULL, roll = roll_d6(), dice = roll_d
 remove_anti_air <- function(state) {
   local_rulings(state)
   require_rule(!state$options$air, "32.8", "Anti-aircraft units stay in play with the air game.")
-  units <- filter(state$units, .data$active)
+  guns <- state$strength$unit_id[state$strength$class %in% "anti-air" & state$strength$toe > 0]
+  units <- filter(state$units, .data$active, .data$unit_id %in% guns | .data$category == "anti-air" | .data$id_code %in% c("z", "bb", "ss", "tt", "uu"))
   for (i in seq_len(nrow(units))) {
     unit <- units[i, ]
     whole <- abstract_anti_air(unit$nation, unit$id_code)$unit_removed || unit$side == "commonwealth" && unit$category == "anti-air"
-    rows <- which(state$strength$unit_id == unit$unit_id & state$strength$class %in% "anti-air")
+    rows <- which(state$strength$unit_id == unit$unit_id & state$strength$class %in% "anti-air" & state$strength$toe > 0)
     out <- rows[map_lgl(state$strength$model[rows], \(weapon) whole || abstract_anti_air(unit$nation, unit$id_code, weapon)$points_removed)]
     if (length(out) > 0) state$strength$toe[out] <- 0
     bare <- sum(state$strength$toe[state$strength$unit_id == unit$unit_id]) <= 0

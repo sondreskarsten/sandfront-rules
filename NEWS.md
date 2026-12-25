@@ -2,6 +2,19 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Rules that a function stated and no action applied are applied now. Movement: towing heads for the nearest
+  repair facility and leaves hexes next to the enemy alone (21.64, 21.67), captured vehicles and prisoners
+  make their free move once (21.55, 28.12), the cargo of trucks that stay behind stays with them (21.41),
+  guns with a printed allowance of 0 count as 10 (6.11). Units: commandos live off their own supplies for
+  three stages (27.74, 27.84) and take replacements by their own terms (27.76, 27.89), an eliminated engineer
+  unit can be rebuilt (23.12). Combat: assaults and anti-armor fire remove dummy tanks (16.46), artillery does
+  not harm an alighting area (36.4). Set-up: units can start with loaded supply units
+  (`load_starting_points()`, 59.66), anti-aircraft units leave games without the air rules (32.8). Air:
+  German bombers must keep their share in Crete (43.1), squadrons in the Mediterranean boxes refit without a
+  limit (43.22), a squadron flies one sortie.
+* `lay_mines()`: mines laid from the air close the port as the case says. They were logged and did nothing.
+* `random_player()` gives twelve more orders, among them supplies for raiders, supply units by air, towing of
+  captured vehicles, guards that go home and anti-tank batteries.
 * Rommel is in play. He was listed under the sheet name of his counter, so none of the rules in 31.0
   ever applied. He arrives at 20/2 and starts with any German unit in Operation Crusader and the Alamein
   scenarios, whose set-ups do not name him (open point F200).
