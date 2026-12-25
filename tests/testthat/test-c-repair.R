@@ -191,6 +191,17 @@ test_that("22.62, 22.65: a squadron repairs in the field and tows", {
   expect_equal(fixed$vehicles$toe[fixed$vehicles$hex == "C2005"], 2)
 })
 
+test_that("22.62, 22.7: two squadrons in one hex repair like one, each only tanks of its own nation", {
+  wrecked <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0) |>
+    wreck("C2003", "Matilda Mk.II", 2, "destroyed")
+  one <- repair_hex(wrecked, "C2003", rolls = c(1, 2))
+  two <- add_custom_unit(wrecked, "2 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0)
+  expect_identical(repair_hex(two, "C2003", rolls = c(1, 2))$vehicles, one$vehicles)
+  expect_equal(squadron_may_repair(c("Commonwealth", "German"), "German"), c(FALSE, TRUE))
+  expect_false(any(squadron_may_repair(c("Commonwealth", "German"), "German", captured = TRUE)))
+})
+
 test_that("22.63, 22.66: a squadron alone in an enemy zone of control is lost for eight game-turns", {
   game <- game_new(example_map(), turn = 10, strict = FALSE) |>
     add_custom_unit("1 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0) |>

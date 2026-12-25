@@ -151,6 +151,18 @@ test_that("8.85: units leave the map from A2802 and enter there, five stacking p
   expect_equal(empty$units$hex[2], "A2802")
 })
 
+test_that("8.85: an entering unit goes on along the road until a hex has room, short of the enemy", {
+  hexes <- tibble::tibble(hex = sprintf("A28%02d", 2:20), terrain = "clear")
+  road <- tibble::tibble(from = sprintf("A28%02d", 2:19), to = sprintf("A28%02d", 3:20), type = "road")
+  game <- game_new(campaign_map(hexes, routes = road), strict = FALSE) |>
+    add_custom_unit("Comer", "German", "Tripolitania", tanks(5))
+  for (hex in sprintf("A28%02d", 2:14)) game <- add_custom_unit(game, hex, "German", hex, tanks(5), stacking = 5)
+  expect_equal(unit_of(off_map_move(game, "Comer", "Nofilia"), "Comer")$hex, "A2815")
+  blocked <- add_custom_unit(game, "Foe", "Commonwealth", "A2815", tanks(5))
+  err <- expect_error(off_map_move(blocked, "Comer", "Nofilia"), class = "rule_violation")
+  expect_equal(err$case, "8.85")
+})
+
 test_that("8.87: the boxes have no stacking limit", {
   game <- base_game()
   for (i in 1:9) game <- add_custom_unit(game, paste("Div", i), "German", "Tripoli", tanks(5), stacking = 5)

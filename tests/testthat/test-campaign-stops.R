@@ -15,6 +15,22 @@ test_that("34.81: arriving Commonwealth planes go on to the next base when one i
   expect_equal(ours(landed) - ours(game), sum(due$this_turn[!is.na(vapply(due$plane, sandfront:::plane_model, ""))]))
 })
 
+test_that("34.81: with every squadron full, planes still arrive in Cairo or Alexandria and not over the capacity off the map", {
+  game <- game_new(printed_map(), strict = FALSE, air = TRUE)
+  game$clock$turn <- 60
+  fields <- c(setdiff(sandfront:::off_map_fields, "Port Said"), sandfront:::hexes_of("Cairo"), sandfront:::hexes_of("Alexandria"))
+  room <- function(state) vapply(fields, \(base) sandfront:::base_room(state, base, "commonwealth"), 0)
+  size <- sum(sandfront:::squadron_capacity("Commonwealth", 60))
+  for (base in fields) for (i in seq_len(max(1, room(game)[[base]]))) {
+    game <- sandfront:::add_planes(game, "Hurricane Mk. I", size, base, "Commonwealth", paste("Holding", base, i))
+  }
+  landed <- sandfront:::land_planes(game, 60, 1)
+  new <- setdiff(landed$planes$squadron[landed$planes$side == "commonwealth"], game$planes$squadron)
+  expect_gt(length(new), 0)
+  expect_true(all(landed$planes$base[landed$planes$squadron %in% new] %in% c("Port Said", fields[sandfront:::on_map(fields)])))
+  expect_error(sandfront:::station_planes(game, "commonwealth", "Commonwealth", "Hurricane Mk. I", "Fayid", 5), "34.81", class = "rule_violation")
+})
+
 test_that("20.14, 20.76: arrivals take room inside Cairo and Alexandria and nowhere else", {
   game <- game_new(printed_map(), strict = FALSE)
   battalion <- strength_of("m", 6, "Commonwealth")
@@ -89,6 +105,20 @@ test_that("9.14, 20.12: units that found no room in Cairo march out in the movem
   after <- purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = game)
   expect_equal(nrow(overstacked(after)), 0)
   expect_true(all(after$units$cp_spent[after$units$hex != "E1730"] > 0))
+})
+
+test_that("9.14, 49.13: a unit without fuel for its whole allowance still leaves a full hex", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
+  for (i in seq_len(9)) game <- add_custom_unit(game, paste("Tanks", i), "Commonwealth", "E1730", strength_of("Pz III H", 6))
+  game <- add_dump(game, "E1730", "commonwealth", fuel = 25)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "commonwealth"
+  game$options$play <- list(budget = Inf, combat = TRUE, tries = 3)
+  id <- game$units$unit_id[1]
+  expect_false(sandfront:::can_run(game, id, unit_cpa(game, id)))
+  orders <- sandfront:::random_orders$unstack(game, "commonwealth")
+  expect_length(orders, 1)
+  expect_equal(nrow(overstacked(sandfront:::carry_out(game, orders[[1]])$state)), 0)
 })
 
 test_that("9.4, 9.28, 19.41: a shell stacks at the value of the next lower size", {
