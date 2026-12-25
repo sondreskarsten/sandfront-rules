@@ -192,6 +192,7 @@ test_that("chart 30.46: the Axis spreads the damage of the raid over the ships (
 })
 
 flak_game <- function() {
+  set.seed(1)
   strict_air() |> add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "45 Sqn") |> add_planes("167 Maryland", 12, "C2002", squadron = "55 Sqn") |>
     add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> to("air assignment") |>

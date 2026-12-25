@@ -268,7 +268,7 @@ test_that("27.61 to 27.64: the raid on Rommel", {
   tries <- set_mark(game, "commonwealth", "rommel raids", 4, until = "game")
   expect_error(raid_on_rommel(tries, "LRDG 1", roll = 7), class = "rule_violation")
   scenario <- raid_on_rommel(game, "LRDG 1", roll = 7)
-  scenario$options$scenario <- "Crusader"
+  scenario$options$scenario <- "Operation Crusader"
   expect_error(raid_on_rommel(scenario, "LRDG 1", roll = 7), class = "rule_violation")
   expect_true(rommel_raids_allowed(3, campaign = TRUE))
   expect_false(rommel_raids_allowed(1, campaign = FALSE))
