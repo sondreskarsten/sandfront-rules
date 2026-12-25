@@ -183,6 +183,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
   if (now$key == "declaration" && is.na(state$clock$player_a)) state <- choose_player_a(state, state$clock$initiative %|NA|% "commonwealth")
   if (now$key == "water") state <- spend_water(state)
   if (now$key == "breakdown") state <- run_breakdowns(state, rolls)
+  if (now$key %in% c("air maintenance", "strategic maintenance") && planes_out(state, now$key)) state <- return_planes(state)
   if (now$key == "movement") {
     state <- lapsed_setup_stacks(state)
     over <- movement_overstacks(state)

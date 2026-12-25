@@ -69,15 +69,15 @@
 #' game_log(train)[, c("case", "text")]
 send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victim = NULL) {
   local_rulings(state)
-  require_step(state, "patrol")
   hex <- hex_id(hex)
   crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
   points <- rep_len(points, nrow(crew))
   side <- crew$side[1]
+  require_step(state, "patrol", side)
   fit <- map(crew$unit_id, \(id) patrol_points(state, id))
   held <- map_dbl(fit, sum)
   require_rule(all(held > 0), "16.11", "Only recce, light tanks and motorized infantry patrol.")
-  require_rule(all(points >= 1 & points <= held), "16.12", "Patrol points are strength points of the units.")
+  require_rule(all(points >= 1 & points <= held & points %% 1 == 0) && !anyDuplicated(crew$unit_id), "16.12", "Patrol points are whole strength points of the units.")
   per_hex <- map_dbl(split(points, crew$hex), sum)
   sent <- per_hex + get_mark(state, names(per_hex), "patrol points sent")
   total <- sum(points)
@@ -94,8 +94,7 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victi
   require_rule(total + get_mark(state, hex, "patrol points received") <= 3, "16.14", paste("At most three patrol points go to", hex))
   require_rule(all(crew$cohesion > -8), "16.15", "A unit at cohesion -8 or worse sends no patrol.")
   require_rule(all(map_lgl(weather, \(w) weather_effects(w)$patrols)), "16.17", "No patrol starts from or enters a storm.")
-  shelled <- any(fought$case == "12.6" & map_lgl(fought$text, \(t) any(str_detect(t, fixed(foes$name))))) ||
-    any(fought$case == "41.5" & str_detect(fought$text, fixed(paste0(" in ", hex, ",")))) || get_mark(state, hex, "bombarded") > 0
+  shelled <- any(fought$case == "41.5" & str_detect(fought$text, fixed(paste0(" in ", hex, ",")))) || get_mark(state, hex, "bombarded") > 0
   require_rule(!shelled, "16.21", paste("Hex", hex, "was barraged or bombed this stage."))
   reach <- map2_lgl(crew$hex, crew$unit_id, \(from, id) hexes_within(state, from, hex, 5, patrol_closed(state, side, hex), unit_mover(state, id)))
   require_rule(range <= 5 && all(reach), "16.22", paste("No open path of five hexes leads to", hex))
@@ -108,9 +107,13 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victi
   danger <- any(patrol_counts_as_combat(foes$category))
   seen <- patrol(total, all(crew$category == "recce"), danger, rolls)
   lost <- seen$killed + seen$captured
+  carrier <- map_int(crew$unit_id, \(id) as.integer(carrier_of(state, id)))
+  state <- set_mark(state, foes$unit_id, "patrol loss", 0, "stage")
   for (i in seq_len(nrow(crew))) {
     part <- min(lost, points[i])
     if (part > 0) state <- lose_toe(state, crew$unit_id[i], pmin(fit[[i]], pmax(0, part - cumsum(fit[[i]]) + fit[[i]])))
+    # 16.33: the trucks that carried the infantry are lost with it
+    if (part > 0 && crew$category[i] == "infantry" && !is.na(carrier[i])) state <- lose_trucks(state, carrier[i], part, carried_men = TRUE)
     lost <- lost - part
   }
   if (seen$captured > 0) {
@@ -170,7 +173,7 @@ patrol_hits <- function(state, foes, victim, seen, home, side) {
     require_rule(named %in% open && same[named], "16.34", "The owner takes the loss from a combat unit, or else from trucks, anti-air, engineers or headquarters.")
     one <- named
   }
-  state <- if (kind[one] == "truck") lose_trucks(state, foes$unit_id[one], 1) else lose_points(state, foes$unit_id[one], 1)
+  state <- if (kind[one] == "truck") lose_trucks(state, foes$unit_id[one], 1) else lose_points(state, foes$unit_id[one], 1) |> set_mark(foes$unit_id[one], "patrol loss", 1, "stage")
   if (seen$enemy_captured > 0 && kind[one] != "truck") state$prisoners <- bind_rows(state$prisoners, tibble(hex = home, side = side, nation = foes$nation[one], points = 1, guards = 0))
   note(state, "16.34", foes$name[one], " loses a ", if (kind[one] == "truck") "truck point, " else "point, ", if (seen$enemy_captured > 0) "captured" else "killed")
 }
@@ -183,7 +186,7 @@ patrol_report <- function(state, hex, count = 1, unwanted = character(), chosen 
   hex <- hex_id(hex)
   here <- filter(state$units, .data$active, .data$hex == .env$hex)
   units <- tibble(name = here$name, category = here$category, size = unit_size(here$stacking),
-                  toe = map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe)),
+                  toe = map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe)) + get_mark(state, here$unit_id, "patrol loss"),
                   motorized = map_lgl(here$unit_id, \(id) unit_mover(state, id) != "foot"))
   units$dummy <- rep(FALSE, nrow(units))
   if (any(state$works$hex == hex & state$works$kind == "dummy tanks")) units <- bind_rows(units, mutate(dummy_tank_report(dummy_name, dummy_toe), dummy = TRUE))
@@ -202,8 +205,8 @@ place_dummy_tanks <- function(state, hex, nation = "Commonwealth") {
   hex <- hex_id(hex)
   side <- if (nation == "Commonwealth") "commonwealth" else "axis"
   dummies <- filter(state$works, .data$kind == "dummy tanks", .data$side == .env$side)
-  users <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side, .data$nation != "Italian")
-  require_rule(nation != "Italian" && nrow(users) > 0, "16.43", "Dummy tanks go with a formation that is not Italian.")
+  users <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side, patrol_counts_as_combat(.data$category) | .data$headquarters)
+  require_rule(nation != "Italian" && nrow(users) > 0 && !any(users$nation == "Italian"), "16.43", "Dummy tanks go with a formation without Italian units.")
   require_rule(nrow(dummies) < 3, "16.43", "A player has at most three dummy tank battalions.")
   require_rule(!hex %in% dummies$hex, "16.43", paste("There is a dummy tank battalion in", hex))
   if (state$options$logistics) {
