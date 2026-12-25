@@ -24,6 +24,13 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `choose_player_a()` takes one of the two sides, once a stage (7.11, 7.16).
 * Bombers and fighters fly to a convoy lane only after the search has located a convoy there, and all bombers
   of a lane attack together, once a game-turn (41.65, 41.66). `fly_mission()` took them before the search.
+* Arrivals go to the places of 20.14 and 20.76 and count against stacking at the end of a movement segment
+  (9.14, 9.31), so units over the limit in Cairo march out in the stage they land (20.12). Stacks that a set-up
+  overfills stay until they move (59.2, ruling F160).
+* A shell of a formation counts one level lower wherever size matters: stacking, zones of control and holding
+  off (9.28, 10.11, 10.34). Holding off no longer counts headquarters twice.
+* The San Giorgio also shells the land hexes next to it, lies in Tobruk at Rommel's arrival and is gone when
+  Commonwealth engineers have cleared the harbour (30.17, 55.26, 61.6).
 * `sail()`: ships reach Valletta only from Alexandria and return only there, the stage of the trip is neither
   port nor sea time and no second trip fits in it (30.18), a ship that fell below half its guns stays in port
   until it has more than half again (30.36) and the San Giorgio never moves (30.17).

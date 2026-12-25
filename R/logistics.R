@@ -1623,7 +1623,8 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #' harbour (55.2, 55.21, 55.22, 55.23): an engineer battalion or a Commonwealth
 #' headquarters with engineers in the port hex spends ammunition and stores that
 #' are in the hex, in the construction phase, for one level in a stage (55.24).
-#' `clear_port()` undoes it at the cost of 55.26. `mine_port()` lays mines from the
+#' `clear_port()` undoes it at the cost of 55.26; when Commonwealth engineers have
+#' cleared Tobruk, the San Giorgio is gone (30.17). `mine_port()` lays mines from the
 #' air and `sweep_mines()` rolls for each mine with an engineer unit that then does
 #' nothing else that stage (55.27). `roll_bizerta()` is the roll of two dice that
 #' opens Bizerta from the first game-turn of June 1941 (55.17). Levels come back by

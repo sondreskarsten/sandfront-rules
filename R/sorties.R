@@ -1718,7 +1718,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 #' Alexandria (30.25, ruling F43 for Valletta): `sail()` takes it nowhere else and
 #' it does not bombard, and `recall_ships()` moves the ships that bombarded in
-#' this stage to Alexandria, for the end of the stage. `hit_ship()` takes damage points off (30.3,
+#' this stage to Alexandria, for the end of the stage. The San Giorgio, a ship of type `"SG"`,
+#' fires into the hexes next to it and stays where it is (30.17). `hit_ship()` takes damage points off (30.3,
 #' 30.31). `move_by_sea()` carries a unit from port to port (30.5, 30.51): between
 #' ports the Commonwealth controls (30.56), neither closed by bombing or blocked
 #' below two thirds of its capacity (30.58), one transfer a stage for each port
