@@ -848,7 +848,7 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   state$planes$armed[c(rows, if (target == "port") strafers)] <- 0
   state <- set_mark(state, flight_key(state$planes$squadron[rows], hex), "acted", 1, "stage")
   if (target == "port" && length(strafers) > 0) state <- set_mark(state, flight_key(state$planes$squadron[strafers], hex), "guns fired", 1, "stage")
-  tanks <- length(ids) > 0 && all(state$units$category[match(ids, state$units$unit_id)] == "tank")
+  tanks <- length(ids) > 0 && all(map_lgl(ids, \(id) all(target_class(strength_in(state, id), unit_of(state, id)$category) == "armor")))
   result <- if (points > 0) bombard(target, points, "bombs", 0, target == "units" && tanks, roll) else 0
   state <- note(state, "41.5", points, " bomb points on ", target, " in ", hex, ", roll ", roll, ": ", result)
   if (target == "fleet" && any(fish)) {
@@ -895,9 +895,12 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
       state$supplies[[kind]][rows] <<- if_else(is.finite(amount), amount - ceiling_safe(amount * percent / 100), amount)
     }
   }
+  is_armor <- map_lgl(ids, \(id) target %in% "units" && all(target_class(strength_in(state, id), unit_of(state, id)$category) == "armor"))
   switch(
     target,
     units = for (id in ids) {
+      # chart 41.5, note 4: among other targets the first armor takes one off what is left of the result
+      if (is_armor[match(id, ids)] && !all(is_armor) && !any(is_armor[seq_len(match(id, ids) - 1)])) result <- result - 1
       size <- if (state$units$category[match(id, state$units$unit_id)] %in% c("tank", "artillery", "anti-tank")) 2 else 1
       if (result < size) break
       result <- result - size
