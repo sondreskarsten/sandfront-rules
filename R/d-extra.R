@@ -397,7 +397,6 @@ capture_in_hex <- function(state, ids, hex) {
 #' @param from Port of origin.
 #' @param approached_by Enemy unit that moved adjacent.
 #' @param ships Axis coastal ships used, see [add_coastal_ship()].
-#' @param sea_hexes Sea hexes between the ports.
 #' @param planes Transport planes used, with the air game.
 #'
 #' @returns A game.
@@ -582,11 +581,12 @@ port_level <- function(state, port) coalesce(state$ports$level[match(port, state
 
 #' @rdname motorize_supply_unit
 #' @export
-ship_supply_unit <- function(state, supply_unit, from = "Alexandria", to = "Tobruk", ships = character(), sea_hexes = 1) {
+ship_supply_unit <- function(state, supply_unit, from = "Alexandria", to = "Tobruk", ships = character()) {
   local_rulings(state)
   row <- supply_row(state, supply_unit)
   mine <- state$supplies[row, ]
-  require_rule(mine$hex %in% port_hexes(from), "32.31", paste(supply_unit, "is not in", from))
+  at_sea <- str_starts(mine$hex, "at sea")
+  require_rule(at_sea || mine$hex %in% port_hexes(from), "32.31", paste(supply_unit, "is not in", from))
   require_rule(get_mark(state, supply_unit, "flown") == 0, "32.37", paste(supply_unit, "was flown this stage and does not move."))
   there <- port_hexes(to)[1]
   require_rule(supply_stack_ok(state, there, mine$kind, supply_unit), "32.14", paste("Too many supply units in", to))
@@ -606,17 +606,23 @@ ship_supply_unit <- function(state, supply_unit, from = "Alexandria", to = "Tobr
     rows <- map_int(ships, \(ship) coastal_ship_row(state, ship))
     require_rule(length(ships) %in% 1:2 && sum(get_mark(state, ships, "tonnage")) >= need, if (mine$kind == "depot") "47.34" else "32.35",
                  paste0("A ", mine$kind, " takes ", need, " tons of coastal shipping in at most two ships."))
-    require_rule(all(state$supplies$hex[rows] %in% port_hexes(from)), "32.35", "The ships are not in the port of origin.")
+    require_rule(all(state$supplies$hex[rows] %in% if (at_sea) mine$hex else port_hexes(from)), "32.35", "The ships are not where the supply unit is.")
+    require_rule(all((get_mark(state, ships, "carries unit") > 0) == at_sea), "32.35", "The supply unit sails on in the ships that carry it.")
     require_rule(all(c(state$supplies$ammunition[rows], state$supplies$fuel[rows], state$supplies$stores[rows], state$supplies$water[rows]) == 0),
                  "56.34", "A ship carries one kind of cargo at a time.")
     require_rule(port_level(state, to) > 0, "56.33", paste(to, "is neutralized."))
     foes <- state$units$hex[state$units$active & state$units$side == "commonwealth"]
     require_rule(!any(port_hexes(to) %in% foes), "56.33", paste(to, "is held by the enemy."))
-    voyage <- coastal_voyage(sea_hexes, 1, 1)
-    spent <- get_mark(state, ships, "ship cp") + voyage$cp
-    require_rule(all(spent <= 50), "56.31", "A coastal ship has an allowance of 50.")
+    trip <- coastal_trip(state, ships[1], to)
+    require_rule(all(get_mark(state, ships, "ship cp") == 0), "56.34", "A ship loads in port at the start of the phase.")
+    left <- if (at_sea) 50 else 45
+    if (trip$way + 5 > left) {
+      state <- stay_at_sea(state, ships, trip, max(0, trip$way - left))
+      state$supplies$hex[row] <- state$supplies$hex[rows[1]]
+      return(set_mark(state, ships, "carries unit", 1, "game"))
+    }
     state$supplies$hex[rows] <- there
-    state <- set_mark(state, ships, "ship cp", spent, "stage")
+    state <- state |> set_mark(ships, "ship cp", 50 - left + trip$way + 5, "stage") |> set_mark(ships, "carries unit", 0, "game")
   }
   state$supplies$hex[row] <- there
   note(state, if (mine$side == "axis") "32.35" else "32.36", supply_unit, " goes by sea from ", from, " to ", to)

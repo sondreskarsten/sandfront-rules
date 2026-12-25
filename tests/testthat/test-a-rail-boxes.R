@@ -174,3 +174,18 @@ test_that("8.89: distances between the boxes are read by allowance", {
   expect_equal(off_map_stages("Tripoli", "Tripolitania", cpa = 25), 1)
   expect_equal(off_map_stages("Tripoli", "Tripolitania", cpa = 8), 3)
 })
+
+test_that("8.83, 8.84, 8.88: a motorized unit takes the fuel of the whole way from the dump of its box", {
+  rested <- function(g) edit_unit(g, "Pz", cp_spent = 0)
+  start <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Pz", "German", "Tripoli", strength_of("Pz III H", 5))
+  game <- add_dump(start, "Tripoli", "axis", fuel = 1000)
+  fuel <- function(state) sum(state$supplies$fuel)
+  one <- fuel(game) - fuel(off_map_move(game, "Pz", "Tripolitania"))
+  moved <- off_map_move(game, "Pz", "Nofilia")
+  expect_gt(one, 0)
+  expect_equal(fuel(game) - fuel(moved), 2 * one)
+  expect_equal(fuel(off_map_move(rested(moved), "Pz", "Nofilia")), fuel(moved))
+  expect_equal(fuel(off_map_move(rested(moved), "Pz", "Tripoli")), fuel(moved))
+  expect_error(off_map_move(start, "Pz", "Nofilia"), class = "rule_violation")
+})

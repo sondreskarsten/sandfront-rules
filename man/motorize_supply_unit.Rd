@@ -22,8 +22,7 @@ ship_supply_unit(
   supply_unit,
   from = "Alexandria",
   to = "Tobruk",
-  ships = character(),
-  sea_hexes = 1
+  ships = character()
 )
 
 fly_supply_unit(state, supply_unit, to = "C2006", planes = 0)
@@ -48,8 +47,6 @@ fly_supply_unit(state, supply_unit, to = "C2006", planes = 0)
 \item{from}{Port of origin.}
 
 \item{ships}{Axis coastal ships used, see \code{\link[=add_coastal_ship]{add_coastal_ship()}}.}
-
-\item{sea_hexes}{Sea hexes between the ports.}
 
 \item{planes}{Transport planes used, with the air game.}
 }

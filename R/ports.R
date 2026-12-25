@@ -315,6 +315,7 @@ chariot_raid <- function(roll = roll_d6(), dice = roll_d6(3)) {
 #' @param from,to Ports.
 #' @param stacking Stacking points; units without stacking points count half.
 #' @param from_level,to_level Efficiency levels.
+#' @param tons Supplies that the port of destination has taken in this stage (30.57).
 #'
 #' @returns A logical.
 #' @family ports and convoys
@@ -322,7 +323,7 @@ chariot_raid <- function(roll = roll_d6(), dice = roll_d6(3)) {
 #' @examples
 #' sea_transfer_allowed("Alexandria", "Tobruk", stacking = 1)
 sea_transfer_allowed <- function(from = "Alexandria", to = "Tobruk", stacking = 1,
-                                 from_level = port_spec(from)$level, to_level = port_spec(to)$level) {
+                                 from_level = port_spec(from)$level, to_level = port_spec(to)$level, tons = 0) {
   port_handles_troops(from, from_level) && port_handles_troops(to, to_level) &&
-    stacking <= min(port_capacity(from, from_level)$stacking_out, port_capacity(to, to_level)$stacking_in)
+    stacking <= min(port_capacity(from, from_level)$stacking_out, port_capacity(to, to_level, tons = tons)$stacking_in)
 }

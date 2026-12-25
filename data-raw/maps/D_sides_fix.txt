@@ -8,3 +8,4 @@ set slope D3808 D3809
 set slope D3711 D3810
 set slope D3711 D3811
 set slope D3712 D3811
+set escarpment D2328 D2228

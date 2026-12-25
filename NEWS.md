@@ -4,6 +4,17 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Seven errata of 1979 that were stored and not followed: tanks, armoured cars, reconnaissance units and infantry in armoured
+  vehicles do not attack without fuel (49.4); strengths in parentheses count in attack only when no unit in the hex has the
+  strength without them (3.4), and save a lone headquarters from capture (3.36); a unit that was barraged still goes by sea
+  (30.55), and troops and supplies share the room of a port (30.57); engineers may enter a hex in an enemy zone of control
+  that a friendly unit occupies (23.11); the escarpment D2228/D2328 is on the map.
+* `sail_coastal()` and `ship_supply_unit()` measure the way themselves; the argument `sea_hexes` is gone. A ship moves four
+  boxes in a stage (erratum 56.31), stays at sea when its points run out and goes on or turns back in the next stage.
+* In the El Alamein set-ups the Commonwealth places two airfields on map E, not one, and Dekheila has one ground support
+  unit, not two (erratum 63.3). Wadi Natrun is a landing strip (63.33).
+* Motorized units use fuel in, to and from the Tripoli and Tunisia boxes (8.83): `off_map_move()` takes the fuel of the
+  whole way from the dump of the box, which holds only what was brought there (8.88). It charged fuel only at A2802.
 * The Kradschützen, the Bersaglieri machine gun battalions with the motorcycle symbol and the Bersaglieri reconnaissance
   companies ride motorcycles: they use no fuel (3.4, 49.12) and never enter desert (3.4, 8.45), alone or in a formation.
   They moved and drank fuel like trucks.

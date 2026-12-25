@@ -316,17 +316,23 @@ test_that("32.35, 47.34: Axis coastal shipping carries a supply unit for 2,000 t
     add_coastal_ship("One", "Tripoli", tons = 1000) |>
     add_coastal_ship("Two", "Tripoli", tons = 1000) |>
     add_coastal_ship("Three", "Tripoli", tons = 500)
-  shipped <- ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Two"), sea_hexes = 30)
-  expect_equal(supply_units(shipped)$hex, "A4827")
-  expect_equal(tail(shipped$log$case, 1), "32.35")
-  expect_error(ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Three"), sea_hexes = 30), class = "rule_violation")
-  expect_error(ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Two", "Three"), sea_hexes = 30), class = "rule_violation")
-  expect_error(ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Two"), sea_hexes = 45), class = "rule_violation")
+  shipped <- ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Two"))
+  expect_equal(supply_units(shipped)$hex, "at sea from Tripoli to Benghazi")
+  expect_equal(tail(shipped$log$case, 1), "56.31")
+  expect_error(sail_coastal(shipped, "One", "Benghazi"), class = "rule_violation")
+  expect_error(ship_supply_unit(shipped, "A1", "Tripoli", "Benghazi", ships = c("One", "Two")), class = "rule_violation")
+  later <- sandfront:::set_mark(shipped, c("One", "Two"), "ship cp", 0, "stage")
+  expect_error(ship_supply_unit(later, "A1", "Tripoli", "Benghazi", ships = c("One", "Three")), class = "rule_violation")
+  landed <- ship_supply_unit(later, "A1", "Tripoli", "Benghazi", ships = c("One", "Two"))
+  expect_equal(supply_units(landed)$hex, "A4827")
+  expect_equal(tail(landed$log$case, 1), "32.35")
+  expect_error(ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Three")), class = "rule_violation")
+  expect_error(ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = c("One", "Two", "Three")), class = "rule_violation")
   depot <- game_new(example_map(), air = TRUE, strict = FALSE) |>
     add_supply_unit("Tripoli", "axis", kind = "depot", name = "D1") |>
     add_coastal_ship("One", "Tripoli", tons = 1000) |>
     add_coastal_ship("Two", "Tripoli", tons = 1000)
-  expect_error(ship_supply_unit(depot, "D1", "Tripoli", "Benghazi", ships = c("One", "Two"), sea_hexes = 30), class = "rule_violation")
+  expect_error(ship_supply_unit(depot, "D1", "Tripoli", "Benghazi", ships = c("One", "Two")), class = "rule_violation")
 })
 
 test_that("32.37: one supply unit a game-turn is flown to a headquarters behind the front", {

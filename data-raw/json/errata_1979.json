@@ -115,7 +115,7 @@
   {"id": "62.31", "kind": "addition", "effect": "add", "text": "The three Commonwealth tank delivery squadrons start in Cairo.", "params": {}},
   {"id": "62.33", "kind": "correction", "effect": "override", "text": "The second Blenheim entry, 142 planes, is the Blenheim IV, not the IVF.", "params": {"Blenheim IV": [142, 100]}},
   {"id": "62.41", "kind": "addition", "effect": "add", "text": "The German mobile tank recovery squadron starts in Benghazi.", "params": {}},
-  {"id": "63.3", "kind": "addition", "effect": "add", "text": "The Commonwealth also gets two airfields, and Dekheila has 1 SGSU.", "params": {"airfields": 2, "dekheila_sgsu": 1}},
+  {"id": "63.3", "kind": "addition", "effect": "add", "text": "The Commonwealth should get two airfields, and Dekheila only 1 SGSU.", "params": {"airfields": 2, "dekheila_sgsu": 1}},
   {"id": "63.31", "kind": "addition", "effect": "add", "text": "The three Commonwealth tank delivery squadrons start in Cairo.", "params": {}},
   {"id": "63.41", "kind": "addition", "effect": "add", "text": "The German mobile tank recovery squadron starts in Benghazi.", "params": {}}
  ]

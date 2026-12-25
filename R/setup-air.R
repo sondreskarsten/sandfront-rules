@@ -217,7 +217,8 @@ start_alamein_fields <- function(state) {
   have <- sum(state$works$kind == "airfield" & state$works$hex %in% around)
   for (hex in head(open, max(0, 6 - have))) state <- add_work(state, hex, "airfield", facility_capacity("airfield"), "commonwealth")
   for (hex in unique(state$setup_planes$base)) {
-    if (!is.na(hex) && on_map(hex) && is.null(facility_at(state, hex))) state <- add_work(state, hex, "airfield", facility_capacity("airfield"), "commonwealth")
+    kind <- if (hex %in% hex_id("E2418")) "landing strip" else "airfield"
+    if (!is.na(hex) && on_map(hex) && is.null(facility_at(state, hex))) state <- add_work(state, hex, kind, facility_capacity(kind), "commonwealth")
   }
   state
 }

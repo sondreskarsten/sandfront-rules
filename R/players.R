@@ -935,10 +935,16 @@ random_orders <- list(
       return(if (open) map(head(here, 1), \(name) order_of("ship_supply_unit", name)) else list())
     }
     if (current_step(state)$key != "truck convoy") return(list())
+    afloat <- pick_row(units[str_starts(units$hex, "at sea"), ])
+    if (nrow(afloat) == 1) {
+      carriers <- filter(state$supplies, .data$kind == "ship", .data$hex == afloat$hex)$holder
+      carriers <- carriers[get_mark(state, carriers, "carries unit") > 0]
+      return(list(order_of("ship_supply_unit", afloat$name, "Tripoli", str_remove(afloat$hex, "^.* to "), ships = carriers)))
+    }
     ships <- filter(state$supplies, .data$kind == "ship", .data$hex %in% port_hexes("Tripoli"))$holder
     here <- units$name[units$hex %in% port_hexes("Tripoli")]
     if (length(ships) == 0 || length(here) == 0 || any(port_hexes("Benghazi") %in% active_units(state, "commonwealth")$hex)) return(list())
-    list(order_of("ship_supply_unit", here[1], "Tripoli", "Benghazi", ships = head(ships[order(-get_mark(state, ships, "tonnage"))], 2), sea_hexes = 40))
+    list(order_of("ship_supply_unit", here[1], "Tripoli", "Benghazi", ships = head(ships[order(-get_mark(state, ships, "tonnage"))], 2)))
   },
   raid_alexandria = function(state, side) if (state$options$air) list() else list(order_of("raid_alexandria", campaign = state$options$group %in% 5)),
   repair_ship = function(state, side) {
@@ -1522,6 +1528,7 @@ random_orders <- list(
     armed <- filter(state$strength, .data$toe > 0, .data$anti_armor > 0)$unit_id
     units <- filter(fighting_units(state, side), .data$unit_id %in% armed, !.data$retreated, .data$reserve == 0)
     units <- with_ammunition(state, units[!is_back(units) & !is_withheld(state, units$unit_id), ], "anti-armor")
+    if (is_phasing(state, side)) units <- units[!map_lgl(units$unit_id, \(id) out_of_fuel(state, id)), ]
     near <- contacts(state, units, side)
     near <- near[!paste("anti-armor", side, near$foe_hex) %in% state$done, ]
     pair <- pick_row(near)
@@ -1531,7 +1538,7 @@ random_orders <- list(
     units <- filter(fighting_units(state, side), .data$reserve == 0, !.data$retreated)
     if (state$options$logistics) units <- units[units$no_water == 0, ]
     units <- units[!is_back(units) & !is_withheld(state, units$unit_id), ]
-    units <- units[map_lgl(units$unit_id, \(id) may_fight(state, id, assault = TRUE)), ]
+    units <- units[map_lgl(units$unit_id, \(id) may_fight(state, id, assault = TRUE) && !out_of_fuel(state, id)), ]
     near <- contacts(state, with_ammunition(state, units[units$unit_id %in% contacts(state, units, side)$unit_id, ], "assault"), side)
     pair <- pick_row(near)
     if (nrow(pair) == 0) return(list())
@@ -1573,8 +1580,13 @@ random_orders <- list(
   sail_coastal = function(state, side) {
     if (side != "axis" || !state$options$logistics) return(list())
     ships <- filter(state$supplies, .data$kind == "ship")
-    ship <- pick_row(ships[get_mark(state, ships$holder, "ship cp") == 0, ])
+    ship <- pick_row(ships[get_mark(state, ships$holder, "ship cp") == 0 & get_mark(state, ships$holder, "carries unit") == 0, ])
     foes <- active_units(state, "commonwealth")$hex
+    if (nrow(ship) == 1 && str_starts(ship$hex, "at sea")) {
+      ends <- str_match(ship$hex, "^at sea from (.+) to (.+)$")[3:2]
+      ends <- ends[map_lgl(ends, \(port) port_level(state, port) > 0 && !any(port_hexes(port) %in% foes))]
+      return(map(head(ends, 1), \(port) order_of("sail_coastal", ship$holder, port)))
+    }
     ports <- c("Tripoli", "Benghazi", "Derna", "Tobruk", "Bardia")
     open <- ports[map_lgl(ports, \(port) port_level(state, port) > 0 && !any(port_hexes(port) %in% foes))]
     here <- open[map_lgl(open, \(port) nrow(ship) == 1 && ship$hex %in% port_hexes(port))]
@@ -1583,7 +1595,7 @@ random_orders <- list(
     kind <- pick_some(c("ammunition", "fuel", "stores"))
     tons <- supply_tons(kind == "ammunition", kind == "fuel", kind == "stores")
     amount <- floor(min(get_mark(state, ship$holder, "tonnage") / tons, stock_of_dumps(state, ship$hex, "axis")[[kind]] / 2, room_in_dump(state, port_hexes(to)[1], side)[[kind]]))
-    list(order_of("sail_coastal", ship$holder, to, sea_hexes = 35, load = if (amount > 0) set_names(amount, kind), unload = amount > 0))
+    list(order_of("sail_coastal", ship$holder, to, load = if (amount > 0) set_names(amount, kind), unload = amount > 0))
   },
   move_by_sea = function(state, side) {
     if (side != "commonwealth") return(list())

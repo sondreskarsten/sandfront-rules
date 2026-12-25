@@ -16,7 +16,7 @@ divided by the dotted line printed on sheet C), \code{section}, and \code{scan_t
 \code{feature}; for slopes and escarpments \code{from} is the upper hex. \code{map_routes}:
 \code{from}, \code{to}, \code{type}, \code{state}.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1968 rows and 3 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1969 rows and 3 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2458 rows and 4 columns.
 }

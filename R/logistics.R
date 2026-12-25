@@ -182,7 +182,7 @@ fuelled_strength <- function(state, id) {
   table
 }
 
-burn_fuel <- function(state, me, ids, moving) {
+burn_fuel <- function(state, me, ids, moving, stages = 1) {
   if (!state$options$logistics) return(abstract_move_fuel(state, me, ids, moving))
   if (me$category == "sgsu") return(state)
   require_rule(me$no_water == 0 || unit_mover(state, me$unit_id) == "foot", "52.51", paste(me$name, "has no water for its vehicles and may not move."))
@@ -201,7 +201,7 @@ burn_fuel <- function(state, me, ids, moving) {
   }
   for (id in ids) {
     moved <- state$units$cp_moved[match(id, state$units$unit_id)]
-    needed <- steps(id, moved + moving) - steps(id, moved)
+    needed <- stages * (steps(id, moved + moving) - steps(id, moved))
     if (me$category == "truck") {
       own <- which(state$supplies$holder %in% as.character(id))
       if (sum(state$supplies$fuel[own]) >= needed && length(own) > 0) {
@@ -1764,7 +1764,13 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #' 56.31) and `sail_coastal()` moves it in the truck convoy phase only (56.32): 50
 #' points, one for a sea hex and five each to load and to unload (56.34), one kind
 #' of supplies at a time and never troops, tanks or guns, not into a port at level
-#' zero or one the enemy holds (56.33). It may go on after unloading while its
+#' zero or one the enemy holds (56.33). Four of the boxes west of map A make a
+#' stage (56.31 in the 1979 errata), so one box counts 12.5 points; the way is the
+#' shortest by sea, and the last box ends off Nofilia, as in chart 8.89 (open point
+#' F212). A ship whose
+#' points run out stays at sea and goes on, or turns back, in the next stage. One
+#' that arrives with fewer than five points keeps its cargo until then; sail it to
+#' the port where it lies to unload. It may go on after unloading while its
 #' points last and needs no fuel (56.35). Coastal and tactical shipping cannot be
 #' attacked (56.33, 58.1).
 #'
@@ -1791,7 +1797,6 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #' @param to Port of destination.
 #' @param from Port of origin.
 #' @param ammunition,fuel,stores,water Points to ship.
-#' @param sea_hexes Sea hexes to it.
 #' @param load Named amount to load before sailing, such as `c(fuel = 800)`.
 #' @param unload Whether the cargo is unloaded on arrival.
 #' @param hex Hex of Cairo.
@@ -1804,7 +1809,8 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #'   set_port("Tobruk") |>
 #'   add_dump("Tripoli", "axis", fuel = 8000) |>
 #'   add_coastal_ship("Coaster", "Tripoli", tons = 500) |>
-#'   sail_coastal("Coaster", "Benghazi", sea_hexes = 30, load = c(fuel = 4000))
+#'   sail_coastal("Coaster", "Benghazi", load = c(fuel = 4000))
+#' game_log(game, 1)
 #' game$ports
 #' stock(game, "A4827", "axis")
 #' roll_bizerta(game, roll = 12) |> game_log(1)
@@ -1951,6 +1957,56 @@ roll_bizerta <- function(state, roll = roll_2d6()) {
   note(state, "55.17", "Bizerta ", if (open) "opens" else "stays closed", " on a roll of ", roll)
 }
 
+sea_reach <- function(from) {
+  if (!is.null(derived_cache[[paste("sea", from)]])) return(derived_cache[[paste("sea", from)]])
+  reach <- set_names(0, from)
+  front <- from
+  steps <- 0
+  while (length(front) > 0) {
+    steps <- steps + 1
+    near <- setdiff(unique(unlist(map(front, hex_neighbours))), names(reach))
+    front <- near[is_sea(near)]
+    reach[front] <- steps
+  }
+  derived_cache[[paste("sea", from)]] <- reach
+  reach
+}
+
+sea_points <- function(from, to) {
+  boxes <- c(Tripolitania = 1, Tripoli = 2, Gabes = 3, Tunis = 4, Bizerta = 4)
+  box <- function(place) coalesce(unname(boxes[place]), 0)
+  if (from == to) return(0)
+  crossed <- 50 / 4 * abs(box(from) - box(to))
+  if (box(from) > 0 && box(to) > 0) return(crossed)
+  if (ruling("F212") == "B") crossed <- crossed - 50 / 4 * (crossed > 0) + (crossed > 0)
+  ends <- c(if (box(from) > 0) hex_id("A2703") else from, if (box(to) > 0) hex_id("A2703") else to)
+  if (ends[1] == ends[2]) return(crossed)
+  reach <- sea_reach(ends[1])
+  crossed + 1 + min(reach[intersect(hex_neighbours(ends[2]), names(reach))])
+}
+
+coastal_trip <- function(state, ship, to) {
+  here <- state$supplies$hex[coastal_ship_row(state, ship)]
+  course <- str_match(here, "^at sea from (.+) to (.+)$")
+  if (is.na(course[1])) {
+    ports <- locations$place[locations$port]
+    from <- first(c(ports[map_lgl(ports, \(port) here %in% port_hexes(port))], here))
+    return(list(at_sea = FALSE, from = from, to = to, way = sea_points(port_hexes(from)[1], port_hexes(to)[1])))
+  }
+  require_rule(to %in% course[2:3], "56.31", paste0(ship, " is ", here, "; it goes on or turns back."))
+  left <- get_mark(state, ship, "sea left")
+  if (to == course[3]) return(list(at_sea = TRUE, from = course[2], to = to, way = left))
+  list(at_sea = TRUE, from = course[3], to = to, way = sea_points(port_hexes(course[2])[1], port_hexes(course[3])[1]) - left)
+}
+
+stay_at_sea <- function(state, ships, trip, left) {
+  state$supplies$hex[state$supplies$kind == "ship" & state$supplies$holder %in% ships] <- paste("at sea from", trip$from, "to", trip$to)
+  state |>
+    set_mark(ships, "ship cp", 50, "stage") |>
+    set_mark(ships, "sea left", left, "game") |>
+    note("56.31", paste(ships, collapse = " and "), " at sea for ", trip$to, " with ", left, " points to go")
+}
+
 coastal_ship_row <- function(state, ship) {
   row <- which(state$supplies$kind == "ship" & state$supplies$holder %in% ship)
   if (length(row) != 1) abort(paste0("The game has no coastal ship ", ship, "."))
@@ -1969,15 +2025,18 @@ add_coastal_ship <- function(state, ship = "Coaster", port = "Tripoli", tons = 5
 
 #' @rdname set_port
 #' @export
-sail_coastal <- function(state, ship = "Coaster", to = "Benghazi", sea_hexes = 1, load = NULL, unload = TRUE) {
+sail_coastal <- function(state, ship = "Coaster", to = "Benghazi", load = NULL, unload = TRUE) {
   local_rulings(state)
   require_step(state, "truck convoy", "axis")
   row <- coastal_ship_row(state, ship)
   here <- state$supplies$hex[row]
+  require_rule(get_mark(state, ship, "carries unit") == 0, "32.35", paste(ship, "carries a supply unit."))
+  trip <- coastal_trip(state, ship, to)
   aboard <- unlist(state$supplies[row, c("ammunition", "fuel", "stores", "water")])
   loads <- as.numeric(!is.null(load))
   if (!is.null(load)) {
     kind <- names(load)[1]
+    require_rule(!trip$at_sea && get_mark(state, ship, "ship cp") == 0, "56.34", "A ship loads in port at the start of the phase.")
     require_rule(length(load) == 1 && kind %in% names(aboard), "56.34", "A ship loads one kind of supplies, never troops, tanks or guns.")
     require_rule(all(aboard[names(aboard) != kind] == 0), "56.34", "A ship carries one kind of cargo at a time.")
     weight <- do.call(supply_tons, as.list(set_names(aboard[[kind]] + load[[1]], kind)))
@@ -1986,14 +2045,17 @@ sail_coastal <- function(state, ship = "Coaster", to = "Benghazi", sea_hexes = 1
     row <- coastal_ship_row(state, ship)
     state$supplies[[kind]][row] <- state$supplies[[kind]][row] + load[[1]]
   }
-  voyage <- coastal_voyage(sea_hexes, loads, as.numeric(unload))
-  spent <- get_mark(state, ship, "ship cp") + voyage$cp
-  require_rule(spent <= 50, "56.31", paste0(ship, " would spend ", spent, " of its 50 points."))
+  left <- 50 - get_mark(state, ship, "ship cp") - 5 * loads
+  require_rule(left > 0, "56.31", paste(ship, "has spent its 50 points."))
   require_rule(port_level(state, to) > 0, "56.33", paste(to, "is neutralized."))
   foes <- state$units$hex[state$units$active & state$units$side == "commonwealth"]
   require_rule(!any(port_hexes(to) %in% foes), "56.33", paste(to, "is held by the enemy."))
+  if (trip$way > left) return(stay_at_sea(state, ship, trip, trip$way - left))
   there <- port_hexes(to)[1]
   state$supplies$hex[row] <- there
+  unload <- unload && left - trip$way >= 5
+  voyage <- coastal_voyage(trip$way, loads, as.numeric(unload))
+  spent <- get_mark(state, ship, "ship cp") + voyage$cp
   if (unload) {
     cargo <- as.list(unlist(state$supplies[row, c("ammunition", "fuel", "stores", "water")]))
     require_room(state, there, "axis", cargo)

@@ -1378,7 +1378,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     add("axis", "repair facility", "temporary repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
   }
   if (number == 4) {
-    add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 1, level = 6, away = 6)
+    add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 2, level = 6, away = 6)
     add("commonwealth", "landing strips", "landing strip", "63.33", "anywhere on map E", real = 3, level = 1, away = 6)
     add("commonwealth", "flying boat basin", "flying boat basin", "63.33", "anywhere on map E", real = 1, level = 3, away = 6)
     add("commonwealth", "alighting area", "alighting area", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)

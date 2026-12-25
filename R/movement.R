@@ -428,6 +428,8 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   if (!raider && !vacated && path[1] %in% enemy_controlled_from(state, me)) require_rule(!path[2] %in% hostile, "8.15", "A unit may not go from one enemy zone of control straight into another.")
   formed <- me$category == "headquarters" && !all(state$units$category[state$units$unit_id %in% with_attached(state, me$unit_id)] %in% non_combat)
   if (me$category %in% non_combat && !raider && !formed) {
+    held <- state$units$hex[state$units$active & state$units$side == me$side]
+    if (me$category == "engineer") hostile <- setdiff(hostile, held)
     require_rule(!any(path[-1] %in% hostile), if (me$category == "replacement") "20.42" else "10.29", paste(me$name, "may not enter an enemy zone of control."))
   }
   ids <- carried_with(state, me$unit_id)
@@ -625,7 +627,7 @@ capture_helpless <- function(state, me, to) {
   if (!is_phasing(state, me$side)) return(state)
   near <- pick_rows(state$units, which(state$units$active & state$units$side != me$side & state$units$hex %in% hex_neighbours(to) &
                                          is.na(state$units$attached_to) & state$units$category %in% setdiff(non_combat, "raider")))
-  near <- near[map_lgl(near$unit_id, \(id) length(with_attached(state, id)) == 1 && raw_points(strength_in(state, id), "close_assault_defense") == 0), ]
+  near <- near[map_lgl(near$unit_id, \(id) length(with_attached(state, id)) == 1 && raw_points(strength_in(state, id), "close_assault_defense", TRUE) == 0), ]
   if (nrow(near) == 0) return(state)
   guarded <- unique(combat_units(state, other_side(me$side))$hex)
   taken <- filter(near, !.data$hex %in% guarded, .data$hex %in% controlled_hexes(state, me$side))
@@ -1358,7 +1360,9 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' hex where it leaves no more than five stacking points (8.85); it stops with a
 #' rule violation when no hex before the enemy has room. Units may leave a box
 #' in the stage in which they arrive (errata to 8.86). The boxes have no
-#' stacking limit, and supplies and water without end (8.87, 8.88).
+#' stacking limit and water without end (8.87); they are dumps with room without
+#' limit (8.88), so the fuel comes from what lies there. The unit pays for the
+#' whole way when it starts, and one that turns back uses the rest of it.
 #' `in_transit()` tells where a unit off the map is.
 #'
 #' @param state A game.
@@ -1456,7 +1460,9 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
                "A stage of movement off the map takes exactly the allowance of the unit, from the start of the stage.")
   needed <- off_map_stages(from, goal, cpa)
   done <- get_mark(state, me$unit_id, "transit") + if (to == goal) 1 else -1
-  if (on_map(me$hex)) state <- burn_fuel(state, me, ids, cpa)
+  # 8.83, 8.84: no box on the way holds a dump, so the fuel of the whole way is spent at the start; a unit that turns back uses what is left of it.
+  unpaid <- if (!moving) needed else if (to == goal) 0 else max(0, 2 * get_mark(state, me$unit_id, "transit") - needed)
+  if (unpaid > 0) state <- burn_fuel(state, me, ids, cpa, unpaid)
   state <- spend_cp(state, ids, cpa, cpa)
   rows <- match(ids, state$units$unit_id)
   state$units$moved_now[rows] <- TRUE
