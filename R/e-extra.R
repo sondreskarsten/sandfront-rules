@@ -170,7 +170,9 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' `reconnoitre_lane()` resolves the search of a convoy lane in the naval convoy
 #' stage (42.5, 42.51 to 42.56, 42.55)
 #' and `bomb_convoy()` the attack on a convoy that was found (41.6, 41.64 to 41.68,
-#' 41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63, 41.65).
+#' 41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63). Bombers,
+#' fighters and flak suppression are sent to a lane after a convoy was located there
+#' (41.65), and all bombers of a lane attack together, once a game-turn (41.66).
 #'
 #' @param state A game.
 #' @param level Availability level 1 to 4.
@@ -214,8 +216,8 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #'   stores = 100, spotted = FALSE, lost_percent = 0, arrived = FALSE)
 #' sea <- sea |>
 #'   fly_mission("69 Sqn", "lane 2", "convoy reconnaissance", distance = 50) |>
-#'   fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
 #'   reconnoitre_lane("69 Sqn", lane = 2, roll = 11) |>
+#'   fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
 #'   bomb_convoy("37 Sqn", lane = 2, roll = 66)
 #' game_log(sea, 2)
 #' sea$convoys[, c("turn", "lane", "tons", "spotted", "lost_percent")]
@@ -333,6 +335,8 @@ bomb_convoy <- function(state, squadron, lane = 2, roll = roll_d66(), with = NUL
   require_rule(all(state$planes$side[rows] == "commonwealth"), "41.62", "Only the Commonwealth bombs convoys.")
   convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
   require_rule(length(convoy) > 0 && all(state$convoys$spotted[convoy]), "41.64", paste("No convoy was located in lane", lane))
+  require_rule(get_mark(state, paste("lane", lane), "bombed") == 0, "41.66", paste("The convoy in lane", lane, "was bombed; all bombers of a lane attack together."))
+  state <- set_mark(state, paste("lane", lane), "bombed", 1, "turn")
   spec <- map2(state$planes$plane[rows], state$planes$configuration[rows], plane_spec) |> list_rbind()
   counts <- state$planes$count[rows]
   fish <- coalesce(as.numeric(spec$torpedo), 0) > 0

@@ -76,14 +76,14 @@ test_that("33.0 II.D, 44.21: the strategic raid bombs air facilities, not the fl
 
 test_that("42.54: planes on convoy reconnaissance are not attacked in air combat (V105)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("G. 50 Freccia", 9, "Sicily", "Italian", "150a") |>
-    to("convoy resolution") |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |> fly_mission("150a", "lane 2", "CAP-D")
+    to("convoy resolution") |> located(2) |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |> fly_mission("150a", "lane 2", "CAP-D")
   expect_equal(violation(fight_planes(game, "150a", "69 Sqn", rolls = rep(11, 40))), "42.54")
   expect_equal(violation(fight_planes(game, "69 Sqn", "150a", rolls = rep(11, 40))), "42.54")
 })
 
 test_that("42.52, 41.62, chart 56.18: a lane is flown at its charted distance and only when in use (V104)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
-    to("convoy resolution")
+    to("convoy resolution") |> located(c(2, 6))
   expect_equal(convoy_lanes(game$clock$turn)$lane, c(2L, 3L, 6L))
   expect_equal(violation(fly_mission(game, "69 Sqn", "lane 5", "convoy reconnaissance", distance = 1)), "56.14")
   expect_no_error(fly_mission(game, "69 Sqn", "lane 6", "convoy reconnaissance", distance = 1))
