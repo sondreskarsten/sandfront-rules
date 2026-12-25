@@ -196,3 +196,10 @@ test_that("20.14, 20.15, 20.76: where reinforcements and replacement points arri
   expect_equal(arrival_place("German"), "Tripoli")
   expect_equal(arrival_place("Italian", "production"), "Tripoli")
 })
+
+test_that("20.55: the first upgrade is in stage 1 of game-turn 39, in the rule as in play", {
+  first <- rules$params[[which(rules$id == "20.55")]]$earliest
+  expect_equal(first, list(stage = 1L, turn = 39L))
+  expect_equal(as.numeric(ruling("F26")), first$turn)
+  expect_equal(unlist(turn_date(first$turn)[c("year", "month")]), c(year = 1941, month = 7))
+})
