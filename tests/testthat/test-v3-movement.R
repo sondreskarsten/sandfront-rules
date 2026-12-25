@@ -71,7 +71,7 @@ test_that("19.41, 12.44 (V497): a pinned battalion in another hex does not hold 
   expect_lt(v3_unit(fallen, "Bn A")$cohesion, v3_unit(pressed, "Bn A")$cohesion)
 })
 
-test_that("35.12#5, 35.12#6 (R2-L-40): a ground support unit is eliminated by an enemy combat unit that passes next to it and moves on", {
+test_that("35.12#5, 35.12#6 (R2-L-40): a ground support unit that does not react to an enemy combat unit passing next to it is eliminated", {
   game <- game_new(example_map(), air = TRUE, strict = FALSE, turn = 30) |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
     add_sgsu("33 Sqn", "C2002") |>
@@ -79,6 +79,8 @@ test_that("35.12#5, 35.12#6 (R2-L-40): a ground support unit is eliminated by an
     v3_at("movement", side = "axis", strict = FALSE)
   passed <- move_unit(game, "Panzer", c("C2004", "C2003", "C2103", "C2203"))
   expect_equal(v3_unit(passed, "Panzer")$hex, "C2203")
+  expect_true(v3_unit(passed, "33 Sqn")$active)
+  passed <- advance(passed)
   expect_false(v3_unit(passed, "33 Sqn")$active)
   expect_true(all(c("35.12", "35.27") %in% game_log(passed)$case))
   expect_equal(passed$planes$side, "axis")

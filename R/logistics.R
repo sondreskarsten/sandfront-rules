@@ -178,7 +178,7 @@ draw_first <- function(state, unit, source = c("own load", "dump")) {
 # 49.12: motorcycles use no fuel.
 fuelled_strength <- function(state, id) {
   table <- strength_in(state, id)
-  if (str_detect(unit_mover(state, id), "motorcycle")) table$fuel_rate <- 0
+  if (unit_symbol(id) %in% c("mcinf", "mcrec")) table$fuel_rate <- 0
   table
 }
 

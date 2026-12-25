@@ -395,9 +395,11 @@ require_ammunition_in_zone <- function(state, me, ids, hexes) {
 
 # 8.42, 21.11, 21.23: a formation that goes on foot has its vehicles with it. They never climb an
 # escarpment and collect breakdown points, so its steps are looked up for both (open point F205).
+# 3.4, 8.45: the motorcycles of a formation keep it out of the desert.
 step_movers <- function(state, id, mover = unit_mover(state, id)) {
-  if (!identical(mover, "foot")) return(mover)
   ids <- carried_with(state, id)
+  if (any(unit_symbol(ids) %in% c("mcinf", "mcrec"))) mover <- unique(c(mover, "motorcycle"))
+  if (!mover[1] %in% "foot") return(mover)
   units <- pick_rows(state$units, match(ids, state$units$unit_id))
   driven <- state$strength$unit_id %in% ids & state$strength$toe > 0 & !is.na(state$strength$bar)
   unique(c(mover, if (sum(units$medium + units$heavy) > 0) "truck" else if (any(driven)) "motorized" else if (sum(units$light) > 0) "light truck"))

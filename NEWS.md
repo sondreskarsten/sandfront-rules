@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The Kradschützen, the Bersaglieri machine gun battalions with the motorcycle symbol and the Bersaglieri reconnaissance
+  companies ride motorcycles: they use no fuel (3.4, 49.12) and never enter desert (3.4, 8.45), alone or in a formation.
+  They moved and drank fuel like trucks.
+* `withdraw_formations()` takes `substitutes`: a similar unit at 75% goes in place of one below it (20.85). Which one comes
+  back is open point F211.
 * A ground support unit alone in a hex may react when an enemy combat unit comes beside it, and is lost only if it does
   not get away (35.12). It was lost at once. 8.53a reads otherwise; the choice is open point F210.
 * Ground support units have the capability points printed on their counters: Italian 20, German and Commonwealth 25,

@@ -189,7 +189,8 @@ derive_units <- function(units, strength, led = character()) {
     beside <- units$hex == units$hex[rommel] & as.character(units$unit_id) %in% led
     cpa[beside] <- cpa[beside] + 5
   }
-  mover <- if_else(cpa <= 10, "foot", formed$rides)
+  cycles <- unname(c(mcinf = "motorcycle", mcrec = "motorcycle recce")[unit_symbol(units$unit_id)])
+  mover <- if_else(cpa <= 10, "foot", if_else(formed$size == 1 & !is.na(cycles), cycles, formed$rides))
   split <- unique(units$hex[formed$over[units$hex[formed$over] != units$hex[formed$member]]])
   list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, split = split, led = led)
 }
