@@ -236,7 +236,7 @@ sortie <- function(state, side, mission, hexes, aim = NULL, planes = ready_squad
 
 one_each <- function(orders) orders[!duplicated(map_chr(orders, \(order) as.character(order$arguments[[1]])))]
 
-way_to <- function(state, id, goals = NULL, budget = 4) {
+way_to <- function(state, id, goals = NULL, budget = 4, reach = legal_moves(state, id, points)) {
   me <- unit_of(state, id)
   side <- me$side
   cpa <- unit_cpa(state, id)
@@ -246,7 +246,7 @@ way_to <- function(state, id, goals = NULL, budget = 4) {
   zones <- controlled_hexes(state, other_side(side))
   hostile <- setdiff(zones, unique(combat_units(state, side)$hex))
   timid <- me$category %in% non_combat
-  reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% c(foes, if (timid) zones))
+  reach <- filter(reach, .data$hex != me$hex, !.data$hex %in% c(foes, if (timid) zones))
   west <- hex_xy("A2109")$x
   if (side == "commonwealth") reach <- reach[hex_xy(reach$hex)$x >= west, ]
   if (nrow(reach) == 0) return(NULL)
@@ -1042,14 +1042,21 @@ random_orders <- list(
     map(pick_some(waiting$unit_id, if (convoy) 1 else 3), \(id) order_of("off_map_move", id, "Nofilia"))
   },
   unstack = function(state, side) {
+    orders <- list()
     for (hex in movement_overstacks(state)$hex) {
       here <- filter(free_units(state, side), .data$hex == .env$hex)
       for (id in here$unit_id[order(-here$stacking)]) {
-        way <- way_to(state, id, NULL, unit_cpa(state, id))
-        if (!is.null(way)) return(list(order_of("move_unit", id, way$path, off_road = way$off_road)))
+        if (stack_ok(state, hex)) break
+        if (stack_points(state, hex, units = with_attached(state, id)) == 0) next
+        way <- way_out(state, id)
+        if (is.null(way)) next
+        order <- order_of("move_unit", id, way$path, off_road = way$off_road)
+        done <- carry_out(state, order)
+        if (is.na(done$case)) orders <- c(orders, list(order))
+        state <- done$state
       }
     }
-    list()
+    orders
   },
   move_unit = function(state, side) {
     units <- movers(state, side)
@@ -1756,6 +1763,19 @@ crowded_hexes <- function(state) {
 keeps_stacks <- function(state, orders) {
   after <- reduce(orders, \(game, order) carry_out(game, order)$state, .init = state)
   all(crowded_hexes(after) %in% crowded_hexes(state))
+}
+
+# 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
+way_out <- function(state, id) {
+  points <- unit_cpa(state, id)
+  reach <- legal_moves(state, id, points)
+  weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
+  room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
+  for (hex in unique(c(pick_some(room, 5), head(room, 10)))) {
+    way <- way_to(state, id, hex, points, reach)
+    if (!is.null(way)) return(way)
+  }
+  NULL
 }
 
 carry_out <- function(state, order) {
