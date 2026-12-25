@@ -61,6 +61,18 @@ test_that("64.74: the campaign counts the replacement points left in the charts"
   expect_gt(sandfront:::unused_points(scenario_game("Full campaign", printed_map()), "axis"), sandfront:::unused_points(scenario_game("Short campaign", printed_map()), "axis"))
 })
 
+test_that("20.61, 20.66, 64.53, 64.74: of two numbers in the pool the total is the sum", {
+  held <- function(turn, name) with(replacement_limits("Italian", turn), total[item == name])
+  expect_equal(c(held(6, "Infantry"), held(20, "Infantry"), held(30, "Infantry")), c(100, 100, 1200))
+  expect_equal(c(held(20, "Light AA"), held(30, "Light AA")), c(15, 60))
+  expect_equal(c(held(40, "CA L6/40"), held(70, "CA L6/40")), c(5, 26))
+  game <- scenario_game("Short campaign", printed_map())
+  expect_equal(sandfront:::pool_total(game, "Italian", "Infantry", held(30, "Infantry")), 1150)
+  expect_equal(sandfront:::pool_total(game, "Italian", "75/18 howitzer", held(30, "75/18 howitzer")), 8)
+  expect_equal(sandfront:::unused_points(scenario_game("Full campaign", printed_map()), "axis"), 2493)
+  expect_equal(sandfront:::unused_points(scenario_game("Short campaign", printed_map()), "axis"), 2401)
+})
+
 test_that("53.31, 8.44: vehicles that leave the track in a salt marsh are abandoned", {
   start <- game_new(example_map(), strict = FALSE) |>
     add_custom_unit("Tanks", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 5)) |>

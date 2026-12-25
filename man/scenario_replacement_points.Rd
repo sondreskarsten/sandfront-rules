@@ -65,7 +65,7 @@ air force in Italy and Sicily to a tenth (63.46). \code{short_campaign_pool()}
 adjusts the production of the campaign that starts with Rommel: the German
 chart and the Commonwealth truck and infantry tables stay, Axis truck
 production is cut to fixed totals, the Italian points that could be planned
-through game-turn 24 are halved and rounded up except 60 light tank points,
+through game-turn 24 lose half, rounded up, except 60 light tank points,
 and nine Commonwealth items are reduced to fixed numbers (64.53, 64.54).
 \code{scenario_extras()} lists forces and limits that have no counter in a game:
 the armored cars of 60.31, the fleet (60.45, 61.37, 62.37, 63.36), Malta
