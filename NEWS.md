@@ -2,6 +2,17 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* El Alamein: units change their guns before play without replacement points (63.31, 63.48;
+  `upgrade_at_start()`, open point F208). In The Long Retreat Axis replacement points stay in Tripoli until a
+  share is released, and the cut to 5% covers infantry and trucks too (63.47).
+* `victory()` counts the replacement points left in the production charts of a campaign (64.74).
+* `leave_vehicles()`: vehicles that leave the track in a salt marsh are abandoned, and the men and guns with
+  them may be taken (8.44, 53.31). `recover_vehicles()` had nothing to recover in a played game before.
+* `ready_planes(by_plane = TRUE)` refits plane by plane (38.39). Without the logistics rules only medium truck
+  points arrive, and heavy ones with the air rules (32.52, 60.92, 60.93).
+* `random_player()` closes the railway for a stage of the month and withdraws battalions in a campaign.
+* Tests fail when a played game skips a step or an order, when a function that changes a game is played by
+  nobody, and when two functions share a name.
 * Rules that a function stated and no action applied are applied now. Movement: towing heads for the nearest
   repair facility and leaves hexes next to the enemy alone (21.64, 21.67), captured vehicles and prisoners
   make their free move once (21.55, 28.12), the cargo of trucks that stay behind stays with them (21.41),

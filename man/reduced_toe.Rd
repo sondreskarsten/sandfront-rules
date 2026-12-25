@@ -5,6 +5,7 @@
 \alias{infantry_six_pounders}
 \alias{upgrade_share}
 \alias{alamein_upgrades}
+\alias{upgrade_at_start}
 \title{Strength changes of the scenarios}
 \usage{
 reduced_toe(toe = 6, fraction = 2/3)
@@ -14,6 +15,8 @@ infantry_six_pounders(cpa = 10)
 upgrade_share(units = 10, percent = 40)
 
 alamein_upgrades(side = "commonwealth")
+
+upgrade_at_start(state, unit)
 }
 \arguments{
 \item{toe}{Strength points.}
@@ -27,9 +30,13 @@ alamein_upgrades(side = "commonwealth")
 \item{percent}{Share that may change.}
 
 \item{side}{\code{"commonwealth"} or \code{"axis"}.}
+
+\item{state}{A game that is being set up.}
+
+\item{unit}{Unit number or name.}
 }
 \value{
-Numbers; \code{alamein_upgrades()} a tibble.
+Numbers; \code{alamein_upgrades()} a tibble, \code{upgrade_at_start()} a game.
 }
 \description{
 \code{reduced_toe()} cuts strength points to a fraction and rounds up, as 63.41 does
@@ -41,12 +48,19 @@ and the fixed strengths of the Axis units named. \code{infantry_six_pounders()} 
 the 6-pounder points an infantry battalion adds under 63.31: one for a battalion
 on foot, with an allowance of 10 or less, and two for a motorized one.
 \code{upgrade_share()} counts the units of such a share, rounded up.
+\code{upgrade_at_start()} makes the change of one unit in a game of The Last Chance
+or The Long Retreat before play begins, as often as the case allows it. The
+artillery of 63.31 is read as every unit with such guns, because only
+anti-tank regiments of the set-up have 18-pounders (open point F208).
 }
 \examples{
 reduced_toe(c(6, 7, 10))
 infantry_six_pounders(c(10, 20))
 upgrade_share(11)
 alamein_upgrades("axis")
+game <- scenario_game("The Last Chance", printed_map()) |>
+  upgrade_at_start("605th SP Panzerjaeger Bn")
+game_log(game, 1)
 }
 \seealso{
 Other scenarios: 

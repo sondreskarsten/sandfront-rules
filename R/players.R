@@ -49,6 +49,7 @@ step_plan <- tribble(
   "reorganization", "commonwealth", "upgrade_recce_unit",
   "reorganization", "commonwealth", "upgrade_infantry_unit",
   "reorganization", "both", "rebuild_headquarters",
+  "reorganization", "commonwealth", "withdraw_unit",
   "reorganization", "both", "motorize_supply_unit",
   "reorganization", "both", "rearrange_supply",
   "construction", "both", "start_project",
@@ -127,6 +128,7 @@ step_plan <- tribble(
   "barrage", "both", "fire_at_ships",
   "barrage", "commonwealth", "bombard_from_sea",
   "retreat", "other", "retreat_before_assault",
+  "retreat", "other", "leave_vehicles",
   "assignment", "both", "withhold_units",
   "anti-armor", "both", "fire_anti_armor",
   "assault", "phasing", "close_assault",
@@ -145,6 +147,7 @@ step_plan <- tribble(
   "truck convoy", "phasing", "move_escapees",
   "truck convoy", "phasing", "move_supply_unit",
   "truck convoy", "other", "intercept_convoy",
+  "rail", "commonwealth", "close_railway",
   "rail", "phasing", "rail_supplies",
   "rail", "phasing", "rail_move",
   "rail", "phasing", "rail_supply_units",
@@ -416,6 +419,7 @@ random_orders <- list(
   plan_replacements = function(state, side) {
     nation <- pick_some(c("German", "Italian", "trucks"))
     limits <- replacement_limits(nation, state$clock$turn)
+    if (nation == "trucks" && !state$options$logistics) limits <- limits[limits$item == "Medium", ]
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", nation, item, 1))
   },
@@ -1307,6 +1311,23 @@ random_orders <- list(
     open <- open[map_lgl(open$hex, \(hex) stack_ok(state, hex, weight)), ]
     map(pick_some(open$hex), \(hex) order_of("retreat_before_assault", id, hex))
   },
+  withdraw_unit = function(state, side) {
+    if (!state$options$group %in% 5 || stats::runif(1) > 0.05) return(list())
+    base <- c(hexes_of("Cairo"), hexes_of("Alexandria"), "Cairo", "Alexandria")
+    units <- filter(free_units(state, side), .data$hex %in% base, .data$category %in% c("infantry", "tank", "artillery", "anti-tank"), .data$stacking >= 1)
+    map(pick_some(units$unit_id), \(id) order_of("withdraw_unit", id, voluntary = TRUE))
+  },
+  close_railway = function(state, side) if (stats::runif(1) > 0.1 || railway_closed(state)) list() else list(order_of("close_railway")),
+  leave_vehicles = function(state, side) {
+    units <- filter(fighting_units(state, side), !.data$retreated, !.data$pinned, on_map(.data$hex))
+    marsh <- state$map$hexes$hex[state$map$hexes$terrain == "salt marsh"]
+    units <- units[map_lgl(units$hex, \(hex) any(hex_neighbours(hex) %in% marsh)), ]
+    if (nrow(units) == 0) return(list())
+    near <- contacts(state, units, side)
+    id <- pick_some(near$unit_id)
+    if (length(id) == 0 || any(retreat_before_assault_moves(state, id)$hex != unit_of(state, id)$hex)) return(list())
+    list(order_of("leave_vehicles", id, pick_some(intersect(hex_neighbours(unit_of(state, id)$hex), marsh))))
+  },
   withhold_units = function(state, side) {
     units <- filter(fighting_units(state, side), .data$category %in% c("tank", "anti-tank"), !.data$retreated)
     near <- contacts(state, units, side)
@@ -1598,6 +1619,17 @@ setup_orders <- list(
     if (nrow(pools) == 0 || nrow(units) == 0) return(list())
     left <- unlist(pools[1, c("light", "medium", "heavy")])
     list(order_of("setup_trucks", "pool", pick_some(units$unit_id), unname(pmin(left, ceiling(left / 4)))))
+  },
+  upgrades = function(state) {
+    if (!state$options$group %in% 4) return(list())
+    units <- filter(state$units, .data$active, .data$category %in% c("infantry", "anti-tank", "artillery", "recce", "headquarters"))
+    done <- which(get_mark(state, units$unit_id, "upgraded at start") > 0)
+    units <- units[seq_len(nrow(units)) > max(done, 0), ]
+    id <- detect(units$unit_id, \(id) {
+      change <- start_upgrade(state, unit_of(state, id))
+      !is.null(change) && get_mark(state, unit_of(state, id)$side, paste("start upgrade", change$kind)) < change$most
+    })
+    if (is.null(id)) list() else list(order_of("upgrade_at_start", id))
   },
   loads = function(state) {
     if (!state$options$logistics) return(starting_loads(state))

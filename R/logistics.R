@@ -1255,6 +1255,7 @@ plan_replacements <- function(state, nation = "German", item = "Infantry", point
   limits <- filter(replacement_limits(nation, turn), .data$item == .env$item)
   require_arrival_allowed(state, nation, turn + replacement_lead(nation))
   require_rule(nrow(limits) == 1, "20.66", paste("No", item, "may be planned in game-turn", turn))
+  require_rule(state$options$logistics || nation != "trucks" || item == "Medium", "32.52", "Without the logistics rules only medium truck points come, as motorization points.")
   limits$total <- pool_total(state, nation, item, limits$total)
   state$pool <- shipping_columns(state$pool)
   booked <- filter(state$pool, .data$nation == .env$nation, .data$item == .env$item, !.data$lane %in% 0)

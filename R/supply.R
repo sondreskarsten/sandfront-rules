@@ -344,15 +344,107 @@ rolling_stock_cost <- function(stock = 1) tibble(stores = 250 * stock, fuel = 10
 #' `abandoned()` gives what happens to the men and guns of vehicles abandoned in a
 #' salt marsh off a road or track (53.3, 53.31): with an enemy combat unit within
 #' three hexes and no friendly one, infantry surrenders and guns are captured.
+#' `leave_vehicles()` takes a unit into such a hex next to it, in its movement or
+#' when it retreats before assault. Tanks, medium and heavy trucks stay there as
+#' abandoned vehicles, which engineers can recover ([recover_vehicles()]); light
+#' trucks and reconnaissance units may go there anyway (8.44). The men pay what the
+#' hex costs on foot and go no further in the segment. What becomes of them and
+#' their guns is settled when the movement segment ends, or at once in a retreat.
 #'
 #' @param enemy_within_3,friendly_within_3 Whether combat units are that near.
+#' @param state A game.
+#' @param unit Unit number or name.
+#' @param to Salt marsh hex next to the unit.
 #'
-#' @returns A tibble with the fate of `infantry` and `guns`.
+#' @returns A tibble with the fate of `infantry` and `guns`; `leave_vehicles()` a
+#'   game.
 #' @family supply
 #' @export
 #' @examples
 #' abandoned(enemy_within_3 = TRUE)
+#' map <- example_map()
+#' marsh <- map$hexes$hex[map$hexes$terrain == "salt marsh"][1]
+#' game <- game_new(map, strict = FALSE) |>
+#'   add_custom_unit("Tanks", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 5)) |>
+#'   leave_vehicles("Tanks", marsh)
+#' game$vehicles[, c("hex", "model", "status", "toe")]
 abandoned <- function(enemy_within_3 = FALSE, friendly_within_3 = FALSE) {
   taken <- enemy_within_3 && !friendly_within_3
   tibble(infantry = if (taken) "surrenders" else "walks", guns = if (taken) "captured" else "abandoned")
+}
+
+#' @rdname abandoned
+#' @export
+leave_vehicles <- function(state, unit, to) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  to <- hex_id(to)
+  retreating <- current_step(state)$key == "retreat"
+  require_step(state, if (retreating) "retreat" else c("movement", "truck convoy"), if (!retreating) me$side)
+  require_rule(!retreating || !me$side %in% phasing_side(state), "13.1", "Only non-phasing units retreat before assault.")
+  require_rule(on_map(me$hex) && hex_distance(me$hex, to) == 1, "8.11", paste(to, "is not next to", me$name))
+  ids <- carried_with(state, me$unit_id)
+  driven <- unique(c(unit_mover(state, me$unit_id), step_movers(state, me$unit_id)))
+  ways <- map(driven, \(mover) path_cost(state$map, c(me$hex, to), mover, state$weather)) |> list_rbind()
+  require_rule(any(ways$case %in% "8.44"), "8.44", paste(me$name, "loses no vehicles on the way to", to))
+  walk <- path_cost(state$map, c(me$hex, to), "foot", state$weather)
+  require_rule(all(walk$allowed), walk$case[1] %|NA|% "8.44", paste("Men on foot cannot enter", to))
+  require_rule(!me$pinned && get_mark(state, me$unit_id, "stopped") == 0, "10.23", paste(me$name, "may not move on in this segment."))
+  foes <- unique(state$units$hex[state$units$active & state$units$side != me$side])
+  require_rule(!to %in% foes, "8.13", paste("The enemy is in", to))
+  breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
+  state <- spend_cp(state, ids, walk$cp + breaking)
+  state$units$hex[match(ids, state$units$unit_id)] <- to
+  state <- carry_cargo(state, ids, to)
+  for (id in ids) state <- abandon_vehicles_of(state, unit_of(state, id))
+  left <- pick_rows(state$units, which(state$units$unit_id %in% ids & state$units$active))
+  if (retreating) state <- set_units(state, left$unit_id, retreated = TRUE)
+  state <- set_units(state, left$unit_id, engaged = FALSE, moved_now = TRUE)
+  state <- set_mark(state, left$unit_id, "stopped", 1, "segment") |>
+    set_mark(left$unit_id, "left vehicles", 1, "stage") |>
+    mark_vacated(me$hex, me$side)
+  if (current_step(state)$key == "movement") state else settle_marsh(state)
+}
+
+abandon_vehicles_of <- function(state, me) {
+  rows <- which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$class != "recce" & state$strength$toe > 0)
+  for (row in rows) state <- drop_vehicles(state, me$hex, me$nation, state$strength$model[row], "abandoned", state$strength$toe[row])
+  state$strength$toe[rows] <- 0
+  for (type in c("medium", "heavy")) state <- drop_vehicles(state, me$hex, me$nation, paste(type, "truck"), "abandoned", me[[type]])
+  state <- set_units(state, me$unit_id, medium = 0, heavy = 0) |>
+    strand_cargo(me$unit_id) |>
+    note("53.31", me$name, " leaves its vehicles in the salt marsh of ", me$hex)
+  bare <- sum(strength_in(state, me$unit_id)$toe) == 0 && me$light == 0 && !me$headquarters
+  if (bare) leave_play(state, me$unit_id) else state
+}
+
+settle_marsh <- function(state) {
+  ids <- state$units$unit_id[state$units$active]
+  ids <- ids[get_mark(state, ids, "left vehicles") > 0]
+  for (id in ids) {
+    me <- unit_of(state, id)
+    near <- marsh_neighbours(state, me$hex)
+    others <- combat_units(state)
+    others <- others[others$hex %in% near & !others$unit_id %in% ids, ]
+    fate <- abandoned(any(others$side != me$side), any(others$side == me$side))
+    guns <- which(state$strength$unit_id == id & state$strength$class %in% c("artillery", "anti-tank", "anti-air") & state$strength$toe > 0)
+    for (row in guns) {
+      state <- drop_vehicles(state, me$hex, me$nation, state$strength$model[row], fate$guns, state$strength$toe[row], if (fate$guns == "captured") other_side(me$side) else me$side)
+    }
+    state$strength$toe[guns] <- 0
+    if (length(guns) > 0) state <- note(state, "53.31", "the guns of ", me$name, " are ", fate$guns)
+    if (fate$infantry == "surrenders") state <- surrender_units(state, id, other_side(me$side))
+    else if (sum(strength_in(state, id)$toe) == 0 && me$light == 0 && !me$headquarters) state <- leave_play(state, id)
+  }
+  set_mark(state, ids, "left vehicles", 0, "stage")
+}
+
+marsh_neighbours <- function(state, hex) {
+  near <- hex
+  for (i in 1:3) {
+    edge <- setdiff(unique(unlist(map(near, hex_neighbours))), near)
+    edge <- intersect(edge, state$map$hexes$hex)
+    near <- c(near, edge[map_lgl(edge, \(there) any(map_lgl(intersect(hex_neighbours(there), near), \(from) path_cost(state$map, c(there, from), "foot")$allowed)))])
+  }
+  near
 }

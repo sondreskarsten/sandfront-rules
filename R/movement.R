@@ -1344,6 +1344,7 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
   require_step(state, if (convoy) "truck convoy" else "movement", me$side)
   require_rule(to %in% off_map_places, "8.81", paste(to, "is not a box off the map."))
   ids <- carried_with(state, me$unit_id)
+  require_tripoli_release(state, ids)
   cpa <- unit_cpa(state, me$unit_id)
   trip <- transit_of(me$hex)
   moving <- !is.na(trip$from)
