@@ -197,6 +197,7 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #'
 #' Engineers build, repair and work with minefields (23.0, 23.2). `engineer_kind()`
 #' sorts a unit into the kinds that the construction rules use: engineer battalion,
+#' which an infantry battalion with engineer capability on its unit sheet also is,
 #' engineer company, headquarters with engineer capability, marked E on the counter
 #' and otherwise ordinary headquarters (23.1, 23.14), the two New Zealand railroad
 #' construction companies, which count as engineer companies for railroad work only

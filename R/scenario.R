@@ -909,7 +909,8 @@ start_squadrons <- function(state) {
 #' Strength changes of the scenarios
 #'
 #' `reduced_toe()` cuts strength points to a fraction and rounds up, as 63.41 does
-#' with the Axis infantry at El Alamein. `alamein_upgrades()` gives what the
+#' with the Axis infantry at El Alamein; a game takes the fraction of the maximum
+#' on the chart of unit characteristics. `alamein_upgrades()` gives what the
 #' Commonwealth (63.31) and the Axis (63.48) may change before play without
 #' spending replacement points: 6-pounder points for infantry battalions by their
 #' capability point allowance, the share of anti-tank units that may change guns,
@@ -1405,6 +1406,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' apart do (61.41), and a unit that starts attached to a formation goes to its
 #' hex (62.41). With `parent` the units start attached to a unit of their side
 #' that already stands in the hex, before the stacking limit is checked (59.2).
+#' A unit placed this way starts with the strength the scenario prints for it
+#' (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42).
 #' `setup_attach()` attaches or detaches units of one hex without cost (59.2). `setup_trucks()` moves first line trucks between units of one hex,
 #' or hands out a pool of them (59.42, 61.43), `setup_load()` puts supplies on those that carry no men (53.11, 59.45); the set-up keeps first line trucks
 #' apart from the second and third line trucks for supplies and for the air
