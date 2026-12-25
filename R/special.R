@@ -42,7 +42,8 @@
 #' @export
 #' @examples
 #' game <- game_new(example_map(), strict = FALSE) |>
-#'   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+#'   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+#'     category = "recce") |>
 #'   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian")) |>
 #'   send_patrol("Cars", "C2004", points = 2, rolls = c(3, 4, 5))
 #' game_log(game)
@@ -261,7 +262,8 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @export
 #' @examples
 #' game <- game_new(example_map(), strict = FALSE) |>
-#'   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+#'   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+#'     category = "recce") |>
 #'   form_raiders("Cars", "LRDG") |>
 #'   add_dump("C2004", "axis", fuel = 100) |>
 #'   raid_hex("LRDG 1", "C2004", "dump", roll = 1)

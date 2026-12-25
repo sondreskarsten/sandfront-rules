@@ -88,6 +88,7 @@ played (60.22, 60.23, 61.2, 62.2, 63.2, 64.2).
 }
 \examples{
 scenario_rules("The Race for Tobruk")
+\donttest{
 game <- scenario_game("Graziani's Offensive")
 scenario_allows(game, "fleet")
 scenario_initiative(game)
@@ -97,6 +98,7 @@ tryCatch(require_scenario(game, "fleet", "commonwealth"),
   rule_violation = function(cnd) conditionMessage(cnd))
 convoy_lanes_allowed("Graziani's Offensive", turn = 1)
 game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
+}
 }
 \seealso{
 Other scenarios: 

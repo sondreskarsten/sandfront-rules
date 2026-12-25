@@ -496,7 +496,7 @@ random_orders <- list(
     pmap(list(flown$squadron, flown$target), \(squadron, lane) order_of("reconnoitre_lane", squadron, as.numeric(str_remove(lane, "lane "))))
   },
   guard_lanes = function(state, side) {
-    lanes <- unique(state$convoys$lane[state$convoys$turn == state$clock$turn])
+    lanes <- unique(state$convoys$lane[state$convoys$turn == state$clock$turn & state$convoys$spotted])
     unlist(map(pick_some(lanes, 1), \(lane) sortie(state, side, "CAP-D", paste("lane", lane), planes = lane_fighters(state, side), role = 2)), recursive = FALSE)
   },
   bomb_lanes = function(state, side) {

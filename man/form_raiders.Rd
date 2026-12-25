@@ -132,7 +132,8 @@ tells whether the free supply of the landing still holds (27.74, 27.84),
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
-  add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+  add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+    category = "recce") |>
   form_raiders("Cars", "LRDG") |>
   add_dump("C2004", "axis", fuel = 100) |>
   raid_hex("LRDG 1", "C2004", "dump", roll = 1)
