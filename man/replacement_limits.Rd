@@ -3,6 +3,7 @@
 \name{replacement_limits}
 \alias{replacement_limits}
 \alias{infantry_and_trucks}
+\alias{roll_production}
 \alias{replacement_lead}
 \alias{replacement_need}
 \alias{replacement_tons}
@@ -19,6 +20,8 @@ infantry_and_trucks(
   truck_rolls = roll_d6(3),
   infantry_roll = roll_2d6()
 )
+
+roll_production(state, truck_rolls = roll_d6(3), infantry_roll = roll_2d6())
 
 replacement_lead(nation = "German")
 
@@ -44,6 +47,8 @@ trucks.}
 
 \item{infantry_roll}{Sum of two dice.}
 
+\item{state}{A game.}
+
 \item{unit}{A line of chart 20.3.}
 
 \item{upgraded}{Whether the battalion was upgraded under 20.77.}
@@ -60,7 +65,7 @@ trucks.}
 \item{category}{Category of the unit.}
 }
 \value{
-\code{replacement_limits()} and \code{infantry_and_trucks()} tibbles,
+\code{replacement_limits()} and \code{infantry_and_trucks()} tibbles, \code{roll_production()} a game,
 \code{replacement_need()} a text, \code{replacement_fits()} a logical, the others
 numbers.
 }
@@ -72,7 +77,9 @@ game-turn: the total, the most for each period (20.23, 20.24) and the
 shipping tonnage of a point. \code{replacement_tons()} is the tonnage that Axis
 points take from the shipping of a game-turn, where they go before supplies
 (20.62, 20.64); the Commonwealth has no such limit (20.75).
-\code{infantry_and_trucks()} rolls for Commonwealth infantry and trucks (20.73).
+\code{infantry_and_trucks()} rolls for Commonwealth infantry and trucks (20.73) and
+\code{roll_production()} does so in a game, once in the naval convoy schedule phase;
+the points arrive four game-turns later.
 \code{replacement_lead()} gives the turns between planning and arrival (20.21,
 20.63, and 20.72 with its errata). \code{split_by_stage()} spreads the points of a
 game-turn as evenly as can be over its operations stages (20.74).
@@ -90,6 +97,9 @@ recce units, recce points to recce units (19.64, 19.65).
 replacement_limits("German", turn = 60)
 replacement_tons("Italian", "Infantry", 10, turn = 10)
 infantry_and_trucks(35, truck_rolls = c(3, 4, 5), infantry_roll = 5)
+game_new(example_map(), turn = 35, strict = FALSE) |>
+  roll_production(truck_rolls = c(3, 4, 5), infantry_roll = 5) |>
+  game_log(1)
 replacement_lead("Commonwealth")
 split_by_stage(20)
 replacement_need("tank")

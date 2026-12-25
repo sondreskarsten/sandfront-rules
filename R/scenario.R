@@ -1784,6 +1784,8 @@ short_campaign_pool <- function(item = "Matilda", listed = 0, nation = "Commonwe
   changes <- scenarios[[5]]$short_campaign_adjustments
   if (nation == "Commonwealth") {
     fixed <- changes$commonwealth_production_reduced_to
+    names(fixed) <- recode_production(names(fixed))
+    item <- recode_production(item)
     return(if (item %in% names(fixed)) min(listed, as.numeric(fixed[[item]])) else listed)
   }
   trucks <- changes$axis_trucks
@@ -1793,6 +1795,13 @@ short_campaign_pool <- function(item = "Matilda", listed = 0, nation = "Commonwe
     return(ceiling(listed / 2))
   }
   listed
+}
+
+# 64.54 writes nine items differently from the production chart.
+recode_production <- function(item) {
+  chart <- c(`Armored Car/Armored Recce` = "Armored recce/armored car", `25-pdr` = "25-pounder", `2-pdr AT` = "2-pounder", `Mk VI Light` = "Mark VI Light",
+             A9 = "A9 Cruiser", A10 = "A10 Cruiser", A13 = "A13 Cruiser")
+  coalesce(unname(chart[item]), item)
 }
 
 #' @rdname scenario_replacement_points

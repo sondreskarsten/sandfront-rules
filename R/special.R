@@ -549,6 +549,7 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
 #' @export
 raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
   local_rulings(state)
+  require_scenario(state, "raid on rommel", "commonwealth")
   me <- unit_of(state, unit)
   require_rule(me$category == "raider" && raider_kind(me$name) %in% "LRDG" && me$active, "27.61", "Only the Long Range Desert Group raids Rommel.")
   rommel <- filter(state$units, .data$name == "Rommel", .data$active)

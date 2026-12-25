@@ -19,6 +19,7 @@ step_plan <- tribble(
   "convoy schedule", "both", "plan_supply_units",
   "convoy schedule", "axis", "plan_abstract_convoy",
   "convoy schedule", "commonwealth", "plan_commonwealth",
+  "convoy schedule", "commonwealth", "roll_production",
   "convoy schedule", "both", "set_half_rations",
   "convoy resolution", "commonwealth", "search_lanes",
   "convoy resolution", "commonwealth", "reconnoitre_lane",
@@ -341,7 +342,7 @@ random_orders <- list(
   },
   roll_bizerta = function(state, side) if (state$clock$turn >= 35 && get_mark(state, "Bizerta", "open") == 0) list(order_of("roll_bizerta")) else list(),
   plan_replacements = function(state, side) {
-    nation <- pick_some(c("German", "Italian"))
+    nation <- pick_some(c("German", "Italian", "trucks"))
     limits <- replacement_limits(nation, state$clock$turn)
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", nation, item, 1))
@@ -351,6 +352,7 @@ random_orders <- list(
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", "Commonwealth", item, 1))
   },
+  roll_production = function(state, side) if (get_mark(state, "commonwealth", "production rolled") > 0) list() else list(order_of("roll_production")),
   roll_convoy_tonnage = function(state, side) {
     sails <- state$clock$turn + 1
     if (!state$options$logistics || is.na(convoy_level(sails)) || !is.na(convoy_tonnage_rolled(state, sails))) return(list())

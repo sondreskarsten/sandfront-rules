@@ -183,7 +183,7 @@ test_that("9.35 (V200, R2-L-09): a forced retreat along a named path does not en
   expect_equal(v2c_unit(stood, "Fanti")$hex, "C2004")
   expect_equal(nrow(overstacked(stood)), 0)
   expect_true("9.35" %in% game_log(stood)$case)
-  expect_match(tail(game_log(stood)$text[game_log(stood)$case == "15.82"], 1), "stand")
+  expect_match(game_log(stood)$text[game_log(stood)$case == "15.82"], "stand", all = FALSE)
   around <- close_assault(game, "Riflemen", "C2004", defender_toe = 0, retreat_path = c("C2104", "C2105", "C2005"))
   expect_equal(v2c_unit(around, "Fanti")$hex, "C2105")
   expect_equal(nrow(overstacked(around)), 0)

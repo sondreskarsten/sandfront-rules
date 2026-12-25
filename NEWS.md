@@ -64,6 +64,20 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   `order_of_battle`. The name found 33 of 54.
 * 21.14: Commonwealth recce vehicles that are not armored cars have no breakdown adjustment.
 * 32.65: the second division in the abstract game is the second westernmost complete one.
+* 4.43: the truck points of the reinforcement tracks arrive, 2,076 for the Commonwealth, 885 for the Italians
+  and 562 for the Germans. No function read them. The remarks of the schedule are in `reinforcements$note`.
+* 20.14: the Tiger convoy arrives.
+* 20.73: new `roll_production()` brings Commonwealth infantry and truck points into a game. Axis trucks are
+  planned with `plan_replacements("trucks", ...)`. 58.43: a tenth of them supplies the air facilities without
+  the air game.
+* 20.66, 20.78: points that arrive have the ratings of their weapon. The charts write 45 items differently from
+  the weapon tables, so they arrived as artillery without ratings.
+* 63.38, 63.47, 64.53, 64.54: the scenarios limit what `plan_replacements()` may take from the pools.
+* 59.36, 60.32, 60.37, 60.45, 60.47, 61.37, 61.38, 62.32, 62.37, 63.38, 63.5: actions that a scenario holds back
+  are refused. Before, only the arrival of planes looked at `scenario_rules()`.
+* 20.15: only what the rule allows goes to Benghazi. 21.61, 21.66: vehicles are not towed out of an enemy zone
+  of control without a friendly unit, nor after a failed field repair. 36.4: alighting areas are not shelled.
+* 22.13: recce vehicles known by the code of their unit can be repaired. It stopped the game.
 * 51.17: stores for prisoners round down with open point F132.
 * 3.22: a gun unit without strength is a gun target. Before, `barrage_targets()` stopped on it.
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says

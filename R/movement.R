@@ -1165,7 +1165,7 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
     require_rule(crew$training >= training_stages("gun"), "20.43", paste("The points need", training_stages("gun"), "stages of training."))
     state <- lose_toe(state, crew$unit_id, points)
   }
-  row <- which(state$strength$unit_id == me$unit_id & (state$strength$model == source$model[1] | source$class[1] == "infantry" & state$strength$class == me$category))
+  row <- which(state$strength$unit_id == me$unit_id & (state$strength$model == source$model[1] | source$class[1] %in% c("infantry", "recce") & state$strength$class == me$category))
   state <- if (length(row) > 0) {
     state$strength$toe[row[1]] <- state$strength$toe[row[1]] + points
     state

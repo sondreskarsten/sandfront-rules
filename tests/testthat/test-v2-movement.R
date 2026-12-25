@@ -77,8 +77,9 @@ test_that("51.23 (R2-L-20, V119): a unit on half rations does not choose to ente
   game <- v2_base(logistics = TRUE) |>
     add_custom_unit("Tanks", "Commonwealth", "C2003", v2_matilda()) |>
     add_custom_unit("Foe", "German", "C2006", v2_panzer(20), stacking = 2) |>
-    add_dump("C2003", "commonwealth", fuel = 500, water = 100, stores = 100) |>
+    add_dump("C2003", "commonwealth", ammunition = 100, fuel = 500, water = 100, stores = 100) |>
     add_dump("C2006", "axis", ammunition = 50) |>
+    issue_ammunition() |>
     v2_at("movement", strict = FALSE)
   expect_true("C2005" %in% controlled_hexes(game, "axis"))
   expect_equal(v2_unit(move_unit(game, "Tanks", c("C2004", "C2005")), "Tanks")$hex, "C2005")

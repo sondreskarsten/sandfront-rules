@@ -365,9 +365,9 @@ unit_line <- function(units) map(units, \(u) tibble(unit = u$unit %||% NA_charac
 rein <- read_raw("reinforcements.json")
 reinforcements <- bind_rows(
   map(c(rein$commonwealth, rein$errata_1979), \(r) tibble(side = "commonwealth", nation = "Commonwealth", turn = r$turn, stage = r$stage %||% NA, action = r$action %||% "arrive",
-                                    units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required))) |> list_rbind(),
+                                    units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required), note = r$note %||% NA_character_)) |> list_rbind(),
   map(rein$axis, \(r) tibble(side = "axis", nation = r$nation %||% NA_character_, turn = r$turn, stage = r$stage %||% NA, action = r$action %||% "arrive",
-                             units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required))) |> list_rbind()
+                             units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required), note = r$note %||% NA_character_)) |> list_rbind()
 ) |> arrange(turn, stage)
 
 # 20.81: the units of a formation that the schedule withdraws or returns, by the parents of the unit sheets.

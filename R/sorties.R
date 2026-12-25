@@ -330,6 +330,8 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   }
   row <- planes_of(state, squadron)[1]
   mine <- state$planes[row, ]
+  require_scenario(state, "plane maintenance")
+  if (refit) require_scenario(state, "refit", mine$nation)
   spec <- plane_spec(mine$plane, mine$configuration)
   crew_nation <- mine$nation
   crew <- NULL
@@ -1741,6 +1743,7 @@ ship_row <- function(state, ship) {
 sail <- function(state, ship, hex, sea_hexes = 0) {
   local_rulings(state)
   require_step(state, "fleet")
+  require_scenario(state, "fleet", "commonwealth")
   row <- ship_row(state, ship)
   mine <- state$ships[row, ]
   hex <- hex_id(hex)

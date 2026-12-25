@@ -7,7 +7,9 @@
 #' shipping tonnage of a point. `replacement_tons()` is the tonnage that Axis
 #' points take from the shipping of a game-turn, where they go before supplies
 #' (20.62, 20.64); the Commonwealth has no such limit (20.75).
-#' `infantry_and_trucks()` rolls for Commonwealth infantry and trucks (20.73).
+#' `infantry_and_trucks()` rolls for Commonwealth infantry and trucks (20.73) and
+#' `roll_production()` does so in a game, once in the naval convoy schedule phase;
+#' the points arrive four game-turns later.
 #' `replacement_lead()` gives the turns between planning and arrival (20.21,
 #' 20.63, and 20.72 with its errata). `split_by_stage()` spreads the points of a
 #' game-turn as evenly as can be over its operations stages (20.74).
@@ -23,6 +25,7 @@
 #'
 #' @param nation `"Commonwealth"`, `"German"`, `"Italian"` or `"trucks"` for Axis
 #'   trucks.
+#' @param state A game.
 #' @param turn Game-turn: arrival for the Axis, planning for the Commonwealth.
 #' @param truck_rolls Three dice for light, medium and heavy trucks.
 #' @param infantry_roll Sum of two dice.
@@ -35,7 +38,7 @@
 #'   `"artillery"`, `"anti-tank"` or `"anti-air"`.
 #' @param category Category of the unit.
 #'
-#' @returns `replacement_limits()` and `infantry_and_trucks()` tibbles,
+#' @returns `replacement_limits()` and `infantry_and_trucks()` tibbles, `roll_production()` a game,
 #'   `replacement_need()` a text, `replacement_fits()` a logical, the others
 #'   numbers.
 #' @family reinforcements
@@ -44,6 +47,9 @@
 #' replacement_limits("German", turn = 60)
 #' replacement_tons("Italian", "Infantry", 10, turn = 10)
 #' infantry_and_trucks(35, truck_rolls = c(3, 4, 5), infantry_roll = 5)
+#' game_new(example_map(), turn = 35, strict = FALSE) |>
+#'   roll_production(truck_rolls = c(3, 4, 5), infantry_roll = 5) |>
+#'   game_log(1)
 #' replacement_lead("Commonwealth")
 #' split_by_stage(20)
 #' replacement_need("tank")
@@ -67,7 +73,7 @@ replacement_limits <- function(nation = "German", turn = 60) {
     tibble(item = line$item, total = as.numeric(total), max = as.numeric(period$max %||% NA), per = period$max_per,
            tons = as.numeric(line$tons %||% NA))
   }) |>
-    list_rbind()
+    list_rbind(ptype = tibble(item = character(), total = numeric(), max = numeric(), per = character(), tons = numeric()))
 }
 
 #' @rdname replacement_limits
@@ -82,6 +88,68 @@ infantry_and_trucks <- function(turn = 1, truck_rolls = roll_d6(3), infantry_rol
   infantry <- if (is.na(span)) 0 else as.numeric(production$B_infantry[[span]][[infantry_roll - 1]])
   tibble(light = trucks[1], medium = trucks[2], heavy = trucks[3], infantry = infantry, arrives_turn = turn + 4)
 }
+
+#' @rdname replacement_limits
+#' @export
+roll_production <- function(state, truck_rolls = roll_d6(3), infantry_roll = roll_2d6()) {
+  local_rulings(state)
+  require_step(state, "convoy schedule")
+  turn <- state$clock$turn
+  require_rule(get_mark(state, "commonwealth", "production rolled") == 0, "20.73", "The dice of the production tables are rolled once a game-turn.")
+  require_arrival_allowed(state, "Commonwealth", turn + replacement_lead("Commonwealth"))
+  made <- infantry_and_trucks(turn, truck_rolls, infantry_roll)
+  points <- c(`Light trucks` = made$light, `Medium trucks` = made$medium, `Heavy trucks` = made$heavy, Infantry = made$infantry)
+  points <- points[points > 0]
+  state <- set_mark(state, "commonwealth", "production rolled", 1, "turn")
+  if (length(points) > 0) {
+    state$pool <- bind_rows(shipping_columns(state$pool), tibble(nation = "Commonwealth", item = names(points), points = unname(points), arrives_turn = made$arrives_turn,
+                                                                 arrived = FALSE, lane = NA_real_, lost = 0))
+  }
+  note(state, "20.73", if (length(points) == 0) "nothing" else paste(points, names(points), collapse = ", "), " will arrive in game-turn ", made$arrives_turn)
+}
+
+# 60.47, 61.38, 63.38, 63.47: the scenarios say when replacement points may arrive.
+require_arrival_allowed <- function(state, nation, turn) {
+  if (is.na(state$options$scenario)) return(invisible(state))
+  side <- if (nation == "Commonwealth") "commonwealth" else "axis"
+  now <- stage_number(turn, 1)
+  closed <- filter(scenario_rules(state$options$scenario), .data$action == "replacements", .data$side == .env$side, .data$closed_from <= .env$now, .data$closed_to >= .env$now)
+  require_rule(nrow(closed) == 0, c(closed$case, "59.12")[1], paste("The scenario allows no replacement points in game-turn", turn))
+  invisible(state)
+}
+
+# 63.38, 63.47, 64.53, 64.54: what the pool of an item holds in the scenario that is played.
+pool_total <- function(state, nation, item, listed) {
+  name <- state$options$scenario
+  if (is.na(name)) return(listed)
+  if (state$options$group %in% 4) return(scenario_replacement_points(name, if (nation == "Commonwealth") "commonwealth" else "axis", listed, if (nation == "trucks") "trucks" else item))
+  if (name != "Short campaign") return(listed)
+  if (nation == "trucks") return(short_campaign_pool(paste(str_to_lower(item), "trucks"), listed, nation))
+  if (nation != "Italian") return(short_campaign_pool(item, listed, nation))
+  early <- replacement_limits("Italian", 24)
+  held <- early$total[early$item == item]
+  if (length(held) == 0) listed else listed - held + short_campaign_pool(item, held, nation)
+}
+
+# The production charts shorten the names of the weapons.
+production_weapons <- c(
+  "Commonwealth Matilda" = "Matilda Mk.II", "Commonwealth Valentine" = "Valentine Mk.II", "Commonwealth Crusader Mk I" = "Crusader Mk.I",
+  "Commonwealth Crusader Mk II" = "Crusader Mk.II", "Commonwealth Crusader Mk III" = "Crusader Mk.III", "Commonwealth Stuart" = "Stuart M3",
+  "Commonwealth Grant" = "Grant M3", "Commonwealth Churchill" = "Churchill II", "Commonwealth Light AA" = "Light AA (Bofors 40mm)",
+  "Commonwealth Heavy AA" = "Heavy AA (3.7\")", "Commonwealth 25-pounder" = "25-pounder Gun", "Commonwealth 155mm howitzer" = "155mm Howitzer",
+  "Commonwealth 4.5\" gun" = "4.5\" Gun", "Commonwealth 5.5\" howitzer" = "5.5\" Gun/Howitzer", "Commonwealth SP 6-pounder" = "SP 6-pounder (Deacon)",
+  "Italian Light AA" = "Light (20mm M/35 Breda)", "Italian Heavy AA (75/46)" = "Heavy (75/46 Mod. 34)", "Italian Heavy AA (90/53)" = "Heavy (90/53)",
+  "Italian CV L.3 or CV 33/35" = "CV 33 (L3/35)", "Italian 65/17 gun" = "65/17 Gun", "Italian 75/27 gun" = "75/27 Gun",
+  "Italian 75/18 howitzer" = "75/18 Gun-Howitzer", "Italian 100/17 howitzer" = "100/17 Howitzer", "Italian 105/28 gun" = "105/28 Gun",
+  "Italian 149/13 howitzer" = "149/13 Howitzer", "Italian CA M13/40" = "M 13/40", "Italian CA M14/41" = "M 14/41", "Italian CA L6/40" = "L 6/40",
+  "Italian 149mm (Fr.)" = "149mm Vichy French", "Italian Semovente 75/18 SP gun" = "75/18 SP Gun (Semovente)",
+  "German 7.5cm IG18" = "7.5cm (IG18) Light Infantry Gun", "German 10.5cm K18" = "10.5cm (K18) Medium Gun", "German 15cm sFH18" = "15cm (sFH18) Medium Field Howitzer",
+  "German 15cm sIG33" = "15cm (sIG33) Medium Infantry Gun", "German 15cm K18" = "15cm (K18) Gun", "German 5cm Pak38" = "5cm Pak 38",
+  "German 2.8cm s.Pz.B.41 / 28/20 Pak" = "2.8cm s.Pz.B.41 or 28/20 Pak", "German Light AA" = "Light (20mm and 37mm Flak)", "German Heavy AA" = "Heavy (88mm Flak)",
+  "German 21cm Mrs18" = "21cm (Mrs18) Howitzer", "German SP 10.5cm" = "10.5cm SP K18 Gun", "German Marder III" = "Marder III (SP)", "German 17cm K18" = "17cm (K18) Gun",
+  "German Pz III J Special" = "Pz III J (Special)", "German Pz IV F2 Special" = "Pz IV F2 (Special)"
+)
+production_weapon <- function(nation, item) unname(production_weapons[paste(nation, item)]) %|NA|% item
 
 #' @rdname replacement_limits
 #' @export
