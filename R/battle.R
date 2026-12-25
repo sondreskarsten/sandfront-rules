@@ -336,6 +336,13 @@ blind_target <- function(state, guns, target, hex = NULL) {
 
 add_mark <- function(state, subject, mark, value) set_mark(state, subject, mark, get_mark(state, subject, mark) + value, "stage")
 
+# 41.91 point 4, 41.92: no barrage, anti-armor fire or offensive close assault for a unit pinned from the air
+require_no_air_pin <- function(state, units) {
+  for (i in which(units$air_pinned)) {
+    require_rule(bombed_unit(state, units[i, ])$may_attack, "41.91", paste(units$name[i], "is pinned from the air and starts no fight."))
+  }
+}
+
 #' @rdname set_position
 #' @export
 fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), truck_roll = roll_d66(), target_hex = NULL) {
@@ -348,6 +355,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, mark$hex))), "12.31", "Artillery fires at adjacent hexes.")
   require_rule(all(guns$side != mark$side), "12.31", "The target is a friendly unit.")
   require_rule(all(get_mark(state, guns$unit_id, "fired at ships") == 0), "30.35", "Guns that fired at ships do not barrage this stage.")
+  require_no_air_pin(state, guns)
   require_rule(barrage_target(state, mark), "12.22", paste(mark$name, "is no target for a barrage."))
   shots <- paste("barrage", guns$hex, mark$unit_id)
   require_rule(!any(shots %in% state$done), "12.32", paste(mark$name, "has been barraged from that hex."))
@@ -472,6 +480,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "14.12", "Anti-armor fire goes at an adjacent hex.")
   require_rule(!any(is_back(guns)), "14.13", "Units that are back do not fire.")
   require_rule(!any(guns$pinned), "12.44", "Pinned units do not fire.")
+  require_no_air_pin(state, guns)
   require_rule(!any(guns$retreated), "14.12", "Units that retreated before assault into the hex do not fire.")
   require_rule(!any(is_withheld(state, guns$unit_id)), "14.11", "Units withheld from combat do not fire.")
   shot <- paste("anti-armor", side, hex)
@@ -645,7 +654,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   side <- units$side[1]
   require_rule(all(map_lgl(units$hex, \(h) hexes_adjacent(h, hex))), "15.21", "Units assault an adjacent hex.")
   require_rule(!any(units$pinned), "12.44", "Pinned units do not assault.")
-  for (i in which(units$air_pinned)) require_rule(bombed_unit(state, units[i, ])$may_attack, "41.91", paste(units$name[i], "is pinned from the air."))
+  require_no_air_pin(state, units)
   require_rule(all(units$reserve < 1), "18.0", "Units in reserve do not assault.")
   for (i in seq_len(nrow(units))) {
     require_rule(reserve_assault_ok(state, units$unit_id[i]), if (get_mark(state, units$unit_id[i], "released from") == 2) "18.24" else "18.23",
@@ -707,7 +716,8 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   raw_a <- raw_points(attack, "close_assault_attack", alone_a)
 
   held <- is_withheld(state, fighting$unit_id) | is_back(fighting)
-  active <- fighting[!held & !fighting$pinned & !fighting$air_pinned & !fighting$retreated, ]
+  # 41.92: a unit pinned from the air starts no fight, and defends when it is assaulted
+  active <- fighting[!held & !fighting$pinned & !fighting$retreated, ]
   commit <- defender_toe %||% rep(Inf, nrow(fighting))
   commit <- commit[match(active$unit_id, fighting$unit_id)]
   everyone <- pick_rows(state$strength, which(state$strength$unit_id %in% fighting$unit_id & state$strength$toe > 0))
@@ -776,7 +786,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     attacker_size = group_size(state, units$unit_id)$size, defender_size = group_size(state, fighting$unit_id)$size,
     morale = morale_shift(morale_a$morale, morale_d$morale),
     engineers = fort > 0 && !state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city" &&
-      any(filter(state$units, .data$active, .data$hex %in% from, .data$side == .env$side, !.data$pinned)$engineering),
+      any(filter(state$units, .data$active, .data$hex %in% from, .data$side == .env$side, !.data$pinned, !.data$air_pinned)$engineering),
     all_pinned = nrow(active) == 0, no_rating = nrow(active) > 0 && rated_d == 0, defending_tanks_unfueled = unfueled
   )
   final <- tail(steps$columns, 1)

@@ -256,7 +256,7 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param kin See [raid_rommel()].
 #' @param sea_hexes Sea hexes the ships moved.
 #' @param by `"sea"` or `"air"`.
-#' @param feature_distance Hexes from the target to the nearest recognizable land feature (42.44).
+#' @param feature_distance Hexes from the target to the nearest recognizable land feature (42.44), measured on the map if left out.
 #'
 #' @returns A game; `commando_in_supply()` a logical.
 #' @family raiders and prisoners
@@ -596,7 +596,7 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
 
 #' @rdname form_raiders
 #' @export
-land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"), feature_distance = 1) {
+land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"), feature_distance = NULL) {
   local_rulings(state)
   by <- match.arg(by)
   me <- unit_of(state, unit)
@@ -622,6 +622,7 @@ land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"
     require_rule(by == "air" || me$hex %in% base, "27.83", "Ships take the SAS aboard in Alexandria (30.15).")
   }
   if (by == "air") {
+    feature_distance <- feature_distance %||% land_feature_distance(state, hex)
     ok <- airdrop_allowed(spot$terrain, feature_distance, FALSE, hex %in% controlled_hexes(state, other_side(me$side)), FALSE, FALSE, weather)
     require_rule(ok && !spot$place %in% "major city", "42.43", paste("No unit may be dropped into", hex))
     last <- get_mark(state, me$unit_id, "dropped", NA)

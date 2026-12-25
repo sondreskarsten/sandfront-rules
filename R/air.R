@@ -428,6 +428,13 @@ bombard <- function(target = "port", points = 100, by = c("bombs", "torpedoes", 
   if (armor) max(0, value - 1) else value
 }
 
+# 25.23: the columns of the barrage chart; the 1979 erratum to 41.31 gives one column for units in a level 2 fortification outside a city
+bombing_shift <- function(target = "units", level = 0, city = FALSE, armor = FALSE) {
+  if (level < 1 || !target %in% c("units", "trucks", "flak", "dump")) return(0)
+  if (target == "units" && !city && level == 2) return(-1)
+  barrage_shift(if (city) "major city" else "clear", level, if (armor) "armor" else "infantry")
+}
+
 #' @rdname bomb_points
 #' @export
 bombing_allowed <- function(target = "units", city_level = 0) {
@@ -481,9 +488,10 @@ air_pin <- function(cpa = 20, player = "A", part = "A") {
 #' @param tacair Total TacAir without pilots.
 #' @param target `"infantry"`, `"convoy"`, `"first line trucks"`, `"dump"`,
 #'   `"planes"`, `"armor"` or `"pipeline"`.
-#' @param fortification Fortification level.
+#' @param fortification Fortification level, 0 for one that was lowered to nothing
+#'   and still shelters infantry (25.16), `NULL` where there is none.
 #' @param major_city Whether the hex is a major city, where strafing is barred.
-#' @param plane Name of the plane; only the Hurricane Mk. IID strafes armor.
+#' @param plane Names of the planes; only the Hurricane Mk. IID strafes armor.
 #' @param roll Two dice, 11 to 66.
 #' @param dice Dice for planes and armor.
 #'
@@ -495,12 +503,13 @@ air_pin <- function(cpa = 20, player = "A", part = "A") {
 #' strafe(28, "convoy", roll = 63)
 #' strafe(20, "planes", roll = 65, dice = c(4, 6, 1))
 strafe <- function(tacair = 12, target = c("infantry", "convoy", "first line trucks", "dump", "planes", "armor", "pipeline"),
-                   fortification = 0, major_city = FALSE, plane = NULL, roll = roll_d66(), dice = roll_d6(3)) {
+                   fortification = NULL, major_city = FALSE, plane = NULL, roll = roll_d66(), dice = roll_d6(3)) {
   target <- match.arg(target)
   require_rule(!major_city, "40.55", "Planes may not strafe in a major city.")
-  require_rule(target != "armor" || identical(plane, "Hurricane Mk. IID"), "40.54", "Only the Hurricane Mk. IID strafes tanks.")
-  fort <- if (target == "infantry" && fortification >= 2) -2
-  else if (target == "infantry" && fortification == 1) -1
+  require_rule(target != "armor" || (length(plane) > 0 && all(plane == "Hurricane Mk. IID")), "40.54", "Only the Hurricane Mk. IID strafes tanks.")
+  fort <- if (is.null(fortification)) 0
+  else if (target == "infantry" && fortification >= 2) -2
+  else if (target == "infantry") -1
   else if (target == "armor" && fortification >= 2) -1
   else 0
   shift <- fort + if (target %in% c("convoy", "dump")) 1 else 0
@@ -601,9 +610,9 @@ emergency_flight <- function(fighter = TRUE, roll = roll_d6()) roll <= if_else(f
 #' transport_planes(toe = 5)
 airdrop_allowed <- function(terrain = "clear", feature_distance = 1, enemy_occupied = FALSE, enemy_zoc = FALSE,
                             friendly_occupied = FALSE, supplies = FALSE, weather = "normal") {
-  if (enemy_occupied || weather %in% c("sandstorm", "rainstorm")) return(FALSE)
+  if (enemy_occupied || weather %in% c("sandstorm", "rainstorm") || !terrain %in% c("clear", "gravel", "desert")) return(FALSE)
   if (supplies && friendly_occupied) return(TRUE)
-  terrain %in% c("clear", "gravel", "desert") && feature_distance <= 2 && !enemy_zoc
+  feature_distance <= 2 && !enemy_zoc
 }
 
 #' @rdname airdrop_allowed
@@ -730,16 +739,16 @@ mission_capable <- function(plane = "Hurricane Mk. I", mission = "CAP-O", config
   torpedo <- coalesce(as.numeric(spec$torpedo), 0) > 0
   switch(
     mission,
-    transfer = TRUE,
+    transfer = !night,
     `CAP-O` = , `CAP-D` = rated(spec$cap),
     scramble = !is.na(spec$scramble) && (if (night) spec$scramble == "night_only" else spec$scramble == "day"),
-    `flak suppression` = spec$class == "fighter" && rated(spec$cap),
-    strafe = rated(spec$strafe),
+    `flak suppression` = spec$class == "fighter" && rated(spec$cap) && !night,
+    strafe = rated(spec$strafe) && !night,
     bomb = if (night) loaded && spec$bomb %in% c("day_night", "night_only") else (loaded || torpedo) && !spec$bomb %in% "night_only",
     `strafe and bomb` = spec$strafe_and_bomb %in% TRUE && loaded && !night,
     mine = loaded && !night,
     reconnaissance = , `convoy reconnaissance` = !is.na(spec$reconnaissance) && !night,
-    transport = , airdrop = coalesce(spec$transport_toe, 0) > 0 || coalesce(spec$transport_tons, 0) > 0,
+    transport = , airdrop = !night && (coalesce(spec$transport_toe, 0) > 0 || coalesce(spec$transport_tons, 0) > 0),
     FALSE
   )
 }
@@ -1307,7 +1316,7 @@ report_ok <- function(toe = 3, reported = 3) abs(toe - reported) <= 2
 
 #' @rdname air_cargo_ok
 #' @export
-dump_truck_loss <- function(percent = 10) percent %/% 10
+dump_truck_loss <- function(percent = 10) ceiling_safe(percent / 10)
 
 #' @rdname air_cargo_ok
 #' @export
