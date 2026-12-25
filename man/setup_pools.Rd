@@ -106,6 +106,8 @@ divided among them within the stacking limits (59.2), divisions that must keep
 apart do (61.41), and a unit that starts attached to a formation goes to its
 hex (62.41). With \code{parent} the units start attached to a unit of their side
 that already stands in the hex, before the stacking limit is checked (59.2).
+A unit placed this way starts with the strength the scenario prints for it
+(61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42).
 \code{setup_attach()} attaches or detaches units of one hex without cost (59.2). \code{setup_trucks()} moves first line trucks between units of one hex,
 or hands out a pool of them (59.42, 61.43), \code{setup_load()} puts supplies on those that carry no men (53.11, 59.45); the set-up keeps first line trucks
 apart from the second and third line trucks for supplies and for the air
