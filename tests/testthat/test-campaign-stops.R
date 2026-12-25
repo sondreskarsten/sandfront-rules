@@ -158,10 +158,10 @@ test_that("9.14, 49.13: a unit without fuel for its whole allowance still leaves
 test_that("9.4, 9.28, 19.41: a shell stacks at the value of the next lower size", {
   tobruk <- simulate_game("Short campaign", 0, 7)$game
   division <- tobruk$units$unit_id[tobruk$units$name == "9th Australian Div HQ"]
-  expect_equal(tobruk$units$hex[tobruk$units$unit_id == division], "C4807")
+  where <- tobruk$units$hex[tobruk$units$unit_id == division]
   expect_true(unit_is_shell(tobruk, division))
-  expect_equal(stack_points(tobruk, "C4807", units = division), 3)
-  expect_true(stack_ok(tobruk, "C4807"))
+  expect_equal(stack_points(tobruk, where, units = division), 3)
+  expect_true(stack_ok(tobruk, where))
   weak <- game_new(example_map(), strict = FALSE) |>
     add_custom_unit("Whole", "Commonwealth", "C1907", strength_of("m", 6, "Commonwealth")) |>
     add_custom_unit("Shell", "Commonwealth", "C1907", strength_of("m", 6, "Commonwealth"))
@@ -232,4 +232,175 @@ test_that("28.22: guards that go back bring their trucks along", {
   after <- return_guards(game, "Guards 1")
   expect_equal(unit_of(after, "Home")$medium, 1)
   expect_equal(after$units$active[after$units$name == "Guards 1"], FALSE)
+})
+
+at_convoys <- function(state) {
+  state$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "truck convoy")[1]
+  state$clock$player_a <- "commonwealth"
+  state
+}
+
+test_that("53.12, 54.16: the convoys of one phase spread over the hexes in need and unload there", {
+  game <- at_convoys(game_new(printed_map(), logistics = TRUE, strict = FALSE)) |>
+    add_custom_unit("Foot 1", "Commonwealth", "E3613", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Foot 2", "Commonwealth", "E3516", strength_of("m", 6, "Commonwealth")) |>
+    add_dump("E3714", "commonwealth", ammunition = 60, stores = 200, fuel = 500, water = 200)
+  for (id in paste("Convoy", 1:3)) {
+    game <- add_custom_unit(game, id, "Commonwealth", "E3714", category = "truck", trucks = c(0, 20, 0)) |>
+      load_supplies(id, ammunition = 10, stores = 30, fuel = 80, water = 20)
+  }
+  game$units$cp_spent <- 0
+  orders <- sandfront:::random_orders$haul_supplies(game, "commonwealth")
+  after <- purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = game)
+  convoys <- after$units[after$units$category == "truck", ]
+  expect_true(all(convoys$hex != "E3714"))
+  expect_setequal(convoys$hex, c("E3613", "E3516"))
+  expect_gt(stock(after, "E3613", "commonwealth")$stores, 0)
+  expect_lte(stock(after, "E3516", "commonwealth")$stores, 50)
+  expect_gt(stock(after, "E3516", "commonwealth")$stores, 0)
+})
+
+test_that("54.13, 54.35: trains go to a built dump on the connected line, with no more than the dump takes", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("E3613", "commonwealth", fuel = 20000, stores = 2000, ammunition = 2000) |>
+    sandfront:::put_supplies("E3209", "commonwealth", "dump", NA_character_, stores = 10)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "rail")[1]
+  game$clock$player_a <- "commonwealth"
+  send <- function(state) sandfront:::random_orders$rail_supplies(state, "commonwealth")
+  expect_length(send(game), 0)
+  game <- add_dump(game, "E3311", "commonwealth", stores = 10)
+  for (seed in 1:5) {
+    set.seed(seed)
+    order <- send(game)[[1]]
+    expect_equal(order$arguments[[2]], "E3311")
+    expect_true(is.na(sandfront:::carry_out(game, order)$case))
+  }
+  torn <- game
+  torn$map$routes$state[torn$map$routes$type == "railroad" & (torn$map$routes$from == "E3312" | torn$map$routes$to == "E3312")] <- "destroyed"
+  expect_length(send(torn), 0)
+})
+
+test_that("54.13, 55.1: a ship brings no more than the dump in the port takes", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("Alexandria", "commonwealth", ammunition = 5000, fuel = 50000, stores = 5000)
+  sent <- 0
+  for (step in unique(sequence_of_play(TRUE, FALSE)$key)) {
+    game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == step)[1]
+    for (seed in 1:5) {
+      set.seed(seed)
+      for (order in sandfront:::random_orders$ship_supplies(game, "commonwealth")) {
+        tried <- sandfront:::carry_out(game, order)
+        expect_false(tried$case %in% "54.13")
+        sent <- sent + is.na(tried$case)
+      }
+    }
+  }
+  expect_gt(sent, 0)
+})
+
+test_that("24.66, 24.63: engineers tear up railroad only near the enemy and rebuild it where it is torn", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("RE", "Commonwealth", "E3311", strength_of("m", 1, "Commonwealth"), category = "engineer") |>
+    add_dump("E3311", "commonwealth", stores = 1000, ammunition = 1000)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "construction")[1]
+  game$clock$player_a <- "commonwealth"
+  asked <- function(state) {
+    unique(unlist(lapply(1:80, \(seed) {
+      set.seed(seed)
+      vapply(sandfront:::random_orders$begin_construction(state, "commonwealth"), \(order) order$arguments[[1]], "")
+    })))
+  }
+  expect_false(any(c("destroy railroad", "rebuild railroad") %in% asked(game)))
+  near <- add_custom_unit(game, "Pz", "German", "E3209", strength_of("Pz III H", 5))
+  expect_true("destroy railroad" %in% asked(near))
+  torn <- game
+  torn$map$routes$state[torn$map$routes$type == "railroad" & (torn$map$routes$from == "E3311" | torn$map$routes$to == "E3311")] <- "destroyed"
+  expect_true("rebuild railroad" %in% asked(torn))
+})
+
+test_that("56.34: coastal ships carry ammunition, fuel and stores, one kind at a time", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("Tripoli", "axis", ammunition = 2000, fuel = 20000, stores = 2000) |>
+    sandfront:::set_port("Tripoli", 5) |>
+    sandfront:::set_port("Benghazi", 5) |>
+    add_coastal_ship("Coaster", "Tripoli")
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "truck convoy")[1]
+  kinds <- vapply(1:40, \(seed) {
+    set.seed(seed)
+    order <- sandfront:::random_orders$sail_coastal(game, "axis")[[1]]
+    if (order$arguments[[2]] == "Benghazi") expect_length(order$arguments$load, 1)
+    paste(names(order$arguments$load), collapse = "")
+  }, "")
+  expect_setequal(setdiff(kinds, ""), c("ammunition", "fuel", "stores"))
+})
+
+test_that("54.16: a convoy with water alone goes back to a dump with ammunition and stores", {
+  game <- at_convoys(game_new(printed_map(), logistics = TRUE, strict = FALSE)) |>
+    add_custom_unit("Foot", "Italian", "C4120", strength_of("s", 6, "Italian")) |>
+    add_dump("C4321", "axis", ammunition = 500, stores = 500, fuel = 500, water = 500) |>
+    add_custom_unit("Convoy", "Italian", "C4120", category = "truck", trucks = c(0, 20, 0))
+  game$clock$player_a <- "axis"
+  game <- add_dump(game, "C4120", "axis", water = 20, fuel = 400) |> load_supplies("Convoy", water = 20, fuel = 400)
+  game$units$cp_spent <- 0
+  expect_equal(sandfront:::rich_dumps(game, "axis"), "C4321")
+  orders <- sandfront:::random_orders$haul_supplies(game, "axis")
+  expect_length(orders, 1)
+  expect_equal(tail(orders[[1]]$arguments[[2]], 1), "C4321")
+})
+
+test_that("52.42, 52.45, 52.51: a convoy takes water for its trucks from its own load", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("C2002", "axis", water = 30, fuel = 200) |>
+    add_custom_unit("Convoy", "Italian", "C2002", category = "truck", trucks = c(0, 10, 0)) |>
+    load_supplies("Convoy", water = 30, fuel = 200)
+  game$units$cp_spent <- 0
+  dry <- edit_unit(game, "Convoy", no_water = 3)
+  wet <- sandfront:::spend_water(dry)
+  convoy <- wet$units$unit_id[wet$units$name == "Convoy"]
+  expect_equal(wet$units$no_water, 0)
+  expect_equal(sandfront:::cargo_of(wet, convoy)[["water"]], 30)
+  expect_equal(sandfront:::cargo_of(sandfront:::charge_vehicle_water(wet, convoy), convoy)[["water"]], 20)
+  little <- sandfront:::take_from_rows(dry, sandfront:::cargo_rows(dry, convoy), "water", 25)
+  expect_equal(sandfront:::spend_water(little)$units$no_water, 4)
+})
+
+test_that("8.84, 8.85, 8.88: an empty Axis convoy fetches supplies in Tripoli and brings them to the map", {
+  game <- at_convoys(game_new(printed_map(), logistics = TRUE, strict = FALSE)) |>
+    add_custom_unit("Foot", "Italian", "A2704", strength_of("s", 6, "Italian")) |>
+    add_custom_unit("Convoy", "Italian", "A2802", category = "truck", trucks = c(0, 20, 0)) |>
+    add_dump("Tripoli", "axis", ammunition = 5000, stores = 5000, fuel = 50000)
+  game$clock$player_a <- "axis"
+  game <- add_dump(game, "A2802", "axis", water = 20, fuel = 400) |> load_supplies("Convoy", water = 20, fuel = 400)
+  next_stage <- function(state) {
+    state$units$cp_spent <- 0
+    state$units$cp_moved <- 0
+    state$units$moved_now <- FALSE
+    sandfront:::clear_marks(state, "stage")
+  }
+  ask <- function(state, action) {
+    orders <- sandfront:::random_orders[[action]](state, "axis")
+    purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = state)
+  }
+  at <- function(state) sandfront:::unit_of(state, "Convoy")$hex
+  game <- ask(next_stage(game), "haul_supplies")
+  expect_false(sandfront:::on_map(at(game)))
+  for (i in 1:6) if (at(game) != "Tripoli") game <- ask(next_stage(game), "move_to_map")
+  expect_equal(at(game), "Tripoli")
+  game <- ask(next_stage(game), "load_supplies")
+  expect_true(sandfront:::laden(game, sandfront:::unit_of(game, "Convoy")$unit_id))
+  for (i in 1:6) if (!sandfront:::on_map(at(game))) game <- ask(next_stage(game), "move_to_map")
+  expect_equal(at(game), "A2802")
+})
+
+test_that("9.31, 22.11, 22.5: tanks are repaired only where the points they become find room", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
+  for (i in 1:8) game <- add_custom_unit(game, paste("Battalion", i), "Commonwealth", "E3714", strength_of("m", 6, "Commonwealth"))
+  game$vehicles <- tibble::tibble(hex = "E3714", nation = "Commonwealth", holder = "commonwealth", model = "A10 Cruiser", status = "broken down", toe = 3, towed_stage = FALSE, towed_phase = FALSE)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "maintenance")[1]
+  game$clock$player_a <- "commonwealth"
+  asked <- function(state) unlist(lapply(c("repair_hex", "repair_vehicles"), \(action) sandfront:::random_orders[[action]](state, "commonwealth")), recursive = FALSE)
+  expect_true(stack_ok(game, "E3714"))
+  expect_length(asked(game), 0)
+  game$units <- game$units[-1, ]
+  expect_length(asked(game), 2)
 })

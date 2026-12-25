@@ -756,12 +756,15 @@ supply_limits <- function(state, unit) {
          defence_multiplier = min(all$defence_multiplier))
 }
 
-# 52.42: the water of vehicle and truck points is due in a stage where they use capability points.
+# 52.42: the water of vehicle and truck points is due in a stage where they use capability points. A convoy that carries
+# water (52.45) is not without it (52.51) and takes it from its own load, as it does fuel (49.18).
 charge_vehicle_water <- function(state, ids) {
   due <- get_mark(state, ids, "water due")
   for (i in which(due > 0)) {
     unit <- unit_of(state, ids[i])
-    state <- take_supplies(state, unit$hex, unit$side, water = due[i], holder = unit$unit_id, case = "52.42", partial = TRUE) |>
+    own <- if (unit$category == "truck") min(due[i], cargo_of(state, unit$unit_id)[["water"]]) else 0
+    if (own > 0) state <- take_from_rows(state, cargo_rows(state, unit$unit_id), "water", own)
+    state <- take_supplies(state, unit$hex, unit$side, water = due[i] - own, holder = unit$unit_id, case = "52.42", partial = TRUE) |>
       set_mark(ids[i], "water due", 0, "stage") |>
       note("52.42", unit$name, " uses capability points and takes ", due[i], " water for its vehicles")
   }
@@ -786,6 +789,9 @@ spend_water <- function(state) {
     kept <- coalesce(promised[key], 0)
     row <- match(unit$unit_id, state$units$unit_id)
     if (flows[i]) {
+      state$units <- set_cells(state$units, "no_water", row, 0)
+    } else if (unit$category == "truck" && later > 0 && cargo_of(state, unit$unit_id)[["water"]] >= later) {
+      state <- set_mark(state, unit$unit_id, "water due", later, "stage")
       state$units <- set_cells(state$units, "no_water", row, 0)
     } else if (held_in(state, unit$hex, unit$side, "water") - kept >= need + later) {
       state <- take_supplies(state, unit$hex, unit$side, water = need, holder = unit$unit_id, case = "52.4")
