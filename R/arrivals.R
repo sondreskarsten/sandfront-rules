@@ -69,7 +69,8 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   due <- due[map_lgl(nation_side(due$nation), \(side) scenario_allows(state, "reinforcements", side)), ]
   if (nrow(due) > 0) {
     alexandria <- commando_kind(due$name) %in% "Layforce" & !hex_id(commonwealth) %in% port_hexes("Alexandria")
-    site <- case_when(alexandria ~ hexes_of(arrival_place("Commonwealth", "Layforce"))[1], due$nation == "Commonwealth" ~ hex_id(commonwealth), .default = hex_id(axis))
+    port <- hexes_of(arrival_place("Commonwealth", "Layforce"))[1]
+    site <- case_when(alexandria ~ port, due$nation == "Commonwealth" ~ hex_id(commonwealth), .default = hex_id(axis))
     state <- add_units(state, due$unit_id, site) |>
       arrive_attached(due$unit_id) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))

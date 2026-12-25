@@ -84,7 +84,7 @@ test_that("32.1, 60.34, 60.44: without logistics the listed supply units start o
   pools <- dplyr::filter(game$setup_pools, kind %in% c("supply unit", "depot"))
   expect_gt(sum(pools$real + pools$dummy), 0)
   pool <- pools[pools$real > 0, ][1, ]
-  spot <- sandfront:::pool_site(game, pool)
+  spot <- keep(sandfront:::pool_site(game, pool), \(hex) sandfront:::supply_stack_ok(game, hex, pool$kind))
   placed <- place_setup_supply_unit(game, pool$side, pool$pool, spot[1])
   expect_equal(nrow(supply_units(placed)), nrow(units) + pool$together)
 })
