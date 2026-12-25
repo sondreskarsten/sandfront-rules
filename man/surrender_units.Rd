@@ -23,7 +23,8 @@ A game.
 points become prisoners, tanks and guns are captured (17.51, 28.11) and the
 units are no longer active. \code{destroy_first} lets the owner destroy materiel with a die for tanks
 and guns and one for trucks (17.56); truck convoys, which move only in their own
-phase, cannot be destroyed (17.55). See \code{\link[=voluntary_surrender]{voluntary_surrender()}} for the
+phase, cannot be destroyed (17.55). The captor gets the load of the trucks: a third
+of the ammunition, half of the stores and all the fuel (50.16, 51.16). See \code{\link[=voluntary_surrender]{voluntary_surrender()}} for the
 conditions of a surrender that the owner chooses.
 }
 \examples{

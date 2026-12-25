@@ -42,6 +42,7 @@ options <- tribble(
   "F104", "Which anti-armor column applies when terrain shifts the column below 1?", "column 0 (14.35)", "column 1 unless the raw points were 1 to 4 (note to chart 14.6)", NA, "A",
   "F108", "Which way does the subtraction of the abort test in 39.35 run?", "as printed: best enemy CAP maneuver minus own", "own maneuver minus best enemy CAP maneuver", NA, NA,
   "F163", "What does a road through swamp cost in a rainstorm?", "as a track through clear terrain", "it is closed", NA, NA,
+  "F203", "What becomes of the trucks and cargo of an eliminated unit without a parent in its hex?", "they leave play with it", "they stay as a truck convoy of the same nation", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -200,6 +201,7 @@ resolved <- tribble(
   "F161", "A", "inferred", "17.33#1 counts a stage only when the unit spends no capability points; 17.33#2 says training is interrupted and names no further loss. Literal text.",
   "F162", "A", "inferred", "35.14#3 charges the upkeep per operations stage; nothing names the strategic maintenance step.",
   "F163", "A", "inferred", "29.56 gives roads the cost of tracks and closes none; swamp has no track cost of its own because no track crosses it.",
+  "F203", "A", "inferred", "19.62 removes the unit and names no exception for what belongs to it; 53.11 makes first line trucks part of the unit. Found by keyword search of the sentence map, not in a full reading.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

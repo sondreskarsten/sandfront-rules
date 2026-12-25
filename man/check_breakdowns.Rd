@@ -31,7 +31,7 @@ detach_together(state, units, halts = c("unit", "parent"))
 
 absorb_replacements(state, unit, replacement, points = 1)
 
-split_trucks(state, unit, convoy, points = c(0, 1, 0))
+split_trucks(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 }
 \arguments{
 \item{state}{A game.}
@@ -52,6 +52,9 @@ split_trucks(state, unit, convoy, points = c(0, 1, 0))
 
 \item{points}{Points to absorb; or light, medium and heavy truck points, negative
 to take them off the unit.}
+
+\item{cargo}{Named amounts of ammunition, fuel, stores and water that go with the
+trucks; the same share of everything if \code{NULL}.}
 }
 \value{
 A game, a tibble for \code{reserve_limits()} or a logical for
@@ -69,6 +72,9 @@ was checked rolls again only in a higher column (21.26). Nothing is rolled in
 the boxes off the map (8.83, 21.15). Hot weather and a sandstorm that covered
 half of the movement shift a column (21.37). Vehicles that break down stay in
 the hex as broken down vehicles without an allowance (21.41, 21.42, 21.44).
+Cargo that the trucks still running have no room for stays with the broken
+ones (21.43, 21.45): rows of kind \code{"wreck"} in \code{supplies}, which nobody can use
+before they are loaded or the trucks run again.
 }
 \details{
 \code{set_reserve()} puts a unit of the phasing player into Reserve I in the
@@ -100,6 +106,9 @@ never above the maximum of the unit (19.6) and never to a unit that was
 eliminated (19.62). \code{split_trucks()} attaches trucks of a convoy to a unit, or
 takes them off, in the organization phase; between a parent and a unit it has
 just detached it also works during movement and combat (8.96, 8.97, 8.56).
+Trucks that change hands take their share of the load along, or what \code{cargo}
+names. Trained infantry points attached to a truck unit ride on its trucks
+(20.44) and take room from the supplies.
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
@@ -142,6 +151,12 @@ game_log(rebuilt, 1)
 lorried <- split_trucks(depot, "Foot", "Convoy", points = c(0, 6, 0))
 lorried$units[, c("name", "light", "medium", "heavy")]
 unit_cpa(lorried, "Foot")
+# The load goes with its trucks, here in the amounts the owner names
+laden <- depot |>
+  add_dump("C2102", "commonwealth", fuel = 600) |>
+  load_supplies("Convoy", fuel = 600) |>
+  split_trucks("Foot", "Convoy", points = c(0, 6, 0), cargo = c(fuel = 500))
+laden$supplies[, c("kind", "holder", "fuel")]
 }
 \seealso{
 Other movement: 
