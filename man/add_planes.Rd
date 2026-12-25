@@ -31,7 +31,8 @@ ready_planes(
   refuel = TRUE,
   refit = TRUE,
   arm = TRUE,
-  by_plane = FALSE
+  by_plane = FALSE,
+  plane = NULL
 )
 
 fly_mission(
@@ -44,7 +45,8 @@ fly_mission(
   distance = NULL,
   night = FALSE,
   aim = NULL,
-  pilots = NULL
+  pilots = NULL,
+  plane = NULL
 )
 
 fight_planes(
@@ -94,7 +96,9 @@ return_planes(state, rolls = NULL)
 \arguments{
 \item{state}{A game.}
 
-\item{plane}{Name of a plane, see \link{aircraft}.}
+\item{plane}{Name of a plane, see \link{aircraft}. In a squadron of several types it
+names the planes that are readied or fly; if left out, the first that still
+waits is readied and the first at base flies (35.21).}
 
 \item{count}{Number of planes.}
 

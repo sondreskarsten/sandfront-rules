@@ -4,6 +4,22 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A unit pinned from the air fires neither barrage nor anti-armor (41.91, 41.92) and still defends when it is assaulted;
+  it was left out of the defence.
+* Fighters on offensive patrol attack at the end of the air combat step when nobody gave the order (40.26, 45.14).
+* Only planes with the cannon strafe armor, and only infantry-type units are strafed as infantry (40.54, 40.65). Flak
+  destruction takes only points with an anti-air rating (41.33). A combined mission has one target (34.34, 39.2).
+  Strafing, flak suppression, transports and transfers are flown by day (39.42, chart 39.5).
+* Fortifications shift the bombing column (25.23, 1979 erratum to 41.31), and one lowered to level 0 still shelters
+  infantry from strafing: `strafe(fortification = 0)`, `NULL` for open ground. A dump hit costs a truck point for each
+  tenth or part of one (1979 erratum to 41.35).
+* Flak without ammunition is silent, each attack spends its own, and the planes struck are drawn at random (46.0, 46.14).
+* `ready_planes()` tries a plane once in a maintenance segment (38.34) and serves every type of a mixed squadron (35.21);
+  `fly_mission()` and `scramble_planes()` take `plane`. A scramble uses the line of the chart that scrambles (4.44).
+* `reassign_planes()` keeps to the capacity of the squadron (35.23). A pilot who moves leaves his old squadron, and one
+  pilot is rated 6 (40.13, 40.15). A squadron without a plane left still rolls for recovery (45.63, 45.66).
+* Planes land only at a facility that stands and that no enemy holds (36.15, 37.23, 42.11). The way to a land feature is
+  measured on the map (42.44), and supplies are dropped on clear, gravel or desert hexes only (42.43, 42.46).
 * No air mission is flown under an enemy patrol that was not fought or did not leave (40.26, 45.14). The new
   `decline_air_combat()` sends all planes over a hex home when neither side wants to fight (45.14).
 * The fighters over a hex fight one first wave, and the screened planes are attacked only after it (45.18, 45.24).

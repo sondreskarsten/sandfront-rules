@@ -58,7 +58,7 @@ land_commandos(
   hex,
   sea_hexes = 50,
   by = c("sea", "air"),
-  feature_distance = 1
+  feature_distance = NULL
 )
 
 commando_in_supply(state, unit)
@@ -107,7 +107,7 @@ sas_raid(state, unit, roll = roll_d6())
 
 \item{by}{\code{"sea"} or \code{"air"}.}
 
-\item{feature_distance}{Hexes from the target to the nearest recognizable land feature (42.44).}
+\item{feature_distance}{Hexes from the target to the nearest recognizable land feature (42.44), measured on the map if left out.}
 }
 \value{
 A game; \code{commando_in_supply()} a logical.
