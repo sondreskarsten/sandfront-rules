@@ -776,7 +776,7 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
     setup$placed[i] <- TRUE
   }
   state$setup <- setup
-  state <- start_raiders(state) |> start_strengths(group)
+  state <- start_raiders(state) |> start_squadrons() |> start_strengths(group)
   state <- start_supplies(state, group)
   state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()
@@ -797,6 +797,17 @@ start_raiders <- function(state) {
     state$setup$placed[i] <- TRUE
     state$setup$unresolved[i] <- ""
   }
+  state
+}
+
+# Errata sheet 1979 to 61.41, 62.31, 62.41, 63.31 and 63.41: where the delivery and recovery squadrons start.
+start_squadrons <- function(state) {
+  set <- as.character(state$options$setup_group)
+  german <- c(`2` = "Tripoli", `3` = hexes_of("Benghazi")[1], `4` = hexes_of("Benghazi")[1])[set]
+  british <- c(`3` = hexes_of("Cairo")[1], `4` = hexes_of("Cairo")[1])[set]
+  squads <- split(delivery_squadrons, delivery_squadrons$nation)
+  if (!is.na(german)) state <- add_squadrons(state, squads$German, unname(german))
+  if (!is.na(british)) state <- add_squadrons(state, squads$Commonwealth, unname(british))
   state
 }
 

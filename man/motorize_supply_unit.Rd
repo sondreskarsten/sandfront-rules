@@ -3,6 +3,7 @@
 \name{motorize_supply_unit}
 \alias{motorize_supply_unit}
 \alias{move_supply_unit}
+\alias{react_supply_unit}
 \alias{rail_supply_units}
 \alias{ship_supply_unit}
 \alias{fly_supply_unit}
@@ -11,6 +12,8 @@
 motorize_supply_unit(state, supply_unit, convoy, points = 30)
 
 move_supply_unit(state, supply_unit, path, with = NULL)
+
+react_supply_unit(state, supply_unit, path, approached_by)
 
 rail_supply_units(state, supply_units, to = "C2008")
 
@@ -37,6 +40,8 @@ fly_supply_unit(state, supply_unit, to = "C2006", planes = 0)
 \item{path}{Hexes to move through.}
 
 \item{with}{Combat unit the supply unit stays with in the movement phase.}
+
+\item{approached_by}{Enemy unit that moved adjacent.}
 
 \item{to}{Destination: a hex, or a port for \code{ship_supply_unit()}.}
 
@@ -69,6 +74,9 @@ passes (32.58), in the truck convoy phase or, if it begins and stays with a
 friendly combat unit, in the movement phase, not in both (32.33); a depot moves
 only in the truck convoy phase (47.32). A real supply unit burns one fuel point
 in a stage in which it moves (32.24), a depot from its own stock (47.14).
+\code{react_supply_unit()} moves one of the other side out of the way of an enemy
+combat unit that moves adjacent, unless that unit has an allowance of 35 or more
+(32.58).
 
 \code{rail_supply_units()} sends at most two Commonwealth supply units along the
 railway in one direction in a stage (32.34); a depot counts as two (47.33).
@@ -89,6 +97,12 @@ game <- game_new(example_map(), strict = FALSE) |>
   move_supply_unit("S1", c("C2003", "C2004"))
 supply_units(game)
 rail_supply_units(game, "S1", "C2008") |> supply_units()
+
+# Out of the way of infantry that comes adjacent
+near <- game_new(example_map(), strict = FALSE) |>
+  add_supply_unit("C2002", "commonwealth", motorization = 30, name = "S1") |>
+  add_custom_unit("Bersaglieri", "Italian", "C2003", strength_of("s", 6, "Italian"))
+react_supply_unit(near, "S1", "C2001", "Bersaglieri") |> game_log(1)
 
 # One supply unit gets motorization points and is flown to a division
 # headquarters, another goes by sea

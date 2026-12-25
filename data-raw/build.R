@@ -82,6 +82,7 @@ flag_text <- c(flag_text,
   F206 = "54.43 lets the Axis run its trains in the convoy stage and gives their load for an operations stage. The game-turn has a naval convoy stage, and each operations stage a truck convoy movement phase; the case does not say which it means. The package runs them in the truck convoy movement phase of the Axis.",
   F207 = "54.41 gives a rail hex to the side whose land combat unit last went through it. No scenario that begins after the Axis reached the railway says which hexes it holds. The package counts the hexes where its combat units stand or have passed since play began.",
   F208 = "63.31 lets artillery with 18-pounders or 18/25-pounders take 25-pounders. In the set-up the 18-pounders belong to two anti-tank regiments and no artillery unit has any. The case does not say whether it means the guns or the units.",
+  F209 = "49.17 lets a unit take fuel from abandoned or broken down enemy vehicles, whose owner says how much they hold. No case says how much fuel stays in the tanks of a vehicle that breaks down. The package counts the fuel that broken down trucks carried as cargo.",
   F105 = "35.23 gives Commonwealth squadrons 18 ready and 6 reserve planes from July 1941, its chart from 1942. The errata prefers the chart for the first capacity and does not mention the date. Needs a decision.",
   F109 = "48.0 has no sentence that lets player B repeat the phases of player A; 5.2 and 33.0 have one. The package repeats reserve designation to patrol for player B in every variant.",
   F110 = "56.32 moves Axis coastal ships in the truck convoy phase only. The outlines have both players carry cargo between African ports in a tactical shipping segment of the organization phase (33.0, 48.0) or plan it in a phase of the naval convoy stage (5.2). The package follows 56.32; no function acts in the step tactical shipping, and the step is in every stage of the land game too.",
@@ -320,12 +321,27 @@ unit_types <- read_raw("unit_types.json")$unit_types |>
   )) |>
   list_rbind()
 
+# Errata sheet 1979, 4.43 to 4.45: the corrections that the raw files hold beside the printed values.
+corrected_unit <- function(u) {
+  fix <- u$errata_1979
+  if (!is.null(fix$assigned_to)) u$parent <- paste(fix$assigned_to, "HQ")
+  if (!is.null(fix$toe)) u$toe <- fix$toe
+  if (!is.null(fix$arrives)) u$arrives <- fix$arrives
+  u
+}
+corrected_plane <- function(a) {
+  for (field in intersect(names(a$erratum), c("range", "fuel"))) a$configurations[[1]][[field]] <- a$erratum[[field]]
+  if (!is.null(a$erratum$remove_mission)) a$configurations[[1]]$missions[[a$erratum$remove_mission]] <- NULL
+  a
+}
+
 nation_group <- function(x) case_when(str_detect(x, "Ital") ~ "Italian", str_detect(x, "German") ~ "German", .default = "Commonwealth")
 
 unit_sheets <- read_raw("units.json")$sheets
 unit_symbols <- read_raw("unit_symbols.json")$units |> map(as_tibble) |> list_rbind()
 order_of_battle <- map(unit_sheets, \(s) {
   map(s$units, \(u) {
+    u <- corrected_unit(u)
     arr <- u$arrives
     tibble(
       sheet = s$sheet, sheet_nation = s$nation, name = u$name, parent = u$parent %||% NA_character_,
@@ -350,6 +366,7 @@ order_of_battle <- map(unit_sheets, \(s) {
   left_join(unit_symbols, by = c("sheet", "name"))
 
 aircraft <- read_raw("aircraft.json")$aircraft |>
+  map(corrected_plane) |>
   map(\(a) imap(a$configurations, \(k, i) tibble(
     plane = a$name, nation = a$nation, class = a$class, configuration = i,
     range = value_of(k$range), tacair = value_of(k$tacair), may_initiate = flag_of(k$may_initiate_air_combat),

@@ -68,11 +68,13 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   if (hex_id(axis) %in% c("Benghazi", port_hexes("Benghazi"))) require_benghazi(state, due[due$nation != "Commonwealth", ])
   due <- due[map_lgl(nation_side(due$nation), \(side) scenario_allows(state, "reinforcements", side)), ]
   if (nrow(due) > 0) {
-    state <- add_units(state, due$unit_id, if_else(due$nation == "Commonwealth", hex_id(commonwealth), hex_id(axis))) |>
+    alexandria <- commando_kind(due$name) %in% "Layforce" & !hex_id(commonwealth) %in% port_hexes("Alexandria")
+    site <- case_when(alexandria ~ hexes_of(arrival_place("Commonwealth", "Layforce"))[1], due$nation == "Commonwealth" ~ hex_id(commonwealth), .default = hex_id(axis))
+    state <- add_units(state, due$unit_id, site) |>
       arrive_attached(due$unit_id) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
-  state <- land_listed_trucks(state, due, hex_id(commonwealth), hex_id(axis)) |> land_tiger_convoy()
+  state <- land_listed_trucks(state, due, hex_id(commonwealth), hex_id(axis)) |> land_tiger_convoy() |> land_squadrons(hex_id(commonwealth), hex_id(axis))
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
   state$pool$landed <- coalesce(state$pool$landed, 0)
   state$pool <- shipping_columns(state$pool)
@@ -228,6 +230,25 @@ land_tiger_convoy <- function(state) {
   set_mark(state, "Tiger convoy", "arrived", 1, "game") |> note("20.14", "the Tiger convoy unloads ", sum(tiger_convoy), " tank points in Alexandria")
 }
 
+# 22.61, 22.7: the unit sheets have no line for the three tank delivery squadrons and the
+# German mobile squad; the schedules 20.14 and 20.15 bring them in at 29/2 and 24/3.
+delivery_squadrons <- tibble::tibble(
+  name = c(paste("Tank Delivery Squadron", LETTERS[1:3]), "Tank Recovery Squadron"),
+  nation = c(rep("Commonwealth", 3), "German"), turn = c(29, 29, 29, 24), stage = c(2, 2, 2, 3)
+)
+
+add_squadrons <- function(state, squads, hex) {
+  squads <- squads[!squads$name %in% state$units$name, ]
+  for (i in seq_len(nrow(squads))) state <- add_custom_unit(state, squads$name[i], squads$nation[i], hex, strength_of()[0, ], "tank recovery", 0)
+  if (nrow(squads) == 0) state else note(state, "22.61", paste(squads$name, collapse = ", "), " in ", hex)
+}
+
+land_squadrons <- function(state, commonwealth, axis) {
+  due <- filter(delivery_squadrons, .data$turn == state$clock$turn, .data$stage == current_step(state)$stage)
+  due <- due[map_lgl(nation_side(due$nation), \(side) scenario_allows(state, "reinforcements", side)), ]
+  if (nrow(due) == 0) state else add_squadrons(state, due, if (due$nation[1] == "German") axis else commonwealth)
+}
+
 tiger_convoy <- c(`Mark VI Light` = 4, `Crusader Mk.I` = 13, `Matilda Mk.II` = 27, `A13 Cruiser` = 3)
 
 #' @rdname arrive
@@ -353,7 +374,12 @@ land_planes <- function(state, turn, stage, planes = NULL) {
       require_rule(sum(mine$count) <= due$this_turn[i], "34.84", paste("Only", due$this_turn[i], due$model[i], "arrive this week."))
       rest <- due$this_turn[i] - sum(mine$count)
       for (j in seq_len(nrow(mine))) state <- station_planes(state, side, nation, due$model[i], mine$base[j], mine$count[j])
-      if (rest > 0) state <- station_planes(state, side, nation, due$model[i], arrival_base(state, nation, due$model[i]), rest)
+      while (rest > 0) {
+        base <- arrival_base(state, nation, due$model[i])
+        now <- min(rest, arrival_room(state, nation, due$model[i], base))
+        state <- station_planes(state, side, nation, due$model[i], base, now)
+        rest <- rest - now
+      }
     }
     state <- note(state, "34.84", nation, " planes arrive: ", paste(due$this_turn, due$model, collapse = ", "))
   }
@@ -367,7 +393,32 @@ arrival_base <- function(state, nation, plane) {
     return(if (state$clock$turn < 35) "Sicily" else "Crete")
   }
   if (plane %in% flying_boats) return("Port Said")
-  detect(setdiff(off_map_fields, "Port Said"), \(b) base_room(state, b, "commonwealth") > 0) %||% hexes_of("Cairo")[1]
+  fields <- c(setdiff(off_map_fields, "Port Said"), hexes_of("Cairo"), hexes_of("Alexandria"))
+  detect(fields, \(b) nrow(open_squadrons(state, nation, plane, b)) > 0) %||%
+    detect(fields, \(b) base_room(state, b, "commonwealth") > 0) %||%
+    detect(fields, \(b) nrow(open_squadrons(state, nation, plane, b, mixed = TRUE)) > 0) %||% fields[1]
+}
+
+# 35.21, 35.23: the squadrons at a base that still take planes of this type. 35.21 advises
+# one type in a squadron and demands one class, so mixed squadrons are the last resort.
+open_squadrons <- function(state, nation, plane, base, mixed = FALSE) {
+  here <- state$planes$squadron[state$planes$nation == nation & state$planes$base == base & state$planes$count > 0]
+  held <- filter(state$planes, .data$squadron %in% here, .data$count > 0, !table_squadron(.data$squadron))
+  size <- sum(squadron_capacity(nation, state$clock$turn))
+  held <- summarise(held, left = size - sum(.data$count), fits = if (mixed) one_class(c(.data$plane, .env$plane)) else all(.data$plane == .env$plane),
+                    .by = "squadron")
+  filter(held, .data$fits, .data$left > 0)
+}
+
+one_class <- function(planes) {
+  class <- c(fighter = "fighter", transport = "transport", bomber = "bomber", `dive-bomber` = "bomber", `flying boat` = "bomber")[map_chr(planes, plane_kind)]
+  length(unique(class[!is.na(class)])) <= 1
+}
+
+arrival_room <- function(state, nation, plane, base) {
+  open <- open_squadrons(state, nation, plane, base)
+  if (nrow(open) == 0 && nation == "Commonwealth" && base_room(state, base, "commonwealth") <= 0) open <- open_squadrons(state, nation, plane, base, mixed = TRUE)
+  if (nrow(open) > 0) open$left[1] else sum(squadron_capacity(nation, state$clock$turn))
 }
 
 station_planes <- function(state, side, nation, plane, base, count) {
@@ -376,14 +427,14 @@ station_planes <- function(state, side, nation, plane, base, count) {
   require_rule(allowed, "34.81", paste(nation, "planes do not arrive at", base))
   size <- sum(squadron_capacity(nation, state$clock$turn))
   while (count > 0) {
-    held <- summarise(filter(state$planes, .data$nation == .env$nation, .data$base == .env$base, .data$count > 0),
-                      total = sum(.data$count), same = all(.data$plane == .env$plane), .by = "squadron")
-    held <- filter(held, .data$same, .data$total < size, !table_squadron(.data$squadron))
+    full <- side == "commonwealth" && base_room(state, base, side) <= 0
+    held <- open_squadrons(state, nation, plane, base)
+    if (nrow(held) == 0 && full) held <- open_squadrons(state, nation, plane, base, mixed = TRUE)
     if (nrow(held) > 0) {
       squadron <- held$squadron[1]
-      now <- min(count, size - held$total[1])
+      now <- min(count, held$left[1])
     } else {
-      require_rule(side == "axis" || base_room(state, base, side) > 0, "34.81", paste("There is no room for another squadron at", base))
+      require_rule(!full, "34.81", paste("There is no room for another squadron at", base))
       taken <- unique(c(state$planes$squadron, state$units$name[state$units$category == "sgsu"]))
       squadron <- detect(paste(plane, seq_len(1 + length(taken))), \(s) !s %in% taken)
       now <- min(count, size)

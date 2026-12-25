@@ -50,7 +50,7 @@ buy_rolling_stock(
 \arguments{
 \item{state}{A game.}
 
-\item{from, to}{Units for \code{siphon_fuel()}; hexes for \code{rail_supplies()}.}
+\item{from, to}{Units for \code{siphon_fuel()}, or \code{from = "vehicles"}; hexes for \code{rail_supplies()}.}
 
 \item{fuel}{Points of fuel.}
 
@@ -92,8 +92,10 @@ A game; \code{siphon_source_ok()} and \code{rail_load_ok()} logicals,
 \code{siphon_fuel()} passes fuel that one unit carries to another in the same hex
 when the hex holds no other fuel (49.1, 49.17): up to the capacity of the
 receiver, for three capability points each, in a movement segment.
-\code{siphon_source_ok()} tells whether enemy vehicles can be drained: abandoned or
-broken down ones, not destroyed ones (49.17). Fuel is counted in points and
+With \code{from = "vehicles"} the fuel comes from the abandoned or broken down enemy
+vehicles in the hex, not from destroyed ones, as \code{siphon_source_ok()} tells
+(49.17). They hold the fuel their trucks carried; what is in their own tanks is
+open point F209. Fuel is counted in points and
 burned by vehicles that move (49.0, 49.11, 49.12); it travels on trucks, never
 as cargo of tanks or of men on foot (49.2), and trucks that carry it burn it too
 (49.18).

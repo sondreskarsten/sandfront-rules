@@ -1152,12 +1152,15 @@ sink_replacements <- function(state, turn, lane, percent) {
   rows <- at_sea(state$pool, turn)
   rows <- rows[state$pool$lane[rows] %in% lane]
   if (length(rows) == 0 || percent <= 0) return(state)
-  type <- cargo_type_of(state$pool$nation[rows], state$pool$item[rows])
+  charted <- state$options$logistics
+  type <- if (charted) cargo_type_of(state$pool$nation[rows], state$pool$item[rows]) else state$pool$nation[rows]
   for (kind in unique(type)) {
     mine <- rows[type == kind]
-    state$pool$lost[mine] <- first_points(state$pool$points[mine], ceiling_safe(sum(state$pool$points[mine]) * percent / 100))
+    total <- sum(state$pool$points[mine])
+    sunk <- if (charted) ceiling_safe(total * percent / 100) else if (kind == "trucks") abstract_convoy_losses(percent, motorization = total)$motorization else replacement_convoy_losses(total, percent)
+    state$pool$lost[mine] <- first_points(state$pool$points[mine], sunk)
   }
-  note(state, "41.67", sum(state$pool$lost[rows]), " of ", sum(state$pool$points[rows]), " replacement points in lane ", lane, " are lost")
+  note(state, if (charted) "41.67" else "32.65", sum(state$pool$lost[rows]), " of ", sum(state$pool$points[rows]), " replacement points in lane ", lane, " are lost")
 }
 
 convoy_replacement_tons <- function(state, sails) {
@@ -1292,8 +1295,10 @@ arrivals <- function(state) {
 #' `siphon_fuel()` passes fuel that one unit carries to another in the same hex
 #' when the hex holds no other fuel (49.1, 49.17): up to the capacity of the
 #' receiver, for three capability points each, in a movement segment.
-#' `siphon_source_ok()` tells whether enemy vehicles can be drained: abandoned or
-#' broken down ones, not destroyed ones (49.17). Fuel is counted in points and
+#' With `from = "vehicles"` the fuel comes from the abandoned or broken down enemy
+#' vehicles in the hex, not from destroyed ones, as `siphon_source_ok()` tells
+#' (49.17). They hold the fuel their trucks carried; what is in their own tanks is
+#' open point F209. Fuel is counted in points and
 #' burned by vehicles that move (49.0, 49.11, 49.12); it travels on trucks, never
 #' as cargo of tanks or of men on foot (49.2), and trucks that carry it burn it too
 #' (49.18).
@@ -1327,7 +1332,7 @@ arrivals <- function(state) {
 #' allows (54.13); dumps should lie within a stage of truck travel (54.16).
 #'
 #' @param state A game.
-#' @param from,to Units for `siphon_fuel()`; hexes for `rail_supplies()`.
+#' @param from,to Units for `siphon_fuel()`, or `from = "vehicles"`; hexes for `rail_supplies()`.
 #' @param fuel Points of fuel.
 #' @param status Status of the enemy vehicles.
 #' @param unit Unit number or name.
@@ -1394,6 +1399,7 @@ arrivals <- function(state) {
 #' railway_closed(close_railway(advance_to(game_new(example_map(), stage = 1, logistics = TRUE, strict = FALSE), "rail")))
 siphon_fuel <- function(state, from, to, fuel = 1) {
   local_rulings(state)
+  if (identical(from, "vehicles")) return(siphon_vehicles(state, to, fuel))
   giver <- unit_of(state, from)
   taker <- unit_of(state, to)
   require_step(state, c("movement", "truck convoy"))
@@ -1409,6 +1415,23 @@ siphon_fuel <- function(state, from, to, fuel = 1) {
     put_supplies(taker$hex, taker$side, "load", as.character(taker$unit_id), fuel = fuel) |>
     spend_cp(c(giver$unit_id, taker$unit_id), 3) |>
     note("49.17", taker$name, " siphons ", fuel, " fuel from ", giver$name)
+}
+
+siphon_vehicles <- function(state, to, fuel) {
+  taker <- unit_of(state, to)
+  require_step(state, c("movement", "truck convoy"))
+  owner <- other_side(taker$side)
+  left <- state$vehicles$hex == taker$hex & held_by(state$vehicles) == owner & siphon_source_ok(state$vehicles$status)
+  require_rule(any(left), "49.17", paste("No abandoned or broken down enemy vehicle stands in", taker$hex))
+  source <- wreck_rows(state, taker$hex, owner)
+  require_rule(sum(state$supplies$fuel[source]) >= fuel, "49.17", paste("The enemy vehicles hold", sum(state$supplies$fuel[source]), "fuel."))
+  held <- sum(state$supplies$fuel[state$supplies$holder %in% as.character(taker$unit_id)])
+  capacity <- fuel_load(state, taker$unit_id)
+  require_rule(held + fuel <= capacity, "49.17", paste0(taker$name, " holds at most ", capacity, " fuel."))
+  take_from_rows(state, source, "fuel", fuel) |>
+    put_supplies(taker$hex, taker$side, "load", as.character(taker$unit_id), fuel = fuel) |>
+    spend_cp(taker$unit_id, 3) |>
+    note("49.17", taker$name, " siphons ", fuel, " fuel from enemy vehicles")
 }
 
 take_from_rows <- function(state, rows, kind, amount) {
