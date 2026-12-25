@@ -196,7 +196,7 @@ target_class <- function(strength = strength_of(), category = "tank") {
   if (category == "sgsu") return("infantry")
   armored <- coalesce(strength$armor_protection, 0) > 0
   if (category %in% c("artillery", "anti-tank", "anti-air")) {
-    return(c(if (any(!armored)) "gun", if (any(armored)) "armor"))
+    return(c(if (any(!armored) || length(armored) == 0) "gun", if (any(armored)) "armor"))
   }
   if (category %in% c("infantry", "headquarters") && any(coalesce(strength$barrage, 0) > 0)) return("gun")
   if (category %in% c("recce", "headquarters") && any(armored)) return("armor")
