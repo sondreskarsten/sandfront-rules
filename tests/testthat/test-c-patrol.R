@@ -151,3 +151,39 @@ test_that("16.16: each patrol point costs one ammunition and two fuel in the hex
   dry <- patrol_game(logistics = TRUE)
   expect_error(send_patrol(dry, "Cars", "C2004", points = 2, rolls = c(1, 1, 1)), class = "rule_violation")
 })
+
+test_that("16.11, 16.12: only the light tanks of a mixed unit or headquarters patrol, and they take the loss", {
+  mixed <- function(category) {
+    game_new(example_map(), strict = FALSE) |>
+      add_custom_unit("Mixed", "Commonwealth", "C2003",
+                      bind_rows(strength_of("Matilda Mk.II", 4), strength_of("Mark VI Light", 2)), category = category) |>
+      add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
+  }
+  for (category in c("tank", "headquarters")) {
+    after <- send_patrol(mixed(category), "Mixed", "C2004", points = 2, rolls = c(5, 1, 1))
+    left <- after$strength[after$strength$unit_id == unit_of(after, "Mixed")$unit_id, ]
+    expect_equal(left$toe[match(c("Matilda Mk.II", "Mark VI Light"), left$model)], c(4, 1))
+    expect_error(send_patrol(after, "Mixed", "C2004", points = 2, rolls = c(1, 1, 1)), class = "rule_violation")
+  }
+})
+
+test_that("16.34: the owner names the combat unit that takes the loss, and a truck goes first without one", {
+  game <- patrol_game() |> add_custom_unit("Second", "Italian", "C2004", strength_of("s", 6, "Italian"))
+  held <- function(state, unit) sum(strength_in(state, unit_of(state, unit)$unit_id)$toe)
+  expect_equal(held(send_patrol(game, "Cars", "C2004", rolls = c(1, 1, 6)), "Second"), 6)
+  expect_equal(held(send_patrol(game, "Cars", "C2004", rolls = c(1, 1, 6), victim = "Second"), "Second"), 5)
+  expect_error(send_patrol(game, "Cars", "C2004", rolls = c(1, 1, 6), victim = "Cars"), class = "rule_violation")
+  flak <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+    add_custom_unit("Flak", "Italian", "C2004", strength_of("s", 3, "Italian"), category = "anti-air")
+  flak <- set_units(flak, unit_of(flak, "Flak")$unit_id, medium = 2)
+  after <- send_patrol(flak, "Cars", "C2004", rolls = c(1, 1, 6))
+  expect_equal(c(held(after, "Flak"), unit_of(after, "Flak")$medium), c(3, 1))
+})
+
+test_that("16.45, 16.51: a unit with the name of the dummy still reports within two points", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4)) |>
+    place_dummy_tanks("C2003")
+  expect_error(patrol_report(game, "C2003", dummy_name = "Tanks", reported_toe = c(Tanks = 9)), class = "rule_violation")
+})

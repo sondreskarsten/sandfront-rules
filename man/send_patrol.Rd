@@ -8,7 +8,7 @@
 \alias{move_by_rail}
 \title{Patrols, dummy tanks and trains in a game}
 \usage{
-send_patrol(state, units, hex, points = 1, rolls = roll_d6(3))
+send_patrol(state, units, hex, points = 1, rolls = roll_d6(3), victim = NULL)
 
 patrol_report(
   state,
@@ -42,6 +42,9 @@ move_by_rail(state, units, path)
 \item{points}{Points taken from each unit.}
 
 \item{rolls}{Three dice, see \code{\link[=patrol]{patrol()}}.}
+
+\item{victim}{The unit in the hex that takes the objective loss (16.34); the
+first combat unit if \code{NULL}.}
 
 \item{count}{Units to describe, the result of the patrol.}
 
@@ -78,7 +81,9 @@ these limits leave (16.21). Each point costs ammunition and fuel in the
 logistics game (16.16). Losses of the patrol are taken at once and captured
 points become prisoners (16.31, 16.33); the owner of the hex then loses a point
 on the objective loss table, from a combat unit or else from trucks, anti-air,
-engineers or headquarters (16.34). \code{patrol_report()} gives what the owner of the
+engineers or headquarters (16.34); the owner names the combat unit with
+\code{victim}. Light tanks in a mixed unit or with a headquarters patrol, its other
+points stay behind (16.11, 16.12). \code{patrol_report()} gives what the owner of the
 hex must tell (16.5, 16.51 to 16.55), a dummy tank battalion included (16.45).
 \code{place_dummy_tanks()} puts a dummy tank battalion in a hex in the construction
 segment for 10 stores (16.4, 16.41, 16.42, 16.43) and \code{remove_dummy_tanks()}
