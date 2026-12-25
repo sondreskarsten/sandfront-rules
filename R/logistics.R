@@ -25,8 +25,8 @@
 #' are over. A unit spends its own load before any other ammunition, no other
 #' unit can use it, it goes where the unit goes, and `stock()` counts the loads
 #' of the units in the hex. `fill_tanks()` does the same with fuel, at no cost in
-#' points, up to `fuel_load()`: what a unit burns when it moves its whole allowance
-#' (49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
+#' points, up to `fuel_load()`: what each weapon burns when it moves its own
+#' whole allowance and what the tanks of the trucks hold by chart 54.2 (49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
 #' enemy combat unit that enters a hex captures its dump with a third of the
 #' ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 #' destroys a pipeline (52.25).
@@ -245,7 +245,7 @@ fuel_load <- function(state, unit) {
   local_rulings(state)
   me <- unit_of(state, unit)
   if (me$category == "sgsu") return(0)
-  fuel_use(strength_in(state, me$unit_id), unit_cpa(state, me$unit_id), me$light + me$medium + me$heavy)
+  fuel_capacity(strength_in(state, me$unit_id)) + sum(trucks_of(state, me$unit_id) * map_dbl(truck_types, truck_load, cargo = "fuel_capacity"))
 }
 
 #' @rdname add_dump

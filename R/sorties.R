@@ -931,8 +931,8 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   ids <- map_int(units, \(u) find_unit(state, u))
   if (result == 0) return(state)
   if (target == "infantry") {
-    carried <- ids[map_lgl(ids, \(id) sum(unlist(unit_of(state, id)[c("light", "medium", "heavy")])) > 0 && unit_mover(state, id) != "foot")]
-    for (id in carried) state <- lose_trucks(state, id, result, carried_men = TRUE) |> note("40.61", "the trucks that carried the infantry are lost with it")
+    carried <- ids[map_lgl(ids, \(id) unit_mover(state, id) != "foot")] |> map_int(\(id) carrier_of(state, id))
+    for (id in carried[!is.na(carried)]) state <- lose_trucks(state, id, result, carried_men = TRUE) |> note("40.61", "the trucks that carried the infantry are lost with it")
     state <- hit_target(state, hex, "flak", result, side, ids)
     return(state)
   }
@@ -1617,6 +1617,14 @@ reconnoitre_hex <- function(state, squadron, roll = roll_d6()) {
   state
 }
 
+# 42.41, sheet notes: the Folgore division, the Ramcke brigade and the SAS may be dropped, the Libyan parachute
+# regiment may not. A unit that a player made is known by its name.
+is_airborne <- function(me) {
+  sheet <- order_of_battle$sheet[match(me$unit_id, order_of_battle$unit_id)]
+  if (commando_kind(me$name) %in% "SAS") return(TRUE)
+  str_detect(sheet %|NA|% me$name, "(?i)para|airborne|fallschirm|folgore")
+}
+
 #' @rdname add_sgsu
 #' @export
 deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 0, stores = 0, water = 0, feature_distance = 1) {
@@ -1639,8 +1647,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
     toe <- sum(strength_in(state, ids)$toe)
     require_rule(me$hex == mine$base && me$cp_spent == 0, "42.32", paste(me$name, "must start the stage with the transports and spend nothing."))
     trucks <- sum(unlist(state$units[match(ids, state$units$unit_id), c("light", "medium", "heavy")]))
-    special <- str_detect(me$name, "(?i)motor ?cycle|bersaglieri moto")
-    airborne <- str_detect(me$name, "(?i)para|airborne|fallschirm|folgore")
+    special <- unit_symbol(me$unit_id) %in% c("mcinf", "mcrec") || str_detect(me$name, "(?i)motor ?cycle")
+    airborne <- is_airborne(me)
     require_rule(air_cargo_ok(me$category, trucks, special, airborne), "42.37", paste(me$name, "may not be carried by air."))
     if (drop) {
       require_rule(airborne, "42.41", paste(me$name, "is no airborne unit."))

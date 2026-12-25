@@ -700,3 +700,17 @@ test_that("43.14: a transfer between Italy, Sicily and Crete needs no distance",
   home <- air_game() |> add_planes("He. 111", 6, "Sicily", "German", "KG 26")
   expect_error(fly_mission(home, "KG 26", "C2005", "bomb", distance = 500), class = "rule_violation")
 })
+
+test_that("42.41, 42.37: the sheets say who may be dropped, the counters who rides motorcycles", {
+  units <- order_of_battle
+  able <- map_lgl(seq_len(nrow(units)), \(row) is_airborne(units[row, ]))
+  expect_setequal(units$sheet[able & units$symbol != "cdo"], c("185th Folgore Division", "Fallschirmjaeger-Brigade Ramcke"))
+  expect_equal(sum(able), sum(units$sheet %in% c("185th Folgore Division", "Fallschirmjaeger-Brigade Ramcke")) + 1)
+  expect_false(any(able[units$name %in% c("Libyan Parachute Regt HQ", "1st Libyan Parachute Bn")]))
+  id <- units$unit_id[units$name == "15th Kradschutzen Bn"]
+  game <- air_game() |> add_units(id, "C2009") |> add_planes("Ju. 52/3m", 12, "C2009", "German", "KGzbV")
+  game <- set_units(game, id, medium = 2)
+  game$works <- dplyr::bind_rows(game$works, tibble::tibble(hex = "C2006", kind = "landing strip", level = 1, max_level = 1, side = "axis"))
+  landed <- fly_mission(game, "KGzbV", "C2006", "transport") |> deliver_by_air("KGzbV", id)
+  expect_equal(landed$units$hex[landed$units$unit_id == id], "C2006")
+})

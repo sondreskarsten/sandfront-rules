@@ -125,3 +125,48 @@ test_that("6.24, 8.73: a unit that spent points, trained or went by rail earns n
   expect_false(earns_idle_recovery(cp_spent = 0, training = TRUE))
   expect_false(earns_idle_recovery(cp_spent = 0, by_rail = TRUE))
 })
+
+formation_on_trucks <- function(light = 0, medium = 0, heavy = 0, guns = 0, away = FALSE) {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("HQ", "Italian", "C2104", strength_of("m", 0, "Italian")[0, ], category = "headquarters", stacking = 3) |>
+    add_custom_unit("First", "Italian", "C2104", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Second", "Italian", if (away) "C2208" else "C2104", strength_of("m", 6, "Italian"))
+  if (guns > 0) game <- add_custom_unit(game, "Guns", "Italian", "C2104", strength_of("75/27", guns), category = "artillery")
+  game$units$attached_to[-1] <- game$units$unit_id[1]
+  game$units$id_code[1] <- "h"
+  set_units(game, game$units$unit_id[1], light = light, medium = medium, heavy = heavy)
+}
+
+test_that("8.95, 8.96: the trucks of a headquarters motorize the formation that stands with it", {
+  expect_equal(unit_cpa(formation_on_trucks(), "HQ"), 10)
+  expect_equal(unit_cpa(formation_on_trucks(medium = 11), "HQ"), 10)
+  expect_equal(unit_cpa(formation_on_trucks(medium = 12), "HQ"), 20)
+  expect_equal(unit_cpa(formation_on_trucks(light = 8, medium = 4, heavy = 2), "HQ"), 20)
+  expect_equal(unit_cpa(formation_on_trucks(light = 8, medium = 4, heavy = 1), "HQ"), 10)
+  expect_equal(unit_cpa(formation_on_trucks(medium = 12), "First"), 20)
+})
+
+test_that("8.96: a battalion away from its headquarters has no part in the trucks", {
+  game <- formation_on_trucks(medium = 12, away = TRUE)
+  expect_equal(unit_cpa(game, "Second"), 10)
+  expect_equal(unit_cpa(game, "First"), 20)
+})
+
+test_that("4.46: a headquarters with an asterisk keeps its allowance whatever it is assigned", {
+  marked <- filter(unit_types, .data$keeps_cpa)
+  expect_equal(nrow(marked), 10)
+  graziani <- scenario_game("Graziani's Offensive", example_map())
+  units <- filter(graziani$units, .data$category == "headquarters") |> inner_join(select(marked, "nation", "id_code", printed = "cpa"), by = c("nation", "id_code"))
+  expect_gt(nrow(units), 10)
+  alone <- graziani
+  alone$units$attached_to <- NA_integer_
+  expect_equal(map_dbl(units$unit_id, \(id) unit_cpa(alone, id)), as.numeric(units$printed))
+})
+
+test_that("49.14: a tank holds fuel for its own allowance and a truck what chart 54.2 says", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Mixed", "Commonwealth", "C2002", bind_rows(strength_of("Matilda Mk.II", 2), strength_of("A13 Cruiser", 2)))
+  game <- set_units(game, game$units$unit_id[1], light = 1, medium = 2)
+  each <- \(model) fuel_capacity(strength_of(model, 2))
+  expect_equal(fuel_load(game, "Mixed"), each("Matilda Mk.II") + each("A13 Cruiser") + truck_load("light", "fuel_capacity") + 2 * truck_load("medium", "fuel_capacity"))
+})

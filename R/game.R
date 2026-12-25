@@ -260,8 +260,11 @@ with_attached <- function(state, id) {
 #' `game_units()` lists the active units with what follows from the rules: capability
 #' point allowance, size, whether a unit is a shell or motorized, and raw close
 #' assault points. `unit_cpa()` and `unit_mover()` work out the allowance and the kind
-#' of movement: trucks that can carry all of the infantry motorize it (8.91, 8.92), and
-#' a formation moves at the pace of its slowest part (6.15). A unit that Rommel
+#' of movement: trucks that can carry all of the infantry motorize it (8.91, 8.92). The
+#' trucks of a formation belong to its highest headquarters, which tells them off to the
+#' units in its hex (8.95, 8.96), and a formation moves at the pace of its slowest part
+#' (6.15). Units that the chart marks with an asterisk keep the printed allowance,
+#' whatever weapons they have (4.46). A unit that Rommel
 #' began the operations stage with and that is still in his hex has 5 more (31.0,
 #' item 4).
 #'
