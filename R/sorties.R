@@ -1732,7 +1732,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 #' Alexandria (30.25, ruling F43 for Valletta): `sail()` takes it nowhere else and
 #' it does not bombard, and `recall_ships()` moves the ships that bombarded in
-#' this stage to Alexandria, for the end of the stage. `hit_ship()` takes damage points off (30.3,
+#' this stage to Alexandria, for the end of the stage. The San Giorgio, a ship of type `"SG"`,
+#' fires into the hexes next to it and stays where it is (30.17). `hit_ship()` takes damage points off (30.3,
 #' 30.31). `move_by_sea()` carries a unit from port to port (30.5, 30.51): between
 #' ports the Commonwealth controls (30.56), neither closed by bombing or blocked
 #' below two thirds of its capacity (30.58), one transfer a stage for each port
@@ -1850,8 +1851,8 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
   class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
   hit <- barrage(points, class, barrage_shift(hex_terrain(state$map, mark$hex), fort, class), roll, ignore_pins = fort >= 3)
   state$ships$fired[row] <- TRUE
-  state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
-  state <- note(state, "30.22", ship, " fires ", points, " points at ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
+  if (mine$type != "SG") state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
+  state <- note(state, if (mine$type == "SG") "30.17" else "30.22", ship, " fires ", points, " points at ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
   # 30.22: the gun ratings work as actual artillery points, so the shelling is a barrage: the target has been
   # barraged (10.34, 12.0), its hex cannot be reconnoitered (16.21) and the loss falls with the other barrage
   # losses (12.45). The mark "bombarded" of the hex is another subject than that of the ship (30.25).

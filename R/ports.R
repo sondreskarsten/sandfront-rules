@@ -280,6 +280,7 @@ damage_ship <- function(gun = 6, aa = 12, damage = 0) {
 #' @rdname damage_ship
 #' @export
 ship_bombardment <- function(gun = 6, type = "BB", distance = 0) {
+  if (type == "SG") return(if (distance == 1) gun else 0)
   if (distance == 0) return(gun)
   if (distance == 1 && type %in% c("BB", "CA")) gun / 2 else 0
 }

@@ -152,7 +152,7 @@ scenario_ships <- function(name = "Graziani's Offensive") {
       select(-"class")
   }
   fleet <- transmute(due, .data$ship, .data$type, .data$gun, .data$aa, hex = "Alexandria")
-  if (group$group == 1) fleet <- bind_rows(fleet, tibble(ship = "San Giorgio", type = "SG", gun = 2, aa = 6, hex = "C4807"))
+  if (group$group <= 2) fleet <- bind_rows(fleet, tibble(ship = "San Giorgio", type = "SG", gun = 2, aa = 6, hex = "C4807"))
   fleet
 }
 

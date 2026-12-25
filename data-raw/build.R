@@ -325,7 +325,6 @@ unit_types <- read_raw("unit_types.json")$unit_types |>
 corrected_unit <- function(u) {
   fix <- u$errata_1979
   if (!is.null(fix$assigned_to)) u$parent <- paste(fix$assigned_to, "HQ")
-  if (!is.null(fix$toe)) u$toe <- fix$toe
   if (!is.null(fix$arrives)) u$arrives <- fix$arrives
   u
 }

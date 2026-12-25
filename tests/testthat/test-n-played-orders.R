@@ -103,6 +103,11 @@ raiders <- function(game = land(turn = 20)) {
   add_custom_unit(game, "Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |> form_raiders("Cars", "LRDG")
 }
 positions <- list(
+  augment_anti_tank = \() {
+    game <- land(turn = 80) |> add_custom_unit("Unit", "Commonwealth", "C2003", rifles()) |> drafts("C2003", strength_of("6-pounder", 4), "Commonwealth", 99, "Guns")
+    game$units$id_code[1] <- with(unit_types, id_code[nation == "Commonwealth" & cpa == 10 & close_assault_attack %in% 1:2 & close_assault_defense %in% 2 & grepl("infantry", type)][1])
+    game
+  },
   raid_on_rommel = \() raiders() |> add_custom_unit("Rommel", "German", "C2004", strength_of()[0, ], "headquarters", 0),
   cancel_malta_raid = \() air() |> malta_raid(3, c("S.M. 79 Sparviero" = 12), roll = 6),
   plan_chariot_raid = \() {
@@ -232,9 +237,9 @@ test_that("the simulated player carries out each rare order in a position where 
 test_that("9.31: the simulated player detaches no units from a full stack", {
   game <- land() |> add_custom_unit("Div HQ", "Italian", "C2004", category = "headquarters", stacking = 5) |>
     add_custom_unit("1 Bn", "Italian", "C2004", foot()) |> add_custom_unit("2 Bn", "Italian", "C2004", foot()) |> add_custom_unit("3 Bn", "Italian", "C2004", foot()) |>
-    add_custom_unit("4 Bn", "Italian", "C2004", foot())
+    add_custom_unit("5 Bn", "Italian", "C2004", foot()) |> add_custom_unit("6 Bn", "Italian", "C2004", foot()) |> add_custom_unit("4 Bn", "Italian", "C2004", foot())
   ids <- game$units$unit_id
-  game <- edit_unit(game, c("1 Bn", "2 Bn", "3 Bn"), assigned_to = ids[1], attached_to = ids[1])
+  game <- edit_unit(game, c("1 Bn", "2 Bn", "3 Bn", "5 Bn", "6 Bn"), assigned_to = ids[1], attached_to = ids[1])
   game <- edit_unit(game, "Div HQ", headquarters = TRUE)
   expect_gt(length(sandfront:::random_orders$detach_together(game, "axis")), 0)
   expect_length(random_player(game, "detach_together", "axis"), 0)
@@ -292,7 +297,7 @@ in_games <- c(
 )
 
 test_that("every order of the plan is carried out in a game or in a position", {
-  expect_identical(setdiff(game_actions()$action, c(in_games, names(positions), "augment_anti_tank")), character())
+  expect_identical(setdiff(game_actions()$action, c(in_games, names(positions))), character())
   expect_identical(setdiff(c(in_games, names(positions)), game_actions()$action), character())
 })
 
@@ -311,7 +316,7 @@ test_that("no condition on a table takes its column `side` for the argument", {
     here || any(vapply(parts(e), masked, logical(1)))
   }
   functions <- c(Filter(is.function, as.list(space)), space$random_orders)
-  expect_identical(setdiff(names(Filter(\(f) masked(body(f)), functions)), "augment_anti_tank"), character())
+  expect_identical(as.character(names(Filter(\(f) masked(body(f)), functions))), character())
 })
 
 test_that("62.34: the trucks of the enemy do not count against the limit near Tobruk", {

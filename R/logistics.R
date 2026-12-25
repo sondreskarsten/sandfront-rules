@@ -1689,7 +1689,8 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #' harbour (55.2, 55.21, 55.22, 55.23): an engineer battalion or a Commonwealth
 #' headquarters with engineers in the port hex spends ammunition and stores that
 #' are in the hex, in the construction phase, for one level in a stage (55.24).
-#' `clear_port()` undoes it at the cost of 55.26. `mine_port()` lays mines from the
+#' `clear_port()` undoes it at the cost of 55.26; when Commonwealth engineers have
+#' cleared Tobruk, the San Giorgio is gone (30.17). `mine_port()` lays mines from the
 #' air and `sweep_mines()` rolls for each mine with an engineer unit that then does
 #' nothing else that stage (55.27). `roll_bizerta()` is the roll of two dice that
 #' opens Bizerta from the first game-turn of June 1941 (55.17). Levels come back by
@@ -1827,7 +1828,15 @@ clear_port <- function(state, units, port = "Tobruk") {
   state |>
     set_mark(port, "level changed", 1, "stage") |>
     set_mark(crew$unit_id, "harbour work", 1, "stage") |>
-    note("55.26", paste(crew$name, collapse = ", "), " clear the harbour of ", port, ", now at level ", state$ports$level[row])
+    note("55.26", paste(crew$name, collapse = ", "), " clear the harbour of ", port, ", now at level ", state$ports$level[row]) |>
+    remove_san_giorgio(port, crew$side[1], wrecks - 1)
+}
+
+# 30.17: the San Giorgio is gone when enemy engineers have cleared the harbour that it blocks (55.25, 55.26).
+remove_san_giorgio <- function(state, port, side, wrecks) {
+  if (port != "Tobruk" || side != "commonwealth" || wrecks > 0 || !any(state$ships$type == "SG")) return(state)
+  state$ships <- filter(state$ships, .data$type != "SG")
+  note(state, "30.17", "the San Giorgio is removed from the harbour of Tobruk")
 }
 
 #' @rdname set_port

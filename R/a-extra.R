@@ -74,7 +74,8 @@ formation_is_shell <- function(size = "division", allowed = 3, present = 3, shel
 #'
 #' `stack_points()` adds up the stacking points in a hex as the rules count them:
 #' only units that are not attached, because a parent stands for all that is with
-#' it (9.21); headquarters, garrisons and guns without their trucks as
+#' it (9.21); a shell at the value of the next lower size (9.28, 19.41, chart 9.4);
+#' headquarters, garrisons and guns without their trucks as
 #' [stacking_value()] says (9.12, 9.16); the free anti-aircraft units of a major
 #' city, airfield or landing strip (9.16); replacement points at one point for
 #' five (20.43, 20.45); and no trucks, except that convoys count half a point
@@ -123,7 +124,11 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   with <- fact_of(state, here$unit_id, "size") - 1
   armed <- state$strength$unit_id
   towed <- here$unit_id %in% armed & !here$unit_id %in% armed[state$strength$cpa != 0] & fact_of(state, here$unit_id, "cpa") == 0 & !is_emplaced(here)
-  value <- stacking_value(here$stacking, here$headquarters, with, here$garrison %in% hex, towed)
+  printed <- here$stacking
+  counts <- which(printed >= 1 & !here$category %in% c("truck", "sgsu", "replacement"))
+  shells <- counts[shells_among(state, pick_rows(here, counts))]
+  printed[shells] <- shell_points(printed[shells])
+  value <- stacking_value(printed, here$headquarters, with, here$garrison %in% hex, towed)
   value[here$category %in% c("truck", "sgsu", "replacement")] <- 0
   flak <- which(here$category == "anti-air")
   spared <- flak[order(-value[flak])][seq_len(min(length(flak), free))]
@@ -153,7 +158,8 @@ stack_ok <- function(state, hex = "C2002", extra = 0) {
   spot <- pick_rows(state$map$hexes, match(hex, state$map$hexes$hex))
   if (is.na(spot$hex)) return(TRUE)
   here <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & is.na(state$units$attached_to)))
-  small <- sum(here$stacking == 0 & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
+  spent <- here$stacking == 1 & map_lgl(match(here$unit_id, state$units$unit_id), \(row) shell_at(state, row))
+  small <- sum((here$stacking == 0 | spent) & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
   stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
 }
 
@@ -161,21 +167,33 @@ stack_ok <- function(state, hex = "C2002", extra = 0) {
 #' @export
 unit_is_shell <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  size <- unit_size(me$stacking)
+  shell_at(state, match(unit_of(state, unit)$unit_id, state$units$unit_id))
+}
+
+# Whether each of these units is a shell (9.26), and the stacking points of shells
+# of units with these printed points: chart 9.4 puts them one level lower (9.28).
+shells_among <- function(state, units) {
+  units$stacking >= 1 & map_lgl(match(units$unit_id, state$units$unit_id), \(row) shell_at(state, row))
+}
+
+shell_points <- function(stacking) size_points(effective_size(unit_size(stacking), rep(TRUE, length(stacking))))
+
+shell_at <- function(state, row) {
+  units <- unclass(state$units)
+  size <- unit_size(units$stacking[row])
   if (size == "company") return(FALSE)
-  if (!(me$headquarters && me$stacking >= 2)) {
-    table <- strength_in(state, me$unit_id)
-    if (me$category == "infantry") table <- filter(table, .data$class != "anti-tank")
-    share <- if (me$max_toe == 0) 1 else sum(table$toe) / me$max_toe
-    return(is_shell(size, share, me$category))
+  if (!(units$headquarters[row] && units$stacking[row] >= 2)) {
+    own <- which(state$strength$unit_id == units$unit_id[row])
+    if (units$category[row] == "infantry") own <- own[state$strength$class[own] != "anti-tank"]
+    share <- if (units$max_toe[row] == 0) 1 else sum(state$strength$toe[own]) / units$max_toe[row]
+    return(is_shell(size, share, units$category[row]))
   }
-  lower <- filter(state$units, .data$assigned_to %in% me$unit_id, !.data$category %in% non_combat | .data$headquarters)
-  if (size == "division" && any(lower$stacking >= 2)) lower <- filter(lower, .data$stacking >= 2)
-  else lower <- filter(lower, .data$stacking >= 1)
-  if (nrow(lower) == 0) return(FALSE)
-  with <- filter(lower, .data$active, .data$attached_to %in% me$unit_id)
-  formation_is_shell(size, nrow(lower), nrow(with), sum(map_lgl(with$unit_id, \(id) unit_is_shell(state, id))))
+  lower <- which(units$assigned_to == units$unit_id[row])
+  lower <- lower[!units$category[lower] %in% non_combat | units$headquarters[lower]]
+  lower <- lower[units$stacking[lower] >= if (size == "division" && any(units$stacking[lower] >= 2)) 2 else 1]
+  if (length(lower) == 0) return(FALSE)
+  with <- lower[units$active[lower] & units$attached_to[lower] %in% units$unit_id[row]]
+  formation_is_shell(size, length(lower), length(with), sum(map_lgl(with, \(at) shell_at(state, at))))
 }
 
 #' @rdname stack_points

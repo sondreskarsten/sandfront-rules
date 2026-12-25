@@ -2640,7 +2640,6 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   state$units <- filter(state$units, !.data$unit_id %in% gone)
   state$strength <- filter(state$strength, !.data$unit_id %in% gone)
   state$supplies <- filter(state$supplies, !.data$holder %in% as.character(gone))
-  state <- thin_stacks(state)
   state <- apply_scenario_initiative(state)
   state$options$play <- list(budget = budget, combat = combat, tries = moves)
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
@@ -2720,30 +2719,31 @@ random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
   due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
   side <- if_else(due$nation == "Commonwealth", "commonwealth", "axis")
   chosen <- due$unit_id[stats::runif(nrow(due)) < share[side]]
-  thin_stacks(arrive(state, units = chosen), "20.12", " lands beside ")
+  landed <- arrive(state, units = chosen)
+  place_arrivals(landed, setdiff(landed$units$unit_id, state$units$unit_id))
+}
+
+# 20.14 lands Commonwealth units at Cairo and the units named there at Alexandria; 20.76 lands replacement points in any
+# hex of the two cities, where they train (17.32, 20.43). The player takes a hex with room. The limit counts at the end of
+# a movement segment (9.14, 9.31) and units may move in the stage they land (20.12), so units without room wait in the city
+# and march out in that segment. Points cannot, for they move in the truck convoy phase only (20.46), and take room first.
+place_arrivals <- function(state, landed) {
+  cities <- map(list(hexes_of("Cairo"), hexes_of("Alexandria")), \(town) intersect(town, state$map$hexes$hex))
+  new <- filter(state$units, .data$unit_id %in% landed, .data$active, .data$side == "commonwealth", is.na(.data$attached_to), .data$hex %in% unlist(cities))
+  for (id in new$unit_id[order(new$category != "replacement", -new$stacking)]) {
+    me <- unit_of(state, id)
+    if (stack_ok(state, me$hex) || stack_points(state, me$hex, units = with_attached(state, id)) == 0) next
+    town <- if (me$category == "replacement") unlist(cities) else unlist(keep(cities, \(town) me$hex %in% town))
+    room <- detect(setdiff(town, me$hex), \(hex) stack_ok(set_units(state, with_attached(state, id), hex = hex), hex))
+    if (is.null(room)) next
+    state <- set_units(state, with_attached(state, id), hex = room) |>
+      note(if (me$category == "replacement") "20.76" else "20.14", me$name, " lands in ", room)
+  }
+  state
 }
 
 clock_ahead <- function(state, since) {
   state$clock$turn > since$clock$turn || (state$clock$turn == since$clock$turn && state$clock$step > since$clock$step)
-}
-
-thin_stacks <- function(state, case = "59.2", words = " sets up beside ") {
-  over <- overstacked(state)
-  for (hex in over$hex) {
-    repeat {
-      here <- filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
-      if (stack_ok(state, hex) || nrow(here) <= 1) break
-      spare <- here$unit_id[which.max(here$stacking)]
-      around <- intersect(hex_neighbours(hex), state$map$hexes$hex)
-      foes <- unique(filter(state$units, .data$side != here$side[1])$hex)
-      room <- setdiff(around, foes) |> keep(\(h) stack_ok(state, h))
-      if (length(room) == 0) break
-      load <- map_dbl(room, \(h) sum(state$units$stacking[state$units$hex == h]))
-      state <- set_units(state, with_attached(state, spare), hex = room[which.min(load)])
-      state <- note(state, case, unit_of(state, spare)$name, words, hex, " to keep the stacking limit")
-    }
-  }
-  state
 }
 
 #' @rdname simulate_game
@@ -2763,6 +2763,10 @@ game_invariants <- function(state, since = NULL) {
   carriers <- setdiff(unique(cargo$holder[cargo$kind == "cargo"]), gone)
   heavy <- carriers[map_dbl(as.integer(carriers), \(id) truck_use(state, id)) > 1 + 1e-9]
   planes <- state$planes[pmax(state$planes$refitted, state$planes$fuelled, state$planes$armed) > state$planes$count, ]
+  # 9.14, 9.31: stacking counts at the end of a movement segment, so points repaired after it wait for the next one.
+  waiting <- state$units$unit_id[state$units$category == "replacement"]
+  waiting <- waiting[get_mark(state, waiting, "repaired") == repair_stage_index(state)]
+  crowded <- crowded_hexes(set_units(state, waiting, active = FALSE))
   known <- state$log$case %in% c(rules$id, names(charts), sentences$rule_id) | str_remove(state$log$case, "\\.0$") %in% sections
   tribble(
     ~check, ~ok, ~detail,
@@ -2771,7 +2775,7 @@ game_invariants <- function(state, since = NULL) {
     "no supplies below zero", all(stock >= 0), paste(state$supplies$hex[rowSums(state$supplies[c("ammunition", "fuel", "stores", "water")] < 0) > 0], collapse = ", "),
     "units on the map or in a box", all(placed), paste(head(unique(state$units$hex[!placed]), 10), collapse = ", "),
     "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
-    "stacking limits hold", length(crowded_hexes(state)) == 0, paste(crowded_hexes(state), collapse = ", "),
+    "stacking limits hold", length(crowded) == 0, paste(crowded, collapse = ", "),
     "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
     "cargo fits its trucks", length(heavy) == 0, paste(heavy, collapse = ", "),
     "no supplies with a unit out of play", length(gone) == 0, paste(gone, collapse = ", "),
