@@ -91,3 +91,19 @@ test_that("59.2, F160: a set-up stack over the limit is no fault before play beg
   checks <- game_invariants(game)
   expect_true(checks$ok[checks$check == "stacking limits hold"])
 })
+
+test_that("9.14, 9.31, 22.5: points repaired after the movement segment break no stacking limit before the next one", {
+  game <- game_new(example_map(), turn = 10, strict = FALSE) |>
+    add_custom_unit("Holder", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4), stacking = stacking_limit("clear"))
+  terrain <- game$map$hexes$terrain[game$map$hexes$hex == "C2003"]
+  game$units$stacking <- stacking_limit(terrain)
+  game$vehicles <- tibble::tibble(hex = "C2003", nation = "Commonwealth", model = "Matilda Mk.II",
+                                  status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
+  holds <- function(state) with(game_invariants(state), ok[check == "stacking limits hold"])
+  mended <- repair_hex(game, "C2003", rolls = 1)
+  expect_equal(sum(mended$units$category == "replacement"), 1)
+  expect_gt(stack_points(mended, "C2003"), stacking_limit(terrain))
+  expect_true(holds(mended))
+  mended$clock$turn <- 11
+  expect_false(holds(mended))
+})

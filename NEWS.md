@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `game_invariants()` counts tank points repaired in the repair phase against the stacking limit from the next movement
+  segment on (9.14, 9.31), where it called the hex overfilled at once.
 * The third battalion of a Bersaglieri regiment is a motorcycle battalion or another Bersaglieri infantry battalion,
   not a company (19.32), so the 10th Bersaglieri Regiment keeps its three battalions.
 * The Ramcke battalions are heavy weapons parachute infantry and fill no place for an ordinary infantry battalion (19.33).
