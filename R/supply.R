@@ -113,7 +113,10 @@ starvation <- function(toe = 10, turns = 0) {
 #' (52.12, 52.13) and `treat_well()` follows chart 52.8; a depleted well stays dry until a rainstorm (52.15). Pipelines
 #' from the wells of major cities, and for the Commonwealth the railway, give
 #' unlimited water (52.2, 52.21, 52.22, 52.23) and are built a hex a stage for 10
-#' stores (52.24); the enemy destroys them by entering the hex (52.25). An oasis
+#' stores (52.24); the enemy destroys them by entering the hex (52.25). In a game the
+#' Axis has the water of the railway from Tobruk in the El Alamein scenarios
+#' (63.73), and the water of a railway ends where the line is cut, by destruction,
+#' by a raid or by an enemy on it. An oasis
 #' gives water and upkeep stores without end (52.3). `treat_well()`
 #' is an attempt to poison or sweeten one (52.16, 52.17). `thirst_losses()` are the
 #' points infantry loses after the first stage without water (52.53).

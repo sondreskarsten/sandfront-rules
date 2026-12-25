@@ -414,6 +414,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `?rules` says what `status` in `rule_references` measures.
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* `?water_use` says where the water of the railway ends (52.22, 52.25, 63.73).
 * `?send_patrol` follows the second round on patrols and dummy tanks (16.12, 16.33, 16.43, 16.51).
 * The emergency flight in the examples of `?add_sgsu` lands at an air facility, which the flight now needs (42.11).
 * `?plan_supply_units` says where `raid_alexandria()` takes `campaign` from.
