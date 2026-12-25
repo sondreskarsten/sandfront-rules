@@ -391,3 +391,16 @@ test_that("8.84, 8.85, 8.88: an empty Axis convoy fetches supplies in Tripoli an
   for (i in 1:6) if (!sandfront:::on_map(at(game))) game <- ask(next_stage(game), "move_to_map")
   expect_equal(at(game), "A2802")
 })
+
+test_that("9.31, 22.11, 22.5: tanks are repaired only where the points they become find room", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
+  for (i in 1:8) game <- add_custom_unit(game, paste("Battalion", i), "Commonwealth", "E3714", strength_of("m", 6, "Commonwealth"))
+  game$vehicles <- tibble::tibble(hex = "E3714", nation = "Commonwealth", holder = "commonwealth", model = "A10 Cruiser", status = "broken down", toe = 3, towed_stage = FALSE, towed_phase = FALSE)
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "maintenance")[1]
+  game$clock$player_a <- "commonwealth"
+  asked <- function(state) unlist(lapply(c("repair_hex", "repair_vehicles"), \(action) sandfront:::random_orders[[action]](state, "commonwealth")), recursive = FALSE)
+  expect_true(stack_ok(game, "E3714"))
+  expect_length(asked(game), 0)
+  game$units <- game$units[-1, ]
+  expect_length(asked(game), 2)
+})

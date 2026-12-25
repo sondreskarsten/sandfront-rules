@@ -373,6 +373,12 @@ supplied_by_convoy <- function(state, side) {
   trucks$hex[loaded & trucks$cp_spent > 0]
 }
 
+# 22.11, 22.5: a repair is a choice, and repaired tanks and recce become replacement points that need room (9.31).
+repairs_fit <- function(state, hex, vehicles) {
+  points <- sum(vehicles$toe[!str_detect(vehicles$model, " truck$")])
+  points == 0 || points <= points_room(state, hex)
+}
+
 # A convoy is laden when it has ammunition, or stores beyond one point for each of its trucks.
 laden <- function(state, id) {
   load <- cargo_of(state, id)
@@ -1658,12 +1664,14 @@ random_orders <- list(
     broken <- unique(state$vehicles$hex[state$vehicles$status %in% c("broken down", "captured", "destroyed") & on_map(state$vehicles$hex)])
     held <- setdiff(intersect(broken, active_units(state, side)$hex), controlled_hexes(state, other_side(side)))
     held <- held[map_lgl(held, \(hex) weather_effects(weather_over(state, hex))$field_repair)]
+    held <- keep(held, \(hex) repairs_fit(state, hex, filter(state$vehicles, .data$hex == .env$hex, held_by(state$vehicles) == .env$side)))
     map(held, \(hex) order_of("repair_hex", hex, side))
   },
   repair_vehicles = function(state, side) {
     broken <- filter(state$vehicles, .data$status == "broken down", !.data$towed_phase, !.data$towed_stage, .data$hex %in% active_units(state, .env$side)$hex)
     broken <- broken[!broken$hex %in% controlled_hexes(state, other_side(side)), ]
-    one <- pick_row(broken[map_lgl(broken$hex, \(hex) weather_effects(weather_over(state, hex))$field_repair), ])
+    broken <- broken[map_lgl(broken$hex, \(hex) weather_effects(weather_over(state, hex))$field_repair), ]
+    one <- pick_row(broken[map_lgl(seq_len(nrow(broken)), \(i) repairs_fit(state, broken$hex[i], pick_rows(broken, i))), ])
     map(seq_len(nrow(one)), \(i) order_of("repair_vehicles", one$hex, one$model, side = side))
   },
   send_patrol = function(state, side) {

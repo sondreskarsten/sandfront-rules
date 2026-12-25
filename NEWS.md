@@ -29,6 +29,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   engineers tear up railroad only near the enemy (24.66) and rebuild it where it is torn (24.63). Coastal ships carry
   ammunition and stores too (56.34), and a convoy counts the fuel it carries (49.18). Empty Axis convoys fetch
   supplies in Tripoli (8.84, 8.85, 8.88). One convoy a phase left the front without water, stores and ammunition.
+* The simulated player repairs tanks only where the replacement points they become find room (22.11, 22.5, 9.31). A game
+  stopped with repaired tanks in a full Alexandria, held by units that may not leave yet (61.38).
 * A truck convoy takes the water of its own trucks from the water it carries (52.42, 52.45). It counted as without water
   (52.51) and could not move, whatever its load.
 * The squadrons that the withdrawal schedule names, with 12 Beaufighters or with 12 bombers of 9 bomb points, have to be
