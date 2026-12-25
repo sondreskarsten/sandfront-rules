@@ -55,6 +55,7 @@ order_of_battle[1:3, c("name", "nation", "arrives_turn")]
 \seealso{
 Other rulebook data: 
 \code{\link{charts}},
+\code{\link{log_sheets}},
 \code{\link{open_points}},
 \code{\link{rules}}
 }

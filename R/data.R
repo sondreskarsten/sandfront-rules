@@ -155,6 +155,35 @@
 #' @rdname order_of_battle
 "scenarios"
 
+#' Log sheets
+#'
+#' The 13 printed forms on which players keep their records (4.5), as data:
+#' `log_sheets` has the forms, `log_sheet_fields` everything printed on them. The
+#' cover of the sheets calls the forms suggestions. The state of a game holds
+#' the values itself; no function fills in a form.
+#'
+#' The truck capacities printed on the form `"trucks"` equal those of chart 54.2
+#' and are left out.
+#'
+#' @format `log_sheets`: one row per form with `form`, `title`, `contents_name` (the
+#'   title in the list on the cover), `case`, `user` (the group of 4.52 to 4.55),
+#'   `one_per` (what one copy or row stands for) and `doubt`.
+#'   `log_sheet_fields`: one row per printed field, column or unit box with `form`,
+#'   `part` (0 for the heading), `kind`, `section`, `line` (the row of boxes or the
+#'   block a field is in), `group` (a heading over several fields), `field` (the label
+#'   as printed), `type`, `symbol` (of a unit box), `rows` (rows to write in), `copies`
+#'   (times the column is printed), `lines` (writing lines in a row), `note` and
+#'   `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
+#'   print leaves unclear; `one_per`, `type` and `note` are this package's words.
+#' @source The log sheets of the 1979 game, read from scans; `data-raw/log-sheets.R`.
+#' @family rulebook data
+#' @examples
+#' log_sheet_fields[log_sheet_fields$form == "supply_dump", c("field", "rows")]
+"log_sheets"
+
+#' @rdname log_sheets
+"log_sheet_fields"
+
 #' The printed map
 #'
 #' Hex terrain, hexside features and routes of map sections A to E. [printed_map()]

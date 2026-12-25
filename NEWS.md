@@ -11,6 +11,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 4.43: 42 RTR arrives at 28/2 with 4 medium trucks, not 4 Matildas, and 64/2 withdraws the 32nd Army
   Tank Brigade, which returns at 76/2.
 
+* New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5).
+
 ## Documentation
 
 * `README.Rmd` is the source of `README.md`; its examples are run when it is knit.
@@ -20,6 +22,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Every exported function is called in the examples of its help page (197 were not), and functions that
   share a page are named in its text with the case they carry out.
 * `?rules` says what `status` in `rule_references` measures.
+* Help pages state the known faults of `convoy_lanes_allowed()`, `stage_events()`, `advance()` and
+  `engineer_rebuild_ok()`.
 * `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
 
 ## Speed

@@ -51,6 +51,7 @@ dplyr::count(resolutions, evidence)
 \seealso{
 Other rulebook data: 
 \code{\link{charts}},
+\code{\link{log_sheets}},
 \code{\link{order_of_battle}},
 \code{\link{rules}}
 }

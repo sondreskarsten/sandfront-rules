@@ -85,6 +85,7 @@ dplyr::count(sentences, kind)
 \seealso{
 Other rulebook data: 
 \code{\link{charts}},
+\code{\link{log_sheets}},
 \code{\link{open_points}},
 \code{\link{order_of_battle}}
 }
