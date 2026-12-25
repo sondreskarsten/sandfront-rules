@@ -237,6 +237,9 @@ base <- air_game(turn = 30) |>
   assign_pilot("33 Sqn", pilot = 3) |>
   reassign_planes("33 Sqn", "80 Sqn", count = 2)
 base$planes[, c("squadron", "count", "pilot")]
+# An emergency flight lands at an air facility (42.11)
+base$works <- tibble::tibble(hex = "C2009", kind = "airfield", level = 6, max_level = 6,
+  side = "commonwealth")
 lost <- base |>
   add_custom_unit("Panzer", "German", "C2003", strength_of("Pz III H", 5)) |>
   emergency_flight_from("80 Sqn", "C2009", rolls = c(1, 3, 4, 6, 2)) |>

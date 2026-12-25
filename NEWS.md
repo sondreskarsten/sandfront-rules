@@ -369,6 +369,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `?rules` says what `status` in `rule_references` measures.
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* The emergency flight in the examples of `?add_sgsu` lands at an air facility, which the flight now needs (42.11).
 * `?plan_supply_units` says where `raid_alexandria()` takes `campaign` from.
 * `?arrive` documents the argument `hex` of `return_unit()`.
 * `?rail_move`, `?engineer_kind`, `?reduced_toe` and `?setup_pools` follow the changes to 8.85, the engineer
