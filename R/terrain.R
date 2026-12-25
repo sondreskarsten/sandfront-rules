@@ -160,6 +160,7 @@ mined_hexes <- function(minefields = NULL) if (is.null(minefields)) NULL else li
 
 path_step <- function(map, from, to, mover = "motorized", weather = list(kind = "normal", sections = LETTERS[1:5]), mines = NULL,
                       engineers = FALSE, cpa = 20, off_road = character(), index = map_index(map)) {
+  if (length(mover) > 1) return(joint_step(map(mover, \(m) path_step(map, from, to, m, weather, mines, engineers, cpa, off_road, index))))
   mine <- if (is.null(mines)) character() else mines$kind[mines$hex == to]
   mine <- if (length(mine)) mine[[1]] else "none"
   free <- to %in% off_road
@@ -168,6 +169,13 @@ path_step <- function(map, from, to, mover = "motorized", weather = list(kind = 
   key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, cost_rulings(), sep = "|")
   if (is.null(index$steps[[key]])) index$steps[[key]] <- as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index))
   index$steps[[key]]
+}
+
+joint_step <- function(steps) {
+  allowed <- map_lgl(steps, "allowed")
+  cp <- map_dbl(steps, "cp")
+  list(cp = if (ruling("F205") == "A") max(cp) else cp[1], breakdown = max(map_dbl(steps, "breakdown")), allowed = all(allowed),
+       case = steps[[c(which(!allowed), 1)[1]]]$case)
 }
 
 map_step <- function(map, from, to, mover, weather, mine, engineers, cpa, free, index) {

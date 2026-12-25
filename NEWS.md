@@ -42,6 +42,29 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 14.34: fire at assaulting armor is barred by the direction of the assault, not by that of the fire, and
   minefields shift the fire of the phasing player only (chart 8.37, note 13). New open point F204: the
   hexside does not shift the fire of the non-phasing player.
+* 20.8, 20.76: formations that the schedule withdraws and returns do so. New `withdrawals_listed()`,
+  `withdraw_formations()`, which `advance()` calls at the end of a stage, and `return_formations()`, which
+  `arrive()` calls. New dataset `formation_moves`. Before, no function read these lines of the schedule.
+* 4.46, 19.6: the maximum strength of a unit is that of its type. 110 units had their strength at the start
+  as maximum and could not grow.
+* 20.3, 20.77: `absorb_replacements()` charges what the chart asks for a strength point and takes gun points
+  with `guns`. New `upgrade_infantry_unit()`. Before, only the price existed.
+* 19.63: new `rebuild_headquarters()`. Before, only the check existed.
+* 21.41: half of the breakdowns stay where a unit began to move near a large enemy unit.
+* 50.12: units without ammunition do not enter an enemy zone of control, and surrender under anti-armor
+  fire. 50.15: an assault goes ahead with the ammunition there is.
+* 15.29, 15.82: each hex that a retreat falls short costs 10% of the strength.
+* 32.17, 32.18: units without a supply unit surrender in games with abstract supply.
+* 3.4: Italian emplaced guns never move, and only they fire at ships with full points. Guns with an allowance of
+  0+ move with trucks and fire at ships at the reduced rate.
+* 8.42, 21.23: vehicles of a formation on foot pay for terrain and collect breakdown points as vehicles.
+  New open point F205: where the two costs differ, the formation pays the dearer.
+* 8.53: the unit that reacts compares its allowance with that of the whole moving formation.
+* 15.3: heavy weapons and machine gun units are known by the symbol of the counter, new column `symbol` in
+  `order_of_battle`. The name found 33 of 54.
+* 21.14: Commonwealth recce vehicles that are not armored cars have no breakdown adjustment.
+* 32.65: the second division in the abstract game is the second westernmost complete one.
+* 51.17: stores for prisoners round down with open point F132.
 * 3.22: a gun unit without strength is a gun target. Before, `barrage_targets()` stopped on it.
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says
   where the game holds each field.

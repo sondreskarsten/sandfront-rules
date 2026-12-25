@@ -78,6 +78,7 @@ flag_text <- c(flag_text,
   F203 = "No sentence says what becomes of the first line trucks and the cargo of a unit that is eliminated in combat. A parent unit in the hex takes them, as trucks belong to the largest parent (8.96); without one the package lets them leave play.",
   F107 = "Gun and flak ratings are printed on the ship counters, and the package takes them from there. The example in 30.23 lets the Ajax fire into the next hex, which 30.21 allows heavy cruisers of 4 points; its counter shows a light cruiser with 3 and 6.",
   F204 = "14.32 shifts anti-armor fire for the terrain of the defending armor and does not say whether the fire of the non-phasing player at the assaulting armor is shifted for the hexside as well. The package shifts it for the hex of that armor only.",
+  F205 = "8.42 bars every vehicle from climbing an escarpment and 21.23 gives every vehicle of a formation breakdown points. Nothing says what a step costs a formation whose men go on foot beside vehicles, when the two pay different costs.",
   F105 = "35.23 gives Commonwealth squadrons 18 ready and 6 reserve planes from July 1941, its chart from 1942. The errata prefers the chart for the first capacity and does not mention the date. Needs a decision.",
   F109 = "48.0 has no sentence that lets player B repeat the phases of player A; 5.2 and 33.0 have one. The package repeats reserve designation to patrol for player B in every variant.",
   F110 = "56.32 moves Axis coastal ships in the truck convoy phase only. The outlines have both players carry cargo between African ports in a tactical shipping segment of the organization phase (33.0, 48.0) or plan it in a phase of the naval convoy stage (5.2). The package follows 56.32; no function acts in the step tactical shipping, and the step is in every stage of the land game too.",
@@ -317,6 +318,7 @@ unit_types <- read_raw("unit_types.json")$unit_types |>
 nation_group <- function(x) case_when(str_detect(x, "Ital") ~ "Italian", str_detect(x, "German") ~ "German", .default = "Commonwealth")
 
 unit_sheets <- read_raw("units.json")$sheets
+unit_symbols <- read_raw("unit_symbols.json")$units |> map(as_tibble) |> list_rbind()
 order_of_battle <- map(unit_sheets, \(s) {
   map(s$units, \(u) {
     arr <- u$arrives
@@ -339,7 +341,8 @@ order_of_battle <- map(unit_sheets, \(s) {
 }) |>
   list_rbind() |>
   mutate(unit_id = row_number(), nation = nation_group(sheet_nation), side = if_else(nation == "Commonwealth", "commonwealth", "axis"), .before = 1) |>
-  mutate(note = na_if(note, "NA"))
+  mutate(note = na_if(note, "NA")) |>
+  left_join(unit_symbols, by = c("sheet", "name"))
 
 aircraft <- read_raw("aircraft.json")$aircraft |>
   map(\(a) imap(a$configurations, \(k, i) tibble(
@@ -364,6 +367,34 @@ reinforcements <- bind_rows(
   map(rein$axis, \(r) tibble(side = "axis", nation = r$nation %||% NA_character_, turn = r$turn, stage = r$stage %||% NA, action = r$action %||% "arrive",
                              units = list(unit_line(r$units)), trucks = list(r$trucks), transport = list(r$transport_required))) |> list_rbind()
 ) |> arrange(turn, stage)
+
+# 20.81: the units of a formation that the schedule withdraws or returns, by the parents of the unit sheets.
+members_of <- function(names, whole = rep(TRUE, length(names))) {
+  found <- order_of_battle$unit_id[match(names, order_of_battle$name)]
+  stopifnot(!anyNA(found))
+  below <- order_of_battle$name[match(names[whole], order_of_battle$name)]
+  while (length(below) > 0) {
+    under <- order_of_battle |> filter(.data$parent %in% .env$below, .data$nation == "Commonwealth", !.data$unit_id %in% .env$found)
+    found <- c(found, under$unit_id)
+    below <- under$name
+  }
+  found
+}
+formation_moves <- read_raw("formation_moves.json")$moves |>
+  map(\(m) {
+    names <- map_chr(m$units, "name")
+    less <- unlist(m$less)
+    line <- filter(reinforcements, .data$side == "commonwealth", .data$turn == m$turn, .data$stage == m$stage, .data$action == m$action)[m$line %||% 1, ]
+    stopifnot(nrow(line$units[[1]]) == length(names) + !is.null(m$any_infantry))
+    trucks <- line$transport[[1]]
+    listed <- compact(line$trucks)[1][[1]]
+    tibble(action = m$action, turn = m$turn, stage = m$stage, name = names,
+           unit_ids = map2(names, map_lgl(m$units, \(u) !u$headquarters_only), \(n, whole) setdiff(members_of(n, whole), if (length(less) > 0) members_of(less))),
+           truck_points = as.numeric(trucks$truck_value_points %||% NA), motorization_points = as.numeric(trucks$motorization_points %||% NA),
+           light = as.numeric(listed$light %||% NA), medium = as.numeric(listed$medium %||% NA), heavy = as.numeric(listed$heavy %||% NA),
+           infantry_toe = as.numeric(m$infantry_toe %||% NA), any_infantry = as.numeric(m$any_infantry %||% 0))
+  }) |>
+  list_rbind()
 
 locations <- read_raw("locations.json")$rows |>
   map(\(r) tibble(place = r[[1]], hex = list(as.character(unlist(r[[2]]))), major_city = flag_of(r[[3]]), port = flag_of(r[[4]]),
@@ -392,10 +423,10 @@ open_points <- open_points |>
   mutate(resolution = if_else(flag == "F59", f59, resolution))
 
 save_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
-          order_of_battle, aircraft, reinforcements, locations, scenarios, sentences, sentence_values, examples,
+          order_of_battle, aircraft, reinforcements, formation_moves, locations, scenarios, sentences, sentence_values, examples,
           rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps)
 
 usethis::use_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
-                  order_of_battle, aircraft, reinforcements, locations, scenarios, sentences, sentence_values, examples,
+                  order_of_battle, aircraft, reinforcements, formation_moves, locations, scenarios, sentences, sentence_values, examples,
                   rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps,
                   internal = TRUE, overwrite = TRUE, compress = "xz")

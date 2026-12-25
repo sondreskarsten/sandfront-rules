@@ -784,7 +784,8 @@ attack_abstract_convoy <- function(state, lane = 2, division_hex = NULL, dice = 
   require_rule(get_mark(state, key, "attacked") == 0, "32.63", "Each arriving convoy is attacked once.")
   if (is.null(division_hex)) {
     divisions <- filter(state$units, .data$active, .data$side == "commonwealth", .data$stacking >= 5, on_map(.data$hex))
-    division_hex <- if (nrow(divisions) == 0) NA_character_ else divisions$hex[which.min(hex_xy(divisions$hex)$x)]
+    divisions <- divisions[!map_lgl(divisions$unit_id, \(id) unit_is_shell(state, id)), ]
+    division_hex <- if (nrow(divisions) < 2) NA_character_ else divisions$hex[order(hex_xy(divisions$hex)$x)][2]
   }
   bombs <- if (is.na(division_hex)) 0 else abstract_convoy_bombs(lane, division_hex)
   percent <- if (bombs <= 0) 0 else bombard("axis convoy", bombs, roll = dice)

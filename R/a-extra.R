@@ -122,7 +122,7 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   free <- max(free_anti_air(c(place %|NA|% "other", fields, "other")))
   with <- fact_of(state, here$unit_id, "size") - 1
   armed <- state$strength$unit_id
-  towed <- here$unit_id %in% armed & !here$unit_id %in% armed[state$strength$cpa != 0] & fact_of(state, here$unit_id, "cpa") == 0
+  towed <- here$unit_id %in% armed & !here$unit_id %in% armed[state$strength$cpa != 0] & fact_of(state, here$unit_id, "cpa") == 0 & !is_emplaced(here)
   value <- stacking_value(here$stacking, here$headquarters, with, here$garrison %in% hex, towed)
   value[here$category %in% c("truck", "sgsu", "replacement")] <- 0
   flak <- which(here$category == "anti-air")

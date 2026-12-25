@@ -95,6 +95,48 @@ replacement_need <- function(unit = "other infantry", upgraded = FALSE) {
   if (upgraded) "1 infantry" else row[[2]]
 }
 
+# Chart 20.3 goes by the unit symbol: which line of the chart a unit of the game is on.
+rebuild_line <- function(state, me) {
+  row <- match(me$unit_id, order_of_battle$unit_id)
+  symbol <- order_of_battle$symbol[row] %|NA|% ""
+  dropped <- str_detect(order_of_battle$sheet[row] %|NA|% "", "Folgore|Ramcke")
+  armored <- any(coalesce(strength_in(state, me$unit_id)$armor_protection, 0) > 0)
+  company <- me$stacking < 1 || str_detect(me$name, "(?i)\\b(coy|koy|company)\\b")
+  case_when(
+    me$category == "headquarters" ~ "any HQ",
+    symbol == "cdo" ~ "commando (Layforce or SAS brigade)",
+    me$category == "infantry" & dropped ~ "paratroop infantry (Folgore or Ramcke)",
+    symbol %in% c("mg", "motmg") ~ "machinegun",
+    symbol %in% c("hw", "mothw") ~ "heavy weapons (except Ramcke)",
+    me$category == "infantry" & me$nation == "Italian" & str_detect(me$name, "Bersaglieri") ~ "Italian Bersaglieri",
+    me$category == "engineer" & company ~ "engineer company",
+    me$category == "engineer" ~ "engineer battalion (with Australian pioneers)",
+    me$nation == "Commonwealth" & str_detect(me$name, "Pioneer") ~ "engineer battalion (with Australian pioneers)",
+    me$category == "recce" & symbol == "acar" ~ "armored car",
+    me$category == "recce" & armored ~ "armored recce",
+    me$category == "recce" ~ "motorcycle recce, camel cavalry or reconnaissance",
+    me$category %in% c("tank", "artillery", "anti-tank", "anti-air") ~ me$category,
+    .default = "other infantry"
+  )
+}
+
+rebuild_price <- function(state, me, class = "infantry") {
+  line <- rebuild_line(state, me)
+  need <- replacement_need(line, upgraded = get_mark(state, me$unit_id, "infantry upgraded") > 0)
+  foot <- as.numeric(str_match(need, "(\\d+) infantry")[, 2])
+  recce <- as.numeric(str_match(need, "(\\d+) armored recce")[, 2])
+  points <- if (class == "infantry" && !is.na(foot)) foot else if (class == "recce" && !is.na(recce)) recce else 1
+  list(points = points, guns = if (class == "infantry" && str_detect(need, "gun")) 1 else 0,
+       fits = class == "infantry" && me$category == "recce" && !is.na(foot))
+}
+
+# 4.46: a tank regiment of the Commonwealth with American tanks only is full at nine points.
+toe_limit <- function(me, own, model) {
+  most <- unit_types$max_toe_us_tanks[unit_types$nation == me$nation & unit_types$id_code %in% me$id_code]
+  models <- unique(c(own$model[own$toe > 0], model))
+  if (length(most) == 1 && !is.na(most) && all(models %in% weapons$weapon[weapons$us_tank %in% TRUE])) min(most, me$max_toe) else me$max_toe
+}
+
 #' @rdname replacement_limits
 #' @export
 replacement_tons <- function(nation = "Italian", item = "Infantry", points = 1, turn = 10) {
@@ -139,7 +181,10 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #' of a permitted tank (20.52, 20.53) and not before the game-turn of ruling F26
 #' (20.55). `upgrade_recce_unit()` does it in a game with trained tank points in
 #' the hex: the point fills a gap, or brings no strength if the unit is full
-#' (20.52). `upgrade_infantry_cost()` is the price of better ratings for
+#' (20.52). `upgrade_infantry_unit()` raises a Commonwealth infantry battalion
+#' rated 1/2 to 2/2 with untrained infantry points in the hex, one for each of
+#' its strength points, all at once (20.77); a point of the battalion then costs
+#' one infantry point to replace. `upgrade_infantry_cost()` is the price of better ratings for
 #' Commonwealth infantry from July 1942, one infantry point for each strength
 #' point of a battalion rated 1/2, all at once (20.77). `withdrawal_ok()` tests
 #' a unit that must be withdrawn: it is in Cairo or Alexandria at 75% or more,
@@ -167,8 +212,8 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #' @param tank Model of the tank point.
 #' @param infantry_division Whether the unit is assigned to an infantry division.
 #' @param state A game.
-#' @param unit,replacement Unit numbers or names of the recce unit and the tank
-#'   points.
+#' @param unit,replacement Unit numbers or names of the recce or infantry unit and
+#'   the tank or infantry points.
 #' @param attack,defence Close assault ratings of the battalion.
 #' @param share Strength of each unit as a share of its maximum.
 #' @param battalions,companies,truck_points What is diverted.
@@ -179,7 +224,8 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #' @param what `"unit"`, `"Layforce"`, `"Tiger convoy"`, `"returning unit"` or
 #'   `"production"`.
 #'
-#' @returns A tibble, numbers or a logical; `upgrade_recce_unit()` a game.
+#' @returns A tibble, numbers or a logical; `upgrade_recce_unit()` and
+#'   `upgrade_infantry_unit()` a game.
 #' @family reinforcements
 #' @export
 #' @examples
@@ -201,9 +247,38 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #'   upgrade_recce_unit("Aufkl", "Pz II points")
 #' game$strength[, c("model", "toe", "anti_armor", "close_assault_attack")]
 #' tail(game_log(game), 1)
+#' rifles <- game_new(example_map(), turn = 87, strict = FALSE) |>
+#'   add_custom_unit("Rifles", "Commonwealth", "C2102", strength_of("n", 5, "Commonwealth")) |>
+#'   add_custom_unit("Drafts", "Commonwealth", "C2102", strength_of("m", 6, "Commonwealth"),
+#'                   category = "replacement", stacking = 0) |>
+#'   upgrade_infantry_unit("Rifles", "Drafts")
+#' rifles$strength[, c("model", "toe", "close_assault_attack", "close_assault_defense")]
 upgrade_recce <- function(nation = "German") {
   tibble(points = list(switch(nation, Commonwealth = "Stuart M3", German = "Pz II", Italian = c("M11/39", "L 6/40", "Autoblinda 41"))),
          anti_armor = 1, close_assault_attack = 3)
+}
+
+#' @rdname upgrade_recce
+#' @export
+upgrade_infantry_unit <- function(state, unit, replacement) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  from <- unit_of(state, replacement)
+  require_step(state, "reorganization", me$side)
+  require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
+  own <- which(state$strength$unit_id == me$unit_id & state$strength$class == "infantry" & state$strength$toe > 0)
+  source <- strength_in(state, from$unit_id) |> filter(.data$toe > 0)
+  toe <- sum(state$strength$toe[own])
+  rated <- length(own) > 0 && all(state$strength$close_assault_attack[own] %in% 1 & state$strength$close_assault_defense[own] %in% 2)
+  cost <- if (rated && me$nation == "Commonwealth" && me$category == "infantry") upgrade_infantry_cost(toe, state$clock$turn) else NA_real_
+  require_rule(!is.na(cost), "20.77", paste(me$name, "may not be upgraded: Commonwealth infantry rated 1/2, from July 1942."))
+  require_rule(nrow(source) > 0 && source$class[1] == "infantry" && source$toe[1] >= cost, "20.77",
+               paste(me$name, "needs", cost, "infantry points, for all its strength points at once."))
+  state$strength$close_assault_attack[own] <- 2
+  state |>
+    set_mark(me$unit_id, "infantry upgraded", 1, "game") |>
+    lose_toe(from$unit_id, cost) |>
+    note("20.77", me$name, " is upgraded to 2/2 with ", cost, " infantry points")
 }
 
 #' @rdname upgrade_recce

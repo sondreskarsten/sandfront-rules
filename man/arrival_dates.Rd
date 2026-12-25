@@ -22,6 +22,7 @@ arrival_dates() |> dplyr::filter(arrives_turn == 22)
 }
 \seealso{
 Other replacements: 
-\code{\link{arrive}()}
+\code{\link{arrive}()},
+\code{\link{withdrawals_listed}()}
 }
 \concept{replacements}

@@ -81,6 +81,7 @@ withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 }
 \seealso{
 Other replacements: 
-\code{\link{arrival_dates}()}
+\code{\link{arrival_dates}()},
+\code{\link{withdrawals_listed}()}
 }
 \concept{replacements}

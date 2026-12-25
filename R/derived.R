@@ -100,6 +100,9 @@ formation_pairs <- function(units) {
   list(over = over, member = member)
 }
 
+# 3.4 C (addenda): emplaced guns have a CPA of 0 and never move; the guns of 0+ do with trucks.
+is_emplaced <- function(units) units$nation == "Italian" & units$id_code %in% "pp"
+
 own_allowance <- function(units, strength) {
   n <- length(units$unit_id)
   live <- which(strength$toe > 0)
@@ -131,6 +134,7 @@ own_allowance <- function(units, strength) {
   raiders <- which(units$category == "raider")
   out[raiders] <- map_dbl(raiders, \(i) raider_limits(str_extract(units$name[i], "LRDG|Almasy|Layforce|SAS"))$cpa)
   out[units$name == "Rommel" & units$side == "axis"] <- 60
+  out[is_emplaced(units)] <- 0
   on_trucks <- units$category == "replacement" & units$category[match(units$attached_to, units$unit_id)] %in% "truck"
   out[on_trucks] <- Inf
   out

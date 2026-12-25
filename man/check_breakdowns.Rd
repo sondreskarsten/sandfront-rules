@@ -29,7 +29,7 @@ detach_unit(state, unit, halts = c("unit", "parent"))
 
 detach_together(state, units, halts = c("unit", "parent"))
 
-absorb_replacements(state, unit, replacement, points = 1)
+absorb_replacements(state, unit, replacement, points = 1, guns = NULL)
 
 split_trucks(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 }
@@ -50,8 +50,11 @@ split_trucks(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 
 \item{replacement}{Unit number or name of the replacement points.}
 
-\item{points}{Points to absorb; or light, medium and heavy truck points, negative
+\item{points}{Strength points to absorb; or light, medium and heavy truck points, negative
 to take them off the unit.}
+
+\item{guns}{Unit number or name of the gun points that heavy weapons units need
+beside the infantry points (20.3).}
 
 \item{cargo}{Named amounts of ammunition, fuel, stores and water that go with the
 trucks; the same share of everything if \code{NULL}.}
@@ -71,7 +74,9 @@ reaction and retreat, and build up over the stage (21.22, 21.25); a unit that
 was checked rolls again only in a higher column (21.26). Nothing is rolled in
 the boxes off the map (8.83, 21.15). Hot weather and a sandstorm that covered
 half of the movement shift a column (21.37). Vehicles that break down stay in
-the hex as broken down vehicles without an allowance (21.41, 21.42, 21.44).
+the hex as broken down vehicles without an allowance (21.42, 21.44), and half of
+them where the unit began to move, if that was within two hexes of an enemy
+combat unit larger than a battalion (21.41).
 Cargo that the trucks still running have no room for stays with the broken
 ones (21.43, 21.45): rows of kind \code{"wreck"} in \code{supplies}, which nobody can use
 before they are loaded or the trucks run again.
@@ -103,7 +108,8 @@ attached to the first of them, for the points of the detachments alone
 a unit in the reorganization segment, also in an enemy zone of control (19.61,
 19.68, 20.41, 20.43, 20.49): points of a class the unit can use (19.64, 19.65),
 never above the maximum of the unit (19.6) and never to a unit that was
-eliminated (19.62). \code{split_trucks()} attaches trucks of a convoy to a unit, or
+eliminated (19.62). A strength point costs what chart 20.3 says for the counter,
+so heavy weapons take gun points from \code{guns} beside infantry points. \code{split_trucks()} attaches trucks of a convoy to a unit, or
 takes them off, in the organization phase; between a parent and a unit it has
 just detached it also works during movement and combat (8.96, 8.97, 8.56).
 Trucks that change hands take their share of the load along, or what \code{cargo}

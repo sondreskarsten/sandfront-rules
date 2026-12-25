@@ -45,6 +45,7 @@ options <- tribble(
   "F108", "Which way does the subtraction of the abort test in 39.35 run?", "as printed: best enemy CAP maneuver minus own", "own maneuver minus best enemy CAP maneuver", NA, NA,
   "F163", "What does a road through swamp cost in a rainstorm?", "as a track through clear terrain", "it is closed", NA, NA,
   "F203", "What becomes of the trucks and cargo of an eliminated unit without a parent in its hex?", "they leave play with it", "they stay as a truck convoy of the same nation", NA, NA,
+  "F205", "What does a step cost a formation of men on foot and vehicles?", "the dearer of the two costs", "the cost for men on foot", NA, NA,
   "F204", "Does the hexside that the phasing player assaults across shift the anti-armor fire of the non-phasing player?", "no, only the hex of the armor fired at shifts it", "yes, as it shifts the fire of the phasing player", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
@@ -207,6 +208,7 @@ resolved <- tribble(
   "F203", "A", "inferred", "19.62 removes the unit and names no exception for what belongs to it; 53.11 makes first line trucks part of the unit. Found by keyword search of the sentence map, not in a full reading.",
   "F201", "A", "inferred", "The set-ups 62.33, 63.33 and 63.37 count these planes in the force; leaving them out would drop listed strength. No source gives their ratings.",
   "F202", "A", "inferred", "59.51 says each scenario lists where and how much supply a player starts with, and no list names fuel in tanks. 59.45 adds supplies only on trucks.",
+  "F205", "A", "inferred", "A formation moves as one stack, so it goes only where all of it can go (8.42) and is not done before its slowest part has paid.",
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )

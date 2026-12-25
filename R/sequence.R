@@ -209,7 +209,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
     state <- end_combat(state)
   }
   state <- clear_marks(state, "segment")
-  if (now$key == "stage end") state <- clear_marks(state, "stage")
+  if (now$key == "stage end") state <- withdraw_formations(state) |> clear_marks("stage")
   if (now$key == "turn end") state <- clear_marks(state, "turn")
   state
 }
@@ -417,9 +417,14 @@ rommel_recall <- function(state, recall = NULL) {
 run_breakdowns <- function(state, rolls = NULL) {
   units <- state$units
   due <- units$unit_id[units$active & on_map(units$hex) & needs_breakdown_check(units$bp, units$bp_checked)]
-  if (length(due) == 0) return(state)
+  if (length(due) == 0) return(clear_starts(state))
   state <- note(state, "21.24", length(due), " units that stopped are checked for breakdown")
   for (id in due) state <- check_breakdowns(state, id, rolls)
+  clear_starts(state)
+}
+
+clear_starts <- function(state) {
+  state$marks <- pick_rows(state$marks, which(state$marks$mark != "began to move"))
   state
 }
 

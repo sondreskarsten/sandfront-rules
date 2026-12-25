@@ -56,6 +56,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   state <- land_pilots(state, turn, stage, pilot_rolls)
   state <- land_planes(state, turn, stage, planes)
   state <- land_ships(state, turn, stage)
+  state <- return_formations(state, if (hex_id(commonwealth) %in% home_bases()) commonwealth else "E1730")
   due <- filter(arrival_dates(), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (nrow(due) > 0) {

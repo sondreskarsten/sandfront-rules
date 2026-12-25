@@ -295,6 +295,8 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
     require_rule(me$near_enemy || me$released || me$reserve == 1 || free, "8.23", paste(me$name, "is not within two hexes of an enemy."))
     require_rule(get_mark(state, me$unit_id, "stopped") == 0, "10.23", paste(me$name, "entered an enemy zone of control in this segment."))
   }
+  fixed <- pick_rows(state$units, which(state$units$unit_id %in% carried_with(state, me$unit_id) & is_emplaced(state$units)))
+  require_rule(nrow(fixed) == 0, "3.4", paste(paste(fixed$name, collapse = ", "), "has emplaced guns, which never move."))
   require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II."))
   require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
   require_unpinned_attached(state, me)
@@ -356,6 +358,26 @@ zone_reach <- function(state, here, movers, index, sky) {
 
 enemy_controlled_from <- function(state, me) controlled_hexes(state, other_side(me$side))
 
+# 50.12: a unit without ammunition enters an enemy zone of control only in a hex with friendly ammunition.
+require_ammunition_in_zone <- function(state, me, ids, hexes) {
+  if (!state$options$logistics || sum(ammunition_loads(state, ids)) == 0) return(invisible(state))
+  if (sum(state$supplies$ammunition[state$supplies$holder %in% as.character(ids)]) > 0) return(invisible(state))
+  zone <- hexes[hexes %in% controlled_hexes(state, other_side(me$side))]
+  bare <- zone[map_lgl(zone, \(h) stock(state, h, me$side)$ammunition <= 0)]
+  require_rule(length(bare) == 0, "50.12", paste0(me$name, " has no ammunition and may not enter the enemy zone of control in ", bare[1], "."))
+  invisible(state)
+}
+
+# 8.42, 21.11, 21.23: a formation that goes on foot has its vehicles with it. They never climb an
+# escarpment and collect breakdown points, so its steps are looked up for both (open point F205).
+step_movers <- function(state, id, mover = unit_mover(state, id)) {
+  if (!identical(mover, "foot")) return(mover)
+  ids <- carried_with(state, id)
+  units <- pick_rows(state$units, match(ids, state$units$unit_id))
+  driven <- state$strength$unit_id %in% ids & state$strength$toe > 0 & !is.na(state$strength$bar)
+  unique(c(mover, if (sum(units$medium + units$heavy) > 0) "truck" else if (any(driven)) "motorized" else if (sum(units$light) > 0) "light truck"))
+}
+
 full_path <- function(me, path) {
   path <- hex_id(path)
   if (path[1] == me$hex) path else c(me$hex, path)
@@ -382,6 +404,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
     require_rule(!any(path[-1] %in% hostile), if (me$category == "replacement") "20.42" else "10.29", paste(me$name, "may not enter an enemy zone of control."))
   }
   ids <- carried_with(state, me$unit_id)
+  if (!raider) require_ammunition_in_zone(state, me, ids, path[-1])
   state <- note_left_apart(state, me, ids)
   routes <- map2_chr(head(path, -1), tail(path, -1), \(a, b) if (b %in% off_road) "none" else route_between(state$map, a, b))
   if (mover != "foot") {
@@ -389,7 +412,8 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
     require_rule(length(full) == 0, "9.33", paste0("The road or track in ", full[1], " is full; ", me$name, " must go round off the road."))
   }
   mines <- minefields_for(state, me$side)
-  cost <- path_cost(state$map, path, mover, state$weather, mines, engineers, cpa, off_road)
+  moves_as <- step_movers(state, me$unit_id, mover)
+  cost <- path_cost(state$map, path, moves_as, state$weather, mines, engineers, cpa, off_road)
   if (!all(cost$allowed)) {
     bad <- cost[which(!cost$allowed)[1], ]
     rule_violation(bad$case, paste0(me$name, " cannot go from ", bad$from, " to ", bad$to, "."))
@@ -401,6 +425,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   storm <- weather_at(state$weather, path[-1], hex_terrain(state$map, path[-1])) == "sandstorm"
   state <- burn_fuel(state, me, ids, moving)
   state <- spend_cp(state, ids, spend, cpa)
+  if (sum(cost$breakdown) > 0) state <- mark_start_near_enemy(state, me, ids, mover)
   rows <- match(ids, state$units$unit_id)
   state$units$hex[rows] <- tail(path, 1)
   state$units$cp_moved[rows] <- state$units$cp_moved[rows] + moving
@@ -412,7 +437,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
       set_mark(id, "storm cp", get_mark(state, id, "storm cp") + sum(cost$cp[storm]), "stage") |>
       set_mark(id, "storm bp", get_mark(state, id, "storm bp") + sum(cost$breakdown[storm]), "stage")
   }
-  state <- add_light_bp(state, ids, path, routes, mover)
+  state <- add_light_bp(state, ids, path, routes, tail(moves_as, 1))
   if (steps > 1) state <- set_mark(state, ids, "off road", as.numeric(!tail(routes, 1) %in% c("road", "track")), "game")
   if (tail(path, 1) %in% hostile) state <- set_mark(state, ids, "stopped", 1, "segment")
   state <- carry_cargo(state, ids, tail(path, 1))
@@ -423,6 +448,31 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
     state$units$hex[rows] <- tail(path, 1)
   }
   after_move(state, me, path[1], tail(path, 1), mover, path[-1])
+}
+
+# 21.41: half of what breaks down stays where the unit began to move, if an enemy combat unit larger than a
+# battalion was within two hexes there, with no friendly unit, friendly zone or impassable ground between.
+mark_start_near_enemy <- function(state, me, ids, mover) {
+  fresh <- ids[get_mark(state, ids, "began to move", NA) %in% NA]
+  if (length(fresh) == 0) return(state)
+  near <- on_map(me$hex) && large_enemy_near(state, me, ids, mover)
+  set_mark(state, fresh, "began to move", if (near) match(me$hex, state$map$hexes$hex) else 0, "stage")
+}
+
+large_enemy_near <- function(state, me, ids, mover) {
+  foes <- combat_units(state, other_side(me$side))
+  carried <- map_dbl(seq_along(foes$unit_id), \(i) sum(foes$stacking[foes$attached_to %in% foes$unit_id[i] & foes$hex == foes$hex[i]]))
+  foes <- unique(foes$hex[on_map(foes$hex) & pmax(foes$stacking, carried) > 1])
+  away <- hex_distance(rep(me$hex, length(foes)), foes)
+  open <- function(path) all(path_cost(state$map, path, mover)$allowed)
+  if (any(map_lgl(foes[away <= 1], \(foe) foe == me$hex || open(c(me$hex, foe))))) return(TRUE)
+  if (!any(away == 2)) return(FALSE)
+  others <- set_units(state, ids, active = FALSE)
+  shut <- c(others$units$hex[others$units$active & others$units$side == me$side], controlled_hexes(others, me$side))
+  any(map_lgl(foes[away == 2], \(foe) {
+    between <- setdiff(intersect(hex_neighbours(me$hex), hex_neighbours(foe)), shut)
+    any(map_lgl(between, \(hex) open(c(me$hex, hex, foe))))
+  }))
 }
 
 # 19.41#1, 19.41#2: a unit is attached while it shares the hex of its parent,
@@ -614,7 +664,7 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
   require_unpinned_attached(state, me)
   if (me$air_pinned) require_air_pin_allows(state, me)
   require_not_training(state, me)
-  before <- set_units(state, foe$unit_id, active = FALSE)
+  before <- set_units(state, carried_with(state, foe$unit_id), active = FALSE)
   require_rule(!me$hex %in% enemy_controlled_from(before, me), "8.53", paste(me$name, "is already in an enemy zone of control."))
   path <- full_path(me, path)
   require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "8.55", "Reacting units may not enter an enemy zone of control.")
@@ -718,6 +768,7 @@ legal_moves <- function(state, unit, budget = NULL) {
   from_reserve <- get_mark(state, me$unit_id, "released from")
   mover <- unit_mover(state, me$unit_id)
   most <- if (from_reserve == 2) min(cpa, movement_limit(cpa, mover != "foot", from_reserve)) else cpa
+  mover <- step_movers(state, me$unit_id, mover)
   points <- if (stays) 0 else (budget %||% (most - me$cp_spent)) - breaking
   mines <- minefields_for(state, me$side)
   near <- setdiff(hex_neighbours(me$hex), foes)
@@ -771,7 +822,9 @@ crowded_roads <- function(state, unit, hexes) {
 #' was checked rolls again only in a higher column (21.26). Nothing is rolled in
 #' the boxes off the map (8.83, 21.15). Hot weather and a sandstorm that covered
 #' half of the movement shift a column (21.37). Vehicles that break down stay in
-#' the hex as broken down vehicles without an allowance (21.41, 21.42, 21.44).
+#' the hex as broken down vehicles without an allowance (21.42, 21.44), and half of
+#' them where the unit began to move, if that was within two hexes of an enemy
+#' combat unit larger than a battalion (21.41).
 #' Cargo that the trucks still running have no room for stays with the broken
 #' ones (21.43, 21.45): rows of kind `"wreck"` in `supplies`, which nobody can use
 #' before they are loaded or the trucks run again.
@@ -802,7 +855,8 @@ crowded_roads <- function(state, unit, hexes) {
 #' a unit in the reorganization segment, also in an enemy zone of control (19.61,
 #' 19.68, 20.41, 20.43, 20.49): points of a class the unit can use (19.64, 19.65),
 #' never above the maximum of the unit (19.6) and never to a unit that was
-#' eliminated (19.62). `split_trucks()` attaches trucks of a convoy to a unit, or
+#' eliminated (19.62). A strength point costs what chart 20.3 says for the counter,
+#' so heavy weapons take gun points from `guns` beside infantry points. `split_trucks()` attaches trucks of a convoy to a unit, or
 #' takes them off, in the organization phase; between a parent and a unit it has
 #' just detached it also works during movement and combat (8.96, 8.97, 8.56).
 #' Trucks that change hands take their share of the load along, or what `cargo`
@@ -815,7 +869,9 @@ crowded_roads <- function(state, unit, hexes) {
 #' @param halts Which of the two stops when a detachment is made during movement (19.44).
 #' @param rolls Two dice (11 to 66) for each vehicle type of each unit, trucks last.
 #' @param replacement Unit number or name of the replacement points.
-#' @param points Points to absorb; or light, medium and heavy truck points, negative
+#' @param guns Unit number or name of the gun points that heavy weapons units need
+#'   beside the infantry points (20.3).
+#' @param points Strength points to absorb; or light, medium and heavy truck points, negative
 #'   to take them off the unit.
 #' @param cargo Named amounts of ammunition, fuel, stores and water that go with the
 #'   trucks; the same share of everything if `NULL`.
@@ -888,6 +944,7 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
     trucks <- c("light", "medium", "heavy")[c(me$light, me$medium, me$heavy) > 0]
     storm_cp <- if (me$cp_moved > 0) get_mark(state, id, "storm cp") / me$cp_moved else as.numeric(kind == "sandstorm")
     storm_bp <- if (me$bp > 0) get_mark(state, id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
+    began <- get_mark(state, id, "began to move")
     stormy <- if (storm_cp >= 0.5 || storm_bp >= 0.5) "sandstorm" else kind
     for (i in seq_along(rows)) {
       row <- state$strength[rows[i], ]
@@ -895,7 +952,7 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
       down <- breakdown_check(me$bp, breakdown_shift(row$bar, stormy, storm_cp, storm_bp), row$toe, die(used))$lost
       if (down == 0) next
       state$strength$toe[rows[i]] <- row$toe - down
-      state <- drop_vehicles(state, me$hex, me$nation, row$model, "broken down", down)
+      state <- drop_broken(state, me, row$model, down, began)
       state <- note(state, "21.3", me$name, " loses ", down, " ", row$model, " to breakdown")
     }
     for (i in seq_along(trucks)) {
@@ -905,12 +962,20 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
       down <- breakdown_check(points, breakdown_shift(-2, stormy, storm_cp, storm_bp), held, die(used))$lost
       if (down == 0) next
       state$units[[trucks[i]]][match(me$unit_id, state$units$unit_id)] <- held - down
-      state <- drop_vehicles(state, me$hex, me$nation, paste(trucks[i], "truck"), "broken down", down)
+      state <- drop_broken(state, me, paste(trucks[i], "truck"), down, began)
       state <- note(state, "21.3", me$name, " loses ", down, " ", trucks[i], " truck points to breakdown")
     }
     state <- strand_cargo(state, id) |> set_units(me$unit_id, bp_checked = me$bp)
   }
   state
+}
+
+drop_broken <- function(state, me, model, down, began) {
+  behind <- if (began > 0) vehicle_side(down, enemy_near = TRUE) else 0
+  state <- drop_vehicles(state, me$hex, me$nation, model, "broken down", down - behind)
+  if (behind == 0) return(state)
+  drop_vehicles(state, state$map$hexes$hex[began], me$nation, model, "broken down", behind) |>
+    note("21.41", behind, " ", model, " of ", me$name, " broke down in ", state$map$hexes$hex[began], ", where it began to move near the enemy")
 }
 
 drop_vehicles <- function(state, hex, nation, model, status, toe, holder = nation_side(nation)) {
@@ -1069,7 +1134,7 @@ detach_together <- function(state, units, halts = c("unit", "parent")) {
 
 #' @rdname check_breakdowns
 #' @export
-absorb_replacements <- function(state, unit, replacement, points = 1) {
+absorb_replacements <- function(state, unit, replacement, points = 1, guns = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
   from <- unit_of(state, replacement)
@@ -1077,14 +1142,26 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
   require_rule(me$active, "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   source <- strength_in(state, from$unit_id)
-  require_rule(replacement_fits(source$class[1], me$category), "19.64", paste(me$name, "cannot use", source$class[1], "points."))
+  require_rule(replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
   need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
   require_rule(from$training >= need, "20.43", paste("The points need", need, "stages of training."))
   own <- strength_in(state, me$unit_id)
   have <- sum(own$toe[!(me$category == "infantry" & me$nation == "Commonwealth" & own$class == "anti-tank")])
-  require_rule(have + points <= me$max_toe, "19.61", paste(me$name, "has room for", me$max_toe - have, "points."))
-  require_rule(points <= source$toe[1], "20.41", "There are not that many points.")
-  row <- which(state$strength$unit_id == me$unit_id & state$strength$model == source$model[1])
+  most <- toe_limit(me, own, source$model[1])
+  require_rule(have + points <= most, if (most < me$max_toe) "4.46" else "19.61", paste(me$name, "has room for", max(0, most - have), "points."))
+  price <- rebuild_price(state, me, source$class[1])
+  require_rule(points * price$points <= source$toe[1], if (price$points > 1) "20.3" else "20.41",
+               paste0("There are not that many points; ", me$name, " needs ", price$points, " for each strength point."))
+  if (price$guns > 0) {
+    require_rule(!is.null(guns), "20.3", paste(me$name, "needs a gun point beside each infantry point."))
+    crew <- unit_of(state, guns)
+    pieces <- strength_in(state, crew$unit_id)
+    require_rule(crew$hex == me$hex && crew$category == "replacement" && pieces$class[1] %in% gun_classes && pieces$toe[1] >= points, "20.3",
+                 paste(crew$name, "has no gun points for", me$name))
+    require_rule(crew$training >= training_stages("gun"), "20.43", paste("The points need", training_stages("gun"), "stages of training."))
+    state <- lose_toe(state, crew$unit_id, points)
+  }
+  row <- which(state$strength$unit_id == me$unit_id & (state$strength$model == source$model[1] | source$class[1] == "infantry" & state$strength$class == me$category))
   state <- if (length(row) > 0) {
     state$strength$toe[row[1]] <- state$strength$toe[row[1]] + points
     state
@@ -1095,7 +1172,7 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
   over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
   state |>
     spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
-    lose_toe(from$unit_id, points) |>
+    lose_toe(from$unit_id, points * price$points) |>
     note("19.68", me$name, " absorbs ", points, " points")
 }
 

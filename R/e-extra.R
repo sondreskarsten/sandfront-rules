@@ -135,9 +135,10 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
     require_rule(all(get_mark(state, ids, "fired at ships") == 0) && all(map_dbl(ids, \(id) fired_toe(state, id)) == 0), "30.35",
                  "Guns that fire at ships fire at nothing else that stage.")
     table <- filter(strength_in(state, ids), .data$toe > 0, coalesce(.data$barrage, 0) > 0)
-    able <- coastal_fire_ok(table$vulnerability, table$cpa)
+    fixed <- is_emplaced(crews)[match(table$unit_id, crews$unit_id)]
+    able <- coastal_fire_ok(table$vulnerability, if_else(fixed, 0, 15))
     require_rule(nrow(table) > 0 && all(able), "30.35", "Only guns with a vulnerability of six or more, or emplaced guns, fire at ships.")
-    points <- sum(map_dbl(seq_len(nrow(table)), \(i) coastal_battery(table$toe[i] * table$barrage[i], coalesce(table$vulnerability[i], 0), table$cpa[i] %in% 0)))
+    points <- sum(map_dbl(seq_len(nrow(table)), \(i) coastal_battery(table$toe[i] * table$barrage[i], coalesce(table$vulnerability[i], 0), fixed[i])))
     state <- set_mark(state, ids, "fired at ships", 1, "stage")
   }
   damage <- bombard("fleet", points, "bombs", 0, FALSE, roll)

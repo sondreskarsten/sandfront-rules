@@ -325,7 +325,7 @@ sas_raid_allowed <- function(axis_combat_units = FALSE, air_facility = TRUE, sta
 #' escapees_recaptured(enemy_enters = TRUE, alone = FALSE)
 prisoner_care <- function(points = 5, guards = 1, moving = FALSE) {
   held <- if (moving) 5 * guards else if (guards >= 1) 40 else 0
-  tibble(stores = ceiling(points / 5), guards_needed = if (moving) ceiling(points / 5) else as.numeric(points > 0),
+  tibble(stores = if (ruling("F132") == "A") floor(points / 5) else ceiling(points / 5), guards_needed = if (moving) ceiling(points / 5) else as.numeric(points > 0),
          escaped = pmax(0, points - held), over_limit = pmax(0, points - 40))
 }
 
