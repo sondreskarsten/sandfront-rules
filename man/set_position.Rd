@@ -5,6 +5,7 @@
 \alias{fire_barrage}
 \alias{resolve_barrages}
 \alias{fire_anti_armor}
+\alias{resolve_anti_armor}
 \alias{close_assault}
 \alias{duty_to_attack}
 \alias{unmet_duty}
@@ -28,6 +29,8 @@ resolve_barrages(state)
 
 fire_anti_armor(state, firing, hex, toe = NULL, roll = roll_d66())
 
+resolve_anti_armor(state)
+
 close_assault(
   state,
   attackers,
@@ -40,7 +43,8 @@ close_assault(
   capture_rolls = roll_d6(2),
   retreat_path = NULL,
   attacker_losses = NULL,
-  defender_losses = NULL
+  defender_losses = NULL,
+  elsewhere = 0
 )
 
 duty_to_attack(state)
@@ -86,6 +90,10 @@ order of the hex.}
 numeric vector named by unit such as \code{c(Fanti = 2, Cannoni = 1)}; \code{NULL} for
 the order of the strength tables.}
 
+\item{elsewhere}{Strength points that the attackers commit to assaults on other hexes in the same
+segment and that have not been fought yet. They count toward the half that makes a full assault
+(15.25); those of assaults already made are counted by themselves.}
+
 \item{paths}{Retreat paths by unit name, a named list; units left out take the
 first legal path.}
 }
@@ -107,12 +115,15 @@ targets (12.15); artillery that is back does neither (12.16). Any adjacent targe
 may be fired at whatever the terrain (12.31, 12.35), once from each hex (12.32).
 Pins count at once, but strength and truck points are taken off only when all
 barrages are over (12.0, 12.45): \code{resolve_barrages()} does that, and the later
-combat actions call it. \code{fire_anti_armor()} fires at the armor in a hex, for either
+combat actions call it. A unit in reserve starts no fight (18.0). \code{fire_anti_armor()} fires at the armor in a hex, for either
 side (14.0, 14.11, 14.12): units that are withheld, pinned or back are not hit
 (14.13, 14.21, 14.44), a hex is fired on once (14.22), ammunition goes as it is
 spent (14.24), terrain shifts the column (14.25, 14.31) and a strength point that
 fired does not assault (14.26); half of the points come free for the assault if
-the hex proves to hold no armor (14.23). A rating in parentheses fires only where
+the hex proves to hold no armor (14.23), or for a shot at another hex. Both sides
+fire at the same time (14.0): \code{resolve_anti_armor()} takes the losses off when all have
+fired, and the assaults and the end of the step call it, so a unit fires with the
+strength it had before. A rating in parentheses fires only where
 no plain rating does (addendum 14.15). \code{close_assault()} assaults a hex (15.0,
 15.22), with the defender's retreat. Units with a rating add it (15.11, 15.14);
 pinned units, units that retreated into the hex and points held back add nothing
@@ -184,6 +195,7 @@ duel <- game |>
   add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5)) |>
   fire_anti_armor("Tanks", "C2004", roll = 66)
 game_log(duel)
+resolve_anti_armor(duel)$strength[, c("unit_id", "model", "toe")]
 paid <- end_combat(duel)
 game_log(paid, 1)
 paid$units[, c("name", "cp_spent")]
