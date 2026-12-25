@@ -76,6 +76,7 @@ axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 #' @examples
 #' scenario_planes("Operation Crusader")
 #' scenario_ships("Graziani's Offensive")
+#' \donttest{
 #' game <- scenario_game("Graziani's Offensive", air = TRUE)
 #' setup_planes(game)
 #' game <- place_setup_planes(game, "axis", "C.R. 42 Falco", "C4507") |>
@@ -84,6 +85,7 @@ axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 #' game$planes[game$planes$side == "axis", c("squadron", "base", "count", "refitted")]
 #' axis_basing_ok(game)
 #' ship_arrivals()
+#' }
 scenario_planes <- function(name = "Graziani's Offensive") {
   group <- scenario_group(name)
   listed <- function(planes, side, nation, area, base = NA_character_, all_refitted = FALSE) {

@@ -66,6 +66,14 @@ order_of_battle[1:3, c("name", "nation", "arrives_turn")]
 scenario_list()[, c("name", "start_turn", "end_turn", "victory")]
 ```
 
+`log_sheets` lists the printed log sheet forms and `log_sheet_fields` every field on them;
+`held_in` names the part of a game that holds what the field records.
+
+```{r log-sheets}
+log_sheets[, c("form", "title", "case")]
+dplyr::count(log_sheet_fields, form)
+```
+
 The map of sections A to E is in `map_hexes`, `map_sides` and `map_routes`; `printed_map()` turns
 them into a map that a game can be played on. `?map_hexes` describes how the sheets were read and
 where the reading is uncertain.
@@ -173,6 +181,7 @@ play. A player of your own is a function that returns orders. See `?simulate_gam
 
 * `vignette("unclear-rules")`: points the rulebook leaves open, how they are settled, and how to
   choose another reading.
-* `?rules`, `?charts`, `?order_of_battle`, `?map_hexes`: the tables.
+* `?rules`, `?charts`, `?order_of_battle`, `?map_hexes`, `?log_sheets`: the tables.
+* `?simulate_game`, `?game_actions`: simulated games and players.
 * `?game_new`, `?move_unit`, `?set_position`, `?sequence_of_play`: the state and its main actions.
 * `coverage()`: which functions name which case.

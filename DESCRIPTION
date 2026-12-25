@@ -21,6 +21,7 @@ Imports:
     tibble,
     tidyr
 Suggests:
+    codetools,
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)

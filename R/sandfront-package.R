@@ -13,3 +13,5 @@
 #' @importFrom stats runif
 #' @importFrom utils head tail
 "_PACKAGE"
+
+utils::globalVariables(c("map_hexes", "map_routes", "map_sides"))
