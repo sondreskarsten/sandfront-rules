@@ -42,6 +42,7 @@
 #'   elsewhere than the default base (34.81).
 #' @param unit Unit number or name.
 #' @param voluntary Whether the withdrawal is made for victory points.
+#' @param hex Hex of Cairo or Alexandria where the returning unit arrives.
 #'
 #' @returns A game.
 #' @family replacements
