@@ -160,7 +160,9 @@ A game.
 \code{add_sgsu()} puts the ground support unit of a squadron on the map, a vehicle
 unit without stacking points that carries the squadron's name (35.0, 35.1,
 35.11, 35.12, 35.13, 35.2): within the numbers of 34.82, six to an airfield hex (36.12,
-36.14), after the waits of 34.82 and 35.18. \code{supply_sgsus()} takes the fuel,
+36.14), after the waits of 34.82 and 35.18. It arrives in a Tripoli or Tunisia
+box, or at Alexandria or Cairo, and drives to its planes in the truck convoy
+phase; captured planes get a unit of the captor (34.82). \code{supply_sgsus()} takes the fuel,
 water and stores each unit needs; one that goes without refits no planes that
 stage (35.14). \code{overrun_sgsu()} removes a ground unit that an enemy combat unit
 has reached while no friendly combat unit stood with it (35.12); its planes on

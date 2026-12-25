@@ -1197,7 +1197,9 @@ return_planes <- function(state, rolls = NULL) {
 #' `add_sgsu()` puts the ground support unit of a squadron on the map, a vehicle
 #' unit without stacking points that carries the squadron's name (35.0, 35.1,
 #' 35.11, 35.12, 35.13, 35.2): within the numbers of 34.82, six to an airfield hex (36.12,
-#' 36.14), after the waits of 34.82 and 35.18. `supply_sgsus()` takes the fuel,
+#' 36.14), after the waits of 34.82 and 35.18. It arrives in a Tripoli or Tunisia
+#' box, or at Alexandria or Cairo, and drives to its planes in the truck convoy
+#' phase; captured planes get a unit of the captor (34.82). `supply_sgsus()` takes the fuel,
 #' water and stores each unit needs; one that goes without refits no planes that
 #' stage (35.14). `overrun_sgsu()` removes a ground unit that an enemy combat unit
 #' has reached while no friendly combat unit stood with it (35.12); its planes on
@@ -1396,9 +1398,18 @@ add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", us
   hex <- hex_id(hex)
   side <- if (nation == "Commonwealth") "commonwealth" else "axis"
   lost <- get_mark(state, squadron, "sgsu lost", NA)
+  # 34.82: the ground support units arrive in the naval convoy arrival phase, in the boxes or at Alexandria or Cairo.
+  if (state$options$strict) {
+    require_step(state, "arrival")
+    require_rule(hex %in% sgsu_ports(side), "34.82", if (side == "axis") "Axis ground support units arrive in a Tripoli or Tunisia box." else "Commonwealth ground support units arrive at Alexandria or Cairo.")
+  }
+  require_rule(!any(state$planes$squadron == squadron & state$planes$side != side & state$planes$count > 0), "34.82", paste("The planes of", squadron, "belong to the other side."))
   require_rule(sgsu_may_arrive(nation, state$clock$turn, usaaf, lost), if (usaaf) "35.18" else "34.82", paste("The ground support unit of", squadron, "may not enter yet."))
-  based <- sum(state$planes$count[state$planes$nation == nation & on_map(state$planes$base)])
-  have <- sum(state$units$active & state$units$category == "sgsu" & state$units$nation == nation)
+  crews <- filter(state$units, .data$active, .data$category == "sgsu", .data$nation == .env$nation)
+  # 34.82: planes count for their nation, captured ones for the nation whose unit has them.
+  based <- sum(state$planes$count[state$planes$side == side & on_map(state$planes$base) &
+                                    (side == "commonwealth" | state$planes$nation == nation | state$planes$nation == "Commonwealth" & state$planes$squadron %in% c(squadron, crews$name))])
+  have <- nrow(crews)
   require_rule(have < sgsu_limit(nation, based), "34.82", paste(nation, "planes on the map allow", sgsu_limit(nation, based), "ground support units."))
   require_rule(have < sgsu_counters[[nation]] || extra_sgsu_ok(nation, off_map_full(state), off_map_share(state, nation), usaaf), "34.82",
                paste("The game has", sgsu_counters[[nation]], nation, "ground support counters, and more need", if (nation == "Commonwealth") "full facilities off the map." else "30% of its planes off the map."))
@@ -1408,6 +1419,8 @@ add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", us
   add_custom_unit(state, squadron, nation, hex, category = "sgsu") |>
     note("35.11", "the ground support unit of ", squadron, " is in ", hex)
 }
+
+sgsu_ports <- function(side) if (side == "axis") c("Tripoli", "Tripolitania", "Tunis", "Gabes", "Tunisia") else c(hexes_of("Alexandria"), hexes_of("Cairo"))
 
 #' @rdname add_sgsu
 #' @export

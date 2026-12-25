@@ -228,14 +228,14 @@ test_that("chart 46.3 note, erratum 46.4: the density shift may count the group 
 
 test_that("38.35: the refit die takes the nation of the planes, whoever owns them (V354)", {
   game <- strict_air() |> add_planes("Bf. 109E", 10, "C2002", "Commonwealth", "RAF captured", refitted = 0, fuelled = 0) |>
-    add_sgsu("RAF captured", "C2002") |> to("air maintenance") |> ready_planes("RAF captured", roll = 1)
+    add_custom_unit("RAF captured", "Commonwealth", "C2002", category = "sgsu") |> to("air maintenance") |> ready_planes("RAF captured", roll = 1)
   expect_equal(game$planes$refitted, refit_squadron(10, "German", FALSE, 1))
   expect_lt(refit_squadron(10, "German", FALSE, 1), refit_squadron(10, "Commonwealth", FALSE, 1))
 })
 
 test_that("38.32: strategic missions return and refit in the strategic maintenance phase (V587)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
-    add_sgsu("33 Sqn", "C2002") |> aside("69 Sqn") |> to("convoy resolution") |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |>
+    add_custom_unit("33 Sqn", "Commonwealth", "C2002", category = "sgsu") |> aside("69 Sqn") |> to("convoy resolution") |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |>
     to("air assignment") |> fly_mission("33 Sqn", "C2004", "CAP-O") |> to("air maintenance") |> return_planes()
   expect_equal(game$planes$mission[game$planes$squadron == "69 Sqn"], "convoy reconnaissance")
   expect_true(is.na(game$planes$mission[game$planes$squadron == "33 Sqn"]))
