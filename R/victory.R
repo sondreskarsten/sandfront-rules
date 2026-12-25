@@ -146,7 +146,7 @@ victory_points <- function(state, in_supply = NULL) {
 supply_line <- function(state, hex = "C2002", side = "axis", max_mp = 60) {
   local_rulings(state)
   hex <- hex_id(hex)
-  dumps <- unique(state$supplies$hex[state$supplies$side == side & state$supplies$kind %in% c("dump", "supply unit") & is.na(state$supplies$holder)])
+  dumps <- unique(state$supplies$hex[state$supplies$side == side & (state$supplies$kind == "supply unit" | state$supplies$kind == "dump" & is.na(state$supplies$holder))])
   if (hex %in% dumps) return(TRUE)
   dumps <- intersect(dumps, state$map$hexes$hex)
   if (!hex %in% state$map$hexes$hex || length(dumps) == 0) return(FALSE)

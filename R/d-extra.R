@@ -86,12 +86,16 @@ add_supply_unit <- function(state, hex = "C2002", side = "commonwealth", kind = 
   require_rule(ammunition <= limits$ammunition && fuel <= limits$fuel, if (kind == "depot") "47.14" else "32.15",
                paste0("A ", kind, " holds at most ", limits$ammunition, " ammunition and ", limits$fuel, " fuel."))
   require_rule(supply_stack_ok(state, hex, kind), "32.14", paste("Too many supply units in", hex))
-  made <- get_mark(state, side, "supply units made") + 1
   if (kind == "dummy supply unit") {
     placed <- get_mark(state, side, "dummies placed") + 1
     require_rule(placed <= dummies_allowed(get_mark(state, side, "supply units received")), "32.18", "One dummy for every three supply units received.")
     state <- set_mark(state, side, "dummies placed", placed, "game")
   }
+  new_supply_unit(state, hex, side, kind, ammunition, fuel, motorization, name)
+}
+
+new_supply_unit <- function(state, hex, side, kind, ammunition, fuel, motorization = 0, name = NULL) {
+  made <- get_mark(state, side, "supply units made") + 1
   if (kind == "supply unit") state <- set_mark(state, side, "supply units received", get_mark(state, side, "supply units received") + 1, "game")
   name <- name %||% paste(side, "supply", made)
   if (name %in% state$supplies$holder) abort(paste0("There is a supply unit ", name, " already."))
