@@ -345,7 +345,8 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 #' by choice (24.16). Dumps are built with [build_dump()] (24.9).
 #'
 #' `progress_construction()` reads the capability points spent in the stage, so it
-#' is called in the last step before the stage ends.
+#' is called in the last step before the stage ends. A stage does not count when a
+#' storm lies on the hex of the crew or on the hex worked on (24.22).
 #'
 #' @param state A game.
 #' @param project A name in [construction_projects()].
