@@ -7,6 +7,39 @@ row_attached <- function(state, id) {
   }
 }
 
+row_top <- function(state, id) {
+  units <- state$units
+  for (step in seq_len(nrow(units))) {
+    row <- match(id, units$unit_id)
+    over <- match(units$attached_to[row], units$unit_id)
+    if (is.na(over) || !units$active[row] || units$hex[over] != units$hex[row]) return(id)
+    id <- units$unit_id[over]
+  }
+  id
+}
+
+row_walkers <- function(state, id) {
+  dplyr::filter(state$strength, .data$unit_id == id, .data$toe > 0, .data$class %in% c("infantry", "engineer", "construction") & .data$cpa <= 10 | .data$cpa == 0)
+}
+
+# 8.95, 8.96: hand out the trucks of the highest formation in the hex one after the other, guns first
+row_formation_trucks <- function(state, id) {
+  top <- row_top(state, id)
+  family <- purrr::keep(state$units$unit_id, \(other) row_top(state, other) == top)
+  rows <- state$units[match(family, state$units$unit_id), ]
+  walkers <- purrr::map(family, \(other) row_walkers(state, other))
+  towed <- purrr::map_lgl(walkers, \(table) nrow(table) > 0 && all(table$cpa == 0))
+  toe <- purrr::map_dbl(walkers, \(table) sum(table$toe))
+  left <- c(light = sum(rows$light), medium = sum(rows$medium), heavy = sum(rows$heavy))
+  all_points <- left
+  for (type in c("medium", "heavy")) {
+    used <- min(left[[type]], max(0, sum(toe[towed]) - (sum(all_points[c("medium", "heavy")]) - sum(left[c("medium", "heavy")]))))
+    left[[type]] <- left[[type]] - used
+  }
+  towing <- sum(all_points[c("medium", "heavy")]) - sum(left[c("medium", "heavy")])
+  list(enough = towing >= sum(toe[towed]) && sum(left * c(0.5, 1, 2)) >= sum(toe[!towed]), points = all_points)
+}
+
 row_cpa <- function(state, unit) {
 
   id <- sandfront:::find_unit(state, unit)
@@ -19,6 +52,8 @@ row_cpa <- function(state, unit) {
     if (row$category == "raider") return(raider_limits(stringr::str_extract(row$name, "LRDG|Almasy|Layforce|SAS"))$cpa)
     if (row$category == "truck") return(if (points[["medium"]] + points[["heavy"]] > 0) 30 else 40)
     table <- dplyr::filter(state$strength, .data$unit_id == part, .data$toe > 0)
+    type <- unit_types[unit_types$nation == row$nation & unit_types$id_code %in% row$id_code, ]
+    if (any(type$keeps_cpa %in% TRUE)) return(as.numeric(type$cpa[type$keeps_cpa %in% TRUE]))
     if (nrow(table) == 0) {
       type <- unit_types[unit_types$nation == row$nation & unit_types$id_code %in% row$id_code, ]
       return(if (nrow(type) == 1) as.numeric(type$cpa) else if (row$category == "sgsu") 30 else Inf)
@@ -27,7 +62,10 @@ row_cpa <- function(state, unit) {
     if (any(on_foot)) {
       guns <- all(table$cpa[on_foot] == 0)
       room <- sum(points * if (guns) c(0, 1, 1) else c(0.5, 1, 2))
-      if (room >= sum(table$toe[on_foot])) {
+      pool <- row_formation_trucks(state, part)
+      alone <- room >= sum(table$toe[on_foot])
+      if (alone || pool$enough) {
+        if (!alone) points <- pool$points
         used <- names(points)[points > 0]
         carried <- min(purrr::map_dbl(used, \(type) truck_cpa(type, 1, if (guns) "guns" else "infantry")), na.rm = TRUE)
         return(min(c(carried, table$cpa[!on_foot])))

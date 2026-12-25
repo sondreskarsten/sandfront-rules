@@ -49,7 +49,8 @@ port_capacity <- function(port = "Tobruk", level = port_spec(port)$level, stacki
   spec <- port_spec(port)
   share <- min(level, spec$level) / spec$level
   capacity <- ceiling_safe(spec$tons * share)
-  room <- ceiling_safe(spec$stacking_in * share)
+  # 55.3: "one zero-point unit" is written 0.5 and stays below a point.
+  room <- if (spec$stacking_in < 1) spec$stacking_in * ceiling_safe(share) else ceiling_safe(spec$stacking_in * share)
   if (spec$stacking_in > 1 && tons >= 0.5 * spec$tons) room <- floor_safe(room * 2 / 3)
   tibble(port = port, tons = max(0, capacity - ceiling_safe(0.1 * spec$tons * stacking_in)), stacking_in = room,
          stacking_out = ceiling_safe(spec$stacking_out * share))

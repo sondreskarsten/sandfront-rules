@@ -226,7 +226,7 @@ test_that("64.72: from game-turn 35 the Commonwealth wins if no Axis unit has a 
 
 test_that("64.73, 64.74, 64.75: occupation, replacement and withdrawal points are added and compared", {
   game <- small("Full campaign", 111) |> foot("German", "Tobruk") |> foot("Commonwealth", "Benghazi")
-  result <- victory(game)
+  result <- victory(game, unused_replacements = c(axis = 0, commonwealth = 0))
   expect_equal(unname(result$points), c(200, 100))
   expect_equal(result[c("winner", "level")], list(winner = "axis", level = "decisive"))
   evened <- victory(game, unused_replacements = c(axis = 0, commonwealth = 17), withdrawal_points = 33)

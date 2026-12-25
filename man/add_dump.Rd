@@ -119,8 +119,8 @@ game does this when the supply distribution and tactical shipping segments
 are over. A unit spends its own load before any other ammunition, no other
 unit can use it, it goes where the unit goes, and \code{stock()} counts the loads
 of the units in the hex. \code{fill_tanks()} does the same with fuel, at no cost in
-points, up to \code{fuel_load()}: what a unit burns when it moves its whole allowance
-(49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
+points, up to \code{fuel_load()}: what each weapon burns when it moves its own
+whole allowance and what the tanks of the trucks hold by chart 54.2 (49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
 enemy combat unit that enters a hex captures its dump with a third of the
 ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 destroys a pipeline (52.25).

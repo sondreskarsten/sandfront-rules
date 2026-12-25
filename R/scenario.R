@@ -813,6 +813,10 @@ start_raiders <- function(state) {
 #' the 6-pounder points an infantry battalion adds under 63.31: one for a battalion
 #' on foot, with an allowance of 10 or less, and two for a motorized one.
 #' `upgrade_share()` counts the units of such a share, rounded up.
+#' `upgrade_at_start()` makes the change of one unit in a game of The Last Chance
+#' or The Long Retreat before play begins, as often as the case allows it. The
+#' artillery of 63.31 is read as every unit with such guns, because only
+#' anti-tank regiments of the set-up have 18-pounders (open point F208).
 #'
 #' @param toe Strength points.
 #' @param fraction Fraction kept.
@@ -820,8 +824,10 @@ start_raiders <- function(state) {
 #' @param cpa Capability point allowance of an infantry battalion.
 #' @param units Number of units.
 #' @param percent Share that may change.
+#' @param state A game that is being set up.
+#' @param unit Unit number or name.
 #'
-#' @returns Numbers; `alamein_upgrades()` a tibble.
+#' @returns Numbers; `alamein_upgrades()` a tibble, `upgrade_at_start()` a game.
 #' @family scenarios
 #' @export
 #' @examples
@@ -829,6 +835,9 @@ start_raiders <- function(state) {
 #' infantry_six_pounders(c(10, 20))
 #' upgrade_share(11)
 #' alamein_upgrades("axis")
+#' game <- scenario_game("The Last Chance", printed_map()) |>
+#'   upgrade_at_start("605th SP Panzerjaeger Bn")
+#' game_log(game, 1)
 reduced_toe <- function(toe = 6, fraction = 2 / 3) ceiling(toe * fraction - 1e-9)
 
 #' @rdname reduced_toe
@@ -866,6 +875,100 @@ alamein_upgrades <- function(side = "commonwealth") {
     "63.48", "III/220 and IV/220 Artillery Bn", "15cm K18 and 15cm sFH18, each", 3,
     "63.48", "coastal battalions 149, 526 and 533", "15cm sIG33, 17cm K18, 21cm Mrs18", 3
   )
+}
+
+#' @rdname reduced_toe
+#' @export
+upgrade_at_start <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  require_rule(setup_is_open(state) && state$options$group %in% 4, "63.31", "Units change their guns without replacement points before play begins, in The Last Chance and The Long Retreat.")
+  case <- if (me$side == "commonwealth") "63.31" else "63.48"
+  change <- start_upgrade(state, me)
+  require_rule(!is.null(change), case, paste(me$name, "is not a unit that the case names."))
+  require_rule(get_mark(state, me$unit_id, "upgraded at start") == 0, case, paste(me$name, "has been changed."))
+  require_rule(get_mark(state, me$side, paste("start upgrade", change$kind)) < change$most, case, paste("No more than", change$most, "units may change:", change$kind))
+  state$strength <- bind_rows(state$strength[state$strength$unit_id != me$unit_id, ], mutate(change$strength, unit_id = me$unit_id))
+  state |>
+    set_mark(me$unit_id, "upgraded at start", 1, "game") |>
+    add_count(me$side, paste("start upgrade", change$kind), 1, "game") |>
+    note(case, me$name, " starts with ", paste(change$strength$toe, change$strength$model, collapse = ", "))
+}
+
+start_upgrade <- function(state, me) {
+  own <- strength_in(state, me$unit_id)
+  own <- own[own$toe > 0, ]
+  turn <- state$clock$turn
+  division <- if (is.na(me$assigned_to)) NA_character_ else division_name(state, me)
+  guns <- function(model, toe) bind_rows(map2(model, toe, \(m, n) strength_of(m, n, me$nation, turn)))
+  swap <- function(from, to) bind_rows(own[!own$model %in% from, ], guns(to, sum(own$toe[own$model %in% from])))
+  change <- function(kind, strength, most = Inf) list(kind = kind, strength = strength, most = most)
+  if (me$category == "recce") return(start_recce(state, me, own, change))
+  if (me$side == "commonwealth") {
+    if (me$category == "infantry" && me$stacking >= 1) {
+      cpa <- unit_types$cpa[unit_types$nation == me$nation & unit_types$id_code %in% me$id_code]
+      if (length(cpa) == 0) return(NULL)
+      return(change("6-pounders for infantry", bind_rows(own, guns("6-pounder", infantry_six_pounders(cpa[1])))))
+    }
+    if (me$category == "anti-tank" && "2-pounder" %in% own$model) {
+      regiments <- sum(state$units$active & state$units$side == me$side & state$units$category == "anti-tank")
+      return(change("6-pounders for anti-tank units", swap("2-pounder", "6-pounder"), upgrade_share(regiments)))
+    }
+    old <- c("18-pounder Gun", "18/25-pounder Gun")
+    if (any(old %in% own$model) && (me$category == "artillery" || ruling("F208") == "A")) return(change("25-pounders", swap(old, "25-pounder Gun")))
+    return(NULL)
+  }
+  if (me$headquarters) {
+    if (!infantry_headquarters(state, me) || any(own$class == "anti-tank")) return(NULL)
+    if (me$nation == "Italian") return(change("Italian headquarters batteries", bind_rows(own, guns("47/32 Mod. 37", 4)), 4))
+    return(change("German headquarters batteries", bind_rows(own, guns("2.8cm s.Pz.B.41 or 28/20 Pak", 4)), 2))
+  }
+  if (me$nation == "Italian" && me$category == "artillery") {
+    if ("75/18 SP Gun (Semovente)" %in% own$model && str_detect(division, "Littorio|Ariete")) return(change("Semovente", guns("75/18 SP Gun (Semovente)", 4)))
+    if (is.na(division)) return(NULL)
+    old <- "Heavy (75/46 Mod. 34)"
+    if (old %in% own$model && str_detect(division, "Pistoia|Pavia|Bologna|Brescia") && get_mark(state, "axis", "start upgrade 90mm guns") < 2) {
+      own <- bind_rows(own[own$model != old, ], guns("Heavy (90/53)", 2))
+      if ("75/18 Gun-Howitzer" %in% own$model) own <- swap("75/18 Gun-Howitzer", "75/27 Gun")
+      return(change("90mm guns", own, 2))
+    }
+    if ("75/18 Gun-Howitzer" %in% own$model) return(change("75/27 guns", swap("75/18 Gun-Howitzer", "75/27 Gun")))
+    return(NULL)
+  }
+  if (str_detect(me$name, "^605th SP")) return(change("Marder", guns("Marder III (SP)", 6)))
+  if (me$category == "anti-tank" && str_detect(division %|NA|% "", "15th Panzer|21st Panzer|90th Light")) {
+    small <- if (str_detect(division, "Panzer")) sum(own$toe[own$model == "3.7cm Pak 35/36"]) else 0
+    medium <- sum(own$toe[own$model == "5cm Pak 38"])
+    if (small + medium == 0) return(NULL)
+    rest <- own[!own$model %in% c(if (small > 0) "3.7cm Pak 35/36", "5cm Pak 38"), ]
+    return(change("German anti-tank guns", bind_rows(rest, if (small > 0) guns("5cm Pak 38", small), if (medium > 0) guns("7.62cm Pak(R)", medium))))
+  }
+  if (str_detect(me$name, "^(III|IV)/220 Artillery")) return(change("220th Artillery", guns(c("15cm (K18) Gun", "15cm (sFH18) Medium Field Howitzer"), c(3, 3))))
+  coastal <- c(`149` = "15cm (sIG33) Medium Infantry Gun", `526` = "17cm (K18) Gun", `533` = "21cm (Mrs18) Howitzer")[str_extract(me$name, "^(149|526|533)(?= Coastal)")]
+  if (!is.na(coastal)) return(change("coastal artillery", guns(unname(coastal), 3)))
+  NULL
+}
+
+start_recce <- function(state, me, own, change) {
+  if (me$side == "commonwealth" && rebuild_line(state, me) != "armored car") return(NULL)
+  tank <- upgrade_recce(me$nation)$points[[1]]
+  vehicles <- own$class %in% c("recce", "tank")
+  parent <- state$units[match(me$assigned_to, state$units$unit_id), ]
+  infantry <- me$nation == "Commonwealth" && parent$stacking %in% 5:9 && !str_detect(parent$name %|NA|% "", "(?i)armou?r")
+  fits <- any(vehicles) && !is.na(me$id_code) && any(map_lgl(tank, \(model) recce_upgrade_ok(me$nation, me$id_code, min(coalesce(own$anti_armor[vehicles], 0)), model, infantry, state$clock$turn)))
+  if (!fits) return(NULL)
+  own$anti_armor[vehicles] <- 1
+  own$close_assault_attack[vehicles] <- 3
+  if (sum(own$toe) < me$max_toe) own$toe[which(vehicles)[1]] <- own$toe[which(vehicles)[1]] + 1
+  change("reconnaissance units", own)
+}
+
+division_name <- function(state, me) {
+  while (!is.na(me$assigned_to) && me$assigned_to %in% state$units$unit_id) {
+    me <- unit_of(state, me$assigned_to)
+    if (me$stacking >= 3 && str_detect(me$name, "Div")) return(me$name)
+  }
+  NA_character_
 }
 
 #' Conditions at the start of a scenario
@@ -1968,7 +2071,7 @@ scenario_over <- function(state) {
 scenario_replacement_points <- function(name = "The Long Retreat", side = "commonwealth", listed = 10, item = "tank") {
   group <- scenario_group(name)$group
   if (name == "The Last Chance") return(0 * listed)
-  if (group != 4 || str_detect(item, stringr::regex("infantry|truck", ignore_case = TRUE))) return(listed)
+  if (group != 4 || side == "commonwealth" && str_detect(item, stringr::regex("infantry|truck", ignore_case = TRUE))) return(listed)
   if (side == "commonwealth") ceiling(listed * 0.1 - 1e-9) else floor(listed * 0.05 + 1e-9)
 }
 
@@ -1978,6 +2081,44 @@ tripoli_release <- function(points = 0, turn = 106, stage = 1, holds_port = FALS
   if (turn == 108 && stage == 1) return(ceiling(points * 0.25 - 1e-9))
   if (turn == 106 && stage == 1 && holds_port) return(floor(points * 0.25 + 1e-9))
   0 * points
+}
+
+# 63.47: in The Long Retreat Axis replacement points stay in Tripoli until a share of each type is released.
+release_from_tripoli <- function(state) {
+  now <- current_step(state)
+  if (!state$options$scenario %in% "The Long Retreat" || tripoli_release(100, state$clock$turn, now$stage, TRUE) == 0) return(state)
+  ports <- any(map_lgl(c("Tobruk", "Bardia", "Mersa Matruh"), \(place) holds(state, place, "axis")))
+  waiting <- pick_rows(state$units, which(state$units$active & state$units$side == "axis" & state$units$category == "replacement" & state$units$hex == "Tripoli"))
+  waiting <- waiting[get_mark(state, waiting$unit_id, "released from Tripoli") == 0, ]
+  points <- filter(state$strength, .data$unit_id %in% waiting$unit_id, .data$toe > 0)
+  for (model in unique(points$model)) {
+    lots <- points[points$model == model, ]
+    free <- tripoli_release(sum(lots$toe), state$clock$turn, now$stage, ports)
+    for (i in seq_len(nrow(lots))) {
+      part <- min(free, lots$toe[i])
+      if (part <= 0) next
+      free <- free - part
+      id <- lots$unit_id[i]
+      if (part < lots$toe[i]) {
+        me <- unit_of(state, id)
+        state <- lose_toe(state, id, part) |>
+          add_custom_unit(paste(me$nation, model, "points", nrow(state$units) + 1), me$nation, "Tripoli", mutate(select(lots[i, ], -"unit_id"), toe = part), "replacement", 0, basic_morale = -3)
+        id <- tail(state$units$unit_id, 1)
+        state <- set_units(state, id, training = me$training)
+      }
+      state <- set_mark(state, id, "released from Tripoli", 1, "game") |>
+        note("63.47", part, " ", model, " points may leave Tripoli")
+    }
+  }
+  state
+}
+
+require_tripoli_release <- function(state, ids) {
+  if (!state$options$scenario %in% "The Long Retreat") return(invisible(state))
+  units <- pick_rows(state$units, match(ids, state$units$unit_id))
+  held <- units$category == "replacement" & units$side == "axis" & units$hex == "Tripoli" & get_mark(state, ids, "released from Tripoli") == 0
+  require_rule(!any(held), "63.47", paste(paste(units$name[held], collapse = ", "), "must stay in Tripoli."))
+  invisible(state)
 }
 
 #' @rdname scenario_replacement_points

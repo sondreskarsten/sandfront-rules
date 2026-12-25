@@ -4,6 +4,17 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* El Alamein: units change their guns before play without replacement points (63.31, 63.48;
+  `upgrade_at_start()`, open point F208). In The Long Retreat Axis replacement points stay in Tripoli until a
+  share is released, and the cut to 5% covers infantry and trucks too (63.47).
+* `victory()` counts the replacement points left in the production charts of a campaign (64.74).
+* `leave_vehicles()`: vehicles that leave the track in a salt marsh are abandoned, and the men and guns with
+  them may be taken (8.44, 53.31). `recover_vehicles()` had nothing to recover in a played game before.
+* `ready_planes(by_plane = TRUE)` refits plane by plane (38.39). Without the logistics rules only medium truck
+  points arrive, and heavy ones with the air rules (32.52, 60.92, 60.93).
+* `random_player()` closes the railway for a stage of the month and withdraws battalions in a campaign.
+* Tests fail when a played game skips a step or an order, when a function that changes a game is played by
+  nobody, and when two functions share a name.
 * Rules that a function stated and no action applied are applied now. Movement: towing heads for the nearest
   repair facility and leaves hexes next to the enemy alone (21.64, 21.67), captured vehicles and prisoners
   make their free move once (21.55, 28.12), the cargo of trucks that stay behind stays with them (21.41),
@@ -14,6 +25,20 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   (`load_starting_points()`, 59.66), anti-aircraft units leave games without the air rules (32.8). Air:
   German bombers must keep their share in Crete (43.1), squadrons in the Mediterranean boxes refit without a
   limit (43.22), a squadron flies one sortie.
+* The trucks of a headquarters carry the units of its formation that stand with it (8.95, 8.96). Only the
+  trucks attached to a battalion itself counted before, so no division whose trucks were with its
+  headquarters was ever motorized.
+* Units with an asterisk after their allowance in the characteristics charts keep it, whatever weapons
+  they have (4.46): most headquarters, 74 units in all.
+* `fuel_load()`: a tank holds the fuel for the allowance of its own model, a truck what chart 54.2 says
+  (49.14). The allowance of the slowest part of the formation was used for all of them.
+* Men who ride in the trucks of the headquarters above them count as riding: halftrack infantry has its armor
+  protection, and the trucks are lost with the men (12.46, 14.48, 40.61).
+* `deliver_by_air()` goes by the unit sheets and the counters: the battalions of the Folgore division and of the
+  Ramcke brigade may be dropped, the Libyan parachute regiment may not (42.41), and motorcycle units may
+  be flown (42.37). It looked for words in the names of the units and got all of these wrong.
+* `move_by_sea()`: several units share the one transfer of a port, up to the smaller of the two capacities
+  (30.52, 30.54). A small port takes one unit without stacking points; a whole battalion could land before (55.3).
 * `lay_mines()`: mines laid from the air close the port as the case says. They were logged and did nothing.
 * `random_player()` gives twelve more orders, among them supplies for raiders, supply units by air, towing of
   captured vehicles, guards that go home and anti-tank batteries.
@@ -153,7 +178,9 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
 * A check with `--as-cran` is clean of documentation findings: `type` of `withdraw_squadron()` is on its
-  own help page and no example line is wider than 100 characters.
+  own help page, `by_plane` of `ready_planes()` is documented, no example line is wider than 100
+  characters, `codetools`, which a test uses, is in Suggests, and the map datasets that functions
+  read are declared with `utils::globalVariables()`.
 * `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
 
 ## Speed

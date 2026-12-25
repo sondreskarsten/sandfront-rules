@@ -1,0 +1,24 @@
+name,where
+advance_to,entry point: goes to a step
+ammunition_load,read-out of ammunition_loads()
+commando_in_supply,read-out of the supply test for commandos
+edit_unit,editor for tests and examples
+exerts_zoc_into,read-out of the zones
+free_slots,read-out of the free assignments
+game_log,read-out of the log
+game_units,read-out of the units
+in_transit,read-out of the boxes off the map
+move_by_rail,"second name of rail_move(), which is played"
+open_cairo,"57.0 for a game without a scenario, scenarios start with it"
+patrol_report,read-out of a patrol
+place_setup_ship,"60.35, the simulated player keeps the port of the set-up"
+sail_convoys,"41.66 by hand, bomb_convoy() sets the losses in a played game"
+set_rulings,choice of rulings
+setup_motorization,read-out of the set-up
+setup_pools,read-out of the set-up
+spend_abstract_fuel,"32.23 by hand, burn_fuel() charges it in a move"
+stranded_prisoners,"read-out of 28.24, the step stage end lets them go"
+supply_in_range,read-out of the supply units in range
+unit_cohesion,read-out of the cohesion
+voluntary_surrender,"17.51, the simulated player does not surrender by choice"
+work_projects,read-out of the construction

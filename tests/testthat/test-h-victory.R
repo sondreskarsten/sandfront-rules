@@ -13,6 +13,7 @@ hold <- function(game, nation, ...) {
   game
 }
 
+none <- c(axis = 0, commonwealth = 0)
 outcome <- function(game, ...) victory(game, ...)[c("winner", "level")]
 
 test_that("60.81: the Halfaya Pass of the Commonwealth tactical victory is hex C3922", {
@@ -93,23 +94,23 @@ test_that("63.92: 3 points are marginal, 4 substantive, 10 strategic, and the Co
 test_that("64.73, 64.76: the campaigns share one table and the ratio of the totals names the level", {
   for (name in c("Full campaign", "Short campaign")) {
     game <- end_state(name, 111)
-    even <- victory(game |> hold("German", "Mersa Matruh") |> hold("Commonwealth", "Tobruk"))
+    even <- victory(game |> hold("German", "Mersa Matruh") |> hold("Commonwealth", "Tobruk"), unused_replacements = none)
     expect_equal(even$points, c(axis = 100, commonwealth = 100))
     expect_equal(even[c("winner", "level")], list(winner = NA_character_, level = "draw"))
-    close <- victory(game |> hold("German", "Tobruk", "Jalo") |> hold("Commonwealth", "Benghazi", "Derna"))
+    close <- victory(game |> hold("German", "Tobruk", "Jalo") |> hold("Commonwealth", "Benghazi", "Derna"), unused_replacements = none)
     expect_equal(close$points, c(axis = 210, commonwealth = 150))
     expect_equal(close[c("winner", "level")], list(winner = "axis", level = "marginal"))
     edge <- game |> hold("German", "Mersa Matruh") |> hold("Commonwealth", "Benghazi", "Derna")
-    expect_equal(outcome(edge), list(winner = "commonwealth", level = "marginal"))
-    expect_equal(outcome(hold(edge, "Commonwealth", "Tobruk")), list(winner = "commonwealth", level = "decisive"))
-    expect_equal(outcome(game |> hold("German", "Tobruk", "Bardia") |> hold("Commonwealth", "Benghazi")), list(winner = "axis", level = "smashing"))
+    expect_equal(outcome(edge, unused_replacements = none), list(winner = "commonwealth", level = "marginal"))
+    expect_equal(outcome(hold(edge, "Commonwealth", "Tobruk"), unused_replacements = none), list(winner = "commonwealth", level = "decisive"))
+    expect_equal(outcome(game |> hold("German", "Tobruk", "Bardia") |> hold("Commonwealth", "Benghazi"), unused_replacements = none), list(winner = "axis", level = "smashing"))
   }
 })
 
 test_that("64.73, 64.74: with no listed place held the unused replacement points alone decide", {
   game <- end_state("Short campaign", 111) |> at("German", "A1519") |> at("Commonwealth", "C4407")
-  expect_equal(victory(game)$points, c(axis = 0, commonwealth = 0))
-  expect_equal(victory(game)$level, "draw")
+  expect_equal(victory(game, unused_replacements = none)$points, c(axis = 0, commonwealth = 0))
+  expect_equal(victory(game, unused_replacements = none)$level, "draw")
   counted <- victory(game, unused_replacements = c(axis = 300, commonwealth = 200))
   expect_equal(counted$points, c(axis = 300, commonwealth = 200))
   expect_equal(counted[c("winner", "level")], list(winner = "axis", level = "marginal"))

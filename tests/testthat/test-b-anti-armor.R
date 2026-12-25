@@ -234,3 +234,18 @@ test_that("F204: return fire is shifted for the hex of the armor, and for the he
 test_that("3.22: a gun unit without strength is a gun target", {
   expect_equal(target_class(strength_of()[0, ], "artillery"), "gun")
 })
+
+test_that("14.48, 8.96, 12.46: halftrack infantry rides in the trucks of its headquarters and they are lost with it", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("HQ", "German", "C2104", strength_of("m", 0, "German")[0, ], category = "headquarters", stacking = 3) |>
+    add_custom_unit("Schutzen", "German", "C2104", strength_of("j", 4, "German"))
+  game$units$attached_to[2] <- game$units$unit_id[1]
+  game$units$id_code[1] <- "d"
+  id <- game$units$unit_id
+  loaded <- set_units(game, id[1], medium = 4)
+  expect_equal(nrow(armor_rows(game, game$units)), 0)
+  expect_equal(carrier_of(loaded, id[2]), id[1])
+  expect_equal(nrow(armor_rows(loaded, loaded$units)), 1)
+  away <- set_units(loaded, id[1], hex = "C2208")
+  expect_true(is.na(carrier_of(away, id[2])))
+})

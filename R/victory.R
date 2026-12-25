@@ -31,7 +31,8 @@
 #' @param all_hexes Whether every hex of the place must be held.
 #' @param name Name of a scenario.
 #' @param in_supply Named logical vector by place; places left out count as supplied.
-#' @param unused_replacements Points of 64.74 for the Axis and the Commonwealth.
+#' @param unused_replacements Points of 64.74 for the Axis and the Commonwealth, or
+#'   `NULL` to count what the production charts still hold.
 #' @param withdrawal_points Points of 64.75 for the Commonwealth; `NULL` counts them from
 #'   the battalions that [withdraw_unit()] took out by choice.
 #' @param axis_supply_line Whether any Axis combat unit can trace a line of supply
@@ -240,6 +241,21 @@ replacement_victory_points <- function(available = 0, used = 0, item = "tank", s
   sum(pmax(0, available - used) * counted)
 }
 
+# 64.74: what the production charts still hold, by the totals of the game that is played.
+unused_points <- function(state, side) {
+  nations <- if (side == "axis") c("German", "Italian") else "Commonwealth"
+  lines <- map(nations, \(nation) {
+    lines <- if (nation == "Commonwealth") charts[["20.78"]]$C_equipment else charts[["20.66"]][[str_to_lower(nation)]]
+    items <- map_chr(lines, "item")
+    listed <- map_dbl(lines, \(line) as.numeric(last(keep(map(line$periods, "number"), is.numeric))))
+    booked <- filter(state$pool, .data$nation == .env$nation, !(state$pool[["lane"]] %||% rep(NA, nrow(state$pool))) %in% 0)
+    tibble(item = items, available = map2_dbl(items, listed, \(item, total) pool_total(state, nation, item, total)),
+           used = map_dbl(items, \(item) sum(booked$points[booked$item == item])))
+  }) |>
+    list_rbind()
+  replacement_victory_points(lines$available, lines$used, lines$item, side)
+}
+
 #' @rdname crusader_level
 #' @export
 withdrawal_victory_points <- function(weeks = 0, returns = 0) sum(pmin(3, 0.5 * weeks)) - 2 * returns
@@ -250,7 +266,7 @@ may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_tu
 
 #' @rdname holds
 #' @export
-victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = NULL, axis_supply_line = NULL) {
+victory <- function(state, in_supply = NULL, unused_replacements = NULL, withdrawal_points = NULL, axis_supply_line = NULL) {
   local_rulings(state)
   away <- filter(state$marks, .data$mark == "withdrawn in game-turn")
   withdrawal_points <- withdrawal_points %||% withdrawal_victory_points(state$clock$turn - away$value)
@@ -310,6 +326,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, c
   }
   if (get_mark(state, "axis", "capitals held") >= 2 && capitals_supplied(state)) return(result("axis", "outright"))
   if (!axis_supply_line && state$clock$turn >= 35) return(result("commonwealth", "automatic"))
+  unused_replacements <- unused_replacements %||% c(axis = unused_points(state, "axis"), commonwealth = unused_points(state, "commonwealth"))
   points <- c(axis = total("axis") + unused_replacements[["axis"]],
               commonwealth = total("commonwealth") + unused_replacements[["commonwealth"]] + withdrawal_points)
   level <- campaign_level(points[[1]], points[[2]])

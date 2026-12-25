@@ -8,9 +8,9 @@ arrival <- function(turn, stage, ...) {
 trucks_in <- function(game) colSums(game$units[game$units$active, c("light", "medium", "heavy")])
 
 test_that("4.43: the truck points of the reinforcement track arrive with their units, once", {
-  before <- add_units(arrival(5, 1), arrival_dates()$unit_id[arrival_dates()$arrives_turn == 5 & arrival_dates()$arrives_stage == 1], "E1730")
+  before <- add_units(arrival(5, 1, logistics = TRUE, air = TRUE), arrival_dates()$unit_id[arrival_dates()$arrives_turn == 5 & arrival_dates()$arrives_stage == 1], "E1730")
   own <- trucks_in(before)
-  landed <- arrive(arrival(5, 1))
+  landed <- arrive(arrival(5, 1, logistics = TRUE, air = TRUE))
   expect_equal(unname(trucks_in(landed) - own), c(5, 20, 0))
   expect_equal(trucks_in(arrive(landed)), trucks_in(landed))
 })
@@ -31,13 +31,13 @@ test_that("20.14: the Tiger convoy brings 47 tank points to Alexandria", {
 })
 
 test_that("20.73, 20.78: the diced production of the Commonwealth arrives four game-turns later", {
-  game <- game_new(example_map(), turn = 35, strict = FALSE, air = TRUE) |> roll_production(truck_rolls = c(3, 4, 5), infantry_roll = 5)
+  game <- game_new(example_map(), turn = 35, strict = FALSE, logistics = TRUE, air = TRUE) |> roll_production(truck_rolls = c(3, 4, 5), infantry_roll = 5)
   made <- infantry_and_trucks(35, c(3, 4, 5), 5)
   expect_equal(sum(game$pool$points), sum(made[1:4]))
   expect_equal(unique(game$pool$arrives_turn), 39)
   expect_equal(case_of(roll_production(game)), "20.73")
   for (stage in 1:3) {
-    now <- arrival(39, stage, air = TRUE)
+    now <- arrival(39, stage, logistics = TRUE, air = TRUE)
     game$clock <- now$clock
     game <- arrive(game, units = integer())
   }

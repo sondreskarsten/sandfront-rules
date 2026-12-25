@@ -2,23 +2,45 @@
 % Please edit documentation in R/supply.R
 \name{abandoned}
 \alias{abandoned}
+\alias{leave_vehicles}
 \title{Trucks in a salt marsh}
 \usage{
 abandoned(enemy_within_3 = FALSE, friendly_within_3 = FALSE)
+
+leave_vehicles(state, unit, to)
 }
 \arguments{
 \item{enemy_within_3, friendly_within_3}{Whether combat units are that near.}
+
+\item{state}{A game.}
+
+\item{unit}{Unit number or name.}
+
+\item{to}{Salt marsh hex next to the unit.}
 }
 \value{
-A tibble with the fate of \code{infantry} and \code{guns}.
+A tibble with the fate of \code{infantry} and \code{guns}; \code{leave_vehicles()} a
+game.
 }
 \description{
 \code{abandoned()} gives what happens to the men and guns of vehicles abandoned in a
 salt marsh off a road or track (53.3, 53.31): with an enemy combat unit within
 three hexes and no friendly one, infantry surrenders and guns are captured.
+\code{leave_vehicles()} takes a unit into such a hex next to it, in its movement or
+when it retreats before assault. Tanks, medium and heavy trucks stay there as
+abandoned vehicles, which engineers can recover (\code{\link[=recover_vehicles]{recover_vehicles()}}); light
+trucks and reconnaissance units may go there anyway (8.44). The men pay what the
+hex costs on foot and go no further in the segment. What becomes of them and
+their guns is settled when the movement segment ends, or at once in a retreat.
 }
 \examples{
 abandoned(enemy_within_3 = TRUE)
+map <- example_map()
+marsh <- map$hexes$hex[map$hexes$terrain == "salt marsh"][1]
+game <- game_new(map, strict = FALSE) |>
+  add_custom_unit("Tanks", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 5)) |>
+  leave_vehicles("Tanks", marsh)
+game$vehicles[, c("hex", "model", "status", "toe")]
 }
 \seealso{
 Other supply: 

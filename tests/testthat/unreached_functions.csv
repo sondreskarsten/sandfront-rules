@@ -1,62 +1,59 @@
 name,status,where
-abandoned,open,"53.31, no action abandons trucks in a salt marsh"
 abstract_rules,lookup,tables and entry points for the user
-ace_rating,not checked,
+ace_rating,lookup,"40.18, optional: the player who uses it keeps the kills of a pilot"
 air_attacker,applied,45.16 in fight_planes()
 air_facility_printed,lookup,tables and entry points for the user
 air_facility_rebuild,applied,24.76 in begin_construction()
-alamein_upgrades,open,"63.31 and 63.48, changes before play are not offered"
+alamein_upgrades,lookup,"tables of 63.31 and 63.48, applied by upgrade_at_start()"
 arrival_place,applied,20.14 in arrive()
 assignment_ok,applied,19.23 in assign_unit() through free_slots()
-augmented_headquarters,not checked,
+augmented_headquarters,applied,"19.85 in own_allowance(), 19.84 in augment_anti_tank()"
 breaks_down,applied,21.11 through the rating of the strength row
 can_motorize,applied,8.95 in own_allowance()
 carried_cpa,applied,8.95 in own_allowance()
 chariot_raid_ok,applied,30.41 to 30.45 in plan_chariot_raid() and chariot_attack()
+chart,lookup,tables and entry points for the user
 construction_done,applied,24.12 in the construction phase
 convoy_reach,applied,41.62 in bomb_convoy()
 coverage,lookup,tables and entry points for the user
 coverage_ledger,lookup,tables and entry points for the user
+cp_left,applied,"6.1 in legal_moves() and walk_path(), against the limit of the move"
 dummy_minefield_removed,applied,26.23 in enter_minefield()
 dummy_tank_values,lookup,tables and entry points for the user
 duty_met,applied,10.31 at the end of the combat segment
 engineer_abilities,lookup,tables and entry points for the user
 engineer_may_enter,applied,23.11 in walk_path() through enemy_controlled()
-engineer_strength,not checked,
+engineer_strength,applied,"23.11 through the ratings in parentheses, see raw_points()"
 escapee_fate,applied,28.24 in move_escapees()
 extra_sgsu_ok,applied,34.82 in the air reorganization
 field_repair_ok,applied,22.22 in repair_hex()
 flak_stacks_free,applied,46.17 in stack_points() through free_anti_air()
-flak_trucks,not checked,
+flak_trucks,applied,"46.13 in own_allowance(), one truck point for each point of guns"
 formation_cpa,applied,6.15 in unit_facts()
 fortification_effects,applied,"25.2 in the assault shifts, from the terrain table"
 fortification_level,applied,25.16 through fort_level()
-fortification_reduced_by,not checked,
-fuel_capacity,applied,49.14 in fuel_load()
+fortification_reduced_by,applied,"25.14 in barrage_facility() and drop_bombs(), nothing else lowers a level"
 game_actions,lookup,tables and entry points for the user
 hex_same,lookup,tables and entry points for the user
 hot_weather_loss,applied,49.3 in start_weather()
-infantry_anti_tank_cpa,not checked,
-infantry_six_pounders,open,"63.31, changes before play are not offered"
-maintenance_limit,not checked,
+infantry_anti_tank_cpa,applied,"19.97 in own_allowance(), which leaves the guns out"
+maintenance_limit,applied,"38.33 in ready_planes()"
 may_retreat_before_assault,applied,13.1 in retreat_before_assault()
 may_withdraw_again,applied,"64.75, no unit returns by choice in a game"
 minefield_combat_shift,applied,26.26 in close_assault()
 minefield_entry_cp,applied,26.24 in walk_path()
 minefield_revealed,applied,26.14 in enter_minefield()
-motorization_rate,not checked,
 patrol_allowed,applied,16.13 to 16.22 in patrol()
 port_type,lookup,tables and entry points for the user
 printed_map,lookup,tables and entry points for the user
-prisoner_points,not checked,
-refit_plane,open,"38.39, the optional roll for each plane is not offered"
-replacement_battalions,not checked,
+prisoner_points,applied,"28.11 in capture()"
+replacement_battalions,lookup,"20.43, five points are a battalion"
 replacement_convoy_losses,applied,32.65 in land_abstract_convoy()
 replacement_tons,applied,20.62 in convoy_replacement_tons()
-replacement_victory_points,open,"64.74, victory() takes the unused points as an argument"
 report_ok,applied,42.24 in the reconnaissance report
 reserve_limits,applied,18.22 to 18.24 in walk_path() and the assault
 road_work_ok,applied,24.51 and 24.55 in begin_construction()
+rule,lookup,tables and entry points for the user
 rule_errata,lookup,tables and entry points for the user
 sas_cpa,applied,27.81 in raider_values()
 scenario_extras,lookup,tables and entry points for the user
@@ -69,12 +66,10 @@ siphon_source_ok,applied,49.17 in siphon_fuel()
 stacking_total,applied,9.4 in stack_points()
 storm_at_sea,applied,29.46 in weather_at()
 supply_unit_reacts,applied,32.58 in the reaction of supply units
-towing_supplies,not checked,
-tripoli_release,open,"63.47, points in Tripoli are not held back in the Long Retreat"
+towing_supplies,applied,"21.65, tow_vehicles() charges nothing"
 trucks_needed,applied,54.2 in load_supplies()
 unit_abbreviation,lookup,tables and entry points for the user
 unit_ratings,lookup,tables and entry points for the user
-upgrade_share,open,"63.31, changes before play are not offered"
 vehicle_bar,applied,21.14 in the strength rows
 voluntary_withdrawal_points,applied,64.75 in withdraw_unit() and victory()
 withdrawal_choice,applied,20.81 in withdraw_formations()

@@ -49,6 +49,7 @@ options <- tribble(
   "F204", "Does the hexside that the phasing player assaults across shift the anti-armor fire of the non-phasing player?", "no, only the hex of the armor fired at shifts it", "yes, as it shifts the fire of the phasing player", NA, NA,
   "F206", "When does the Axis run trains on the captured railway?", "in its truck convoy movement phase of each operations stage", "in the naval convoy stage, once a game-turn", NA, NA,
   "F207", "Which rail hexes does the Axis hold when a scenario begins?", "those where its combat units stand", "all west of its most easterly unit", NA, NA,
+  "F208", "Which units change 18-pounders and 18/25-pounders for 25-pounders before El Alamein (63.31)?", "every unit with such guns, anti-tank regiments too", "artillery units only", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -214,6 +215,7 @@ resolved <- tribble(
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
   "F206", "A", "inferred", "54.43 counts the load for each operations stage and 54.46 applies the Commonwealth rail rules, which act in each operations stage. The naval convoy stage comes once a game-turn.",
   "F207", "A", "inferred", "54.41 names the last passage of a land combat unit; the scenarios record no earlier passage.",
+  "F208", "A", "inferred", "The case names 18-pounders, and in its set-up only anti-tank regiments have them; read as artillery units alone, those words would change nothing.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

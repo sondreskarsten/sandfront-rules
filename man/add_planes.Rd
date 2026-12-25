@@ -30,7 +30,8 @@ ready_planes(
   roll = roll_d6(),
   refuel = TRUE,
   refit = TRUE,
-  arm = TRUE
+  arm = TRUE,
+  by_plane = FALSE
 )
 
 fly_mission(
@@ -114,6 +115,10 @@ group, for air combat see \code{\link[=air_battle]{air_battle()}}, for returning
 each plane that must crash land.}
 
 \item{refuel, refit, arm}{Which parts of the maintenance are done.}
+
+\item{by_plane}{Whether each waiting plane is refitted on its own roll of two dice
+(\code{\link[=refit_plane]{refit_plane()}}) and not the squadron on one die (\code{\link[=refit_squadron]{refit_squadron()}}); \code{roll} then
+holds one roll for each waiting plane, or the dice are rolled.}
 
 \item{mission}{\code{"CAP-O"}, \code{"CAP-D"}, \code{"bomb"}, \code{"strafe"}, \code{"strafe and bomb"},
 \code{"mine"}, \code{"reconnaissance"}, \code{"convoy reconnaissance"}, \code{"flak suppression"},
