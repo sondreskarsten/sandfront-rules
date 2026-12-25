@@ -1,0 +1,954 @@
+{
+ "game": "The Campaign for North Africa (SPI, 1979)",
+ "source": "https://archive.org/details/campaign-for-north-africa",
+ "images": "n179-n180",
+ "note": "The 13 printed log sheet forms. Labels, groups, row and box counts are as printed. 'one_per', table names and notes are ours. 'group' and 'case' follow section 4.5. A unit box is blank in print; its contents are described in case 4.52 (cna_rules_01-04.json). label null or section null = nothing printed. The cover says the forms are suggestions and players may redesign them.",
+ "forms": [
+  {
+   "id": "armored_division",
+   "title": "Armored Division Log Sheet",
+   "contents_name": "Allied and Italian Armored and German Division TOE Log Sheet",
+   "case": "4.52",
+   "group": "field commander",
+   "image": "n179",
+   "one_per": "division",
+   "header": [
+    "Division",
+    "Basic Morale"
+   ],
+   "parts": [
+    {
+     "kind": "unit_boxes",
+     "section": null,
+     "count": 1,
+     "note": "Set apart at the top left, no label or symbol.",
+     "flags": [
+      "LS2"
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": "Maneuver Elements and Support",
+     "count": 21,
+     "layout": [
+      4,
+      4,
+      4,
+      4,
+      5
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": "Augmentation",
+     "count": 6,
+     "layout": [
+      3,
+      3
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Combat Information",
+     "fields": [
+      "Anti-Aircraft",
+      "Barrage",
+      "Anti-Armor",
+      "Off Close Assault",
+      "Def Close Assault",
+      "Cohesion"
+     ]
+    },
+    {
+     "kind": "grid",
+     "section": "1st Line Trucks",
+     "columns": [
+      "Light",
+      "Medium",
+      "Heavy"
+     ],
+     "rows": [
+      "Total",
+      "Empty"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Ammunition",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Fuel",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Stores",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Water",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": null,
+     "fields": [
+      "Gun Points",
+      "Trucks",
+      "Infantry Points"
+     ],
+     "note": "Cargo other than supplies carried by the first line trucks."
+    },
+    {
+     "kind": "free_text",
+     "section": "Notes"
+    }
+   ]
+  },
+  {
+   "id": "infantry_division",
+   "title": "Infantry Division Logsheet",
+   "contents_name": "Infantry Division TOE Log Sheet",
+   "case": "4.52",
+   "group": "field commander",
+   "image": "n179",
+   "one_per": "division",
+   "header": [
+    "Infantry Division",
+    "Basic Morale"
+   ],
+   "parts": [
+    {
+     "kind": "unit_boxes",
+     "section": null,
+     "count": 1,
+     "symbols": [
+      "infantry division"
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": "Maneuver Elements",
+     "count": 12,
+     "layout": [
+      4,
+      4,
+      4
+     ],
+     "row_formula": "parent = battalion + battalion + battalion",
+     "symbols": [
+      "infantry, no size mark",
+      "infantry battalion",
+      "infantry battalion",
+      "infantry battalion"
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": "Support",
+     "count": 11,
+     "layout": [
+      7,
+      4
+     ],
+     "symbols": [
+      [
+       "anti-tank",
+       "artillery",
+       "artillery",
+       "artillery",
+       "anti-air",
+       "recon",
+       "engineer"
+      ],
+      [
+       null,
+       null,
+       null,
+       "infantry, no size mark"
+      ]
+     ],
+     "flags": [
+      "LS4",
+      "LS9"
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": "Augmentation",
+     "count": 4
+    },
+    {
+     "kind": "fields",
+     "section": "Combat Information",
+     "fields": [
+      "Anti-Aircraft",
+      "Barrage",
+      "Anti-Armor",
+      "Off Close Assault",
+      "Def Close Assault",
+      "Cohesion"
+     ]
+    },
+    {
+     "kind": "grid",
+     "section": "1st Line Trucks",
+     "columns": [
+      "Light",
+      "Medium",
+      "Heavy"
+     ],
+     "rows": [
+      "Total",
+      "Empty"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Ammunition",
+     "fields": [
+      "Points",
+      "Trucks"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Fuel",
+     "fields": [
+      "Points",
+      "Trucks"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Stores",
+     "fields": [
+      "Points",
+      "Trucks"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Water",
+     "fields": [
+      "Points",
+      "Trucks"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": null,
+     "fields": [
+      "Gun Points",
+      "Trucks",
+      "Infantry Points"
+     ],
+     "note": "The Trucks box is split in two; the halves have no labels.",
+     "flags": [
+      "LS5"
+     ]
+    },
+    {
+     "kind": "free_text",
+     "section": "Notes"
+    }
+   ]
+  },
+  {
+   "id": "brigade",
+   "title": "Brigade TOE",
+   "contents_name": "Brigade TOE Log Sheet",
+   "case": "4.52",
+   "group": "field commander",
+   "image": "n180",
+   "one_per": "brigade or smaller",
+   "header": [],
+   "parts": [
+    {
+     "kind": "unit_boxes",
+     "section": null,
+     "count": 8,
+     "layout": [
+      4,
+      4
+     ],
+     "note": "Left block, no label.",
+     "flags": [
+      "LS2"
+     ]
+    },
+    {
+     "kind": "unit_boxes",
+     "section": null,
+     "count": 4,
+     "layout": [
+      2,
+      2
+     ],
+     "note": "Right block, no label.",
+     "flags": [
+      "LS2"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Combat Information",
+     "fields": [
+      "Anti-Aircraft",
+      "Barrage",
+      "Anti-Armor",
+      "Off Close Assault",
+      "Def Close Assault",
+      "Cohesion"
+     ]
+    },
+    {
+     "kind": "grid",
+     "section": "1st Line Trucks",
+     "columns": [
+      "Light",
+      "Medium",
+      "Heavy"
+     ],
+     "rows": [
+      null,
+      null
+     ],
+     "flags": [
+      "LS3"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Ammunition",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Fuel",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Stores",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Water",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "fields",
+     "section": "Infantry/Guns",
+     "fields": [
+      "Trucks",
+      "Points"
+     ]
+    },
+    {
+     "kind": "free_text",
+     "section": "Notes"
+    }
+   ]
+  },
+  {
+   "id": "field_commander",
+   "title": "Field Commander Control Sheet",
+   "case": "4.52",
+   "group": "field commander",
+   "image": "n180",
+   "one_per": "commander, a row per unit",
+   "header": [],
+   "parts": [
+    {
+     "kind": "fields",
+     "section": "Stores",
+     "fields": [
+      "Front Line (approx)",
+      "Other (approx)"
+     ]
+    },
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Units"
+      },
+      {
+       "label": "CPA"
+      },
+      {
+       "label": "Capability Points Expended"
+      },
+      {
+       "label": "Cohesion"
+      },
+      {
+       "label": "Breakdown Points"
+      },
+      {
+       "label": "Offense",
+       "group": "Close Assault"
+      },
+      {
+       "label": "Defense",
+       "group": "Close Assault"
+      },
+      {
+       "label": "Fuel"
+      },
+      {
+       "label": "Ammo"
+      }
+     ],
+     "rows": 15
+    },
+    {
+     "kind": "blank_cells",
+     "rows": 2,
+     "columns": 3,
+     "note": "Below the table, no labels.",
+     "flags": [
+      "LS2"
+     ]
+    }
+   ],
+   "flags": [
+    "LS1"
+   ]
+  },
+  {
+   "id": "vehicle_repair",
+   "title": "Vehicle Repair Control Sheet",
+   "case": "4.53",
+   "group": "rear area commander",
+   "image": "n180",
+   "one_per": "side, a row per lot of vehicles",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Vehicle Location"
+      },
+      {
+       "label": "Vehicle Type"
+      },
+      {
+       "label": "Nr. of Vehicles"
+      },
+      {
+       "label": "State"
+      }
+     ],
+     "rows": 21
+    }
+   ]
+  },
+  {
+   "id": "naval_convoy",
+   "title": "Naval Log Convoy Sheet",
+   "contents_name": "Naval Convoy Log Sheet",
+   "case": "4.53",
+   "group": "rear area commander",
+   "image": "n180",
+   "one_per": "side, a row per convoy",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Convoy Lane"
+      },
+      {
+       "label": "Game Turn",
+       "group": "Arrives"
+      },
+      {
+       "label": "Op Stage",
+       "group": "Arrives"
+      },
+      {
+       "label": "Tonnage"
+      },
+      {
+       "label": "Ammo",
+       "group": "Supplies"
+      },
+      {
+       "label": "Fuel",
+       "group": "Supplies"
+      },
+      {
+       "label": "Stores",
+       "group": "Supplies"
+      },
+      {
+       "label": "Trucks"
+      },
+      {
+       "label": "Infantry",
+       "group": "Replacement Points"
+      },
+      {
+       "label": "Other",
+       "group": "Replacement Points"
+      }
+     ],
+     "rows": 24
+    }
+   ]
+  },
+  {
+   "id": "pow_control",
+   "title": "POW Control Sheet",
+   "case": "4.53",
+   "group": "rear area commander",
+   "image": "n180",
+   "one_per": "side",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Hex Nr."
+      },
+      {
+       "label": "POW Camp"
+      },
+      {
+       "label": "Nr. Points",
+       "group": "Guards"
+      },
+      {
+       "label": "CP's Expended",
+       "group": "Guards"
+      },
+      {
+       "label": "Unit(s) of Origin",
+       "group": "Guards"
+      },
+      {
+       "label": "Nr. Points",
+       "group": "Prisoners"
+      },
+      {
+       "label": "CP's Expended",
+       "group": "Prisoners"
+      }
+     ],
+     "rows": 6,
+     "name": "in camps"
+    },
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Hex Nr."
+      },
+      {
+       "label": "Guards Marker"
+      },
+      {
+       "label": "Prisoners Marker"
+      },
+      {
+       "label": "Nr. Points",
+       "group": "Guards"
+      },
+      {
+       "label": "CP's Expended",
+       "group": "Guards"
+      },
+      {
+       "label": "Unit(s) of Origin",
+       "group": "Guards"
+      },
+      {
+       "label": "Nr. Points",
+       "group": "Prisoners"
+      },
+      {
+       "label": "CP's Expended",
+       "group": "Prisoners"
+      }
+     ],
+     "rows": 14,
+     "name": "outside camps",
+     "note": "The groups are printed only above the first table.",
+     "flags": [
+      "LS6"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sgsu",
+   "title": "Squadron Ground Support Unit Sheet",
+   "case": "4.54",
+   "group": "air marshal",
+   "image": "n180",
+   "one_per": "airfield",
+   "header": [],
+   "parts": [
+    {
+     "kind": "repeated_block",
+     "count": 6,
+     "block": {
+      "header": [
+       "SGSU",
+       "Hex",
+       "AC Type"
+      ],
+      "columns": [
+       {
+        "label": "ID",
+        "type": "printed number"
+       },
+       {
+        "label": "Pilot"
+       },
+       {
+        "label": "Fuel",
+        "type": "checkbox"
+       },
+       {
+        "label": "Ready",
+        "type": "checkbox"
+       },
+       {
+        "label": "Ammo"
+       },
+       {
+        "label": "Mission"
+       }
+      ]
+     },
+     "rows": [
+      24,
+      24,
+      24,
+      18,
+      18,
+      18
+     ]
+    }
+   ]
+  },
+  {
+   "id": "air_mission",
+   "title": "Air Mission Control Sheet",
+   "contents_name": "Air Mission Log Sheet",
+   "case": "4.54",
+   "group": "air marshal",
+   "image": "n180",
+   "one_per": "target hex, a row per mission type",
+   "header": [
+    "Target Hex"
+   ],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Mission Type"
+      },
+      {
+       "label": "Base of Origin",
+       "repeat": 25
+      }
+     ],
+     "rows": 25,
+     "note": "Target Hex is one undivided cell beside all rows. Each of the 25 narrow columns stands for one base of origin.",
+     "flags": [
+      "LS7"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "trucks",
+   "title": "Truck and Major End Items Control Sheet",
+   "contents_name": "Trucks and Major End Items Control Sheet",
+   "case": "4.55",
+   "group": "logistics commander",
+   "image": "n179",
+   "one_per": "side, a block per truck counter",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Hex Nr.",
+       "lines": 1
+      },
+      {
+       "label": "CP's Expended",
+       "lines": 1
+      },
+      {
+       "label": "Truck Nr.",
+       "lines": 1
+      },
+      {
+       "label": "Light",
+       "group": "Total Truck Pts.",
+       "lines": 3
+      },
+      {
+       "label": "Medium",
+       "group": "Total Truck Pts.",
+       "lines": 3
+      },
+      {
+       "label": "Heavy",
+       "group": "Total Truck Pts.",
+       "lines": 3
+      },
+      {
+       "label": "Trucks with",
+       "group": "Ammunition",
+       "lines": 3
+      },
+      {
+       "label": "Trucks with",
+       "group": "Fuel",
+       "lines": 3
+      },
+      {
+       "label": "Trucks with",
+       "group": "Stores",
+       "lines": 3
+      },
+      {
+       "label": "Trucks with",
+       "group": "Water",
+       "lines": 3
+      },
+      {
+       "label": "Combat Arms & Prisoners",
+       "lines": 3
+      },
+      {
+       "label": "Light",
+       "group": "Empty Trucks",
+       "lines": 1
+      },
+      {
+       "label": "Med",
+       "group": "Empty Trucks",
+       "lines": 1
+      },
+      {
+       "label": "Heavy",
+       "group": "Empty Trucks",
+       "lines": 1
+      }
+     ],
+     "rows": 11,
+     "note": "Each row is a block; lines = writing lines the column has inside the block."
+    }
+   ],
+   "printed_capacity_per_truck_point": {
+    "ammunition": {
+     "light": 2,
+     "medium": 4,
+     "heavy": 8
+    },
+    "fuel": {
+     "light": 50,
+     "medium": 120,
+     "heavy": 250
+    },
+    "stores": {
+     "light": 6,
+     "medium": 15,
+     "heavy": 30
+    },
+    "water": {
+     "light": 40,
+     "medium": 100,
+     "heavy": 200
+    },
+    "infantry": {
+     "light": 0.5,
+     "medium": 1,
+     "heavy": 2
+    },
+    "guns": {
+     "light": null,
+     "medium": 1,
+     "heavy": 1
+    }
+   },
+   "capacity_check": "Same values as chart 54.2."
+  },
+  {
+   "id": "supply_dump",
+   "title": "Supply Dump Control Sheet",
+   "contents_name": "Supply Dumps Control Sheet",
+   "case": "4.55",
+   "group": "logistics commander",
+   "image": "n180",
+   "one_per": "side, a row per dump",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Hex Nr."
+      },
+      {
+       "label": "Supply Dump Nr."
+      },
+      {
+       "label": "Ammo Pts."
+      },
+      {
+       "label": "Fuel Pts."
+      },
+      {
+       "label": "Stores Pts."
+      },
+      {
+       "label": "Water Pts."
+      }
+     ],
+     "rows": 12
+    }
+   ]
+  },
+  {
+   "id": "forces_supply_summary",
+   "title": "Forces Supply Summary",
+   "contents_name": "Forces Supply Summary Sheet",
+   "case": "4.55",
+   "group": "logistics commander",
+   "image": "n179",
+   "one_per": "side",
+   "header": [],
+   "parts": [
+    {
+     "kind": "fields",
+     "section": "Needed per Opstage",
+     "fields": [
+      "Stores (once a week)",
+      "Total Trucks (Convoy Pts.)",
+      "Fuel: Air Force",
+      "Fuel: Combat Units Max.",
+      "Fuel: Combat Units Min.",
+      "Ammo: Combat Units",
+      "Ammo: Air Force"
+     ]
+    },
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Dump/Trucks (page )"
+      },
+      {
+       "label": "Ammunition"
+      },
+      {
+       "label": "Fuel"
+      },
+      {
+       "label": "Stores"
+      },
+      {
+       "label": "Water"
+      }
+     ],
+     "rows": 7,
+     "name": "Currently Available"
+    }
+   ],
+   "flags": [
+    "LS8"
+   ]
+  },
+  {
+   "id": "supply_requisition",
+   "title": "Supply Requisition Form",
+   "case": "4.55",
+   "group": "logistics commander",
+   "image": "n179",
+   "one_per": "request, a row per unit",
+   "header": [],
+   "parts": [
+    {
+     "kind": "table",
+     "columns": [
+      {
+       "label": "Unit"
+      },
+      {
+       "label": "\"Empty\" Trucks"
+      },
+      {
+       "label": "Ammo"
+      },
+      {
+       "label": "Fuel"
+      },
+      {
+       "label": "Stores"
+      },
+      {
+       "label": "Water"
+      },
+      {
+       "label": "Replacement Points"
+      }
+     ],
+     "rows": 7
+    }
+   ]
+  }
+ ],
+ "flags": {
+  "LS1": "Case 4.52 gives the field commander sheet a column for actual barrage points and room for notes. The printed form has neither; it has a Breakdown Points column that 4.52 does not mention.",
+  "LS2": "Boxes or cells without any label in print. What belongs in them is not stated on the form.",
+  "LS3": "Brigade form: the two rows of truck boxes have no row labels. The division forms label them Total and Empty.",
+  "LS4": "Infantry division form: the first three boxes of the second support row have no symbol.",
+  "LS9": "Infantry division form: the first support symbol is the anti-tank symbol of case 4.22 turned upside down. Read as anti-tank.",
+  "LS5": "Infantry division form: the Trucks box for guns and infantry is split in two halves without labels. The armored form has one undivided box.",
+  "LS6": "POW form, second table: Nr. Points and CP's Expended appear twice without a group heading. Read as guards, then prisoners, as in the first table.",
+  "LS7": "Air mission form: whether a cell holds a number of planes or something else is not stated on the form.",
+  "LS8": "Case 4.55 calls this the general supply net sheet and says it shows incoming supply. The printed form has no field for incoming supply."
+ }
+}

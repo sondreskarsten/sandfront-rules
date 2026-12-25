@@ -53,6 +53,7 @@ sequence_steps[sequence_steps$game == "air", c("key", "printed")]
 }
 \seealso{
 Other rulebook data: 
+\code{\link{log_sheets}},
 \code{\link{open_points}},
 \code{\link{order_of_battle}},
 \code{\link{rules}}

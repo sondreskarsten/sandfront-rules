@@ -11,6 +11,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 4.43: 42 RTR arrives at 28/2 with 4 medium trucks, not 4 Matildas, and 64/2 withdraws the 32nd Army
   Tank Brigade, which returns at 76/2.
 
+* New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5).
+
 # sandfront 0.3.1
 
 Review against the play-through video "The 1,500 Hour Board Game" (603 claims, three council rounds),
