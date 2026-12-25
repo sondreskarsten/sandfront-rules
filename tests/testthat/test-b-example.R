@@ -104,7 +104,8 @@ test_that("15.EX n38 to n40: four damage points remove two Crusader points; the 
   game <- printed() |>
     edit_unit("Stuarts", pinned = TRUE) |>
     phase("anti-armor", "axis") |>
-    fire_anti_armor("Panzers", "C2106", toe = 5, roll = 51)
+    fire_anti_armor("Panzers", "C2106", toe = 5, roll = 51) |>
+    resolve_anti_armor()
   expect_match(game_log(game)$text[game_log(game)$case == "14.6"], "30 raw points on C2106, roll 51: 4 damage")
   expect_equal(toe_of(game, "Crusaders"), 5)
   expect_equal(toe_of(game, "Stuarts"), 8)
@@ -121,7 +122,8 @@ test_that("15.EX n42: armor protection 4 means one Panzer point for 3 damage, ta
   game <- printed() |>
     phase("anti-armor", "axis") |>
     fire_anti_armor("Panzers", "C2106", toe = 5, roll = 51) |>
-    fire_anti_armor("2-pounders", "C2005", roll = 33)
+    fire_anti_armor("2-pounders", "C2005", roll = 33) |>
+    resolve_anti_armor()
   expect_match(game_log(game)$text[game_log(game)$case == "14.6"][2], "24 raw points on C2005, roll 33: 2 damage")
   expect_equal(toe_of(game, "Panzers"), 7)
   expect_equal(game$combat$fired[game$combat$unit_id == unit(game, "Panzers")$unit_id], 4)
@@ -228,6 +230,7 @@ test_that("15.EX: the whole combat through the engine, with strengths recalculat
     phase("anti-armor", "axis") |>
     fire_anti_armor("Panzers", "C2106", toe = 5, roll = 51) |>
     fire_anti_armor("2-pounders", "C2005", roll = 55) |>
+    resolve_anti_armor() |>
     phase("assault", "axis")
   expect_equal(toe_of(game, "Crusaders"), 5)
   expect_equal(toe_of(game, "Panzers"), 6)

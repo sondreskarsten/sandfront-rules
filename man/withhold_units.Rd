@@ -35,6 +35,8 @@ into the hex may not be withheld (14.12), nor a unit that has fired.
 barrage it: the number of targets and the class of each, without strength or
 name (12.21 to 12.24). Units that the firing player knows from a patrol or from
 earlier combat are named.
+A dummy tank formation is listed as an armored unit; fire at it takes nothing
+off (12.22, 16.41).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>

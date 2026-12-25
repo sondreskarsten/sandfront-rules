@@ -93,6 +93,8 @@ test_that("14.0: anti-armor fire destroys armor, leaves a marker and is logged",
   game <- duel() |> fire_anti_armor("Panzers", "C2003", roll = 66)
   expect_equal(tail(game_log(game)$case, 1), "14.43")
   expect_true("14.6" %in% game_log(game)$case)
+  expect_equal(toe_of(game, "Matildas"), 6)
+  game <- resolve_anti_armor(game)
   expect_lt(toe_of(game, "Matildas"), 6)
   expect_equal(game$vehicles$status, "destroyed")
   expect_equal(game$vehicles$toe, 6 - toe_of(game, "Matildas"))
@@ -123,7 +125,7 @@ test_that("14.21: withheld armor is not hit and does not fire", {
   game <- duel() |> withhold_units("Matildas")
   expect_equal(tail(game_log(game)$case, 1), "14.21")
   expect_error(fire_anti_armor(game, "Matildas", "C2004", roll = 33), class = "rule_violation")
-  shot <- fire_anti_armor(game, "Panzers", "C2003", roll = 66)
+  shot <- fire_anti_armor(game, "Panzers", "C2003", roll = 66) |> resolve_anti_armor()
   expect_equal(toe_of(shot, "Matildas"), 6)
   expect_lt(toe_of(shot, "Valentines"), 6)
   expect_error(close_assault(phase(game, "assault", "commonwealth"), "Matildas", "C2004"), class = "rule_violation")
@@ -136,7 +138,7 @@ test_that("11.0: only unpinned armor and gun units are withheld", {
 })
 
 test_that("15.EX n39: pinned armor takes no anti-armor losses", {
-  game <- duel() |> edit_unit("Matildas", pinned = TRUE) |> fire_anti_armor("Panzers", "C2003", roll = 66)
+  game <- duel() |> edit_unit("Matildas", pinned = TRUE) |> fire_anti_armor("Panzers", "C2003", roll = 66) |> resolve_anti_armor()
   expect_equal(toe_of(game, "Matildas"), 6)
   expect_lt(toe_of(game, "Valentines"), 6)
 })

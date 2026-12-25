@@ -36,9 +36,10 @@ split_trucks(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 \arguments{
 \item{state}{A game.}
 
-\item{unit, parent, convoy}{Unit numbers or names.}
+\item{unit, parent, convoy}{Unit numbers or names; for \code{check_breakdowns()} also several
+units that stopped in one hex.}
 
-\item{rolls}{Two dice (11 to 66) for each vehicle type of each unit, trucks last.}
+\item{rolls}{Two dice (11 to 66) for each vehicle type, rating and column of the stack.}
 
 \item{reserve}{Reserve status: 1 or 2.}
 
@@ -64,11 +65,12 @@ A game, a tibble for \code{reserve_limits()} or a logical for
 \code{reserve_assault_ok()}.
 }
 \description{
-\code{check_breakdowns()} rolls for the vehicles of a unit and of all that is
-attached to it when it has stopped (21.2, 21.23, 21.24): tanks, self-propelled
-guns, armored cars and truck points, each type with its own dice and its own
-rating, and units in different columns apart (21.0, 21.11, 21.12, 21.13,
-21.14, 21.28, 21.29, 21.34, 21.36). The points of headquarters never break
+\code{check_breakdowns()} rolls for the vehicles of a unit or a stack and of all that is
+attached to it when it has stopped (21.2, 21.23, 21.24): tanks and self-propelled
+guns, armored cars, and truck points. The vehicles of a stack with one type and
+rating take one roll together, apart by column, and the loss, rounded up once, is
+spread evenly over them (21.0, 21.11, 21.12, 21.13, 21.14, 21.28, 21.29, 21.34,
+21.36). The points of headquarters never break
 down (addenda to 21.11). Breakdown points come from all movement, also
 reaction and retreat, and build up over the stage (21.22, 21.25); a unit that
 was checked rolls again only in a higher column (21.26). Nothing is rolled in

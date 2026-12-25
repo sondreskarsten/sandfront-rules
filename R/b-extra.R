@@ -11,6 +11,8 @@
 #' barrage it: the number of targets and the class of each, without strength or
 #' name (12.21 to 12.24). Units that the firing player knows from a patrol or from
 #' earlier combat are named.
+#' A dummy tank formation is listed as an armored unit; fire at it takes nothing
+#' off (12.22, 16.41).
 #'
 #' @param state A game.
 #' @param units Unit numbers or names.
@@ -48,10 +50,12 @@ barrage_targets <- function(state, hex = "C2003", known = integer()) {
   units <- pick_rows(state$units, which(state$units$active & state$units$hex == hex_id(hex)))
   units <- pick_rows(units, which(map_lgl(seq_len(nrow(units)), \(i) barrage_target(state, pick_rows(units, i)))))
   class <- map_chr(seq_len(nrow(units)), \(i) target_class(strength_in(state, units$unit_id[i]), units$category[i])[1])
+  dummies <- sum(state$works$hex == hex_id(hex) & state$works$kind == "dummy tanks")
+  class <- c(class, rep("armor", dummies))
   number <- map_int(seq_along(class), \(i) sum(class[seq_len(i)] == class[i]))
-  seen <- units$unit_id %in% known
-  tibble(target = paste(class, number), class = class, unit_id = if_else(seen, units$unit_id, NA_integer_),
-         name = if_else(seen, units$name, NA_character_))
+  seen <- c(units$unit_id %in% known, rep(FALSE, dummies))
+  tibble(target = paste(class, number), class = class, unit_id = if_else(seen, c(units$unit_id, rep(NA, dummies)), NA_integer_),
+         name = if_else(seen, c(units$name, rep(NA, dummies)), NA_character_))
 }
 
 #' Barrage of facilities

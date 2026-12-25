@@ -4,6 +4,16 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Anti-armor fire is simultaneous: `fire_anti_armor()` notes the losses, and the new `resolve_anti_armor()` takes them off
+  when all fire is done (14.0). `close_assault()`, `assault_hex()`, `end_combat()` and `advance()` call it.
+* Units in reserve neither barrage, fire anti-armor nor assault (18.0), and a unit in Reserve II neither reacts nor
+  retreats before assault (18.22).
+* A close assault goes against three hexes at most, which must adjoin (15.24), and the points a unit used elsewhere count
+  for the half of 15.25: `close_assault(elsewhere = )`. The defenders are out of it only when all are pinned (15.29).
+* The captured percentage is rounded up once for the losses of a side, guns included (15.85, 15.86).
+* `check_breakdowns()` takes all units that stopped in a hex and rolls once for each type, rating and column (21.28, 21.36).
+* Truck points lost past those of the target come off its parent unit (12.46).
+* `barrage_targets()` lists a dummy tank formation as an armored unit, and it can be shelled (12.22, 16.4).
 * Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);
   only the five points were counted. The simulated player moves such units out of a hex with too many of them.
 * The simulated player tries another unit when the one it picked cannot move, and in later segments picks among the units
