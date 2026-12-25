@@ -2874,7 +2874,7 @@ game_invariants <- function(state, since = NULL) {
     filter(.data$active, on_map(.data$hex), .data$category != "raider") |>
     summarise(sides = dplyr::n_distinct(.data$side), .by = "hex") |>
     filter(.data$sides > 1)
-  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% c(boxes, "Germany") | str_starts(state$units$hex, "in transit")
+  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% c(boxes, "Germany") | commando_kind(state$units$name) %in% "Layforce" & state$units$hex == "Alexandria" | str_starts(state$units$hex, "in transit")
   stock <- unlist(state$supplies[c("ammunition", "fuel", "stores", "water")])
   sections <- as.character(unique(rules$section))
   cargo <- state$supplies[state$supplies$kind %in% c("cargo", "load") & rowSums(state$supplies[supply_goods]) > 0, ]
