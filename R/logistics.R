@@ -770,7 +770,7 @@ spend_water <- function(state) {
   for (i in seq_len(nrow(held))) state <- feed_captives(state, held$hex[i], held$side[i], prisoner_care(held$points[i])$stores, "51.12")
   units <- filter(state$units, .data$active, on_map(.data$hex))
   promised <- numeric()
-  weather <- weather_at(state$weather, units$hex)
+  weather <- weather_over(state, units$hex)
   rate <- map_dbl(unique(weather), \(kind) water_use(1, 0, kind, 0))[match(weather, unique(weather))]
   flows <- water_flows(state, units$hex, units$side) | on_own_supplies(state, units$unit_id)
   for (i in seq_len(nrow(units))) {
@@ -891,7 +891,7 @@ work_projects <- function(state) {
   counted <- pmap_lgl_safe(state$projects, \(project, hex, side, units, done, needed) {
     crew <- filter(state$units, .data$unit_id %in% units, .data$active)
     nrow(crew) == length(units) && all(crew$hex == hex) && all(crew$cp_spent == 0) && !any(crew$pinned) &&
-      weather_effects(weather_at(state$weather, hex))$construction
+      weather_effects(weather_over(state, hex))$construction
   })
   state$projects$done <- state$projects$done + counted
   ready <- state$projects[state$projects$done >= state$projects$needed, ]
@@ -929,7 +929,7 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   marker <- state$vehicles[row, ]
   city <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city"
   hostile <- hex %in% controlled_hexes(state, other_side(side))
-  ok <- repair_allowed(place, hostile, weather_at(state$weather, hex), marker$towed_phase, marker$towed_stage, city)
+  ok <- repair_allowed(place, hostile, weather_over(state, hex), marker$towed_phase, marker$towed_stage, city)
   require_rule(ok, "22.13", paste("No repair is possible in", hex))
   toe <- min(toe %||% marker$toe, marker$toe)
   class <- weapons$class[match(model, weapons$weapon)]

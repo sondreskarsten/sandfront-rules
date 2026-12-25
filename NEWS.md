@@ -8,6 +8,12 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   cities (20.76), because points cannot march out in the movement segment (9.14, 20.46).
 * The simulated player sends trained replacement points to units that need them in the truck convoy phase (20.44, 20.46)
   and moves points in training out of a full city hex to Helwan (17.32). They stayed where they landed.
+* The delta is spared a sandstorm (29.41) everywhere: flights, refits, patrols, repairs and construction asked only for
+  the map section. In a rainstorm a unit cannot leave the delta either (29.58).
+* A sandstorm shifts the breakdown roll when at least half of the points of the *phase* were spent in it (29.45), not
+  of the whole stage, and points spent in a retreat count.
+* Movement by road or railroad costs at least half a point a hex (8.31), infantry on foot pays nothing extra for a
+  bridged major river, and a railroad through a swamp no longer cancels a minor river.
 * `game_invariants()` counts tank points repaired in the repair phase against the stacking limit from the next movement
   segment on (9.14, 9.31), where it called the hex overfilled at once.
 * The third battalion of a Bersaglieri regiment is a motorcycle battalion or another Bersaglieri infantry battalion,
@@ -246,6 +252,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `?rules` says what `status` in `rule_references` measures.
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* `jsonlite` and `withr`, which tests use, are in Suggests. The scenario example of `?reduced_toe` is in
+  `\donttest{}`.
 * A check with `--as-cran` is clean of documentation findings: `type` of `withdraw_squadron()` is on its
   own help page, `by_plane` of `ready_planes()` is documented, no example line is wider than 100
   characters, `codetools`, which a test uses, is in Suggests, and the map datasets that functions

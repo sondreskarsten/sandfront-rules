@@ -489,7 +489,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   }
   range <- distance %||% flight_distance(mine$base, hex)
   # 29.0: weather belongs to an operations stage, and the strategic missions come before the first one
-  storms <- if (strategic) character() else map_chr(keep(c(mine$base, hex), on_map), \(h) weather_at(state$weather, h))
+  storms <- if (strategic) character() else map_chr(keep(c(mine$base, hex), on_map), \(h) weather_over(state, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   one_way <- transfer || identical(aim, "stay")
   require_rule(flight_allowed(mine$plane, configuration, range, one_way), "37.11", paste(hex, "is out of range."))
@@ -1374,7 +1374,7 @@ scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALS
   }
   require_rule(!enemy_next_to(state, mine$base, mine$side), "39.11", paste("An enemy unit is next to", mine$base))
   require_rule(on_map(mine$base) && on_map(hex), "40.33", "A scramble is flown on the map.")
-  storms <- map_chr(c(mine$base, hex), \(h) weather_at(state$weather, h))
+  storms <- map_chr(c(mine$base, hex), \(h) weather_over(state, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   ready <- min(mine$fuelled, mine$refitted, squadron_capacity(mine$nation, state$clock$turn)[["ready"]])
   require_rule(ready > 0, "37.15", paste(squadron, "has no planes ready."))
@@ -1475,7 +1475,7 @@ emergency_flight_from <- function(state, squadron, to, rolls = NULL, distance = 
   require_rule(mine$fuelled > 0, "37.32", paste(squadron, "has no fuelled planes."))
   range <- distance %||% flight_distance(mine$base, to)
   require_rule(range <= 2 * plane_spec(mine$plane, 1)$range, "37.34", paste(to, "is out of range."))
-  storms <- map_chr(keep(c(mine$base, to), on_map), \(h) weather_at(state$weather, h))
+  storms <- map_chr(keep(c(mine$base, to), on_map), \(h) weather_over(state, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   landing <- facility_at(state, to)
   if (!is.null(landing)) require_rule(facility_takes(mine$plane, landing$kind), "36.3", paste(mine$plane, "may not use a", landing$kind))
@@ -1590,7 +1590,7 @@ storm_refits <- function(state) {
   if (!state$options$air || nrow(state$planes) == 0) return(state)
   bases <- unique(state$planes$base[is.na(state$planes$mission) & on_map(state$planes$base)])
   for (base in bases) {
-    if (weather_at(state$weather, base) != "sandstorm" || get_mark(state, base, "sandstorm") > 0) next
+    if (weather_over(state, base) != "sandstorm" || get_mark(state, base, "sandstorm") > 0) next
     rows <- which(state$planes$base == base & is.na(state$planes$mission) & state$planes$refitted > 0)
     owed <- sandstorm_refits(sum(state$planes$refitted[rows]))
     total <- owed
@@ -1692,11 +1692,11 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
   if (drop) {
     if (tons > 0) require_rule(fuel == 0 && water == 0 && all(droppable(c("ammunition", "stores"))), "42.46", "Only ammunition and stores are dropped.")
     if (!is.null(unit)) {
-      ok <- airdrop_allowed(spot$terrain, feature_distance, foes, zoc, friends, FALSE, weather_at(state$weather, hex)) && !spot$place %in% "major city"
+      ok <- airdrop_allowed(spot$terrain, feature_distance, foes, zoc, friends, FALSE, weather_over(state, hex)) && !spot$place %in% "major city"
       require_rule(ok, "42.43", paste("No unit may be dropped into", hex))
     }
     if (tons > 0) {
-      ok <- airdrop_allowed(spot$terrain, feature_distance, foes, zoc, friends, TRUE, weather_at(state$weather, hex)) && !spot$place %in% "major city"
+      ok <- airdrop_allowed(spot$terrain, feature_distance, foes, zoc, friends, TRUE, weather_over(state, hex)) && !spot$place %in% "major city"
       require_rule(ok, "42.46", paste("No supplies may be dropped into", hex))
     }
   }

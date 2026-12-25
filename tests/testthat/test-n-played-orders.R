@@ -203,6 +203,8 @@ positions <- list(
   overrun_sgsu = \() air() |> add_custom_unit("SGSU 1", "Commonwealth", "C2004", category = "sgsu") |> add_custom_unit("Pz", "German", "C2005", strength_of("Pz III H", 5)),
   emergency_flight_from = \() air() |> field("C2002", "commonwealth") |> field("C2010", "commonwealth") |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
     add_custom_unit("Pz", "German", "C2003", strength_of("Pz III H", 5)),
+  march_points = \() land() |> add_custom_unit("Weak Bn", "Commonwealth", "C2004", rifles(3)) |> edit_unit("Weak Bn", max_toe = 6) |>
+    add_custom_unit("Points", "Commonwealth", "C2007", rifles(3), category = "replacement", stacking = 0) |> edit_unit("Points", training = 3),
   sweep_mines = \() mark(positions$clear_port(), "Tobruk", "mines", 2, "game")
 )
 

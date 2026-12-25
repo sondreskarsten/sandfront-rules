@@ -846,9 +846,12 @@ start_squadrons <- function(state) {
 #' infantry_six_pounders(c(10, 20))
 #' upgrade_share(11)
 #' alamein_upgrades("axis")
+#' \donttest{
+#' # scenario_game() on the printed map takes more than five seconds
 #' game <- scenario_game("The Last Chance", printed_map()) |>
 #'   upgrade_at_start("605th SP Panzerjaeger Bn")
 #' game_log(game, 1)
+#' }
 reduced_toe <- function(toe = 6, fraction = 2 / 3) ceiling(toe * fraction - 1e-9)
 
 #' @rdname reduced_toe
