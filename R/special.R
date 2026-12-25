@@ -1,7 +1,8 @@
 #' Patrols, dummy tanks and trains in a game
 #'
 #' `send_patrol()` sends points of units to look at a hex (16.0, 16.1, 16.2,
-#' 16.3). The points come from the units of 16.11 (16.12), two from a hex (16.13)
+#' 16.3). Only the phasing side sends one. The points come from the units of 16.11,
+#' in whole points and each unit named once (16.12), two from a hex (16.13)
 #' and three to a hex (16.14) in a stage, from units with cohesion better than -8
 #' (16.15) and outside storms (16.17), in a stage without anti-armor fire or close
 #' assault by the player (16.21; ruling F59 B takes the outline of 48.0 in the
@@ -11,14 +12,17 @@
 #' other than those of the target (16.22). A player may send as many patrols as
 #' these limits leave (16.21). Each point costs ammunition and fuel in the
 #' logistics game (16.16). Losses of the patrol are taken at once and captured
-#' points become prisoners (16.31, 16.33); the owner of the hex then loses a point
+#' points become prisoners (16.31, 16.33), an infantry point with the truck that
+#' carried it; the owner of the hex then loses a point
 #' on the objective loss table, from a combat unit or else from trucks, anti-air,
 #' engineers or headquarters (16.34); the owner names the combat unit with
 #' `victim`. Light tanks in a mixed unit or with a headquarters patrol, its other
 #' points stay behind (16.11, 16.12). `patrol_report()` gives what the owner of the
-#' hex must tell (16.5, 16.51 to 16.55), a dummy tank battalion included (16.45).
+#' hex must tell (16.5, 16.51 to 16.55), by the strength the units had when the
+#' patrol came, a dummy tank battalion included (16.45).
 #' `place_dummy_tanks()` puts a dummy tank battalion in a hex in the construction
-#' segment for 10 stores (16.4, 16.41, 16.42, 16.43) and `remove_dummy_tanks()`
+#' segment for 10 stores, not with an Italian combat unit or headquarters (16.4,
+#' 16.41, 16.42, 16.43), and `remove_dummy_tanks()`
 #' takes it off when its formation is assaulted or loses its armor to anti-armor
 #' fire (16.46). `move_by_rail()` carries Commonwealth units along the railroad
 #' under the rail movement rules (8.71 to 8.78; 54.3 is the same railway carrying
