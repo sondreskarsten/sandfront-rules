@@ -59,8 +59,8 @@ A game.
 Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
 leaves port loses the repair work done on it (30.37). From Alexandria it also takes
 a ship to Valletta, which holds five, and from there only back; the stage of the
-trip is neither time in port nor time at sea (30.18), and a ship below half its guns
-stays in port (30.36). \code{bombard_from_sea()}
+trip is neither time in port nor time at sea (30.18). A ship that fell below half its
+guns stays in port until it has more than half again (30.36). \code{bombard_from_sea()}
 fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 the unit joins the combat record as barraged, the hex counts as barraged
 (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in

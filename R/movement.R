@@ -490,7 +490,7 @@ large_enemy_near <- function(state, me, ids, mover) {
   others <- set_units(state, ids, active = FALSE)
   shut <- c(others$units$hex[others$units$active & others$units$side == me$side], controlled_hexes(others, me$side))
   any(map_lgl(foes[away == 2], \(foe) {
-    between <- setdiff(intersect(hex_neighbours(me$hex), hex_neighbours(foe)), shut)
+    between <- setdiff(intersect(intersect(hex_neighbours(me$hex), hex_neighbours(foe)), state$map$hexes$hex), shut)
     any(map_lgl(between, \(hex) open(c(me$hex, hex, foe))))
   }))
 }

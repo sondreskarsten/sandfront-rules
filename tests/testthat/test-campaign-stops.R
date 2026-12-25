@@ -67,3 +67,27 @@ test_that("9.4, 9.28, 19.41: a shell stacks at the value of the next lower size"
   weak$strength$toe[weak$strength$unit_id == weak$units$unit_id[2]] <- 2
   expect_equal(stack_points(weak, "C1907"), 1)
 })
+
+test_that("9.28, 10.11, 10.34: a shell exerts a zone, and is held off, at the next lower size", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Regiment", "German", "C2004", strength_of("Pz III H", 12), category = "tank", stacking = 2)
+  zone <- function(state) length(controlled_hexes(state, "axis"))
+  expect_gt(zone(game), 0)
+  weak <- game
+  weak$units$max_toe <- 30
+  expect_true(unit_is_shell(weak, "Regiment"))
+  expect_equal(unit_level(weak, "Regiment"), 1)
+  expect_equal(zone(weak), 0)
+  # A battalion beside it makes two stacking points; a shell of one does not.
+  beside <- add_custom_unit(weak, "Battalion", "German", "C2004", strength_of("Pz III H", 6), category = "tank")
+  expect_gt(zone(beside), 0)
+  beside$units$max_toe[2] <- 30
+  expect_equal(zone(beside), 0)
+})
+
+test_that("59.2, F160: a set-up stack over the limit is no fault before play begins", {
+  game <- scenario_game("Operation Crusader")
+  expect_equal(stack_points(game, "C4507"), 7)
+  checks <- game_invariants(game)
+  expect_true(checks$ok[checks$check == "stacking limits hold"])
+})

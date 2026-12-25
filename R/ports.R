@@ -253,6 +253,8 @@ coastal_voyage <- function(sea_hexes = 0, loads = 0, unloads = 0) {
 #' @param current Current gun rating.
 #' @param stages_in_port,stages_at_sea Stages since the last action.
 #' @param port `"Alexandria"` or `"Valletta"`.
+#' @param mending Whether the ship fell below half its gun rating and is under
+#'   repair: it then needs more than half to sail, not just half.
 #' @param roll One die.
 #' @param dice Dice for damage.
 #'
@@ -265,8 +267,9 @@ coastal_voyage <- function(sea_hexes = 0, loads = 0, unloads = 0) {
 #' chariot_raid(roll = 1, dice = c(3, 4, 5))
 #' coastal_battery(raw = 12, vulnerability = 6)
 #' coastal_battery(raw = 12, vulnerability = 4, emplaced = TRUE)
-#' # A ship below half of its gun rating stays in port
+#' # A ship below half of its gun rating stays in port until it has more than half
 #' ship_may_sail(gun = 6, current = 2)
+#' ship_may_sail(gun = 6, current = 3, mending = TRUE)
 #' ship_may_sail(gun = 6, current = 4, stages_in_port = 4, stages_at_sea = 2)
 damage_ship <- function(gun = 6, aa = 12, damage = 0) {
   left <- pmax(0, gun - damage)
@@ -289,10 +292,10 @@ coastal_battery <- function(raw = 0, vulnerability = 6, emplaced = FALSE) {
 
 #' @rdname damage_ship
 #' @export
-ship_may_sail <- function(gun = 6, current = 6, stages_in_port = 2, stages_at_sea = 0, port = "Alexandria") {
+ship_may_sail <- function(gun = 6, current = 6, stages_in_port = 2, stages_at_sea = 0, port = "Alexandria", mending = FALSE) {
   needed <- 2 * min(stages_at_sea, 3)
   if (port == "Valletta" && needed > 0 && ruling("F43") == "B") return(FALSE)
-  current >= 0.5 * gun && current > 0 && (stages_at_sea %in% 1:2 && stages_in_port == 0 || stages_in_port >= needed)
+  (current > 0.5 * gun || !mending && current == 0.5 * gun) && current > 0 && (stages_at_sea %in% 1:2 && stages_in_port == 0 || stages_in_port >= needed)
 }
 
 #' @rdname damage_ship

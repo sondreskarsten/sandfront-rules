@@ -370,6 +370,9 @@ capture_in_hex <- function(state, ids, hex) {
 #' friendly combat unit, in the movement phase, not in both (32.33); a depot moves
 #' only in the truck convoy phase (47.32). A real supply unit burns one fuel point
 #' in a stage in which it moves (32.24), a depot from its own stock (47.14).
+#' `react_supply_unit()` moves one of the other side out of the way of an enemy
+#' combat unit that moves adjacent, unless that unit has an allowance of 35 or more
+#' (32.58).
 #'
 #' `rail_supply_units()` sends at most two Commonwealth supply units along the
 #' railway in one direction in a stage (32.34); a depot counts as two (47.33).
@@ -392,6 +395,7 @@ capture_in_hex <- function(state, ids, hex) {
 #' @param with Combat unit the supply unit stays with in the movement phase.
 #' @param to Destination: a hex, or a port for `ship_supply_unit()`.
 #' @param from Port of origin.
+#' @param approached_by Enemy unit that moved adjacent.
 #' @param ships Axis coastal ships used, see [add_coastal_ship()].
 #' @param sea_hexes Sea hexes between the ports.
 #' @param planes Transport planes used, with the air game.
@@ -405,6 +409,12 @@ capture_in_hex <- function(state, ids, hex) {
 #'   move_supply_unit("S1", c("C2003", "C2004"))
 #' supply_units(game)
 #' rail_supply_units(game, "S1", "C2008") |> supply_units()
+#'
+#' # Out of the way of infantry that comes adjacent
+#' near <- game_new(example_map(), strict = FALSE) |>
+#'   add_supply_unit("C2002", "commonwealth", motorization = 30, name = "S1") |>
+#'   add_custom_unit("Bersaglieri", "Italian", "C2003", strength_of("s", 6, "Italian"))
+#' react_supply_unit(near, "S1", "C2001", "Bersaglieri") |> game_log(1)
 #'
 #' # One supply unit gets motorization points and is flown to a division
 #' # headquarters, another goes by sea
@@ -452,6 +462,7 @@ move_supply_unit <- function(state, supply_unit, path, with = NULL) {
   require_rule(get_mark(state, supply_unit, "flown") == 0, "32.37", paste(supply_unit, "was flown this stage and does not move."))
   phase <- if (convoy) 2 else 1
   before <- get_mark(state, supply_unit, "moved in")
+  rested <- get_mark(state, supply_unit, "cp spent") == 0
   require_rule(before %in% c(0, phase), "32.33", "A supply unit moves in the movement phase or in the truck convoy phase, not in both.")
   if (!convoy) {
     require_rule(mine$kind != "depot", "47.32", "A depot moves only in the truck convoy phase.")
@@ -469,7 +480,7 @@ move_supply_unit <- function(state, supply_unit, path, with = NULL) {
   spent <- get_mark(state, supply_unit, "cp spent") + sum(cost$cp)
   require_rule(spent <= limits$cpa + 1e-9, "32.58", paste0(supply_unit, " would spend ", spent, " points; its allowance is ", limits$cpa, "."))
   require_rule(supply_stack_ok(state, there, mine$kind, supply_unit), if (mine$kind == "depot") "47.82" else "32.14", paste("Too many supply units in", there))
-  if (before == 0 && mine$kind != "dummy supply unit") {
+  if (rested && mine$kind != "dummy supply unit") {
     sources <- if (mine$kind == "depot") row else which(state$supplies$hex == mine$hex & state$supplies$side == mine$side & state$supplies$kind == "supply unit")
     state <- draw_supply(state, sources, supply_unit, fuel = 1, case = "32.24")
   }
@@ -480,6 +491,43 @@ move_supply_unit <- function(state, supply_unit, path, with = NULL) {
     set_mark(supply_unit, "moved in", phase, "stage") |>
     set_mark(supply_unit, "cp spent", spent, "stage") |>
     note(if (mine$kind == "depot") "47.32" else "32.33", supply_unit, " goes from ", path[1], " to ", there, " for ", sum(cost$cp), " points")
+}
+
+#' @rdname motorize_supply_unit
+#' @export
+react_supply_unit <- function(state, supply_unit, path, approached_by) {
+  local_rulings(state)
+  row <- supply_row(state, supply_unit)
+  mine <- state$supplies[row, ]
+  foe <- unit_of(state, approached_by)
+  require_step(state, "movement")
+  require_rule(!mine$side %in% phasing_side(state) && foe$side != mine$side, "8.51", "Only the side that is not phasing reacts.")
+  near <- on_map(mine$hex) && on_map(foe$hex) && hex_distance(mine$hex, foe$hex) == 1 && nrow(combat_units(state, foe$side, foe$hex)) > 0
+  require_rule(near, "8.51", "A reaction answers an enemy combat unit that moves adjacent.")
+  require_rule(supply_unit_reacts(unit_cpa(state, foe$unit_id)), "32.58", paste(foe$name, "is too fast for", supply_unit, "to react."))
+  limits <- supply_unit_limits(mine$kind)
+  require_rule(get_mark(state, supply_unit, "motorization") >= limits$motorization, if (mine$kind == "depot") "47.31" else "32.32",
+               paste0(supply_unit, " needs ", limits$motorization, " motorization points to move."))
+  path <- hex_id(path)
+  if (path[1] != mine$hex) path <- c(mine$hex, path)
+  there <- tail(path, 1)
+  require_rule(!any(path[-1] %in% state$units$hex[state$units$active & state$units$side != mine$side]), "8.13", "The path enters an enemy-occupied hex.")
+  require_rule(!any(path[-1] %in% enemy_controlled(state, mine$side)), "8.55", "Reacting units may not enter an enemy zone of control.")
+  cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, mine$side), FALSE, limits$cpa)
+  require_rule(all(cost$allowed), "8.13", paste(supply_unit, "cannot follow that path."))
+  before <- get_mark(state, supply_unit, "cp spent")
+  require_rule(before + sum(cost$cp) <= limits$cpa + 1e-9, "32.58", paste0(supply_unit, " would spend ", before + sum(cost$cp), " points; its allowance is ", limits$cpa, "."))
+  require_rule(supply_stack_ok(state, there, mine$kind, supply_unit), if (mine$kind == "depot") "47.82" else "32.14", paste("Too many supply units in", there))
+  if (before == 0 && mine$kind != "dummy supply unit") {
+    sources <- if (mine$kind == "depot") row else which(state$supplies$hex == mine$hex & state$supplies$side == mine$side & state$supplies$kind == "supply unit")
+    state <- draw_supply(state, sources, supply_unit, fuel = 1, case = "32.24")
+  }
+  row <- which(state$supplies$holder %in% supply_unit)
+  if (length(row) == 0) return(note(state, "32.15", supply_unit, " burned its last fuel"))
+  state$supplies$hex[row] <- there
+  state |>
+    set_mark(supply_unit, "cp spent", before + sum(cost$cp), "stage") |>
+    note("32.58", supply_unit, " reacts to ", foe$name, " and goes to ", there, " for ", sum(cost$cp), " points")
 }
 
 rail_connected <- function(state, from, to) {
@@ -634,7 +682,8 @@ fly_supply_unit <- function(state, supply_unit, to = "C2006", planes = 0) {
 #' three depots and 25 points with the air game (47.62).
 #' `attack_abstract_convoy()` is the Commonwealth attack on a lane in any weather
 #' (32.63): bomb points from chart 32.66 and two dice on the bombardment table
-#' (32.64), with the losses of 32.65 or 47.65 taken when the convoy lands. With the
+#' (32.64), with the replacement points of the game-turn in the first lane planned
+#' and the losses of 32.65 or 47.65 taken when the convoy lands. With the
 #' air game convoys are found and bombed by planes (47.63, 47.64).
 #'
 #' `raid_alexandria()` is one of the Axis attacks on the fleet in Alexandria
@@ -778,6 +827,7 @@ plan_abstract_convoy <- function(state, lane = 2, supply_units = 0, depots = 0, 
                                                      spotted = FALSE, lost_percent = 0, arrived = FALSE))
   }
   for (item in names(cargo)) state <- set_mark(state, key, item, cargo[[item]], "game")
+  state <- book_replacements(state, sails, lane)
   note(state, if (air) "47.61" else "32.61", "lane ", lane, " carries ", cargo[["supply units"]], " supply units, ", cargo[["depots"]], " depots, ",
        cargo[["motorization"]], " motorization points and ", cargo[["replacements"]], " replacement points")
 }
@@ -817,6 +867,8 @@ land_abstract_convoy <- function(state, convoy, port, site) {
   points <- cargo[["motorization"]] - lost$motorization
   if (points > 0) state <- add_custom_unit(state, paste("motorization", convoy$turn, convoy$lane), "German", site, category = "truck", trucks = c(0, points, 0))
   state |>
+    sink_replacements(convoy$turn, convoy$lane, convoy$lost_percent) |>
+    set_mark(key, "losses taken", 1, "game") |>
     set_mark(key, "replacements lost", lost$replacements, "turn") |>
     note(if (state$options$air) "47.65" else "32.65", "lane ", convoy$lane, " lands ", regular, " supply units, ", depots, " depots and ", points,
          " motorization points at ", port, "; ", lost$replacements, " replacement points are lost")

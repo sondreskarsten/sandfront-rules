@@ -90,7 +90,7 @@ test_that("59.2, 61.41, 61.38: every free entry of the Desert Fox set-up is plac
   cairo <- which(game$setup$unit == "Polish Bde")
   expect_true(all(held_in_base(game, game$setup$units[[cairo]])))
   wrong <- dplyr::filter(game_invariants(game), !.data$ok)
-  expect_equal(wrong$detail, "C4807") # the printed garrison of Tobruk is one point over the limit (F160)
+  expect_equal(nrow(wrong), 0) # the 9th Australian Division in Tobruk is a shell of 3 points (9.26, 9.4)
   expect_setequal(made$placement$entry, open)
 })
 

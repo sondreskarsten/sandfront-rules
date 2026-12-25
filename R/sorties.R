@@ -289,6 +289,11 @@ flight_mark <- function(state, rows, mark) get_mark(state, flight_key(state$plan
 
 stage_index <- function(state) (state$clock$turn - 1) * 3 + min(3, max(1, as.numeric(current_step(state)$stage)))
 
+base_to_lane <- function(base, lane) {
+  if (on_map(base)) return(lane_distance(lane, "Africa", rally_legs(base)))
+  if (base_region(base) %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(lane, base_region(base)) else NA
+}
+
 base_region <- function(base) {
   case_when(
     on_map(base) ~ "Africa",
@@ -418,6 +423,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   require_rule(!extra || malta_raiding, "44.22", "The planes of the availability table fly only in the raid on Malta.")
   require_step(state, if (strategic) c("air planning", "malta raid", "convoy resolution") else "air assignment")
   if (malta_raiding) {
+    require_rule(base_region(mine$base) != "Crete", "44.21", "Bombers from Italy, Sicily and Africa raid Malta, not those from Crete.")
     require_rule(get_mark(state, "Malta", "raid level") > 0, "44.25", "The Axis rolls on the availability table before it raids Malta; see malta_raid().")
     require_rule(get_mark(state, "Malta", "raid cancelled") == 0, "44.29", "The raid on Malta was called off; no planes may raid.")
   }
@@ -427,6 +433,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   }
   role <- get_mark(state, squadron, "role")
   require_rule(role %in% c(0, if (strategic) 2 else 1), "39.16", paste(squadron, "flies", if (strategic) "land support" else "strategic", "missions this game-turn."))
+  if (strategic && !extra && state$options$strict) require_rule(role == 2, "41.0", paste(squadron, "was not set aside for strategic missions; see designate_strategic()."))
   require_rule(!enemy_next_to(state, mine$base, mine$side), "39.11", paste("An enemy unit is next to", mine$base))
   if (mission %in% c("bomb", "strafe and bomb", "mine")) require_rule(mine$armed > 0, "41.14", paste(squadron, "is not armed."))
   require_rule(state$clock$turn >= get_mark(state, squadron, "usable from"), "35.27", paste(squadron, "flies a game-turn after its capture."))
@@ -456,7 +463,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
       require_rule(any(sighted), "41.65", paste("No convoy was located in", hex, "yet; planes are assigned to a lane after the search."))
     }
     from <- base_region(mine$base)
-    charted <- if (on_map(mine$base)) lane_distance(number, "Africa", rally_legs(mine$base)) else if (from %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(number, from) else NA
+    charted <- base_to_lane(mine$base, number)
     if (!is.na(charted)) {
       require_rule(is.finite(charted), "41.61", paste("Chart 56.18 gives no air distance from", from, "to", hex))
       distance <- charted
@@ -474,7 +481,8 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
                  paste("The", place$kind, "in", mine$base, "handles", place$level, "squadrons a stage."))
   }
   range <- distance %||% flight_distance(mine$base, hex)
-  storms <- map_chr(keep(c(mine$base, hex), on_map), \(h) weather_at(state$weather, h))
+  # 29.0: weather belongs to an operations stage, and the strategic missions come before the first one
+  storms <- if (strategic) character() else map_chr(keep(c(mine$base, hex), on_map), \(h) weather_at(state$weather, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   one_way <- transfer || identical(aim, "stay")
   require_rule(flight_allowed(mine$plane, configuration, range, one_way), "37.11", paste(hex, "is out of range."))
@@ -1205,6 +1213,8 @@ add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", us
   based <- sum(state$planes$count[state$planes$nation == nation & on_map(state$planes$base)])
   have <- sum(state$units$active & state$units$category == "sgsu" & state$units$nation == nation)
   require_rule(have < sgsu_limit(nation, based), "34.82", paste(nation, "planes on the map allow", sgsu_limit(nation, based), "ground support units."))
+  require_rule(have < sgsu_counters[[nation]] || extra_sgsu_ok(nation, off_map_full(state), off_map_share(state, nation), usaaf), "34.82",
+               paste("The game has", sgsu_counters[[nation]], nation, "ground support counters, and more need", if (nation == "Commonwealth") "full facilities off the map." else "30% of its planes off the map."))
   place <- facility_at(state, hex)
   if (!is.null(place)) require_rule(nrow(sgsu_at(state, hex, "axis")) + nrow(sgsu_at(state, hex, "commonwealth")) < sgsu_room(place$kind), "36.12",
                                     paste("A", place$kind, "holds", sgsu_room(place$kind), "ground support units."))
@@ -1701,8 +1711,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
 #' leaves port loses the repair work done on it (30.37). From Alexandria it also takes
 #' a ship to Valletta, which holds five, and from there only back; the stage of the
-#' trip is neither time in port nor time at sea (30.18), and a ship below half its guns
-#' stays in port (30.36). `bombard_from_sea()`
+#' trip is neither time in port nor time at sea (30.18). A ship that fell below half its
+#' guns stays in port until it has more than half again (30.36). `bombard_from_sea()`
 #' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 #' the unit joins the combat record as barraged, the hex counts as barraged
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
@@ -1773,6 +1783,7 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   row <- ship_row(state, ship)
   mine <- state$ships[row, ]
   hex <- hex_id(hex)
+  mending <- get_mark(state, ship, "below half") > 0
   if (ship_recalled(state, ship)) {
     ports <- if (ruling("F43") == "A") c("Alexandria", "Valletta") else "Alexandria"
     require_rule(hex %in% ports, "30.25", paste(ship, "bombarded and spends the next two stages in", paste(ports, collapse = " or ")))
@@ -1781,12 +1792,13 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
     require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
     if (hex == mine$hex) return(note(state, "30.18", ship, " stays in ", hex))
     crossing <- mine$hex %in% c("Alexandria", "Valletta")
+    if (!crossing) state <- set_mark(state, ship, "port change", 1, "stage")
     if (hex == "Valletta") {
       require_rule(crossing, "30.18", "Ships come to Valletta only from Alexandria.")
       require_rule(sum(state$ships$hex == "Valletta") < 5, "30.18", "Valletta holds five ships.")
     }
     if (crossing) {
-      require_rule(mine$current >= 0.5 * mine$gun, "30.36", paste(ship, "is below half its guns and stays in port."))
+      require_rule(ship_may_sail(mine$gun, mine$current, mending = mending), "30.36", paste(ship, "stays in port until it has more than half its guns again."))
       require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "is on its way this stage."))
       state <- set_mark(state, ship, "port change", 1, "stage") |> set_mark(ship, "repair stages", 0, "game")
     }
@@ -1800,7 +1812,8 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   require_rule(spot$coastal %in% TRUE || spot$terrain %in% "sea" || is_sea(hex), "30.15", paste(hex, "is no coastal or sea hex."))
   require_rule(sea_hexes <= 100 && hex_xy(hex)$x >= hex_xy("B0129")$x, "30.15", paste(hex, "is out of reach."))
   require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
-  require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex), "30.16", paste(ship, "must stay in port."))
+  require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "has come into port this stage."))
+  require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex, mending), "30.16", paste(ship, "must stay in port."))
   state <- set_mark(state, ship, "repair stages", 0, "game")
   state$ships$hex[row] <- hex
   state$ships$at_sea[row] <- if (mine$hex == "Alexandria") 0 else mine$at_sea
@@ -1864,6 +1877,7 @@ hit_ship <- function(state, ship, damage = 1) {
   state$ships$current[row] <- after$gun
   state$ships$aa[row] <- after$aa
   state <- note(state, "30.34", ship, " takes ", damage, " damage", if (after$sunk) " and sinks" else "")
+  if (after$gun < 0.5 * state$ships$gun[row]) state <- set_mark(state, ship, "below half", 1, "game")
   if (after$sunk) state$ships <- state$ships[-row, ]
   state
 }

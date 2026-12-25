@@ -93,7 +93,8 @@ units and 20 motorization points to a lane (32.62), or three regular units,
 three depots and 25 points with the air game (47.62).
 \code{attack_abstract_convoy()} is the Commonwealth attack on a lane in any weather
 (32.63): bomb points from chart 32.66 and two dice on the bombardment table
-(32.64), with the losses of 32.65 or 47.65 taken when the convoy lands. With the
+(32.64), with the replacement points of the game-turn in the first lane planned
+and the losses of 32.65 or 47.65 taken when the convoy lands. With the
 air game convoys are found and bombed by planes (47.63, 47.64).
 
 \code{raid_alexandria()} is one of the Axis attacks on the fleet in Alexandria

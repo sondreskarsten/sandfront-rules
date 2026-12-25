@@ -111,6 +111,7 @@ repair_ship <- function(state, ship) {
   if (ship_repair(done) < 1) return(set_mark(state, ship, "repair stages", done, "game") |> note("30.37", ship, ": repair stage ", done, " of 6"))
   full <- get_mark(state, ship, "full flak", mine$aa)
   state$ships$current[row] <- mine$current + 1
+  if (mine$current + 1 > 0.5 * mine$gun) state <- set_mark(state, ship, "below half", 0, "game")
   state$ships$aa[row] <- round_half_up(full * (mine$current + 1) / mine$gun)
   set_mark(state, ship, "repair stages", 0, "game") |> note("30.37", ship, " regains a gun rating point")
 }
@@ -157,10 +158,13 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' of the planes in play that may fly, and the planes from outside the game, which
 #' stand ready in Sicily as squadron `"Malta table <plane>"` for this raid only
 #' and never take losses (44.22, 44.28). Planes from Africa join only up to those
-#' numbers (44.26, 44.27), see [malta_from_africa()]; [fly_mission()] holds every
+#' numbers (44.26, 44.27) and planes based in Crete not at all (44.21), see [malta_from_africa()]; [fly_mission()] holds every
 #' Axis flight of the raid to the table. `cancel_malta_raid()` calls the raid off after the roll;
 #' the level stays used and no map planes may fly (44.29). Malta is never invaded
-#' (44.0, 44.3). `rebuild_air_facility()` rolls on chart 44.5 once a game-turn for
+#' (44.0, 44.3). `designate_strategic()` sets squadrons aside for strategic missions
+#' before the roll, for the whole game-turn (33.0, 41.0, 39.16): Malta, its defence
+#' and the convoy lanes. A strict game asks for it, and a squadron set aside flies
+#' no land support even if it never took off. `rebuild_air_facility()` rolls on chart 44.5 once a game-turn for
 #' a field on Malta, up to its standard level and without supplies (44.12, 44.13);
 #' with `facility = "off-map"` the one roll for all Commonwealth off-map fields
 #' is recorded (36.5). `move_on_malta()` shifts planes between the fields of Malta
@@ -176,10 +180,12 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #'
 #' @param state A game.
 #' @param level Availability level 1 to 4.
-#' @param based Named numbers of Axis planes in Italy and Sicily by type.
+#' @param based Named numbers of Axis planes in Italy and Sicily by type; those of
+#'   the game when left out.
 #' @param roll Dice: the sum of two for the Malta table, one die for building, two
 #'   dice (11 to 66) for the lanes.
-#' @param scenario Name of the scenario on chart 44.41.
+#' @param scenario Name of the scenario on chart 44.41; that of the game when left
+#'   out.
 #' @param facility Name of the field.
 #' @param standard Standard level of the field.
 #' @param squadron,with Squadrons.
@@ -196,6 +202,12 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' game_log(game)
 #' cancel_malta_raid(game) |>
 #'   game_log(1)
+#' # Two squadrons are kept for Malta and the lanes
+#' game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |>
+#'   designate_strategic("KG 30") |>
+#'   malta_raid(2, roll = 7) |>
+#'   game_log(2)
 #' # Fields and flak on Malta
 #' malta <- game_new(example_map(), air = TRUE, strict = FALSE) |>
 #'   add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn")
@@ -221,9 +233,15 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #'   bomb_convoy("37 Sqn", lane = 2, roll = 66)
 #' game_log(sea, 2)
 #' sea$convoys[, c("turn", "lane", "tons", "spotted", "lost_percent")]
-malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2d6(), scenario = "Campaign Game (64.0, either)") {
+malta_raid <- function(state, level = 1, based = NULL, roll = roll_2d6(), scenario = NULL) {
   local_rulings(state)
   require_step(state, c("air planning", "malta raid"))
+  scenario <- scenario %||% commitment_row(state)
+  boxed <- filter(state$planes, .data$side == "axis", base_region(.data$base) %in% c("Sicily", "Italy"), .data$count > 0, !table_squadron(.data$squadron)) |>
+    summarise(count = sum(.data$count), .by = "plane")
+  boxed <- set_names(boxed$count, boxed$plane)
+  if (state$options$strict) require_rule(all(based <= coalesce(boxed[names(based)], 0)), "44.25", "The table counts only planes that are based in Italy and Sicily.")
+  based <- based %||% boxed
   require_scenario(state, "malta attack", "axis")
   require_rule(get_mark(state, "Malta", "raid level") == 0, "44.24", "The Axis raids Malta once a game-turn.")
   used <- get_mark(state, "Malta", paste("level", level, "used"))
@@ -243,6 +261,28 @@ malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2
     ))
   }
   note(state, "44.25", "Malta level ", level, ", roll ", roll, ": ", sum(planes$in_play), " planes in play and ", sum(planes$outside), " from outside the game")
+}
+
+# 44.41, 60.36: the row of the commitment chart for the scenario that is played.
+commitment_row <- function(state) {
+  rows <- c(
+    "Graziani's Offensive" = "Graziani's Offensive (60.0)", "The Italian Campaign" = "Graziani's Offensive (60.0)",
+    "The Race for Tobruk" = "Race for Tobruk (61.0)", "Operation Crusader" = "Crusader (62.0)",
+    "The Last Chance" = "Last Chance (63.0; no Malta)", "The Long Retreat" = "Long Retreat (63.0)"
+  )
+  unname(rows[state$options$scenario]) %|NA|% "Campaign Game (64.0, either)"
+}
+
+#' @rdname malta_raid
+#' @export
+designate_strategic <- function(state, squadron) {
+  local_rulings(state)
+  require_step(state, "air planning")
+  sides <- unique(state$planes$side[planes_of(state, squadron)])
+  require_rule(!"axis" %in% sides || get_mark(state, "Malta", "raid level") == 0, "33.0", "The Axis sets its squadrons aside before it rolls for Malta.")
+  require_rule(!any(table_squadron(squadron)), "44.22", "The planes of the availability table fly only in the raid on Malta.")
+  set_mark(state, squadron, "role", 2, "turn") |>
+    note("41.0", paste(squadron, collapse = ", "), " set aside for strategic missions this game-turn")
 }
 
 #' @rdname malta_raid
