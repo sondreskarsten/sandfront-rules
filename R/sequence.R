@@ -496,7 +496,7 @@ overstacked <- function(state) {
   spare <- sum_by(state$strength$toe[!is.na(row)], place[on$category == "replacement"][row[!is.na(row)]], length(hexes))
   most <- sum_by(on$stacking, place, length(hexes)) + ceiling(spare / 5)
   limit <- stacking_limit(state$map$hexes$terrain[match(hexes, state$map$hexes$hex)])
-  doubt <- !(most <= limit) %in% TRUE | tabulate(place[on$stacking == 0], length(hexes)) > 5
+  doubt <- !(most <= limit) %in% TRUE | tabulate(place[on$stacking <= 1], length(hexes)) > 5
   over <- hexes[doubt]
   over <- over[!map_lgl(over, \(hex) stack_ok(state, hex))]
   tibble(hex = over, total = map_dbl(over, \(hex) stack_points(state, hex)),

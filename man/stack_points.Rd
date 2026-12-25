@@ -36,7 +36,8 @@ A number, or a logical for \code{stack_ok()} and \code{unit_is_shell()}.
 \description{
 \code{stack_points()} adds up the stacking points in a hex as the rules count them:
 only units that are not attached, because a parent stands for all that is with
-it (9.21); headquarters, garrisons and guns without their trucks as
+it (9.21); a shell at the value of the next lower size (9.28, 19.41, chart 9.4);
+headquarters, garrisons and guns without their trucks as
 \code{\link[=stacking_value]{stacking_value()}} says (9.12, 9.16); the free anti-aircraft units of a major
 city, airfield or landing strip (9.16); replacement points at one point for
 five (20.43, 20.45); and no trucks, except that convoys count half a point

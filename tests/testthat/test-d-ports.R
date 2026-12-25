@@ -79,6 +79,15 @@ test_that("55.25: Tobruk starts three levels down because of the San Giorgio", {
   expect_equal(port_recovery("Tobruk", game$ports$level, game$ports$blocked), 2)
 })
 
+test_that("55.26, 30.17: Commonwealth engineers clear Tobruk level by level and the San Giorgio goes with the last", {
+  game <- port_game() |> set_port("Tobruk", level = 3, blocked = 2) |> add_ship("San Giorgio", "SG", 2, 6, hex = "C4807")
+  once <- clear_port(game, "RE", "Tobruk")
+  expect_equal(once$ships$ship, "San Giorgio")
+  twice <- clear_port(set_port(once, "Tobruk", level = 4, blocked = 1) |> set_mark("Tobruk", "level changed", 0, "stage"), "RE 2", "Tobruk")
+  expect_equal(nrow(twice$ships), 0)
+  expect_equal(tail(game_log(twice)$case, 1), "30.17")
+})
+
 test_that("55.22, 55.23, 55.24: engineers block a harbour by one level a stage with supplies in the hex", {
   game <- port_game()
   blocked <- block_port(game, "RE", "Tobruk")

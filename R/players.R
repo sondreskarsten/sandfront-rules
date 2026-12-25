@@ -127,7 +127,7 @@ step_plan <- tribble(
   "barrage", "both", "fire_barrage",
   "barrage", "both", "barrage_facility",
   "barrage", "both", "fire_at_ships",
-  "barrage", "commonwealth", "bombard_from_sea",
+  "barrage", "both", "bombard_from_sea",
   "retreat", "other", "retreat_before_assault",
   "retreat", "other", "leave_vehicles",
   "assignment", "both", "withhold_units",
@@ -245,7 +245,7 @@ lane_fighters <- function(state, side) {
 
 one_each <- function(orders) orders[!duplicated(map_chr(orders, \(order) as.character(order$arguments[[1]])))]
 
-way_to <- function(state, id, goals = NULL, budget = 4) {
+way_to <- function(state, id, goals = NULL, budget = 4, reach = legal_moves(state, id, points)) {
   me <- unit_of(state, id)
   side <- me$side
   cpa <- unit_cpa(state, id)
@@ -255,7 +255,7 @@ way_to <- function(state, id, goals = NULL, budget = 4) {
   zones <- controlled_hexes(state, other_side(side))
   hostile <- setdiff(zones, unique(combat_units(state, side)$hex))
   timid <- me$category %in% non_combat
-  reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% c(foes, if (timid) zones))
+  reach <- filter(reach, .data$hex != me$hex, !.data$hex %in% c(foes, if (timid) zones))
   west <- hex_xy("A2109")$x
   if (side == "commonwealth") reach <- reach[hex_xy(reach$hex)$x >= west, ]
   if (nrow(reach) == 0) return(NULL)
@@ -572,7 +572,7 @@ random_orders <- list(
     guns <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("gun"))
     guns <- guns[map_lgl(guns$unit_id, \(id) any(strength_in(state, id)$class == "anti-tank" & strength_in(state, id)$toe > 0)), ]
     if (nrow(guns) == 0) return(list())
-    units <- filter(active_units(state, side), if (side == "axis") .data$headquarters & .data$stacking < 5 else .data$category == "infantry" & .env$state$clock$turn >= 75)
+    units <- filter(active_units(state, side), if (.env$side == "axis") .data$headquarters & .data$stacking < 5 else .data$category == "infantry" & .env$state$clock$turn >= 75)
     pair <- pick_row(inner_join(select(units, "unit_id", "hex", "nation"), select(guns, from = "unit_id", "hex", "nation"), by = c("hex", "nation"), relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("augment_anti_tank", pair$unit_id, pair$from, if (side == "axis") 3 else 1))
   },
@@ -1037,14 +1037,21 @@ random_orders <- list(
     map(pick_some(waiting$unit_id, if (convoy) 1 else 3), \(id) order_of("off_map_move", id, "Nofilia"))
   },
   unstack = function(state, side) {
+    orders <- list()
     for (hex in movement_overstacks(state)$hex) {
       here <- filter(free_units(state, side), .data$hex == .env$hex)
       for (id in here$unit_id[order(-here$stacking)]) {
-        way <- way_to(state, id, NULL, unit_cpa(state, id))
-        if (!is.null(way)) return(list(order_of("move_unit", id, way$path, off_road = way$off_road)))
+        if (stack_ok(state, hex)) break
+        if (stack_points(state, hex, units = with_attached(state, id)) == 0) next
+        way <- way_out(state, id)
+        if (is.null(way)) next
+        order <- order_of("move_unit", id, way$path, off_road = way$off_road)
+        done <- carry_out(state, order)
+        if (is.na(done$case)) orders <- c(orders, list(order))
+        state <- done$state
       }
     }
-    list()
+    orders
   },
   move_unit = function(state, side) {
     units <- movers(state, side)
@@ -1310,8 +1317,8 @@ random_orders <- list(
     map(head(guns$unit_id, 1), \(id) order_of("fire_at_ships", id, ships$ship[match(guns$hex[1], ships$hex)]))
   },
   bombard_from_sea = function(state, side) {
-    ship <- pick_row(filter(state$ships, .data$type != "SG", on_map(.data$hex), !.data$fired))
-    foes <- filter(combat_units(state, "axis"), on_map(.data$hex))
+    ship <- pick_row(filter(state$ships, (.data$type == "SG") == (.env$side == "axis"), .data$current > 0, on_map(.data$hex), !.data$fired))
+    foes <- filter(combat_units(state, other_side(side)), on_map(.data$hex))
     if (nrow(ship) == 0 || ship_recalled(state, ship$ship)) return(list())
     far <- hex_distance(rep(ship$hex, nrow(foes)), foes$hex)
     able <- foes$unit_id[far <= 4 & map_dbl(far, \(d) if (d <= 4) ship_bombardment(ship$current, ship$type, d) else 0) > 0]
@@ -1788,7 +1795,9 @@ random_player <- function(state, action, side) {
 
 stack_actions <- c("attach_unit", "detach_unit", "detach_together", "return_guards", "rebuild_headquarters", "form_battle_group", "form_raiders", "form_guards", "split_trucks")
 
+# 59.2, F160 A: a stack that the printed set-up puts over the limit stands, also before play begins.
 crowded_hexes <- function(state) {
+  if (get_mark(state, "game", "setup open") > 0 && get_mark(state, "game", "started") == 0 && ruling_or("F160", "A") == "A") state <- mark_setup_stacks(state)
   state <- lapsed_setup_stacks(state)
   over <- overstacked(state)$hex
   over[is.na(get_mark(state, over, setup_stack, NA))]
@@ -1797,6 +1806,19 @@ crowded_hexes <- function(state) {
 keeps_stacks <- function(state, orders) {
   after <- reduce(orders, \(game, order) carry_out(game, order)$state, .init = state)
   all(crowded_hexes(after) %in% crowded_hexes(state))
+}
+
+# 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
+way_out <- function(state, id) {
+  points <- unit_cpa(state, id)
+  reach <- legal_moves(state, id, points)
+  weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
+  room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
+  for (hex in unique(c(pick_some(room, 5), head(room, 10)))) {
+    way <- way_to(state, id, hex, points, reach)
+    if (!is.null(way)) return(way)
+  }
+  NULL
 }
 
 carry_out <- function(state, order) {

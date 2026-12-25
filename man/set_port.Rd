@@ -92,7 +92,8 @@ the San Giorgio in its harbour (55.25). \code{block_port()} scuttles ships in a
 harbour (55.2, 55.21, 55.22, 55.23): an engineer battalion or a Commonwealth
 headquarters with engineers in the port hex spends ammunition and stores that
 are in the hex, in the construction phase, for one level in a stage (55.24).
-\code{clear_port()} undoes it at the cost of 55.26. \code{mine_port()} lays mines from the
+\code{clear_port()} undoes it at the cost of 55.26; when Commonwealth engineers have
+cleared Tobruk, the San Giorgio is gone (30.17). \code{mine_port()} lays mines from the
 air and \code{sweep_mines()} rolls for each mine with an engineer unit that then does
 nothing else that stage (55.27). \code{roll_bizerta()} is the roll of two dice that
 opens Bizerta from the first game-turn of June 1941 (55.17). Levels come back by

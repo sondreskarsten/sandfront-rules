@@ -73,7 +73,7 @@ controlled_hexes <- function(state, side = "axis") {
 }
 
 zone_edges <- function(state, side) {
-  seen <- list(units = unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "stacking", "attached_to", "cohesion", "light", "medium", "heavy", "active")],
+  seen <- list(units = unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "stacking", "attached_to", "assigned_to", "headquarters", "max_toe", "cohesion", "light", "medium", "heavy", "active")],
                strength = state$strength, led = unit_facts(state)$led, map = state$map, weather = state$weather, logistics = state$options$logistics,
                supplies = if (isTRUE(state$options$logistics)) state$supplies, side = side, rulings = active_rulings())
   for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$edges)
@@ -84,15 +84,18 @@ zone_edges <- function(state, side) {
   able <- pick_rows(units, which(units$cohesion > -26))
   at <- match(able$hex, hexes)
   over <- match(paste(able$attached_to, at), paste(able$unit_id, at))
-  inside <- sum_by(able$stacking[!is.na(over)], over[!is.na(over)], length(at))
   top <- is.na(over)
-  stacking <- sum_by(pmax(able$stacking, inside)[top], at[top], length(hexes))
   cohesion <- -least_by(-able$cohesion, at, length(hexes))
   row <- match(state$strength$unit_id, able$unit_id)
   held <- which(!is.na(row))
   value <- coalesce(state$strength$close_assault_defense[held], 0) * state$strength$toe[held] * !state$strength$close_assault_defense_paren[held] %in% TRUE
   points <- sum_by(value, at[row[held]], length(hexes))
   armed <- if (state$options$logistics) armed_hexes(state, unique(hex_id(hexes)), side)[match(hex_id(hexes), unique(hex_id(hexes)))] else rep(TRUE, length(hexes))
+  strong <- which(at %in% which(points >= 10))
+  spent <- seq_along(at) %in% strong[shells_among(state, pick_rows(able, strong))]
+  size <- replace(able$stacking, spent, shell_points(able$stacking[spent]))
+  inside <- sum_by(size[!is.na(over)], over[!is.na(over)], length(at))
+  stacking <- sum_by(if_else(spent, size, pmax(size, inside))[top], at[top], length(hexes))
   exerts <- map_lgl(seq_along(hexes), \(i) exerts_zoc(stacking[i], points[i], cohesion[i], armed[i]))
   movers <- split(fact_of(state, able$unit_id, "mover"), factor(at, seq_along(hexes)))
   reached <- map(set_names(seq_along(hexes), hexes), \(i) if (exerts[i]) zone_reach(state, hexes[i], sort(unique(movers[[i]])), index))
@@ -107,7 +110,7 @@ zone_alone <- function(state, foe, side) {
     return(as.character(unique(edges$to[edges$from == foe])))
   }
   alone <- state
-  alone$units <- filter(alone$units, .data$side == .env$side | .data$hex == .env$foe)
+  alone$units <- mutate(alone$units, active = .data$active & (.data$side == .env$side | .data$hex == .env$foe))
   controlled_hexes(alone, other_side(side))
 }
 
@@ -476,8 +479,10 @@ mark_start_near_enemy <- function(state, me, ids, mover) {
 
 large_enemy_near <- function(state, me, ids, mover) {
   foes <- combat_units(state, other_side(me$side))
-  carried <- map_dbl(seq_along(foes$unit_id), \(i) sum(foes$stacking[foes$attached_to %in% foes$unit_id[i] & foes$hex == foes$hex[i]]))
-  foes <- unique(foes$hex[on_map(foes$hex) & pmax(foes$stacking, carried) > 1])
+  spent <- shells_among(state, foes)
+  size <- replace(foes$stacking, spent, shell_points(foes$stacking[spent]))
+  carried <- map_dbl(seq_along(foes$unit_id), \(i) sum(size[foes$attached_to %in% foes$unit_id[i] & foes$hex == foes$hex[i]]))
+  foes <- unique(foes$hex[on_map(foes$hex) & if_else(spent, size, pmax(size, carried)) > 1])
   away <- hex_distance(rep(me$hex, length(foes)), foes)
   open <- function(path) all(path_cost(state$map, path, mover)$allowed)
   if (any(map_lgl(foes[away <= 1], \(foe) foe == me$hex || open(c(me$hex, foe))))) return(TRUE)
