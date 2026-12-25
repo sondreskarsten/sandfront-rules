@@ -3060,7 +3060,7 @@
 "25-32","29.1","1","procedure","The player with initiative rolls two dice on the weather table (29.6), in the row for the season.","dice=2; ref=29.6","yes",""
 "25-32","29.1","2","procedure","The dice are read in sequence.","","yes",""
 "25-32","29.1","3","example","The table gives the stage's weather; for example a roll of 53 in summer gives hot weather.","roll=53; season=summer; result=hot","partly","Extraction omits the printed example (53 in summer = hot weather)."
-"25-32","29.1","4","definition","Seasons, start to inclusive end: spring March III-June I; summer June III-September II; fall September III-December II; winter December III-March II.","spring=March III..June I; summer=June III..September II; fall=September III..December II; winter=December III..March II","yes","Printed seasons leave June II in no season (extraction flag F42; errata to 29.1 and 29.61 disagree)."
+"25-32","29.1","4","definition","Seasons, start to inclusive end: spring March III-June II; summer June III-September II; fall September III-December II; winter December III-March II.","spring=March III..June II; summer=June III..September II; fall=September III..December II; winter=December III..March II","yes","The erratum to 29.61 ends spring a week later (extraction flag F42)."
 "25-32","29.1","5","procedure","On a sandstorm or rainstorm result the player rolls one die on the foul weather location table (29.7).","die=1d6; ref=29.7","yes",""
 "25-32","29.1","6","rule","That roll fixes which map sections are affected.","","yes",""
 "25-32","29.1","7","rule","Unaffected map sections have normal weather.","","yes",""

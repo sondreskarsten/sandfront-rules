@@ -126,7 +126,7 @@ resolved <- tribble(
   "F37", "B", "inferred", "Chart values against rule text; the errata side with chart values (35.23, 52.13, 55.11, 21.12).",
   "F38", "B", "inferred", "Chart 27.91 against rule text; the errata side with chart values.",
   "F39", "B", "inferred", "Chart 27.91 against rule text; the errata side with chart values.",
-  "F42", "A", "inferred", "29.1 starts summer in June III and its erratum ends spring with June II; only the erratum to 29.61 differs.",
+  "F42", "A", "inferred", "29.1 and its erratum both end spring with June II; only the erratum to 29.61 differs.",
   "F43", "B", "inferred", "30.25 is the case written for ships that bombarded; 30.18 is the general case.",
   "F46", "A", "inferred", "The calendar puts game-turn 111 in winter.",
   "F50", "B", "inferred", "41.62 and 41.63 are the cases written for convoy attacks and give African planes a route to the lanes.",

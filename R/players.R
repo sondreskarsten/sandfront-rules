@@ -405,7 +405,7 @@ random_orders <- list(
   designate_strategic = function(state, side) {
     if (side == "axis" && get_mark(state, "Malta", "raid level") > 0) return(list())
     planes <- filter(ready_squadrons(state, side), .data$role == 0)
-    home <- filter(planes, base_region(.data$base) %in% if (side == "axis") c("Sicily", "Italy") else "Malta")
+    home <- filter(planes, base_region(.data$base) %in% if (.env$side == "axis") c("Sicily", "Italy") else "Malta")
     scouts <- if (side == "commonwealth") capable(planes, "convoy reconnaissance")
     aside <- unique(c(home$squadron, pick_some(scouts$squadron, 2)))
     if (length(aside) == 0) list() else list(order_of("designate_strategic", aside))

@@ -87,7 +87,7 @@
 "F37","flag","see flag","Which source gives the construction requirements where text and chart differ? Default B: the construction chart","inferred","Chart values against rule text; the errata side with chart values (35.23, 52.13, 55.11, 21.12)."
 "F38","flag","see flag","What roll does a raider need against combat units guarding a dump? Default B: equal to or higher than the defensive points","inferred","Chart 27.91 against rule text; the errata side with chart values."
 "F39","flag","see flag","When is a raider eliminated in the raid that adds a die? Default B: on a 5 or 6 of a second roll","inferred","Chart 27.91 against rule text; the errata side with chart values."
-"F42","flag","see flag","When does spring end? Default A: at the end of the second week of June","inferred","29.1 starts summer in June III and its erratum ends spring with June II; only the erratum to 29.61 differs."
+"F42","flag","see flag","When does spring end? Default A: at the end of the second week of June","inferred","29.1 and its erratum both end spring with June II; only the erratum to 29.61 differs."
 "F43","flag","see flag","Where may ships that bombarded recover? Default B: Alexandria only (30.25)","inferred","30.25 is the case written for ships that bombarded; 30.18 is the general case."
 "F46","flag","see flag","Which weather row covers game-turn 111? Default A: the last row (winter follows the calendar)","inferred","The calendar puts game-turn 111 in winter."
 "F50","flag","see flag","May Commonwealth fighters from Africa fly over Axis naval convoys? Default B: yes","inferred","41.62 and 41.63 are the cases written for convoy attacks and give African planes a route to the lanes."

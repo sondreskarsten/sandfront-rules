@@ -90,7 +90,7 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9324645
+#> [1] 0.9330569
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
