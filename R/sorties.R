@@ -36,8 +36,9 @@
 #' Tripoli and Tunisia boxes the port is bombed as any other and the air facility
 #' only for its planes, at the distance of the air distance chart (41.82, 41.83,
 #' 41.84). Truck losses are spread by taking each point from the largest holding
-#' (40.62). Regular missions are resolved before night ones (41.44). `return_planes()` brings all planes home, no longer fuelled,
-#' refitted or armed (37.23, 38.45).
+#' (40.62). Regular missions are resolved before night ones (41.44). `return_planes()` brings all planes home, no longer fuelled
+#' or refitted (37.23). Bombs are spent on every flight (38.45); the TacAir only in air combat, strafing or flak
+#' suppression (38.43, 40.75, 50.2).
 #'
 #' A bombing result against units counts battalion equivalents; tank and gun
 #' battalions count two (41.31). The targets are taken in the order of `units`.
@@ -285,6 +286,11 @@ sgsu_at <- function(state, hex, side) filter(state$units, .data$active, .data$ca
 
 flight_key <- function(squadron, hex) paste(squadron, hex, sep = " @ ")
 
+carries_load <- function(planes) {
+  spec <- plane_spec(planes$plane, planes$configuration)
+  coalesce(as.numeric(spec$bombload), 0) > 0 || coalesce(as.numeric(spec$torpedo), 0) > 0
+}
+
 flight_mark <- function(state, rows, mark) get_mark(state, flight_key(state$planes$squadron[rows], state$planes$target[rows]), mark)
 
 stage_index <- function(state) (state$clock$turn - 1) * 3 + min(3, max(1, as.numeric(current_step(state)$stage)))
@@ -370,8 +376,8 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   mended <- if (by_plane) sum(map_lgl(rolls, \(dice) refit_plane(plane_spec(mine$plane, 1)$nation, other_squadron, dice))) else min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, plane_spec(mine$plane, 1)$nation, other_squadron, die))))
   thirsty <- if (refuel) min(room("refuelled"), mine$count - mine$fuelled) else 0
   empty <- if (arm) mine$count - mine$armed else 0
-  arming <- empty > 0
   bombs <- coalesce(as.numeric(spec$bombload), 0) > 0 || coalesce(as.numeric(spec$torpedo), 0) > 0
+  arming <- empty > 0 && (!bombs || !state$options$logistics || get_mark(state, squadron, "guns empty") > 0)
   if (state$options$logistics && on_map(mine$base)) {
     bill <- maintenance_supplies(thirsty, coalesce(as.numeric(spec$fuel), 0), if (bombs) empty else 0, arming)
     state <- take_supplies(state, mine$base, mine$side, bill$ammunition, bill$fuel, if (waiting > 0) bill$stores else 0, case = "38.24")
@@ -387,6 +393,7 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   state$planes$refitted[row] <- mine$refitted + mended
   state$planes$fuelled[row] <- mine$fuelled + thirsty
   state$planes$armed[row] <- mine$armed + empty
+  if (empty > 0) state <- set_mark(state, squadron, "guns empty", 0, "game")
   note(state, "38.34", squadron, ": ", mended, " planes refitted, ", thirsty, " refuelled")
 }
 
@@ -639,7 +646,8 @@ resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, 
     if (plane_spec(state$planes$plane[r], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[r], "shot down", lost)
     state <- pilots_down(state, head(seats$pilot_id[seats$row == r & downs], lost))
   }
-  state <- set_mark(state, flight_key(c(one$squadron, two$squadron), c(one$target, two$target)), "acted", 1, "stage")
+  keys <- flight_key(c(one$squadron, two$squadron), c(one$target, two$target))
+  state <- set_mark(state, keys, "acted", 1, "stage") |> set_mark(keys, "guns fired", 1, "stage")
   note(state, "45.5", paste(unique(one$squadron), collapse = ", "), " loses ", sum(shared$lost[seq_along(a)]), " and ", paste(unique(two$squadron), collapse = ", "), " ",
        sum(shared$lost[-seq_along(a)]), " planes over ", hex)
 }
@@ -730,7 +738,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
       gone[[what]] <- gone[[what]] - part
       state$planes$count[row] <- state$planes$count[row] - part
       if (what == "destroyed") shot[match(row, rows)] <- part
-      if (what == "aborted" && part > 0) state$planes <- bind_rows(state$planes, mutate(state$planes[row, ], count = .env$part, mission = "aborted", armed = 0))
+      if (what == "aborted" && part > 0) state$planes <- bind_rows(state$planes, mutate(state$planes[row, ], count = .env$part, mission = "aborted", armed = if (carries_load(state$planes[row, ])) 0 else min(.env$part, .data$armed)))
     }
     shared <- malta_loss_share(state, rows, shot, state$planes$count[rows])
     state <- shared$state
@@ -805,6 +813,7 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   points <- bomb_points(bombs[!(fish & target == "fleet")], night, if (target == "port") power else 0)
   state$planes$armed[c(rows, if (target == "port") strafers)] <- 0
   state <- set_mark(state, flight_key(state$planes$squadron[rows], hex), "acted", 1, "stage")
+  if (target == "port" && length(strafers) > 0) state <- set_mark(state, flight_key(state$planes$squadron[strafers], hex), "guns fired", 1, "stage")
   tanks <- length(ids) > 0 && all(state$units$category[match(ids, state$units$unit_id)] == "tank")
   result <- if (points > 0) bombard(target, points, "bombs", 0, target == "units" && tanks, roll) else 0
   state <- note(state, "41.5", points, " bomb points on ", target, " in ", hex, ", roll ", roll, ": ", result)
@@ -940,7 +949,7 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   city <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city"
   result <- strafe(power, target, fort_level(state, hex), city, state$planes$plane[rows[1]], roll, dice)
   state$planes$armed[rows[state$planes$mission[rows] == "strafe"]] <- 0
-  state <- set_mark(state, keys, "strafed", 1, "stage") |> set_mark(keys, "acted", 1, "stage")
+  state <- set_mark(state, keys, "strafed", 1, "stage") |> set_mark(keys, "acted", 1, "stage") |> set_mark(keys, "guns fired", 1, "stage")
   state <- note(state, "40.8", power, " TacAir on ", target, " in ", hex, ", roll ", roll, ": ", result)
   ids <- map_int(units, \(u) find_unit(state, u))
   if (result == 0) return(state)
@@ -1009,7 +1018,11 @@ return_planes <- function(state, rolls = NULL) {
       state$planes$count[row] <- saved
     }
   }
-  state$planes$armed[flown] <- 0
+  # 38.43, 38.45, 40.75, 50.2: the bombload is spent on every flight, the TacAir only in air combat, strafing and flak suppression.
+  fired <- flight_mark(state, flown, "guns fired") > 0 | state$planes$mission[flown] == "flak suppression"
+  if (any(fired)) state <- set_mark(state, unique(state$planes$squadron[flown[fired]]), "guns empty", 1, "game")
+  bombed <- flight_mark(state, flown, "bombs jettisoned") > 0 | map_lgl(flown, \(row) carries_load(state$planes[row, ]))
+  state$planes$armed[flown[fired | bombed]] <- 0
   stays <- flown[flight_mark(state, flown, "aim stay") > 0]
   state$planes$base[stays] <- state$planes$target[stays]
   away <- flight_key(state$planes$squadron[out], state$planes$target[out])
@@ -1337,7 +1350,7 @@ abort_mission <- function(state, squadron, count = NULL) {
   count <- count %||% mine$count
   require_rule(count >= 1 && count <= mine$count, "39.34", paste(squadron, "has", mine$count, "planes on this mission."))
   state$planes$count[row] <- mine$count - count
-  state$planes <- filter(bind_rows(state$planes, mutate(mine, count = .env$count, mission = "aborted", armed = 0)), .data$count > 0)
+  state$planes <- filter(bind_rows(state$planes, mutate(mine, count = .env$count, mission = "aborted", armed = if (carries_load(mine)) 0 else min(.env$count, .data$armed))), .data$count > 0)
   note(state, "39.32", count, " planes of ", squadron, " abort; fuel and bombs are spent (39.33)")
 }
 
@@ -1444,6 +1457,7 @@ jettison <- function(state, squadron, what = c("tanks", "bombs")) {
       clean <- filter(all, coalesce(as.numeric(.data$bombload), 0) == 0, !is.na(.data$cap))
       if (nrow(clean) > 0) state$planes$configuration[row] <- clean$configuration[which.max(clean$maneuver)]
       state$planes$mission[row] <- "CAP-D"
+      state <- set_mark(state, key, "bombs jettisoned", 1, "stage")
       state <- note(state, "45.7", squadron, " jettisons its bombs, which have no effect, and fights as fighters (41.16)")
     }
   }
@@ -1896,10 +1910,10 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   level <- \(port) coalesce(state$ports$level[match(port, state$ports$port)], port_spec(port)$level)
   ids <- with_attached(state, me$unit_id)
   own <- stack_points(state, me$hex, units = me$unit_id)
-  # 30.52, 30.54: one transfer a stage through a port, by as many units as the smaller port takes. 55.3: a unit
-  # without stacking points takes the one place of a small port.
+  # 30.52, 30.54: one transfer a stage through a port, by as many units as the smaller port takes. 54.5, 55.3: a
+  # unit without stacking points counts a half and takes the one place of a small port.
   way <- paste("sea transfer from", from, "to", to)
-  size <- (if (own == 0) 0.5 else own) + get_mark(state, way, "points sent")
+  size <- transport_points(state, me$unit_id) + get_mark(state, way, "points sent")
   require_rule(sea_transfer_allowed(from, to, size, level(from), level(to)), "30.54", paste("The ports do not handle", size, "stacking points."))
   used <- paste("sea transfer", c(from, to))
   require_rule(way %in% state$done || !any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")

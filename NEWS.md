@@ -4,6 +4,16 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The third battalion of a Bersaglieri regiment is a motorcycle battalion or another Bersaglieri infantry battalion,
+  not a company (19.32), so the 10th Bersaglieri Regiment keeps its three battalions.
+* The Ramcke battalions are heavy weapons parachute infantry and fill no place for an ordinary infantry battalion (19.33).
+* Planes spend their TacAir only in air combat, strafing and flak suppression (38.43, 40.75, 50.2). A fighter that met
+  nobody comes home armed, and a bomber that met no fighter pays only for its bombs. The two rows of chart 50.2 that say
+  so are in `charts`.
+* On the railway and between ports a truck point counts a tenth of a stacking point, a replacement point a fifth and a
+  unit without stacking points a half (54.5). They went by rail without limit.
+* `reinforcements` names the 1st, The Royal Dragoons, the 10th, QVOC Guides and the three tank delivery squadrons as
+  single units (4.43).
 * An instruction battalion needs a third of its strength to train other units, not half (17.35).
 * The `rules` data give spring as the third week of March to the second week of June (29.1), as printed. They said
   the first week of June. `turn_season()` already used the right week, so no game changes.

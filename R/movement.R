@@ -1255,7 +1255,8 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' `rail_move()` carries one stack of units along the railroad in the
 #' Commonwealth rail movement phase (8.7, 8.71, 8.72). Once in a stage a stack may
 #' go east and once a stack may go west (8.74), with at most two stacking points
-#' (8.75). The units board and leave anywhere on the line (8.77), but they start
+#' (8.75), where a truck point counts a tenth, a replacement point a fifth and a unit without
+#' stacking points a half (54.5). The units board and leave anywhere on the line (8.77), but they start
 #' on it, have spent no capability points in the stage and are not in an enemy
 #' zone of control, and the journey passes no enemy unit or zone (8.73). Hexes
 #' that are destroyed or not built carry no trains (8.47, 8.76), and no hex west
@@ -1323,7 +1324,7 @@ rail_move <- function(state, units, path) {
   require_rule(get_mark(state, side, way) == 0, "8.74", paste("A stack has gone", if (east) "east" else "west", "by rail in this stage."))
   require_rule(get_mark(state, run, "tons") == 0, "54.31", "The railway has carried supplies that way in this stage; it carries units or supplies, not both.")
   all_ids <- unique(unlist(map(ids, \(id) carried_with(state, id))))
-  points <- stack_points(state, path[1], units = ids)
+  points <- transport_points(state, ids)
   require_rule(points <= 2, "8.75", "Rail movement carries at most two stacking points.")
   require_rule(!axis || points <= rail_units(get_mark(state, "axis", "rolling stock"), length(axis_rails(state, path[1]))), "54.44",
                "Each stacking point needs rolling stock for 900 tons.")

@@ -56,7 +56,7 @@ test_that("41.13#3, 41.14: only planes that flew have spent their bombs", {
   expect_error(fly_mission(home, "I/StG 1", "C2004", "bomb", count = 7), class = "rule_violation")
   ready <- ready_planes(home, "I/StG 1", refuel = FALSE, refit = FALSE)
   expect_equal(ready$planes$armed, 12)
-  expect_equal(1000 - sum(ready$supplies$ammunition), maintenance_supplies(0, 0, 6)$ammunition)
+  expect_equal(1000 - sum(ready$supplies$ammunition), maintenance_supplies(0, 0, 6, tacair = FALSE)$ammunition)
 })
 
 test_that("27.56#1: a raider finds the dummy that add_dump() places", {

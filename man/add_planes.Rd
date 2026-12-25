@@ -209,8 +209,9 @@ an air facility loses costs a tenth of the planes on its ground (41.36). In the
 Tripoli and Tunisia boxes the port is bombed as any other and the air facility
 only for its planes, at the distance of the air distance chart (41.82, 41.83,
 41.84). Truck losses are spread by taking each point from the largest holding
-(40.62). Regular missions are resolved before night ones (41.44). \code{return_planes()} brings all planes home, no longer fuelled,
-refitted or armed (37.23, 38.45).
+(40.62). Regular missions are resolved before night ones (41.44). \code{return_planes()} brings all planes home, no longer fuelled
+or refitted (37.23). Bombs are spent on every flight (38.45); the TacAir only in air combat, strafing or flak
+suppression (38.43, 40.75, 50.2).
 }
 \details{
 A bombing result against units counts battalion equivalents; tank and gun
