@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A disbanded battle group leaves its trucks and their load behind as a convoy of its own (19.71, 53.11), and guards that
+  go back bring theirs along (28.22). The load stayed with a unit out of play.
 * `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
   missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A
   Commonwealth ship has to stand off the hex, and takes the SAS aboard in Alexandria (27.77, 27.83, 30.15). The SAS is dropped
