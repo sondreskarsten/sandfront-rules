@@ -302,11 +302,14 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   path <- full_path(me, path)
   if (me$reserve == 1) {
     require_rule(length(path) == 2 && !path[2] %in% enemy_controlled(state, me$side), "18.22", "A unit in Reserve I moves one hex, not into an enemy zone of control.")
+    require_rule(get_mark(state, me$unit_id, "moved in segment") == 0, "18.22", paste(me$name, "is in Reserve I and has moved its one hex."))
   }
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   if (breaking == 2 && get_mark(state, me$unit_id, "no contact") > 0) breaking <- 0
-  from_reserve <- get_mark(state, me$unit_id, "released from")
-  limit <- if (convoy) cpa else movement_limit(cpa, mover != "foot", from_reserve)
+  carried <- carried_with(state, me$unit_id)
+  left <- if (convoy) Inf else map_dbl(carried, \(id) voluntary_left(state, id))
+  from_reserve <- get_mark(state, carried[which.min(left)], "released from")
+  limit <- if (convoy) cpa else me$cp_spent + min(left)
   pasta <- pasta_limit(state, me, limit)
   short <- supply_bars(state, me, min(limit, pasta))
   require_rule(is.na(short$zoc) || !any(path[-1] %in% enemy_controlled(state, me$side)), "51.23",
@@ -320,6 +323,19 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
                      limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else "8.17", rolls = rolls)
   if (!convoy && state$options$strict) state <- count_movement_segment(state, me)
   clear_no_contact(state, me)
+}
+
+# 8.17, 18.23, 18.24: the points a unit may still choose to spend. A unit
+# released from reserve is held to its allowance, which covers both parts of the
+# stage (6.14); a unit on foot only to what it spends in its own part.
+voluntary_left <- function(state, id) {
+  row <- match(id, state$units$unit_id)
+  cpa <- unit_cpa(state, id)
+  if (cpa == 0 || state$units$category[row] %in% non_combat) return(Inf)
+  from_reserve <- get_mark(state, id, "released from")
+  limit <- movement_limit(cpa, unit_mover(state, id) != "foot", from_reserve)
+  other <- if (from_reserve == 0) get_mark(state, id, "spent in other part") else 0
+  max(0, limit + other - state$units$cp_spent[row])
 }
 
 bombed_unit <- function(state, me) {
@@ -624,6 +640,8 @@ spend_cp <- function(state, ids, cost, cpa = NULL) {
   dp <- disorganization(allowance, state$units$cp_spent[rows], cost)
   state$units$cp_spent[rows] <- state$units$cp_spent[rows] + cost
   state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp)
+  waiting <- ids[!map_lgl(state$units$side[rows], \(side) is_phasing(state, side))]
+  if (any(cost > 0) && length(waiting) > 0) state <- set_mark(state, waiting, "spent in other part", get_mark(state, waiting, "spent in other part") + cost, "stage")
   # 52.6: a battalion without its pasta point that falls to -10 or worse
   if (isTRUE(state$options$logistics) && any(dp != 0)) state <- check_pasta(state, ids)
   state
@@ -763,15 +781,16 @@ legal_moves <- function(state, unit, budget = NULL) {
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
   if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
   if (me$side == "commonwealth") foes <- c(foes, west_hexes(state$map))
-  stays <- me$reserve == 2 || me$pinned || !collapsed_may("move", me$cohesion)
+  stays <- me$reserve == 2 || me$reserve == 1 && get_mark(state, me$unit_id, "moved in segment") > 0 || me$pinned || !collapsed_may("move", me$cohesion)
   from_reserve <- get_mark(state, me$unit_id, "released from")
   mover <- unit_mover(state, me$unit_id)
   most <- if (from_reserve == 2) min(cpa, movement_limit(cpa, mover != "foot", from_reserve)) else cpa
+  most <- min(most, me$cp_spent + map_dbl(carried_with(state, me$unit_id), \(id) voluntary_left(state, id)))
   mover <- step_movers(state, me$unit_id, mover)
   points <- if (stays) 0 else (budget %||% (most - me$cp_spent)) - breaking
   mines <- minefields_for(state, me$side)
   near <- setdiff(hex_neighbours(me$hex), foes)
-  if (me$reserve == 1) {
+  if (me$reserve == 1 && !stays) {
     steps <- map(intersect(near, state$map$hexes$hex), \(h) path_cost(state$map, c(me$hex, h), mover, state$weather, mines, cpa = cpa)) |> list_rbind()
     steps <- filter(steps, .data$allowed)
     return(tibble(hex = c(me$hex, steps$to), cp = c(0, steps$cp)))
