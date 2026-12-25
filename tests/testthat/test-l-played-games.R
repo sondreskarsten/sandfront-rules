@@ -78,3 +78,12 @@ test_that("19.46, 19.62, 9.31: units attached to a lost headquarters go to the f
   part <- sandfront:::leave_play(graziani, regiment[1])
   expect_true(all(part$units$attached_to[part$units$unit_id %in% below] == division))
 })
+
+test_that("63.31: The Last Chance places the brigades and amalgamated regiments that its set-up lists in brackets", {
+  chance <- scenario_game("The Last Chance")
+  listed <- order_of_battle$name[match(unlist(chance$setup$units), order_of_battle$unit_id)]
+  placed <- chance$units$name
+  expect_true(all(c("2nd KRRC", "7th Rifle Brigade", "4/7 Rajput Regt", "3/7 Rajput Regt", "14th Sherwood Forresters", "1st Buffs", "6th Rajputana Rifles Bn", "8th Hussars", "4th SA Armored Car Regt") %in% listed))
+  expect_equal(chance$units$max_toe[match(c("8th Hussars", "4th SA Armored Car Regt"), placed)], c(10, 8))
+  expect_false(any(duplicated(unlist(chance$setup$units))))
+})

@@ -610,6 +610,7 @@ resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, 
     r <- rows[k]
     lost <- shared$lost[k]
     state$planes$count[r] <- state$planes$count[r] - lost
+    state <- ready_at_most(state, r)
     if (plane_spec(state$planes$plane[r], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[r], "shot down", lost)
     state <- pilots_down(state, head(seats$pilot_id[seats$row == r & downs], lost))
   }
@@ -709,6 +710,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     shared <- malta_loss_share(state, rows, shot, state$planes$count[rows])
     state <- shared$state
     state$planes$count[rows] <- state$planes$count[rows] + shot - shared$lost
+    state <- ready_at_most(state, rows)
     for (k in seq_along(rows)) {
       if (plane_spec(state$planes$plane[rows[k]], 1)$class != "fighter") next
       state <- add_count(state, state$planes$squadron[rows[k]], "shot down", shared$lost[k])

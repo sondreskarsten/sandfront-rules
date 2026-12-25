@@ -82,6 +82,8 @@ unit_key <- function(x, listed = FALSE) {
     str_replace_all("^106 at regt", "106 royal horse arty") |>
     str_replace_all("^190 at$", "190 pzjg") |>
     str_replace_all("^(104|155|200) regts?$", "\\1 schutzen") |>
+    str_replace_all("^4/8 hus(sars)?$", "8 hussars") |>
+    str_replace_all("^(hammerforce: )?4/6 (?=sa armou?red car)", "4 ") |>
     str_replace_all("(?<=[a-z])/(?=[a-z])", " ") |>
     str_replace_all("[,.;:]", " ") |>
     str_squish()
@@ -713,6 +715,8 @@ start_strengths <- function(state, group) {
     state$strength$toe[rows] <- reduced_toe(state$strength$toe[rows])
     hussars <- order_of_battle$unit_id[match("8th Hussars", order_of_battle$name)]
     if (hussars %in% state$units$unit_id) state <- set_units(state, hussars, max_toe = 10)
+    cars <- order_of_battle$unit_id[match("4th SA Armored Car Regt", order_of_battle$name)]
+    if (cars %in% state$units$unit_id) state <- set_units(state, cars, max_toe = 8)
   }
   state
 }

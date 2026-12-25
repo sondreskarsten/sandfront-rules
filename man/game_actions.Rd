@@ -39,7 +39,9 @@ one row for each order with the case that refused it, \code{NA} if it was played
 of play. \code{game_actions()} lists the actions of the package that a player may
 order, the step each belongs to, which side gives it (\code{"phasing"}, \code{"other"},
 \code{"both"} or one side), and whether the order may be given more than once in
-the step. \code{play_step()} plays the current step: for each action of the step it
+the step. An action is the name of the function that carries it out, but for a
+few that stand for a choice between others, such as \code{"haul_supplies"}, which a
+player answers with orders to load, move and unload. \code{play_step()} plays the current step: for each action of the step it
 asks the player, carries the orders out and counts them. An order that a rule
 refuses leaves the game as it was and is counted with the case that refused it.
 \code{play_step()} does not go on to the next step, \code{\link[=advance]{advance()}} does.

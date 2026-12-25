@@ -164,9 +164,10 @@ crusader
 victory_table("Operation Crusader")
 ```
 
-`simulate_game()` plays a scenario with random moves and checks after every stage that the state
-keeps its invariants. It plays without the logistics and air rules and tests the engine, not the
-quality of play. See `?simulate_game`.
+`simulate_game()` plays a scenario with orders drawn at random, with the logistics and air rules, and
+checks after every stage that the state keeps its invariants. It tests the engine, not the quality of
+play. A player of your own is a function that returns orders. See `?simulate_game` and
+`?game_actions`.
 
 ## Where to go next
 
