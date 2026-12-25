@@ -9,6 +9,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   strength without them (3.4), and save a lone headquarters from capture (3.36); a unit that was barraged still goes by sea
   (30.55), and troops and supplies share the room of a port (30.57); engineers may enter a hex in an enemy zone of control
   that a friendly unit occupies (23.11); the escarpment D2228/D2328 is on the map.
+* A temporary repair facility in a major city that lost levels to bombs adds to the repair die like a major one (22.34).
 * `sail_coastal()` and `ship_supply_unit()` measure the way themselves; the argument `sea_hexes` is gone. A ship moves four
   boxes in a stage (erratum 56.31), stays at sea when its points run out and goes on or turns back in the next stage.
 * In the El Alamein set-ups the Commonwealth places two airfields on map E, not one, and Dekheila has one ground support
