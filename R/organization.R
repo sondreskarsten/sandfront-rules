@@ -386,6 +386,7 @@ slot_kinds <- function(state, unit) {
       if (has("Art") && !has("Command")) c("artillery group", "artillery regiment")
     ))
   }
+  heavy_drop <- unit$nation == "German" && unit$id_code %in% "h"
   scorpions <- unit$category == "tank" && all(str_detect(strength_in(state, unit$unit_id)$model, "Scorpion"))
   kinds <- switch(
     unit$category,
@@ -393,11 +394,11 @@ slot_kinds <- function(state, unit) {
     infantry = c(
       if (machine_guns) if (battalion) "machinegun infantry battalion" else "motorized machinegun infantry company",
       if (!machine_guns && unit$stacking >= 2) "infantry regiment",
-      if (!machine_guns && unit$stacking == 1) "infantry battalion",
+      if (!machine_guns && unit$stacking == 1 && !heavy_drop) "infantry battalion",
       if (has("Pioneer")) "engineer battalion",
       if (has("Bersaglieri") && battalion) "Bersaglieri infantry battalion",
       if (has("Bersaglieri") && unit$id_code %in% "n") "Bersaglieri motorcycle infantry battalion",
-      if (unit$nation == "German" && unit$id_code %in% "h") "parachute infantry battalion"
+      if (heavy_drop) "heavy weapons parachute infantry battalion"
     ),
     artillery = c(if (battalion) "artillery unit", if (has("Regt")) "artillery regiment", if (battalion || type == "artillery battalion") "artillery battalion"),
     `anti-tank` = c(
@@ -408,7 +409,7 @@ slot_kinds <- function(state, unit) {
     recce = c(
       "armored car unit", "armored reconnaissance unit", "armored reconnaissance battalion",
       if (has("Camel")) "cavalry battalion" else if (battalion) "armored car battalion",
-      if (has("Bersaglieri")) c("Bersaglieri motorcycle reconnaissance company", "Bersaglieri infantry company")
+      if (has("Bersaglieri")) "Bersaglieri motorcycle reconnaissance company"
     ),
     engineer = if (battalion) "engineer battalion" else "engineer company"
   )
