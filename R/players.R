@@ -315,8 +315,9 @@ can_run <- function(state, id, points) {
   }
   all(map_lgl(carried_with(state, id), \(each) {
     row <- match(each, state$units$unit_id)
-    cost <- \(cp) fuel_use(strength_in(state, each), cp, state$units$light[row] + state$units$medium[row] + state$units$heavy[row])
-    needed <- cost(me$cp_moved + points) - cost(me$cp_moved)
+    cost <- \(cp) fuel_use(fuelled_strength(state, each), cp, state$units$light[row] + state$units$medium[row] + state$units$heavy[row])
+    moved <- state$units$cp_moved[row]
+    needed <- cost(moved + points) - cost(moved)
     sum(state$supplies$fuel[usable_supplies(state, me$hex, me$side, each)]) >= needed
   }))
 }
@@ -1263,6 +1264,7 @@ random_orders <- list(
   fire_barrage = function(state, side) {
     armed <- filter(state$strength, .data$toe > 0, .data$barrage > 0)$unit_id
     guns <- filter(fighting_units(state, side), .data$unit_id %in% armed, .data$reserve == 0)
+    guns <- guns[map_lgl(guns$unit_id, \(id) may_fight(state, id, barrages = TRUE)), ]
     near <- contacts(state, with_ammunition(state, guns[guns$unit_id %in% contacts(state, guns, side)$unit_id, ]), side)
     pair <- pick_row(near)
     if (nrow(pair) == 0) return(list())
@@ -1273,6 +1275,7 @@ random_orders <- list(
   barrage_facility = function(state, side) {
     armed <- filter(state$strength, .data$toe > 0, .data$barrage > 0)$unit_id
     guns <- with_ammunition(state, filter(fighting_units(state, side), .data$unit_id %in% armed, .data$reserve == 0))
+    guns <- guns[map_lgl(guns$unit_id, \(id) may_fight(state, id, barrages = TRUE)), ]
     places <- bind_rows(tibble(hex = state$works$hex[state$works$kind == "fortification" & state$works$level > 0 & state$works$side != side], facility = "fortification"),
                         tibble(hex = state$works$hex[state$works$kind %in% air_facilities & state$works$side != side], facility = "air facility"),
                         tibble(hex = dumps_of(state, other_side(side))$hex, facility = "dump"))
@@ -1347,6 +1350,7 @@ random_orders <- list(
     units <- filter(fighting_units(state, side), .data$reserve == 0, !.data$retreated)
     if (state$options$logistics) units <- units[units$no_water == 0, ]
     units <- units[!is_back(units) & !is_withheld(state, units$unit_id), ]
+    units <- units[map_lgl(units$unit_id, \(id) may_fight(state, id, assault = TRUE)), ]
     near <- contacts(state, with_ammunition(state, units[units$unit_id %in% contacts(state, units, side)$unit_id, ], "assault"), side)
     pair <- pick_row(near)
     if (nrow(pair) == 0) return(list())
