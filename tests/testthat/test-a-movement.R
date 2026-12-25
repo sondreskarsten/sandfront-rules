@@ -64,6 +64,17 @@ test_that("8.14, 10.23: a unit stops when it enters an enemy zone of control", {
   expect_equal(err$case, "10.23")
 })
 
+test_that("9.31, 10.23: a stack over the limit of a hex does not stop there in an enemy zone of control", {
+  game <- at_step(base_game() |>
+    add_custom_unit("Tanks", "Commonwealth", "C2204", strength_of("Matilda Mk.II", 4)) |>
+    add_custom_unit("Brigade", "German", "C2306", tanks(), stacking = 2), "movement")
+  limit <- stacking_limit(filter(game$map$hexes, hex == "C2205")$terrain)
+  expect_equal(move_unit(edit_unit(game, "Tanks", stacking = limit), "Tanks", "C2205")$units$hex[1], "C2205")
+  err <- expect_error(move_unit(edit_unit(game, "Tanks", stacking = limit + 1), "Tanks", "C2205"), class = "rule_violation")
+  expect_equal(err$case, "9.31")
+  expect_equal(move_unit(edit_unit(game, "Tanks", stacking = limit + 1), "Tanks", "C2104")$units$hex[1], "C2104")
+})
+
 test_that("10.22: entering an enemy zone of control costs nothing extra", {
   game <- base_game() |>
     add_custom_unit("Tanks", "Commonwealth", "C2204", strength_of("Matilda Mk.II", 4))
