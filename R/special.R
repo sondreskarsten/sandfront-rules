@@ -79,7 +79,7 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
   sent <- per_hex + get_mark(state, names(per_hex), "patrol points sent")
   total <- sum(points)
   range <- max(map_dbl(crew$hex, \(h) hex_distance(h, hex)))
-  weather <- map_chr(c(crew$hex, hex), \(h) weather_at(state$weather, h))
+  weather <- map_chr(c(crew$hex, hex), \(h) weather_over(state, h))
   fought <- filter(state$log, .data$turn == state$clock$turn, .data$stage == current_step(state)$stage)
   outline <- state$options$logistics && identical(active_rulings()[["F59"]], "B")
   barred <- get_mark(state, side, "anti-armor made") > 0 || get_mark(state, side, "assault made") > 0 || outline && get_mark(state, side, "barrage made") > 0

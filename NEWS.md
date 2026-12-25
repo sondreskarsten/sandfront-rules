@@ -4,6 +4,12 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The delta is spared a sandstorm (29.41) everywhere: flights, refits, patrols, repairs and construction asked only for
+  the map section. In a rainstorm a unit cannot leave the delta either (29.58).
+* A sandstorm shifts the breakdown roll when at least half of the points of the *phase* were spent in it (29.45), not
+  of the whole stage, and points spent in a retreat count.
+* Movement by road or railroad costs at least half a point a hex (8.31), infantry on foot pays nothing extra for a
+  bridged major river, and a railroad through a swamp no longer cancels a minor river.
 * `game_invariants()` counts tank points repaired in the repair phase against the stacking limit from the next movement
   segment on (9.14, 9.31), where it called the hex overfilled at once.
 * The third battalion of a Bersaglieri regiment is a motorcycle battalion or another Bersaglieri infantry battalion,

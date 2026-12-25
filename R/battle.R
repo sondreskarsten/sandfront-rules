@@ -943,7 +943,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
     cost <- path_cost(state$map, path, step_movers(state, id), state$weather, minefields_for(state, unit$side))
     if (!all(cost$allowed)) next
     state <- spend_cp(state, id, sum(cost$cp))
-    state <- set_units(state, id, hex = tail(path, 1), bp = unit$bp + sum(cost$breakdown))
+    state <- set_units(state, id, hex = tail(path, 1), bp = unit$bp + sum(cost$breakdown)) |> note_storm(id, path, cost)
     state <- carry_cargo(state, id, tail(path, 1))
   }
   state <- set_mark(state, hex, "vacated", 1, "stage") |>

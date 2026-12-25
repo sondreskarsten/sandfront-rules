@@ -149,6 +149,12 @@ weather_at <- function(weather = weather_roll(), hex = "C4807", terrain = "clear
   if_else((known | section == "E") & inside & !spared, weather$kind, "normal")
 }
 
+# The weather in hexes of a game, with the terrain that a sandstorm spares (29.41).
+weather_over <- function(state, hex) {
+  ground <- if_else(hex %in% state$map$hexes$hex, state$map$hexes$terrain[match(hex, state$map$hexes$hex)], "clear")
+  weather_at(state$weather, hex, ground)
+}
+
 #' @rdname weather_roll
 #' @export
 weather_effects <- function(kind = "normal") {

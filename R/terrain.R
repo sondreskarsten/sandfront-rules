@@ -1,7 +1,7 @@
 #' Cost of a step
 #'
 #' `step_cost()` gives the capability points and breakdown points for entering a
-#' hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
+#' hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5, 29.58). The cost depends on the kind of unit and on the hex
 #' and the hexside (8.31), and some steps are closed to some units (8.32). A road
 #' replaces the hex cost and cancels hexsides (8.33). A track halves hex and
 #' hexside costs and breakdown points (8.46 with the errata to 8.37), except for
@@ -15,7 +15,12 @@
 #' (8.44), and light trucks and motorcycles never enter desert (8.45). Villages,
 #' birs and oases cost what the terrain of their hex costs (8.48). In a rainstorm
 #' a road gives the breakdown points of a track (21.37). Prohibited steps return
-#' `allowed = FALSE` and the case.
+#' `allowed = FALSE` and the case. In a rainstorm the delta can be neither entered
+#' nor left (29.58).
+#'
+#' No hex costs less than half a point (8.31). A road or a railroad carries every
+#' unit over the major river without the points for the river, because it is a
+#' bridge. By rail through a swamp the other hexsides still count.
 #'
 #' Whether a road lifts the ban on vehicles crossing an escarpment is open point
 #' F102, and the cost of an enemy minefield with engineers is F36.
@@ -51,7 +56,7 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
   if (terrain == "swamp" && !route %in% c("road", "railroad")) return(no("8.37"))
   if (terrain == "desert" && mover %in% c("light truck", "motorcycle", "motorcycle recce")) return(no("8.45"))
   if ("salt marsh" %in% c(terrain, leaving) && !route %in% c("road", "track") && mover %in% c("motorized", "truck")) return(no("8.44"))
-  if (rain && terrain == "delta" && vehicle && !route %in% c("road", "railroad")) return(no("29.58"))
+  if (rain && "delta" %in% c(terrain, leaving) && vehicle && !route %in% c("road", "railroad")) return(no("29.58"))
   if (rain && "wadi" %in% sides && route != "road") return(no("29.55"))
   if (rain && any(sides %in% c("major river", "minor river")) && !route %in% c("road", "railroad")) return(no("29.57"))
   if ("major river" %in% sides && vehicle && !route %in% c("road", "railroad")) return(no("8.37"))
@@ -76,15 +81,16 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
   scarp_down <- sides == "down escarpment" & vehicle & !scarp_by_road
 
   if (paved || route == "railroad" && terrain == "swamp") {
+    charged <- if (paved) scarp_down else sides != "major river"
     cp <- if (foot) 1 else 0.5
     bp <- 0.5
-    cp <- cp + sum(side_cp[scarp_down])
-    bp <- bp + sum(side_bp[scarp_down])
+    cp <- cp + sum(side_cp[charged])
+    bp <- bp + sum(side_bp[charged])
   } else {
     factor <- if (halved) 0.5 else 1
-    keep <- !(sides == "major river" & vehicle) & !(route == "road" & sides == "wadi")
+    keep <- !(sides == "major river" & route %in% c("road", "railroad")) & !(route == "road" & sides == "wadi")
     side_factor <- if_else(scarp_down, 1, factor)
-    cp <- hex_cp * factor + sum((side_cp * side_factor)[keep])
+    cp <- max(hex_cp * factor, 0.5) + sum((side_cp * side_factor)[keep])
     bp <- hex_bp * factor + sum((side_bp * side_factor)[keep])
     if (route == "road" && "wadi" %in% sides) bp <- 0.5
   }

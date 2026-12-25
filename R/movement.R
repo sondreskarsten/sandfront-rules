@@ -440,7 +440,6 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   spend <- moving + breaking
   require_rule(me$cp_spent + spend <= limit + 1e-9, if (me$category == "replacement") "20.42" else if (convoy) "53.22" else limit_case,
                paste0(me$name, " would spend ", me$cp_spent + spend, " points; the limit is ", limit, "."))
-  storm <- weather_at(state$weather, path[-1], hex_terrain(state$map, path[-1])) == "sandstorm"
   state <- burn_fuel(state, me, ids, moving)
   state <- spend_cp(state, ids, spend, cpa)
   if (sum(cost$breakdown) > 0) state <- mark_start_near_enemy(state, me, ids, mover)
@@ -450,11 +449,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   state$units$bp[rows] <- state$units$bp[rows] + sum(cost$breakdown)
   state$units$engaged[rows] <- FALSE
   state$units$moved_now[rows] <- TRUE
-  for (id in ids[rep(any(storm), length(ids))]) {
-    state <- state |>
-      set_mark(id, "storm cp", get_mark(state, id, "storm cp") + sum(cost$cp[storm]), "stage") |>
-      set_mark(id, "storm bp", get_mark(state, id, "storm bp") + sum(cost$breakdown[storm]), "stage")
-  }
+  state <- note_storm(state, ids, path, cost)
   state <- add_light_bp(state, ids, path, routes, tail(moves_as, 1))
   if (steps > 1) state <- set_mark(state, ids, "off road", as.numeric(!tail(routes, 1) %in% c("road", "track")), "game")
   if (tail(path, 1) %in% hostile) state <- set_mark(state, ids, "stopped", 1, "segment")
@@ -466,6 +461,24 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
     state$units$hex[rows] <- tail(path, 1)
   }
   after_move(state, me, path[1], tail(path, 1), mover, path[-1])
+}
+
+# 21.37, 29.45: the points of the movement and combat phase count, and those a unit spent in a sandstorm.
+note_storm <- function(state, ids, path, cost) {
+  if (state$weather$kind != "sandstorm") return(state)
+  storm <- weather_over(state, path[-1]) == "sandstorm"
+  steps <- sequence_of_play(state$options$logistics, state$options$air)
+  now <- current_step(state)
+  phase <- min(which(steps$stage %in% now$stage & steps$phase == now$phase & steps$player %in% now$player))
+  for (id in ids) {
+    same <- get_mark(state, id, "storm phase") == phase
+    state <- state |>
+      set_mark(id, "phase cp", (if (same) get_mark(state, id, "phase cp") else 0) + sum(cost$cp), "stage") |>
+      set_mark(id, "storm cp", (if (same) get_mark(state, id, "storm cp") else 0) + sum(cost$cp[storm]), "stage") |>
+      set_mark(id, "storm bp", get_mark(state, id, "storm bp") + sum(cost$breakdown[storm]), "stage") |>
+      set_mark(id, "storm phase", phase, "stage")
+  }
+  state
 }
 
 # 21.41: half of what breaks down stays where the unit began to move, if an enemy combat unit larger than a
@@ -967,11 +980,11 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
   for (id in with_attached(state, top$unit_id)) {
     me <- unit_of(state, id)
     if (!needs_breakdown_check(me$bp, me$bp_checked)) next
-    kind <- weather_at(state$weather, me$hex)
+    kind <- weather_over(state, me$hex)
     rows <- if (me$headquarters) integer() else which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$toe > 0)
     lorries <- c(0, 0)
     trucks <- c("light", "medium", "heavy")[c(me$light, me$medium, me$heavy) > 0]
-    storm_cp <- if (me$cp_moved > 0) get_mark(state, id, "storm cp") / me$cp_moved else as.numeric(kind == "sandstorm")
+    storm_cp <- if (get_mark(state, id, "phase cp") > 0) get_mark(state, id, "storm cp") / get_mark(state, id, "phase cp") else as.numeric(kind == "sandstorm")
     storm_bp <- if (me$bp > 0) get_mark(state, id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
     began <- get_mark(state, id, "began to move")
     stormy <- if (storm_cp >= 0.5 || storm_bp >= 0.5) "sandstorm" else kind
