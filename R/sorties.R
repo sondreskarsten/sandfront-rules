@@ -1913,7 +1913,8 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   state$done <- c(state$done, used, way)
   state <- set_mark(state, way, "points sent", size, "stage") |>
     add_count(from, "troops through", own, "stage") |>
-    add_count(to, "troops through", own, "stage")
+    add_count(to, "troops through", own, "stage") |>
+    add_count(to, "stacking in", own, "stage")
   state |>
     spend_cp(ids, unit_cpa(state, me$unit_id)) |>
     set_units(ids, hex = there[1]) |>

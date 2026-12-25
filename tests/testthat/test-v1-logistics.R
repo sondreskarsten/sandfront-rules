@@ -160,7 +160,7 @@ test_that("52.6: the pasta point is for battalions, one each, and not for a head
   expect_equal(sandfront:::get_mark(hungry, 10001:10003, "no pasta"), c(0, 1, 1))
   expect_false(any(grepl("Div HQ", hungry$log$text[hungry$log$case == "52.6"])))
   fed <- sandfront:::spend_stores(add_dump(game, "C1903", "axis", water = 100))
-  expect_equal(stock(fed, "C1903", "axis")$water, evaporate(100, "German", 1) - 2)
+  expect_equal(stock(fed, "C1903", "axis")$water, evaporate(100 - 2, "German", 1))
   expect_equal(sandfront:::get_mark(fed, 10001:10003, "no pasta"), c(0, 0, 0))
 })
 

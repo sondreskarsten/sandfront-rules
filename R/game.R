@@ -76,7 +76,7 @@ game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE
                       configuration = numeric(), pilot = numeric()),
       ports = tibble(port = character(), level = numeric(), blocked = numeric(), bombed = logical()),
       convoys = tibble(turn = numeric(), lane = numeric(), tons = numeric(), ammunition = numeric(), fuel = numeric(), stores = numeric(),
-                       spotted = logical(), lost_percent = numeric(), arrived = logical()),
+                       spotted = logical(), lost_percent = numeric(), arrived = logical(), stage = numeric()),
       ships = tibble(ship = character(), type = character(), gun = numeric(), aa = numeric(), current = numeric(), hex = character(),
                      at_sea = numeric(), in_port = numeric(), fired = logical()),
       pool = tibble(nation = character(), item = character(), points = numeric(), arrives_turn = numeric(), arrived = logical(),
