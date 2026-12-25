@@ -116,7 +116,7 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   if (!is.null(side)) here <- here[all$side[here] == side]
   if (!is.null(units)) here <- here[all$unit_id[here] %in% units]
   if (length(here) == 0) return(0)
-  here <- all[here, ]
+  here <- pick_rows(all, here)
   place <- state$map$hexes$place[match(hex, state$map$hexes$hex)]
   fields <- state$works$kind[state$works$hex == hex]
   free <- max(free_anti_air(c(place %|NA|% "other", fields, "other")))
@@ -138,9 +138,9 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
 stack_ok <- function(state, hex = "C2002", extra = 0) {
   local_rulings(state)
   hex <- hex_id(hex)
-  spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
+  spot <- pick_rows(state$map$hexes, match(hex, state$map$hexes$hex))
   if (is.na(spot$hex)) return(TRUE)
-  here <- state$units[which(state$units$active & state$units$hex == hex & is.na(state$units$attached_to)), ]
+  here <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & is.na(state$units$attached_to)))
   small <- sum(here$stacking == 0 & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
   stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
 }

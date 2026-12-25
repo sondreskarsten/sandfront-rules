@@ -62,7 +62,7 @@ combat_units <- function(state, side = NULL, hex = NULL) {
   found <- units$active & (!units$category %in% non_combat | (unit_facts(state)$size > 1 & units$category != "truck"))
   if (!is.null(side)) found <- found & units$side == side
   if (!is.null(hex)) found <- found & units$hex %in% hex
-  units[which(found), ]
+  pick_rows(units, which(found))
 }
 
 #' @rdname exerts_zoc
@@ -80,7 +80,6 @@ zone_edges <- function(state, side) {
   units <- combat_units(state, side)
   units <- pick_rows(units, which(on_map(units$hex) & !units$category %in% c("truck", "sgsu", "replacement", "raider")))
   index <- map_index(state$map)
-  sky <- paste(paste(state$weather$kind, collapse = "+"), paste(state$weather$sections, collapse = "+"), cost_rulings(), sep = "|")
   hexes <- names(split(units$hex, units$hex))
   able <- pick_rows(units, which(units$cohesion > -26))
   at <- match(able$hex, hexes)
@@ -96,7 +95,7 @@ zone_edges <- function(state, side) {
   armed <- if (state$options$logistics) armed_hexes(state, unique(hex_id(hexes)), side)[match(hex_id(hexes), unique(hex_id(hexes)))] else rep(TRUE, length(hexes))
   exerts <- map_lgl(seq_along(hexes), \(i) exerts_zoc(stacking[i], points[i], cohesion[i], armed[i]))
   movers <- split(fact_of(state, able$unit_id, "mover"), factor(at, seq_along(hexes)))
-  reached <- map(set_names(seq_along(hexes), hexes), \(i) if (exerts[i]) zone_reach(state, hexes[i], sort(unique(movers[[i]])), index, sky))
+  reached <- map(set_names(seq_along(hexes), hexes), \(i) if (exerts[i]) zone_reach(state, hexes[i], sort(unique(movers[[i]])), index))
   edges <- list(from = rep(names(reached), lengths(reached)), to = unlist(reached, use.names = FALSE))
   zone_cache$kept <- head(c(list(list(seen = seen, edges = edges)), zone_cache$kept), 6)
   edges
@@ -339,7 +338,7 @@ armed_hexes <- function(state, hexes, side) {
   sum_by(supplies$ammunition[c(shared, loads)][!is.na(at)], at[!is.na(at)], length(hexes)) > 0
 }
 
-zone_reach <- function(state, here, movers, index, sky) {
+zone_reach <- function(state, here, movers, index) {
   find <- function() {
     blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
     from <- hex_id(here)
@@ -349,7 +348,7 @@ zone_reach <- function(state, here, movers, index, sky) {
     near[near %in% open & !map_lgl(near, \(there) any(side_features(state$map, from, there, index) %in% blocked))]
   }
   if (!index$plain) return(find())
-  key <- paste(here, paste(movers, collapse = "+"), sky, sep = "|")
+  key <- paste(here, paste(movers, collapse = "+"), local_sky(state$weather, map_near(state$map, here, index)), cost_rulings(), sep = "|")
   if (is.null(index$zones[[key]])) index$zones[[key]] <- find()
   index$zones[[key]]
 }
@@ -711,9 +710,9 @@ legal_moves <- function(state, unit, budget = NULL) {
   cpa <- unit_cpa(state, me$unit_id)
   hostile <- enemy_controlled(state, me$side)
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
-  foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+  foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
   if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
-  if (me$side == "commonwealth") foes <- c(foes, state$map$hexes$hex[hex_xy(state$map$hexes$hex)$x < hex_xy("A2109")$x])
+  if (me$side == "commonwealth") foes <- c(foes, west_hexes(state$map))
   stays <- me$reserve == 2 || me$pinned || !collapsed_may("move", me$cohesion)
   from_reserve <- get_mark(state, me$unit_id, "released from")
   mover <- unit_mover(state, me$unit_id)
@@ -746,6 +745,11 @@ by_detour <- function(state, found, barred, start, points, hostile, mover, mines
     if (length(cp) == 0 || min(cp) > points + 1e-9) NULL else tibble(hex = there, cp = min(cp))
   }) |>
     list_rbind()
+}
+
+west_hexes <- function(map, index = map_index(map)) {
+  if (is.null(index$west)) index$west <- map$hexes$hex[hex_column(map$hexes$hex) < hex_column("A2109")]
+  index$west
 }
 
 crowded_roads <- function(state, unit, hexes) {

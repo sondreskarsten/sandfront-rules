@@ -478,9 +478,9 @@ end_stage <- function(state) {
 #' overstacked(game_new())
 overstacked <- function(state) {
   local_rulings(state)
-  hexes <- unique(filter(state$units, .data$active, on_map(.data$hex), .data$hex %in% state$map$hexes$hex)$hex)
+  hexes <- unique(state$units$hex[which(state$units$active & on_map(state$units$hex) & state$units$hex %in% state$map$hexes$hex)])
   if (length(hexes) == 0) return(tibble(hex = character(), total = numeric(), limit = numeric()))
-  on <- state$units[state$units$active & state$units$hex %in% hexes, ]
+  on <- pick_rows(state$units, which(state$units$active & state$units$hex %in% hexes))
   place <- match(on$hex, hexes)
   row <- match(state$strength$unit_id, on$unit_id[on$category == "replacement"])
   spare <- sum_by(state$strength$toe[!is.na(row)], place[on$category == "replacement"][row[!is.na(row)]], length(hexes))
