@@ -151,20 +151,23 @@ join_combat <- function(state, ids, phasing, ..., spread = TRUE) {
   marks <- list(...)
   fired <- marks$fired
   marks$fired <- NULL
-  named <- state$units[match(ids, state$units$unit_id), ]
-  mates <- state$units$unit_id[state$units$active & state$units$side %in% named$side & state$units$hex %in% named$hex]
+  units <- state$units
+  named <- match(ids, units$unit_id)
+  mates <- units$unit_id[units$active & units$side %in% units$side[named] & units$hex %in% units$hex[named]]
+  combat <- state$combat
   for (id in if (spread) union(ids, mates) else ids) {
-    row <- match(id, state$combat$unit_id)
+    row <- match(id, combat$unit_id)
     if (is.na(row)) {
-      state$combat <- bind_rows(state$combat, tibble(unit_id = id, phasing = phasing, assault = FALSE, probe = FALSE, barrages = FALSE,
-                                                     barraged = FALSE, differential = 99, fired = 0))
-      row <- nrow(state$combat)
+      combat <- add_rows(combat, list(unit_id = id, phasing = phasing, assault = FALSE, probe = FALSE, barrages = FALSE,
+                                      barraged = FALSE, differential = 99, fired = 0))
+      row <- nrow(combat)
     }
     for (column in names(marks)) {
-      state$combat[[column]][row] <- if (is.logical(marks[[column]])) state$combat[[column]][row] || marks[[column]] else marks[[column]]
+      combat <- set_cells(combat, column, row, if (is.logical(marks[[column]])) combat[[column]][row] || marks[[column]] else marks[[column]])
     }
-    if (!is.null(fired) && id %in% ids) state$combat$fired[row] <- state$combat$fired[row] + fired
+    if (!is.null(fired) && id %in% ids) combat <- set_cells(combat, "fired", row, combat$fired[row] + fired)
   }
+  state$combat <- combat
   state
 }
 
@@ -183,9 +186,9 @@ is_withheld <- function(state, ids) get_mark(state, ids, "combat withheld") > 0
 is_tank <- function(class) str_detect(class, "tank") & !str_detect(class, "anti")
 
 fort_level <- function(state, hex) {
-  built <- filter(state$works, .data$hex == .env$hex, .data$kind == "fortification")
-  if (nrow(built) > 0) return(max(built$level))
-  place <- state$map$hexes[match(hex, state$map$hexes$hex), ]
+  built <- which(state$works$hex == hex & state$works$kind == "fortification")
+  if (length(built) > 0) return(max(state$works$level[built]))
+  place <- pick_rows(state$map$hexes, match(hex, state$map$hexes$hex))
   if (!place$place %in% "major city") return(0)
   if (place$name %in% c("Cairo", "Alexandria")) 3 else 2
 }
@@ -202,14 +205,14 @@ spend_ammunition <- function(state, unit, amount, action = "assault") {
 }
 
 heavy_infantry <- function(state, id) {
-  unit <- unit_of(state, id)
-  unit$category == "infantry" && str_detect(paste(unit$name), "(?i)machine ?gun|\\bMG\\b|heavy weapons")
+  row <- match(find_unit(state, id), state$units$unit_id)
+  state$units$category[row] == "infantry" & str_detect(paste(state$units$name[row]), "(?i)machine ?gun|\\bMG\\b|heavy weapons")
 }
 
 barrage_target <- function(state, unit) {
   if (unit$category %in% c("truck", "sgsu", "replacement")) return(FALSE)
   if (!unit$headquarters) return(TRUE)
-  table <- filter(strength_in(state, unit$unit_id), .data$toe > 0)
+  table <- pick_rows(state$strength, which(state$strength$unit_id %in% unit$unit_id & state$strength$toe > 0))
   plain <- coalesce(table$close_assault_defense, 0) > 0 & !table$close_assault_defense_paren %in% TRUE |
     coalesce(table$close_assault_attack, 0) > 0 & !table$close_assault_attack_paren %in% TRUE | coalesce(table$barrage, 0) > 0
   any(plain)
@@ -249,8 +252,9 @@ reserve_fights <- function(state, ids) {
 # in the hex, as barrage_targets() lists it, for example "infantry 2".
 blind_target <- function(state, guns, target, hex = NULL) {
   if (!is.character(target) || length(target) != 1 || target %in% state$units$name || !str_detect(target, "^\\S+ \\d+$")) return(NULL)
-  foes <- filter(state$units, .data$active, !.data$side %in% guns$side, on_map(.data$hex))
-  near <- unique(foes$hex[map_lgl(foes$hex, \(h) all(map_lgl(guns$hex, \(g) hexes_adjacent(g, h))))])
+  foes <- pick_rows(state$units, which(state$units$active & !state$units$side %in% guns$side & on_map(state$units$hex)))
+  near <- unique(foes$hex)
+  for (gun in unique(guns$hex)) near <- near[hexes_adjacent(gun, near)]
   hexes <- if (is.null(hex)) near else hex_id(hex)
   found <- map(hexes, \(h) {
     listed <- barrage_targets(state, h, known = state$units$unit_id)
@@ -285,7 +289,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   ground <- hex_terrain(state$map, mark$hex)
   fort <- fort_level(state, mark$hex)
   class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
-  parent <- filter(state$units, .data$active, .data$unit_id %in% mark$attached_to, .data$hex == mark$hex)
+  parent <- pick_rows(state$units, which(state$units$active & state$units$unit_id %in% mark$attached_to & state$units$hex == mark$hex))
   own_trucks <- mark$light + mark$medium + mark$heavy
   holder <- if (own_trucks > 0) mark$unit_id else if (nrow(parent) == 1 && parent$light + parent$medium + parent$heavy > 0) parent$unit_id else NA
   hit <- barrage(points, class, barrage_shift(ground, fort, class), roll, if (!is.na(holder)) truck_roll, fort >= 3)
@@ -323,18 +327,18 @@ resolve_barrages <- function(state) {
 combat_ids <- function(state, hex) filter(state$units, .data$active, .data$hex == .env$hex, !.data$category %in% c("truck", "sgsu"))$unit_id
 
 use_toe <- function(table, rating, limit = Inf, skip = 0, spent_on = rating) {
-  free <- table$toe
+  free <- used <- table$toe
   for (i in order(!(coalesce(table[[spent_on]], 0) > 0))) {
     gone <- min(skip, free[i])
     free[i] <- free[i] - gone
     skip <- skip - gone
   }
-  for (i in seq_len(nrow(table))) {
-    able <- coalesce(table[[rating]][i], 0) > 0
-    table$toe[i] <- if (able) min(free[i], limit) else 0
-    limit <- limit - table$toe[i]
+  able <- coalesce(table[[rating]], 0) > 0
+  for (i in seq_along(used)) {
+    used[i] <- if (able[i]) min(free[i], limit) else 0
+    limit <- limit - used[i]
   }
-  table
+  set_cells(table, "toe", seq_along(used), used)
 }
 
 lose_points <- function(state, id, points) {
@@ -445,25 +449,24 @@ mine_shift_at <- function(state, hex, from, defender) {
 }
 
 group_size <- function(state, ids) {
-  tops <- filter(state$units, .data$unit_id %in% ids, is.na(.data$attached_to) | !.data$attached_to %in% ids)
-  size <- map_chr(tops$unit_id, \(id) {
-    unit <- unit_of(state, id)
-    whole <- !unit$headquarters || length(with_attached(state, id)) > 1
-    size <- if (whole) unit_size(unit$stacking) else "company"
-    effective_size(size, is_shell(size, unit_share(state, id), unit$category))
-  })
+  units <- state$units
+  tops <- pick_rows(units, which(units$unit_id %in% ids & (is.na(units$attached_to) | !units$attached_to %in% ids)))
+  whole <- !tops$headquarters | fact_of(state, tops$unit_id, "size") > 1
+  size <- if_else(whole, unit_size(tops$stacking), "company")
+  size <- effective_size(size, is_shell(size, map_dbl(tops$unit_id, \(id) unit_share(state, id)), tops$category))
   points <- size_points(size)
   list(size = size[which.max(points)], largest = tops$unit_id[points == max(points)])
 }
 
 unit_morale <- function(state, id) {
-  unit <- unit_of(state, id)
-  parent <- filter(state$units, .data$active, .data$unit_id %in% unit$attached_to, .data$unit_id %in% unit$assigned_to)
-  if (nrow(parent) == 1 && unit$stacking < 5) parent$morale else unit$morale
+  units <- state$units
+  row <- match(find_unit(state, id), units$unit_id)
+  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & units$unit_id %in% units$assigned_to[row])
+  if (length(parent) == 1 && units$stacking[row] < 5) units$morale[parent] else units$morale[row]
 }
 
 group_morale <- function(state, ids, roll, role, own, enemy, own_defence = own, enemy_attack = enemy) {
-  largest <- filter(state$units, .data$unit_id %in% group_size(state, ids)$largest)
+  largest <- pick_rows(state$units, which(state$units$unit_id %in% group_size(state, ids)$largest))
   rommel <- any(state$units$name == "Rommel" & state$units$active & state$units$hex %in% largest$hex) && all(largest$side == "axis")
   morale <- map_dbl(largest$unit_id, \(id) unit_morale(state, id))
   morale_check(round_half_up(mean(morale)), group_cohesion(largest$cohesion), roll, rommel, role, own, enemy, own_defence, enemy_attack)
@@ -568,9 +571,9 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     motorized <- unit_mover(state, units$unit_id[i]) != "foot" && !units$category[i] %in% "infantry"
     require_rule(!assault_barred(ground, hexside(state$map, units$hex[i], hex)$feature, motorized), "15.34", paste(units$name[i], "cannot assault that hex."))
   }
-  defenders <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side != .env$side)
+  defenders <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & state$units$side != side))
   require_rule(nrow(defenders) > 0, "15.21", paste("There is no enemy in", hex))
-  fighting <- filter(defenders, !.data$category %in% c("truck", "sgsu"))
+  fighting <- pick_rows(defenders, which(!defenders$category %in% c("truck", "sgsu")))
   if (nrow(fighting) == 0) {
     state <- note(state, "17.5", "nothing in ", hex, " can fight")
     return(surrender_units(state, defenders$unit_id, side))
@@ -614,9 +617,9 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     moved <- force_retreat(state, defenders$unit_id, hex, 3, retreat_path, from)
     return(add_dp(moved$state, fighting$unit_id, 3, "15.29"))
   }
-  everyone <- strength_in(state, fighting$unit_id) |> filter(.data$toe > 0)
+  everyone <- pick_rows(state$strength, which(state$strength$unit_id %in% fighting$unit_id & state$strength$toe > 0))
   alone_d <- !any(coalesce(everyone$close_assault_defense, 0) > 0 & !everyone$close_assault_defense_paren %in% TRUE)
-  every <- filter(everyone, .data$unit_id %in% fighting$unit_id[!held])
+  every <- pick_rows(everyone, which(everyone$unit_id %in% fighting$unit_id[!held]))
   defence <- map2(active$unit_id, commit, \(id, limit) {
     use_toe(strength_in(state, id), "close_assault_defense", limit, fired_toe(state, id), "anti_armor")
   }) |> list_rbind()
@@ -633,11 +636,11 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   rated_d <- raw_points(everyone, "close_assault_defense", alone_d)
 
   for (i in seq_len(nrow(units))) {
-    own <- filter(attack, .data$unit_id == units$unit_id[i])
+    own <- pick_rows(attack, which(attack$unit_id == units$unit_id[i]))
     state <- spend_ammunition(state, units[i, ], sum(ammunition_use(own$toe, "assault", own$class, heavy_infantry(state, units$unit_id[i]))))
   }
   for (id in active$unit_id) {
-    own <- filter(defence, .data$unit_id == id)
+    own <- pick_rows(defence, which(defence$unit_id == id))
     state <- spend_ammunition(state, unit_of(state, id), sum(ammunition_use(own$toe, "assault", own$class, heavy_infantry(state, id))))
   }
 
@@ -653,7 +656,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
 
   support <- \(t) t$class == "infantry" | t$unit_id %in% keep(unique(t$unit_id), \(id) heavy_infantry(state, id))
   per_hex <- map(from, \(h) {
-    here <- filter(attack, .data$unit_id %in% units$unit_id[units$hex == h])
+    here <- pick_rows(attack, which(attack$unit_id %in% units$unit_id[units$hex == h]))
     c(sum(here$toe[is_tank(here$class)]), sum(here$toe[support(here)]), raw_points(here, "close_assault_attack", alone_a))
   })
   unfueled <- state$options$logistics && any(is_tank(defence$class)) && stock(state, hex, defenders$side[1])$fuel <= 0
