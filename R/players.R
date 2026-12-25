@@ -1144,7 +1144,9 @@ random_orders <- list(
       here <- filter(free_units(state, side), .data$hex == .env$hex)
       for (id in here$unit_id[order(-here$stacking)]) {
         if (stack_ok(state, hex)) break
-        if (stack_points(state, hex, units = with_attached(state, id)) == 0) next
+        # 9.25: where the points fit, the hex has too many units without points.
+        points <- stack_points(state, hex, units = with_attached(state, id))
+        if ((points > 0) == stack_fits(state, hex)) next
         way <- way_out(state, id)
         if (is.null(way)) next
         order <- order_of("move_unit", id, way$path, off_road = way$off_road)
@@ -1982,6 +1984,8 @@ keeps_stacks <- function(state, orders) {
   all(crowded_hexes(after) %in% crowded_hexes(state))
 }
 
+stack_fits <- function(state, hex) stack_points(state, hex) <= stacking_limit(hex_terrain(state$map, hex))
+
 # 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
 way_out <- function(state, id, closed = NULL) {
   points <- detect(seq(floor(unit_cpa(state, id)), 0), \(cp) can_run(state, id, cp))
@@ -1989,6 +1993,7 @@ way_out <- function(state, id, closed = NULL) {
   reach <- filter(legal_moves(state, id, points), !.data$hex %in% closed)
   weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
   room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
+  if (weight == 0) room <- keep(room, \(hex) !hex %in% state$units$hex || stack_ok(set_units(state, id, hex = hex), hex))
   for (hex in unique(c(pick_some(room, 5), head(room, 40)))) {
     way <- way_to(state, id, hex, points, reach)
     if (!is.null(way)) return(way)

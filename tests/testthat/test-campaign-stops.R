@@ -421,3 +421,35 @@ test_that("8.22, 8.23: one unit without a way does not end the movement of the s
   later <- sandfront:::set_mark(game, "commonwealth", "movement segments", 1, "stage")
   expect_length(sandfront:::random_orders$move_unit(later, "commonwealth"), 0)
 })
+
+test_that("8.85, 9.25: units without stacking points that enter the map go on along the road after five", {
+  game <- game_new(printed_map(), logistics = FALSE, strict = FALSE)
+  company <- strength_of("s", 1, "Italian")
+  for (i in 1:5) game <- add_custom_unit(game, paste("Company", i), "Italian", "A2802", company, stacking = 0)
+  game <- add_custom_unit(game, "Company 6", "Italian", "Tripolitania", company, stacking = 0)
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "axis"
+  for (i in 1:6) {
+    if (sandfront:::on_map(sandfront:::unit_of(game, "Company 6")$hex)) break
+    game$units$cp_spent <- 0
+    game <- off_map_move(game, "Company 6", "Nofilia")
+  }
+  expect_true(sandfront:::on_map(sandfront:::unit_of(game, "Company 6")$hex))
+  expect_false(sandfront:::unit_of(game, "Company 6")$hex == "A2802")
+  expect_equal(nrow(overstacked(game)), 0)
+})
+
+test_that("9.25, 9.31: a unit without stacking points leaves a hex that has six of them", {
+  game <- game_new(printed_map(), logistics = FALSE, strict = FALSE)
+  for (i in 1:6) game <- add_custom_unit(game, paste("Company", i), "Italian", "A2802", strength_of("s", 1, "Italian"), stacking = 0)
+  game <- add_custom_unit(game, "Battalion", "Italian", "A2802", strength_of("s", 6, "Italian"))
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "axis"
+  game$options$play <- list(budget = Inf, combat = TRUE, tries = 3)
+  expect_equal(overstacked(game)$hex, "A2802")
+  orders <- sandfront:::random_orders$unstack(game, "axis")
+  after <- purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = game)
+  expect_length(orders, 1)
+  expect_equal(nrow(overstacked(after)), 0)
+  expect_equal(sandfront:::unit_of(after, "Battalion")$hex, "A2802")
+})

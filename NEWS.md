@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);
+  only the five points were counted. The simulated player moves such units out of a hex with too many of them.
 * The simulated player tries another unit when the one it picked cannot move, and in later segments picks among the units
   that 8.23 lets move. One unit without a way ended the movement of the whole segment.
 * `game_invariants()` knows that commandos taken aboard wait in Alexandria (27.77). It reported them as units off the map.

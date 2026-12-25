@@ -1408,7 +1408,8 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
     own <- stack_points(state, me$hex, units = ids)
     road <- road_from(state$map, "A2802", 100)
     held <- road %in% state$units$hex[state$units$active & state$units$side != me$side]
-    place <- detect(road[cumsum(held) == 0], \(h) stack_points(state, h, side = "axis") + own <= 5)
+    # 8.85, 9.25: five stacking points and five units without points to a hex of the road.
+    place <- detect(road[cumsum(held) == 0], \(h) stack_points(state, h, side = "axis") + own <= 5 && stack_ok(set_units(state, ids, hex = h), h))
     require_rule(!is.null(place), "8.85", paste("The road from A2802 has no room for", me$name))
   }
   state$units$hex[rows] <- place
