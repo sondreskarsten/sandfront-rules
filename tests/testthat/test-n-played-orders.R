@@ -124,6 +124,11 @@ positions <- list(
   bomb_convoy = \() air(turn = 20) |> add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |> convoy() |>
     fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50),
   attack_abstract_convoy = \() convoy(land(turn = 41)),
+  return_unit = \() {
+    game <- land(turn = 40) |> add_custom_unit("Bn", "Commonwealth", "Cairo", rifles(), stacking = 1) |> withdraw_unit("Bn", voluntary = TRUE)
+    game$clock$turn <- 44
+    game
+  },
   form_guards = camp,
   return_guards = \() {
     game <- form_guards(camp(), "Rifles", 2)

@@ -50,6 +50,7 @@ step_plan <- tribble(
   "reorganization", "commonwealth", "upgrade_infantry_unit",
   "reorganization", "both", "rebuild_headquarters",
   "reorganization", "commonwealth", "withdraw_unit",
+  "reorganization", "commonwealth", "return_unit",
   "reorganization", "both", "motorize_supply_unit",
   "reorganization", "both", "rearrange_supply",
   "construction", "both", "start_project",
@@ -712,7 +713,7 @@ random_orders <- list(
     works <- state$works$kind[state$works$hex == crew$hex]
     under_way <- state$projects$project[state$projects$hex == crew$hex]
     kinds <- tibble(kind = engineer_kind(crew$category, crew$stacking, crew$headquarters, crew$engineering, crew$name), nation = crew$nation,
-                    toe = sum(strength_in(state, crew$unit_id)$toe))
+                    toe = sum(strength_in(state, crew$unit_id)$toe), foot = crew$category == "infantry")
     known <- c("fortification", "rebuild fortification", "minefield", "dummy minefield", "airfield", "landing strip", "rebuild airfield", "flying boat basin",
                "alighting area", "temporary repair facility", "destroy railroad")
     zone <- crew$hex %in% enemy_controlled(state, side)
@@ -1351,6 +1352,11 @@ random_orders <- list(
     base <- c(hexes_of("Cairo"), hexes_of("Alexandria"), "Cairo", "Alexandria")
     units <- filter(free_units(state, side), .data$hex %in% base, .data$category %in% c("infantry", "tank", "artillery", "anti-tank"), .data$stacking >= 1)
     map(pick_some(units$unit_id), \(id) order_of("withdraw_unit", id, voluntary = TRUE))
+  },
+  return_unit = function(state, side) {
+    away <- filter(state$marks, .data$mark == "withdrawn in game-turn", .data$value > 0)
+    if (nrow(away) == 0 || stats::runif(1) > 0.05) return(list())
+    map(pick_some(away$subject), \(id) order_of("return_unit", as.numeric(id)))
   },
   close_railway = function(state, side) if (stats::runif(1) > 0.1 || railway_closed(state)) list() else list(order_of("close_railway")),
   leave_vehicles = function(state, side) {

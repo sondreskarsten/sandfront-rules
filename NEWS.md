@@ -4,6 +4,12 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `return_unit()` brings back a battalion that `withdraw_unit()` took away by choice (20.9, 64.75). The return costs two
+  victory points, which `victory()` now takes off, and the unit stays in play for 24 game-turns, six months.
+* The dump at the end of a line of supply in the campaign must itself have an open way to Tobruk or to Nofilia, where the
+  road to Tripoli leaves the map (64.71, 64.72). `supply_line()` takes the dumps that count.
+* A fortification needs an infantry battalion of three points beside the engineers (24.42); two engineer battalions
+  were accepted.
 * The squadrons that the withdrawal schedule names, with 12 Beaufighters or with 12 bombers of 9 bomb points, have to be
   among those withdrawn (34.86), as long as the Commonwealth has one. A squadron with planes at other bases is no
   candidate (34.85); a game stopped when the simulated player chose one.

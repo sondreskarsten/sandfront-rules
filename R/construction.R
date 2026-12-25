@@ -37,7 +37,8 @@
 #' @param in_progress Projects under way in the hex.
 #' @param crew A tibble with `kind` (`"engineer battalion"`, `"engineer company"`,
 #'   `"engineer hq"`, `"sgsu"`, `"infantry"`, `"railroad"`, `"road construction"`,
-#'   `"other"`), `nation` and `toe`.
+#'   `"other"`), `nation` and `toe`; `foot` marks an engineering unit that is also an
+#'   infantry battalion, such as the Pioneers.
 #' @param stages_worked Logical vector, whether each stage counted.
 #' @param target One of the names in `demolition_plan()`.
 #'
@@ -153,11 +154,13 @@ construction_crew_ok <- function(project = "fortification", crew = tibble(kind =
   company <- crew$kind == "engineer company"
   allied_hq <- crew$kind == "engineer hq" & crew$nation == "Commonwealth"
   allied_sgsu <- crew$kind == "sgsu" & crew$nation == "Commonwealth"
-  infantry <- (crew$kind == "infantry" | battalion) & crew$toe >= 3
+  strong <- crew$toe >= 3
+  infantry <- (crew$kind == "infantry" | battalion) & strong
+  foot <- (crew$kind == "infantry" | (crew[["foot"]] %||% FALSE)) & strong
   switch(
     project,
     fortification = ,
-    `rebuild fortification` = any(engineers) && any(infantry) && sum(engineers | infantry) >= 2,
+    `rebuild fortification` = any(engineers) && any(foot) && sum(engineers | foot) >= 2,
     minefield = ,
     `dummy minefield` = any(battalion | company | allied_hq),
     railroad = any(crew$kind == "railroad"),
@@ -386,7 +389,7 @@ begin_construction <- function(state, project = "minefield", units, hexes = NULL
   weather <- weather_at(state$weather, hex, spot$terrain)
   require_rule(weather_effects(weather)$construction, "24.22", paste("There is no construction in a", weather))
   kinds <- tibble(kind = engineer_kind(crew$category, crew$stacking, crew$headquarters, crew$engineering, crew$name),
-                  nation = crew$nation, toe = map_dbl(crew$unit_id, \(id) sum(strength_in(state, id)$toe)))
+                  nation = crew$nation, toe = map_dbl(crew$unit_id, \(id) sum(strength_in(state, id)$toe)), foot = crew$category == "infantry")
   crew_case <- c(fortification = "24.42", `rebuild fortification` = "24.42", minefield = "24.31", `dummy minefield` = "24.31",
                  railroad = "24.61", `rebuild railroad` = "24.61", `destroy railroad` = "24.66", road = "24.53", airfield = "24.72",
                  `flying boat basin` = "24.72", `landing strip` = "24.72", `alighting area` = "24.72", `rebuild airfield` = "24.72",

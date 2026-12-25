@@ -54,7 +54,8 @@ demolition_plan(target = NULL)
 
 \item{crew}{A tibble with \code{kind} (\code{"engineer battalion"}, \code{"engineer company"},
 \code{"engineer hq"}, \code{"sgsu"}, \code{"infantry"}, \code{"railroad"}, \code{"road construction"},
-\code{"other"}), \code{nation} and \code{toe}.}
+\code{"other"}), \code{nation} and \code{toe}; \code{foot} marks an engineering unit that is also an
+infantry battalion, such as the Pioneers.}
 
 \item{stages_worked}{Logical vector, whether each stage counted.}
 

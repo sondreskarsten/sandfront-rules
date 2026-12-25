@@ -3,6 +3,7 @@
 \name{arrive}
 \alias{arrive}
 \alias{withdraw_unit}
+\alias{return_unit}
 \alias{train_replacements}
 \alias{withdrawals_due}
 \title{Reinforcements and withdrawals in a game}
@@ -17,6 +18,8 @@ arrive(
 )
 
 withdraw_unit(state, unit, voluntary = FALSE)
+
+return_unit(state, unit, hex = "E1730")
 
 train_replacements(state)
 
@@ -63,7 +66,8 @@ The warships of chart 30.6 join the fleet at Alexandria. \code{withdrawals_due()
 the squadrons the Commonwealth gives up at the start of the month (34.85), which
 \code{\link[=withdraw_squadron]{withdraw_squadron()}} takes off; \code{\link[=advance]{advance()}} does not leave the step while a due
 squadron with twelve planes for the mission is left. \code{withdraw_unit()} takes a unit off the map in Cairo or Alexandria
-(20.8, 20.9). \code{train_replacements()} counts one stage of training for replacement
+(20.8, 20.9). \code{return_unit()} brings back there a unit that was withdrawn by choice, as it left
+(20.14), which costs two victory points and keeps it in play for six months (64.75). \code{train_replacements()} counts one stage of training for replacement
 points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
 places of 17.32 for the Commonwealth, and with an instructing battalion of
 their kind in the hex (17.35). The Commonwealth points planned for a game-turn
@@ -89,6 +93,12 @@ school$units[, c("name", "category", "training")]
 gone <- withdraw_unit(game, "42nd Royal Tank Regt")
 gone$units[, c("name", "active")]
 tail(game_log(gone), 1)
+# Withdrawn by choice in game-turn 40 and brought back in 44
+away <- game_new(example_map(), turn = 40, strict = FALSE) |>
+  add_custom_unit("Bn", "Commonwealth", "Cairo", strength_of("m", 8, "Commonwealth")) |>
+  withdraw_unit("Bn", voluntary = TRUE)
+away$clock$turn <- 44
+return_unit(away, "Bn")$units[, c("name", "active", "hex")]
 withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 }
 \seealso{
