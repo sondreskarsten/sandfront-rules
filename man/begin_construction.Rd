@@ -46,7 +46,8 @@ by choice (24.16). Dumps are built with \code{\link[=build_dump]{build_dump()}} 
 }
 \details{
 \code{progress_construction()} reads the capability points spent in the stage, so it
-is called in the last step before the stage ends.
+is called in the last step before the stage ends. A stage does not count when a
+storm lies on the hex of the crew or on the hex worked on (24.22).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>

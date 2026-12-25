@@ -57,7 +57,7 @@ does nothing (29.2). Hot weather adds water to construction (29.32), shifts the
 breakdown column one to the right (29.33), takes 5\% of fuel and water (29.34)
 and doubles the water that units need (29.35). A sandstorm stops construction
 (29.42) and flying (29.43), doubles movement costs (29.44), shifts the breakdown
-column for a unit that spent half its capability points in it (29.45) and may
+column for a unit that spent half its capability points of the phase in it (29.45) and may
 damage planes on the ground (29.47). A rainstorm stops flying (29.52) and
 construction (29.54), refills depleted wells (29.53), closes wadis and bars
 their water (29.55), turns roads into tracks (29.56), closes rivers without a
