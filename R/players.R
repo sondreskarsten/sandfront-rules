@@ -1725,8 +1725,7 @@ random_orders <- list(
     if (fought || nrow(units) == 0) return(list())
     foes <- setdiff(unique(active_units(state, other_side(side))$hex), state$marks$subject[state$marks$mark == "bombarded"])
     foes <- foes[on_map(foes)]
-    model <- state$strength$model[match(units$unit_id, state$strength$unit_id)]
-    units <- units[map2_lgl(units$category, model, \(category, model) patrol_eligible(category, model)), ]
+    units <- units[map_dbl(units$unit_id, \(id) sum(patrol_points(state, id))) > 0, ]
     pairs <- list_rbind(map(seq_len(nrow(units)), \(i) tibble(unit_id = units$unit_id[i], from = units$hex[i], hex = foes[hex_distance(rep(units$hex[i], length(foes)), foes) <= 3])))
     pair <- pick_row(pairs)
     if (nrow(pair) == 0 || get_mark(state, pair$from, "patrol points sent") >= 2 || get_mark(state, pair$hex, "patrol points received") >= 3) return(list())

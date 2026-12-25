@@ -31,6 +31,10 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   refused. `repair_vehicles(place = )` needs a facility of that kind in the hex (22.31).
 * The repair facilities of the scenarios work (60.33, 61.36, 62.5, 63.45). They were stored under a name that no repair rule
   read, so only facilities built in play repaired anything, and Benghazi was no major facility in Crusader.
+* `send_patrol()` counts the light tanks of a mixed unit or headquarters and takes the losses of the patrol from them
+  (16.11, 16.12). It read the first model of the unit only.
+* `send_patrol(victim = )`: the owner of the hex names the combat unit that takes the objective loss. Without combat
+  units a truck point in the hex goes first (16.34).
 * Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);
   only the five points were counted. The simulated player moves such units out of a hex with too many of them.
 * The simulated player tries another unit when the one it picked cannot move, and in later segments picks among the units
