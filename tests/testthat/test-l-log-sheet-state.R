@@ -243,3 +243,11 @@ test_that("64.75#5: withdrawn battalions earn half a point a week, three at most
   expect_equal(gone$marks$value[gone$marks$mark == "withdrawn in game-turn"], 40)
   expect_equal(withdrawal_victory_points(44 - 40), 2)
 })
+
+test_that("8.95: men walk when their trucks are full of cargo", {
+  foot <- depot() |>
+    add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"), trucks = c(0, 7, 0))
+  expect_equal(unit_cpa(foot, "Foot"), 20)
+  expect_equal(unit_cpa(load_supplies(foot, "Foot", fuel = 120), "Foot"), 20)
+  expect_equal(unit_cpa(load_supplies(foot, "Foot", fuel = 240), "Foot"), 10)
+})
