@@ -218,7 +218,8 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' or to pass its allowance (51.23, 52.52), and an Italian battalion without its
 #' pasta point that falls to cohesion -10 acts as at -26 (52.6). A ground
 #' support unit without a combat unit in its hex is eliminated when an enemy
-#' combat unit moves next to it (35.12, 35.27), and escapees alone in a hex are
+#' combat unit moves next to it and it does not get away by `react()` before the
+#' next move (35.12, 35.27, open point F210), and escapees alone in a hex are
 #' retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
 #' battalion with six Scorpion points is its own engineer escort (26.24,
 #' addendum 23.15).
@@ -281,6 +282,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 move_unit <- function(state, unit, path, engineers = FALSE, off_road = character(), rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
+  if (is_phasing(state, me$side)) state <- lose_exposed(state)
   convoy <- me$category %in% c("truck", "replacement", "sgsu")
   if (me$air_pinned) {
     held <- bombed_unit(state, me)
@@ -559,9 +561,10 @@ retake_escapees <- function(state, me, to) {
   recapture_escapees(state, to)
 }
 
-# 35.12: a ground support unit with no friendly combat unit in its hex is
-# eliminated when an enemy combat unit moves next to it and it cannot react;
-# without a combat unit it never reacts (8.53). Its planes are taken (35.27).
+# 35.12: a ground support unit with no friendly combat unit in its hex may react
+# when an enemy combat unit moves next to it, and is eliminated if it cannot or
+# does not (F210): lose_exposed() takes it off before the next move of the other
+# side and at the end of the segment. Its planes are taken (35.27).
 # "Moves adjacent" (35.12#5) holds for every hex the unit enters, not only the
 # hex where it ends.
 overrun_exposed <- function(state, me, to) {
@@ -574,10 +577,30 @@ overrun_exposed <- function(state, me, to) {
   ended <- state$units$hex[rows]
   for (i in seq_len(nrow(crews))) {
     if (nrow(combat_units(state, crews$side[i], crews$hex[i])) > 0) next
+    if (ruling("F210") == "A" && may_flee(state, me, crews[i, ])) {
+      state <- set_mark(state, crews$unit_id[i], "exposed", 1, "segment") |>
+        note("35.12", crews$name[i], " has an enemy combat unit next to it and may react")
+      next
+    }
     # overrun_sgsu() looks for the enemy next to the unit: the mover stands in the hex of its path where it was.
     state$units$hex[rows] <- to[map_lgl(to, \(hex) crews$hex[i] %in% hex_neighbours(hex))][1]
     state <- overrun_sgsu(state, crews$unit_id[i])
     state$units$hex[rows] <- ended
+  }
+  state
+}
+
+may_flee <- function(state, foe, crew) {
+  before <- set_units(state, carried_with(state, foe$unit_id), active = FALSE)
+  !crew$pinned && !crew$air_pinned && crew$cp_spent < unit_cpa(state, crew$unit_id) && !crew$hex %in% enemy_controlled_from(before, crew)
+}
+
+lose_exposed <- function(state) {
+  ids <- as.numeric(state$marks$subject[state$marks$mark == "exposed" & state$marks$value == 1])
+  for (id in ids[ids %in% state$units$unit_id[state$units$active]]) {
+    crew <- unit_of(state, id)
+    if (nrow(combat_units(state, crew$side, crew$hex)) == 0) state <- lose_sgsu(state, crew)
+    state <- set_mark(state, id, "exposed", 0, "segment")
   }
   state
 }
@@ -693,7 +716,8 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
   if (me$category == "raider" && foe$hex == me$hex && get_mark(state, me$unit_id, "may react") == 1) {
     return(walk_raider(set_mark(state, me$unit_id, "may react", 0, until = "segment"), me, path, rolls))
   }
-  near <- on_map(me$hex) && on_map(foe$hex) && hex_distance(me$hex, foe$hex) == 1
+  exposed <- get_mark(state, me$unit_id, "exposed") == 1
+  near <- exposed || on_map(me$hex) && on_map(foe$hex) && hex_distance(me$hex, foe$hex) == 1
   rommel <- is_rommel(state, me)
   require_rule(!rommel || !(foe$category == "raider" && str_detect(foe$name, "LRDG")), "31.0", "Rommel does not react to the Long Range Desert Group.")
   require_rule(near && (rommel || nrow(combat_units(state, foe$side, foe$hex)) > 0), "8.51", "A reaction answers an enemy combat unit that moves adjacent.")
@@ -701,7 +725,7 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
   cpa <- unit_cpa(state, me$unit_id)
   require_rule(mover != "foot", "8.53", paste(me$name, "is not motorized and may not react."))
   escorted <- nrow(combat_units(state, me$side, me$hex)) > 0
-  require_rule(!me$category %in% c("truck", "sgsu") || escorted, "8.53", paste(me$name, "is not stacked with a friendly combat unit and may not react."))
+  require_rule(!me$category %in% c("truck", "sgsu") || escorted || exposed, "8.53", paste(me$name, "is not stacked with a friendly combat unit and may not react."))
   require_rule(rommel || !pins(state, foe, me, close_assault_declared), "8.53", paste(me$name, "is pinned by a faster enemy that announces a close assault."))
   require_rule(!me$engaged, "8.53", paste(me$name, "is engaged."))
   require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
@@ -727,6 +751,7 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
   landed <- landed_limit(state, me$unit_id, cpa)
   pasta <- pasta_limit(state, me, landed)
   short <- supply_bars(state, me, pasta)
+  if (exposed) state <- set_mark(state, me$unit_id, "exposed", 0, "segment")
   walk_path(state, me, path, mover, cpa, limit = short$limit, case = "8.51",
             limit_case = short$case %|NA|% if (pasta < landed) "52.6" else landed_case(state, me$unit_id)) |>
     require_stacking(tail(path, 1)) |>

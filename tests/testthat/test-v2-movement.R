@@ -208,6 +208,12 @@ test_that("35.12, 35.27 (R2-L-40): a ground support unit without a combat unit i
   far <- move_unit(game, "Panzer", "C2004")
   expect_true(v2_unit(far, "33 Sqn")$active)
   near <- move_unit(game, "Panzer", c("C2004", "C2003"))
+  expect_true(v2_unit(near, "33 Sqn")$active)
+  # F210: it gets away before the next move of the other side, or is lost
+  fled <- react(near, "33 Sqn", "C2001", approached_by = "Panzer") |> advance()
+  expect_true(v2_unit(fled, "33 Sqn")$active)
+  expect_equal(fled$planes$side, "commonwealth")
+  near <- advance(near)
   expect_false(v2_unit(near, "33 Sqn")$active)
   expect_true(all(c("35.12", "35.27") %in% v2_cases(near)))
   expect_equal(near$planes$side, "axis")

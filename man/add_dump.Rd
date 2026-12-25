@@ -3,6 +3,7 @@
 \name{add_dump}
 \alias{add_dump}
 \alias{stock}
+\alias{draw_first}
 \alias{ammunition_load}
 \alias{issue_ammunition}
 \alias{fuel_load}
@@ -26,6 +27,8 @@ add_dump(
 )
 
 stock(state, hex, side = "commonwealth")
+
+draw_first(state, unit, source = c("own load", "dump"))
 
 ammunition_load(state, unit)
 
@@ -74,6 +77,8 @@ treat_water(state, unit, attempt = c("poison", "sweeten"), roll = roll_d6())
 
 \item{unit}{Unit number or name.}
 
+\item{source}{\code{"own load"} or \code{"dump"}: what the unit uses first.}
+
 \item{units}{Unit numbers or names; all combat units if left out.}
 
 \item{unload}{Whether supplies go from the unit to the dump.}
@@ -109,7 +114,9 @@ one up (54.14). \code{draw_from_well()} and \code{treat_water()} use wells (52.1
 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 movement and combat take their fuel and ammunition from the stock in the hex,
 own trucks first; that of second and third line trucks must be unloaded (49.15,
-49.16, 50.15), and vehicles left without water do not move (52.5, 52.51).
+49.16, 50.15). The owner may choose any source in the hex: after
+\code{draw_first(source = "dump")} a unit draws on the dump and spares its own load
+(49.16). Vehicles left without water do not move (52.5, 52.51).
 }
 \details{
 A combat unit also carries enough ammunition by itself to fire once (50.0,
@@ -144,6 +151,10 @@ tanked <- add_dump(game, "C2003", "commonwealth", fuel = 200) |>
   advance_to("movement") |>
   fill_tanks("1 Test")
 tanked$supplies
+# The owner spares the fuel in the tanks and moves on that of the dump
+draw_first(tanked, "1 Test", "dump") |>
+  move_unit("1 Test", "C2004") |>
+  stock("C2003", "commonwealth")
 
 # Trucks load at a dump, engineers build one, a unit blows one up, and a unit
 # at a bir draws water and then poisons the well

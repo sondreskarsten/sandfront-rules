@@ -4,6 +4,12 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A ground support unit alone in a hex may react when an enemy combat unit comes beside it, and is lost only if it does
+  not get away (35.12). It was lost at once. 8.53a reads otherwise; the choice is open point F210.
+* Ground support units have the capability points printed on their counters: Italian 20, German and Commonwealth 25,
+  American 30 (35.12). All had 30.
+* `draw_first()` says whether a unit uses what it carries or the dumps in its hex first, for fuel (49.16) and ammunition
+  (50.15).
 * Where the Axis replacement pool gives an item two numbers, the total is their sum (20.61, 20.66). `replacement_limits()`,
   `plan_replacements()` and the unused points of `victory()` (64.74) counted only the last number, 169 points too few.
 * In the Short campaign half of the early Italian points, rounded up, are gone (64.53); `short_campaign_pool()` rounded up

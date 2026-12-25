@@ -56,7 +56,7 @@ row_cpa <- function(state, unit) {
     if (any(type$keeps_cpa %in% TRUE)) return(as.numeric(type$cpa[type$keeps_cpa %in% TRUE]))
     if (nrow(table) == 0) {
       type <- unit_types[unit_types$nation == row$nation & unit_types$id_code %in% row$id_code, ]
-      return(if (nrow(type) == 1) as.numeric(type$cpa) else if (row$category == "sgsu") 30 else Inf)
+      return(if (nrow(type) == 1) as.numeric(type$cpa) else if (row$category == "sgsu") sgsu_cpa(row$nation, row$id_code) else Inf)
     }
     on_foot <- table$class %in% c("infantry", "engineer", "construction") & table$cpa <= 10 | table$cpa == 0
     if (any(on_foot)) {

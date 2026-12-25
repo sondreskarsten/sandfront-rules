@@ -138,7 +138,8 @@ logistics game a unit on half rations does not choose to enter an enemy zone
 or to pass its allowance (51.23, 52.52), and an Italian battalion without its
 pasta point that falls to cohesion -10 acts as at -26 (52.6). A ground
 support unit without a combat unit in its hex is eliminated when an enemy
-combat unit moves next to it (35.12, 35.27), and escapees alone in a hex are
+combat unit moves next to it and it does not get away by \code{react()} before the
+next move (35.12, 35.27, open point F210), and escapees alone in a hex are
 retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
 battalion with six Scorpion points is its own engineer escort (26.24,
 addendum 23.15).
