@@ -281,6 +281,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `?rules` says what `status` in `rule_references` measures.
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* `?add_dump`, `?begin_construction` and `?weather_roll` say what a storm does to `build_dump()`,
+  `progress_construction()` and the breakdown shift (24.22, 29.42, 29.45, 29.54).
 * `jsonlite` and `withr`, which tests use, are in Suggests. The scenario example of `?reduced_toe` is in
   `\donttest{}`.
 * A check with `--as-cran` is clean of documentation findings: `type` of `withdraw_squadron()` is on its

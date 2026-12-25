@@ -10,7 +10,8 @@
 #' (49.2). The load of a unit follows its trucks: what is lost with them (12.46,
 #' 40.62, 41.32), captured (50.16, 51.16), split off or left in play goes the same
 #' way, and room taken by replacement points that ride along is not there for
-#' supplies. `build_dump()` opens a dump (24.9, 54.1, 54.11). `demolish_dump()` blows
+#' supplies. `build_dump()` opens a dump (24.9, 54.1, 54.11), but not in a sandstorm or a
+#' rainstorm (29.42, 29.54). `demolish_dump()` blows
 #' one up (54.14). `draw_from_well()` and `treat_water()` use wells (52.1, 52.11,
 #' 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 #' movement and combat take their fuel and ammunition from the stock in the hex,
