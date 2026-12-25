@@ -14,6 +14,11 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `check_breakdowns()` takes all units that stopped in a hex and rolls once for each type, rating and column (21.28, 21.36).
 * Truck points lost past those of the target come off its parent unit (12.46).
 * `barrage_targets()` lists a dummy tank formation as an armored unit, and it can be shelled (12.22, 16.4).
+* Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);
+  only the five points were counted. The simulated player moves such units out of a hex with too many of them.
+* The simulated player tries another unit when the one it picked cannot move, and in later segments picks among the units
+  that 8.23 lets move. One unit without a way ended the movement of the whole segment.
+* `game_invariants()` knows that commandos taken aboard wait in Alexandria (27.77). It reported them as units off the map.
 * A unit pinned from the air fires neither barrage nor anti-armor (41.91, 41.92) and still defends when it is assaulted;
   it was left out of the defence.
 * Fighters on offensive patrol attack at the end of the air combat step when nobody gave the order (40.26, 45.14).

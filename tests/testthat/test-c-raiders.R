@@ -342,6 +342,8 @@ test_that("27.77: Layforce goes back aboard ships that stayed", {
   expect_equal(unit_of(home, layforce)$hex, "Alexandria")
   expect_equal(home$ships$hex, "Alexandria")
   expect_true("27.77" %in% home$log$case)
+  found <- game_invariants(home)
+  expect_true(found$ok[found$check == "units on the map or in a box"])
   expect_error(reembark_commandos(ashore, "Special Air Service Bde"), class = "rule_violation")
 })
 
