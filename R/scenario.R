@@ -2147,7 +2147,7 @@ scenario_over <- function(state) {
 #' adjusts the production of the campaign that starts with Rommel: the German
 #' chart and the Commonwealth truck and infantry tables stay, Axis truck
 #' production is cut to fixed totals, the Italian points that could be planned
-#' through game-turn 24 are halved and rounded up except 60 light tank points,
+#' through game-turn 24 lose half, rounded up, except 60 light tank points,
 #' and nine Commonwealth items are reduced to fixed numbers (64.53, 64.54).
 #' `scenario_extras()` lists forces and limits that have no counter in a game:
 #' the armored cars of 60.31, the fleet (60.45, 61.37, 62.37, 63.36), Malta
@@ -2248,8 +2248,8 @@ short_campaign_pool <- function(item = "Matilda", listed = 0, nation = "Commonwe
   trucks <- changes$axis_trucks
   if (item %in% paste(names(trucks), "trucks")) return(as.numeric(trucks[[str_remove(item, " trucks")]]))
   if (nation == "Italian" && through_turn_24) {
-    if (str_detect(item, "CV")) return(max(60, ceiling(listed / 2)))
-    return(ceiling(listed / 2))
+    if (str_detect(item, "CV")) return(max(60, floor(listed / 2)))
+    return(floor(listed / 2))
   }
   listed
 }

@@ -65,14 +65,13 @@ replacement_limits <- function(nation = "German", turn = 60) {
     trucks = charts[["20.66"]]$trucks,
     charts[["20.66"]][[str_to_lower(nation)]]
   )
+  # 20.66: of two numbers the first is the limit of its period, and the total is their sum.
   map(lines, \(line) {
     totals <- map(line$periods, "number")
     open <- detect_index(line$periods, \(p) p$first_turn <= turn && (p$last_turn %||% Inf) >= turn)
     if (open == 0) return(NULL)
     period <- line$periods[[open]]
-    total <- period$number
-    if (is.character(total)) total <- last(keep(totals[seq_len(open)], is.numeric))
-    tibble(item = line$item, total = as.numeric(total), max = as.numeric(period$max %||% NA), per = period$max_per,
+    tibble(item = line$item, total = sum(as.numeric(keep(totals[seq_len(open)], is.numeric))), max = as.numeric(period$max %||% NA), per = period$max_per,
            tons = as.numeric(line$tons %||% NA))
   }) |>
     list_rbind(ptype = tibble(item = character(), total = numeric(), max = numeric(), per = character(), tons = numeric()))

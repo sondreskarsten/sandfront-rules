@@ -183,7 +183,7 @@ test_that("64.53, 64.54: the shorter campaign adjusts production", {
   expect_equal(short_campaign_pool("A13", 2), 2)
   expect_equal(short_campaign_pool("Crusader I", 60), 60)
   expect_equal(short_campaign_pool("medium trucks", 5000, "Italian"), 2400)
-  expect_equal(short_campaign_pool("M 13/40", 25, "Italian"), 13)
+  expect_equal(short_campaign_pool("M 13/40", 25, "Italian"), 12)
   expect_equal(short_campaign_pool("CV 33", 100, "Italian"), 60)
   expect_equal(short_campaign_pool("M 13/40", 25, "Italian", through_turn_24 = FALSE), 25)
   expect_equal(short_campaign_pool("Pz III H", 25, "German"), 25)
