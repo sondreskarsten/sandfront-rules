@@ -257,11 +257,6 @@ can_run <- function(state, id, points) {
   }))
 }
 
-cargo_of <- function(state, id) {
-  rows <- state$supplies$holder %in% as.character(id)
-  colSums(state$supplies[rows, c("ammunition", "fuel", "stores", "water")])
-}
-
 dumps_of <- function(state, side) {
   state$supplies[state$supplies$side == side & state$supplies$kind == "dump" & is.na(state$supplies$holder), ]
 }
@@ -531,7 +526,7 @@ random_orders <- list(
   },
   rearrange_supply = function(state, side) {
     if (state$options$logistics) return(list())
-    units <- filter(supply_units(state, side), .data$kind == "supply unit")
+    units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit")
     pair <- pick_row(inner_join(select(filter(units, .data$ammunition >= 1), from = "name", "hex"), select(filter(units, .data$ammunition < 40), to = "name", "hex"),
                                 by = "hex", relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("rearrange_supply", pair$from, pair$to, ammunition = 1))
@@ -676,7 +671,7 @@ random_orders <- list(
   },
   ship_supply_unit = function(state, side) {
     if (state$options$logistics) return(list())
-    units <- filter(supply_units(state, side), .data$kind == "supply unit")
+    units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit")
     if (side == "commonwealth") {
       here <- units$name[units$hex %in% port_hexes("Alexandria")]
       open <- !any(port_hexes("Tobruk") %in% active_units(state, "axis")$hex) && port_level(state, "Tobruk") >= 0.5 * port_spec("Tobruk")$level
@@ -718,7 +713,7 @@ random_orders <- list(
       if (get_mark(state, "Malta", "raid level") == 0) return(list())
       extra <- unique(state$planes$squadron[table_squadron(state$planes$squadron) & is.na(state$planes$mission) & state$planes$count > 0])
       planes <- filter(ready_squadrons(state, side), .data$base %in% c("Sicily", "Italy"), .data$plane %in% unique(state$planes$plane))
-      left <- get_mark(state, "Malta", paste("raid in play", planes$plane)) - get_mark(state, "Malta", paste("raid flown box", planes$plane))
+      left <- map_dbl(planes$plane, \(plane) get_mark(state, "Malta", paste("raid in play", plane)) - get_mark(state, "Malta", paste("raid flown box", plane)))
       planes$ready <- pmin(planes$ready, left)
       fields <- filter(state$works, .data$hex %in% malta_fields, .data$level > 0)$hex
       field <- c(fields, "Luqa")[1]
@@ -1042,7 +1037,7 @@ random_orders <- list(
   },
   move_supply_unit = function(state, side) {
     if (state$options$logistics || current_step(state)$key == "movement") return(list())
-    units <- filter(supply_units(state, side), .data$kind != "dummy supply unit", on_map(.data$hex))
+    units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind != "dummy supply unit", on_map(.data$hex))
     units <- units[units$motorization >= map_dbl(units$kind, \(kind) supply_unit_limits(kind)$motorization) & get_mark(state, units$name, "moved in") == 0, ]
     me <- pick_row(units)
     if (nrow(me) == 0) return(list())
@@ -1239,7 +1234,7 @@ random_orders <- list(
   rail_supply_units = function(state, side) {
     if (state$options$logistics || side != "commonwealth" || railway_closed(state)) return(list())
     rails <- rail_hexes(state)
-    units <- filter(supply_units(state, side), .data$hex %in% rails, .data$kind == "supply unit")
+    units <- filter(supply_units(state, side), !is.na(.data$name), .data$hex %in% rails, .data$kind == "supply unit")
     foes <- c(active_units(state, "axis")$hex, controlled_hexes(state, "axis"))
     to <- setdiff(rails, foes)
     if (nrow(units) == 0 || length(to) == 0) return(list())
@@ -1385,6 +1380,59 @@ setup_orders <- list(
   ships = function(state) list()
 )
 
+#' Players of a simulated game
+#'
+#' [simulate_game()] asks a player for its orders in every step of the sequence
+#' of play. `game_actions()` lists the actions of the package that a player may
+#' order, the step each belongs to, which side gives it (`"phasing"`, `"other"`,
+#' `"both"` or one side), and whether the order may be given more than once in
+#' the step. `play_step()` plays the current step: for each action of the step it
+#' asks the player, carries the orders out and counts them. An order that a rule
+#' refuses leaves the game as it was and is counted with the case that refused it.
+#' `play_step()` does not go on to the next step, [advance()] does.
+#'
+#' A player is a function of a game, the name of an action and a side. It returns
+#' a list of orders, each a list with `action` and `arguments`, or an empty list.
+#' `random_player()` picks among what looks possible at random. It plays by the
+#' rules and not well: it has no aim beyond the step.
+#'
+#' `setup_player()` places at random what the set-up of a scenario leaves to the
+#' players and [place_setup()] does not cover: dumps, supplies at air facilities,
+#' trucks and their loads, works, planes and ships (59.2 to 59.5).
+#'
+#' @param state A game; for `setup_player()` one started with [scenario_game()].
+#' @param player A function such as `random_player()`.
+#' @param tries How often the orders that may repeat are asked for.
+#' @param stream `NULL`, or an environment with a `seed` from which the choices are
+#'   drawn, so that they do not change the dice.
+#' @param action Name of an action in `game_actions()`.
+#' @param side Side.
+#'
+#' @returns `game_actions()` a tibble; `random_player()` a list of orders;
+#'   `play_step()` and `setup_player()` a list with `state`, the game, and `tally`,
+#'   one row for each order with the case that refused it, `NA` if it was played.
+#' @family scenarios
+#' @export
+#' @examples
+#' game_actions()
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>
+#'   advance_to("movement")
+#' random_player(game, "move_unit", "commonwealth")
+#' # A player that moves one unit to a fixed hex and orders nothing else
+#' east <- function(state, action, side) {
+#'   if (action != "move_unit" || side != "commonwealth") return(list())
+#'   list(list(action = "move_unit", arguments = list("1 Test", "C2003")))
+#' }
+#' play_step(game, player = east, tries = 1)$tally
+#' \donttest{
+#' set_up <- setup_player(scenario_game("Graziani's Offensive", logistics = TRUE))
+#' dplyr::count(set_up$tally, action, case)
+#' }
+game_actions <- function() mutate(step_plan, repeated = .data$action %in% repeated_actions)
+
+#' @rdname game_actions
+#' @export
 setup_player <- function(state, stream = NULL) {
   tally <- list()
   for (part in names(setup_orders)) {
@@ -1407,6 +1455,8 @@ sides_of <- function(state, who) {
   switch(who, both = c("axis", "commonwealth"), engine = NA_character_, phasing = phasing, other = other_side(phasing), who)
 }
 
+#' @rdname game_actions
+#' @export
 random_player <- function(state, action, side) {
   orders <- random_orders[[action]](state, side)
   if (action %in% stack_actions && length(orders) > 0 && !keeps_stacks(state, orders)) list() else orders
@@ -1433,6 +1483,8 @@ carry_out <- function(state, order) {
   )
 }
 
+#' @rdname game_actions
+#' @export
 play_step <- function(state, player = random_player, tries = 3, stream = NULL) {
   local_rulings(state)
   now <- current_step(state)

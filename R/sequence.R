@@ -7,10 +7,6 @@
 #' step. `choose_player_a()` is the initiative declaration (7.15).
 #' `repeat_movement()` starts another round of movement and combat (8.22).
 #'
-#' Known fault: a game made by [game_new()] and not by [scenario_game()] stops
-#' with an error when `advance()` enters a stage of game-turn 58, see
-#' [stage_events()].
-#'
 #' A game starts on its first step, so what that step does without a choice is
 #' done when the step is left: the initiative of the first game-turn is rolled
 #' if no scenario has set it (7.14, 7.15), also when the game starts in a later

@@ -35,10 +35,12 @@ unit_abbreviation(c("Cp", "CCNN", "Gaf"))
 }
 \seealso{
 Other scenarios: 
+\code{\link{game_actions}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},
 \code{\link{scenario_conditions}()},
+\code{\link{scenario_planes}()},
 \code{\link{scenario_replacement_points}()},
 \code{\link{scenario_rules}()},
 \code{\link{setup_area}()},

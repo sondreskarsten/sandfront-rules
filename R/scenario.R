@@ -1138,6 +1138,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' game <- place_setup(game, entry, "E3613") |>
 #'   setup_attach("18th NZ Bn", "4th New Zealand Bde HQ") |>
 #'   setup_trucks("1st CCNN Div HQ", "129th Infantry Bn", c(0, 5, 0)) |>
+#'   setup_load("129th Infantry Bn", c(fuel = 20)) |>
 #'   place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
 #' game_log(game, 4)[, c("case", "text")]
 #' # Play cannot begin while a dump is still to be placed
@@ -1563,10 +1564,7 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' * `"raid on rommel"`: not at El Alamein (63.5); free in the campaign (64.51).
 #'
 #' `convoy_lanes_allowed()` gives the lanes the Italian player may plan at the
-#' start (60.37). Known fault: it returns a result only for the scenarios of
-#' group 1 up to 4 September 1940 and for group 2 in game-turn 26; any other
-#' scenario and game-turn stops with an error (8 of the 888 combinations of
-#' scenario and game-turn work). `scenario_initiative()` gives the side that holds the initiative
+#' start (60.37) and those of [convoy_lanes()] later. `scenario_initiative()` gives the side that holds the initiative
 #' without a roll: the Italians in game-turn 1 (60.6), the Axis to the end of
 #' game-turn 27 (61.5), the Commonwealth in the first stage of Crusader (62.7) and
 #' the Axis in the first stage of El Alamein (63.6), unless the players choose to
@@ -1825,10 +1823,7 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' of all this. `release_from_base()` releases a unit, `held_in_base()` tells
 #' whether units are still held and `require_released()` stops a move of a unit
 #' that is. `stage_events()` does what a scenario fixes for the start of a stage:
-#' the tanks that join 42 RTR in game-turn 58 (62.32). Known fault: in game-turn
-#' 58 it stops with an error on a game that [scenario_game()] did not start, and
-#' so do [advance()] and [advance_to()] when such a game enters a stage of that
-#' game-turn.
+#' the tanks that join 42 RTR in game-turn 58 (62.32).
 #'
 #' @param state A game started with [scenario_game()].
 #' @param unit Unit number or name.
@@ -1912,7 +1907,7 @@ require_released <- function(state, unit) {
 #' @export
 stage_events <- function(state) {
   local_rulings(state)
-  if (!state$options$setup_group %in% 3 || state$clock$turn != 58 || get_mark(state, "game", "42 RTR joined") == 1) return(state)
+  if (!3 %in% state$options$setup_group || state$clock$turn != 58 || get_mark(state, "game", "42 RTR joined") == 1) return(state)
   id <- order_of_battle$unit_id[match("42nd Royal Tank Regt", order_of_battle$name)]
   if (!id %in% state$units$unit_id) return(state)
   me <- unit_of(state, id)
@@ -2075,10 +2070,11 @@ place_free_setup <- function(state) {
 
 #' Smoke test of a scenario
 #'
-#' `simulate_game()` sets up a scenario, plays a number of operations stages
-#' through the whole sequence of play and moves randomly chosen units of the
-#' phasing side to randomly chosen hexes that [legal_moves()] allows. Barrages and
-#' close assaults are played with `combat = TRUE`. After every stage and at the end it checks the invariants of
+#' `simulate_game()` sets up a scenario and plays a number of operations stages
+#' through the whole sequence of play, with the logistics and air rules. In every
+#' step [play_step()] asks a player for the orders of each side and carries them
+#' out; the default [random_player()] draws them at random. The result counts the
+#' orders tried and played for each step and action. After every stage and at the end it checks the invariants of
 #' `game_invariants()`: unit numbers are unique, no strength below zero, no
 #' supplies below zero, every unit in a hex of the map or in a named box, no hex
 #' with units of both sides, the clock ahead of where it was, no more cargo than
@@ -2110,14 +2106,12 @@ place_free_setup <- function(state) {
 #' alone that far apart, which is all [place_setup()] asks. The set-up rules name
 #' no terrain a unit may not start in, no distance from the enemy and no rule on
 #' who places first; the simulation asks only for a hex of the map without an
-#' enemy unit. Supplies, trucks, dumps and works that are placed freely are not
-#' placed.
+#' enemy unit. [setup_player()] then places the supplies, trucks, dumps, works and
+#' planes that the scenario leaves to the players.
 #'
 #' Units due by the reinforcement track arrive in their stage (20.11): the
-#' Commonwealth in Cairo, the Axis in Tripoli, from where up to `moves` units a
-#' stage march for the map (8.84, 8.85). When `max_units` leaves units out, the
-#' same share of the reinforcements is played. Supplies and air are not played:
-#' the game is set up without the logistics and air rules. The campaigns stop at
+#' Commonwealth in Cairo, the Axis in Tripoli. When `max_units` leaves units out,
+#' the same share of the reinforcements is played. The campaigns stop at
 #' once when 64.71 or 64.72 is met.
 #'
 #' A long game can be played in pieces. A run stops at the end of an operations
@@ -2138,11 +2132,15 @@ place_free_setup <- function(state) {
 #'   of the scenario.
 #' @param seed Seed of the random choices and of the dice.
 #' @param map A map such as [printed_map()], or `NULL` for `open_map()`.
-#' @param moves Units moved in each movement segment.
-#' @param budget Capability points a moving unit may spend at most.
-#' @param combat Whether each side also tries one barrage and one close assault
-#'   in its half of a stage, chosen at random; a choice the rules refuse is
-#'   dropped.
+#' @param moves How often a player may give the orders that repeat within a step,
+#'   such as a move, a barrage or a flight.
+#' @param budget Capability points a moving unit may spend at most; the random
+#'   player stops at half of the allowance of the unit in any case.
+#' @param combat Whether barrages, anti-armor fire and close assaults are played.
+#' @param logistics,air Whether the rules of the logistics and air games are in
+#'   force. Without logistics the abstract supply rules of section 32 are.
+#' @param player A function of a game, the name of an action and a side that
+#'   returns a list of orders, see [play_step()].
 #' @param max_units Units played, half for each side, chosen at random from the
 #'   unattached units of the side that stand on the map or in an off-map box such
 #'   as Tripoli; units attached to a chosen unit stay with it and the rest are
@@ -2160,7 +2158,9 @@ place_free_setup <- function(state) {
 #'
 #' @returns `simulate_game()` a list with `game`, `invariants` (one row for each
 #'   check and stage), `units` (how many units of each side stand on the map, in a
-#'   box, were set aside, left out or wait for free placement), `moves`,
+#'   box, were set aside, left out or wait for free placement), `orders` (orders
+#'   tried and played for each step and action, with the case that refused the
+#'   others), `moves`,
 #'   `combats` played and `refused` by the rules, units `arrived`, `stages` (played so far, over all pieces), `finished`, `result`
 #'   (the outcome of [victory()] once the last stage is played), `ok`, `settings`,
 #'   `rng` (the random number generator's state at the end of the last stage) and
@@ -2179,6 +2179,7 @@ place_free_setup <- function(state) {
 #' run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 #' run$ok
 #' run$units
+#' run$orders
 #' more <- simulate_game(resume = run, stages = 1)
 #' more$stages
 #' }
@@ -2250,6 +2251,7 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   share <- set_names(map_dbl(units$side, \(side) mean(!state$units$unit_id[state$units$side == side] %in% gone)), units$side)
   state$units <- filter(state$units, !.data$unit_id %in% gone)
   state$strength <- filter(state$strength, !.data$unit_id %in% gone)
+  state$supplies <- filter(state$supplies, !.data$holder %in% as.character(gone))
   state <- thin_stacks(state)
   state <- apply_scenario_initiative(state)
   state$options$play <- list(budget = budget, combat = combat, tries = moves)

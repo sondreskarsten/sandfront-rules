@@ -61,6 +61,13 @@
 #' game <- add_dump(game, "C2003", "commonwealth", ammunition = 20)
 #' issue_ammunition(game)$supplies
 #'
+#' # The fuel in its own tanks
+#' fuel_load(game, "1 Test")
+#' tanked <- add_dump(game, "C2003", "commonwealth", fuel = 200) |>
+#'   advance_to("movement") |>
+#'   fill_tanks("1 Test")
+#' tanked$supplies
+#'
 #' # Trucks load at a dump, engineers build one, a unit blows one up, and a unit
 #' # at a bir draws water and then poisons the well
 #' supply <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
@@ -1231,8 +1238,7 @@ arrivals <- function(state) {
 #' sequence of play of 48.0 against 54.43): 1,500 tons in a stage in each direction
 #' (54.32), not in the direction troops took that stage, and not again that stage
 #' once unloaded. The stage of the month in which the railway is not used (54.34)
-#' is named by `close_railway()`, which the package does not export, so at
-#' present a player cannot name it. `railway_closed()` tells whether the railway
+#' is named by `close_railway()`. `railway_closed()` tells whether the railway
 #' carries nothing in the current stage: the stage that was named or, if none
 #' was named, the last operations stage of the month (54.34). The Axis uses the
 #' line with rolling stock it bought
@@ -1310,6 +1316,7 @@ arrivals <- function(state) {
 #' last_stage <- game_new(example_map(), turn = date_turn(1941, 1, 4), stage = 3,
 #'                        logistics = TRUE, strict = FALSE)
 #' railway_closed(last_stage)
+#' railway_closed(close_railway(advance_to(game_new(example_map(), stage = 1, logistics = TRUE, strict = FALSE), "rail")))
 siphon_fuel <- function(state, from, to, fuel = 1) {
   local_rulings(state)
   giver <- unit_of(state, from)
@@ -1424,10 +1431,10 @@ rail_supplies <- function(state, from = "C2002", to = "C2008", kind = "fuel", am
     note("54.35", amount, " ", kind, " go by rail from ", from, " to ", to)
 }
 
-#' @rdname siphon_fuel
-#' @export
 # 54.34: one operations stage of each calendar month is the unused one. If the railway has not been closed when the
 # last operations stage of the month comes, that stage is the one in which it carries nothing.
+#' @rdname siphon_fuel
+#' @export
 railway_closed <- function(state) {
   if (get_mark(state, "railway", "closed") > 0) return(TRUE)
   now <- turn_date(state$clock$turn)
@@ -1435,6 +1442,8 @@ railway_closed <- function(state) {
   last && get_mark(state, "railway", paste("closed in", paste(now$year, now$month))) == 0
 }
 
+#' @rdname siphon_fuel
+#' @export
 close_railway <- function(state) {
   local_rulings(state)
   month <- paste(turn_date(state$clock$turn)$year, turn_date(state$clock$turn)$month)

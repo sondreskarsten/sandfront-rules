@@ -5,6 +5,8 @@
 \alias{stock}
 \alias{ammunition_load}
 \alias{issue_ammunition}
+\alias{fuel_load}
+\alias{fill_tanks}
 \alias{load_supplies}
 \alias{build_dump}
 \alias{demolish_dump}
@@ -28,6 +30,10 @@ stock(state, hex, side = "commonwealth")
 ammunition_load(state, unit)
 
 issue_ammunition(state, units = NULL)
+
+fuel_load(state, unit)
+
+fill_tanks(state, units)
 
 load_supplies(
   state,
@@ -112,7 +118,9 @@ point the rate of the costliest fire it can make (chart 50.2).
 game does this when the supply distribution and tactical shipping segments
 are over. A unit spends its own load before any other ammunition, no other
 unit can use it, it goes where the unit goes, and \code{stock()} counts the loads
-of the units in the hex. An
+of the units in the hex. \code{fill_tanks()} does the same with fuel, at no cost in
+points, up to \code{fuel_load()}: what a unit burns when it moves its whole allowance
+(49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
 enemy combat unit that enters a hex captures its dump with a third of the
 ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 destroys a pipeline (52.25).
@@ -128,6 +136,13 @@ stock(game, "C2002", "commonwealth")
 ammunition_load(game, "1 Test")
 game <- add_dump(game, "C2003", "commonwealth", ammunition = 20)
 issue_ammunition(game)$supplies
+
+# The fuel in its own tanks
+fuel_load(game, "1 Test")
+tanked <- add_dump(game, "C2003", "commonwealth", fuel = 200) |>
+  advance_to("movement") |>
+  fill_tanks("1 Test")
+tanked$supplies
 
 # Trucks load at a dump, engineers build one, a unit blows one up, and a unit
 # at a bir draws water and then poisons the well

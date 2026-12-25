@@ -4,6 +4,7 @@
 \alias{arrive}
 \alias{withdraw_unit}
 \alias{train_replacements}
+\alias{withdrawals_due}
 \title{Reinforcements and withdrawals in a game}
 \usage{
 arrive(
@@ -11,12 +12,15 @@ arrive(
   commonwealth = "E1730",
   axis = "Tripoli",
   units = NULL,
-  pilot_rolls = NULL
+  pilot_rolls = NULL,
+  planes = NULL
 )
 
 withdraw_unit(state, unit, voluntary = FALSE)
 
 train_replacements(state)
+
+withdrawals_due(state)
 }
 \arguments{
 \item{state}{A game.}
@@ -27,6 +31,9 @@ train_replacements(state)
 
 \item{pilot_rolls}{Sums of two dice for the pilots, named \code{Commonwealth},
 \code{German} and \code{Italian} (34.83); rolled if left out.}
+
+\item{planes}{Tibble of \code{plane}, \code{base} and \code{count} for the planes that go
+elsewhere than the default base (34.81).}
 
 \item{unit}{Unit number or name.}
 
@@ -42,7 +49,14 @@ Commonwealth units arrive in Cairo, Axis units in Tripoli (20.14, 20.15); anothe
 hex can be given. With the air game the rated pilots of the month arrive with the
 first operations stage, two dice for each nationality on its pilot table
 (34.83, charts 34.88, 34.89), and wait in the pool of their nation for
-\code{\link[=assign_pilot]{assign_pilot()}}. \code{withdraw_unit()} takes a unit off the map in Cairo or Alexandria
+\code{\link[=assign_pilot]{assign_pilot()}}; the planes of the week arrive with them (34.84, charts 34.86,
+34.87), the Commonwealth ones at a field off the map or in Cairo, the Axis ones in
+the Tripoli box and the German bombers of 43.11 in the Mediterranean (34.81).
+\code{planes} divides them otherwise; at most a tenth of a month's planes go to Malta.
+The warships of chart 30.6 join the fleet at Alexandria. \code{withdrawals_due()} lists
+the squadrons the Commonwealth gives up at the start of the month (34.85), which
+\code{\link[=withdraw_squadron]{withdraw_squadron()}} takes off; \code{\link[=advance]{advance()}} does not leave the step while a due
+squadron with twelve planes for the mission is left. \code{withdraw_unit()} takes a unit off the map in Cairo or Alexandria
 (20.8, 20.9). \code{train_replacements()} counts one stage of training for replacement
 points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
 places of 17.32 for the Commonwealth, and with an instructing battalion of
@@ -63,6 +77,7 @@ school$units[, c("name", "category", "training")]
 gone <- withdraw_unit(game, "42nd Royal Tank Regt")
 gone$units[, c("name", "active")]
 tail(game_log(gone), 1)
+withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 }
 \seealso{
 Other replacements: 

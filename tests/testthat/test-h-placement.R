@@ -15,18 +15,19 @@ inside <- function(game, entry) {
   all(setup_hex_ok(game$setup$at[entry], hex_of(game, ids), game$map))
 }
 
-test_that("59.2: units may start attached to a unit of their hex, which keeps a division inside the stacking limit", {
+test_that("59.2, 4.25: the units of a division start attached to it, its battalions to their regiments", {
   race <- ground(scenario_game("The Race for Tobruk"))
   entry <- which(race$setup$unit == "Ariete Div")
   ids <- race$setup$units[[entry]]
   staff <- race$setup$unit_id[entry]
-  expect_error(place_setup(race, entry, "A1715"), class = "rule_violation")
-  first <- place_setup(race, entry, "A1715", staff)
-  whole <- place_setup(first, entry, "A1715", setdiff(ids, staff), parent = staff)
+  whole <- place_setup(race, entry, "A1715")
+  parent_of <- function(name) unit_of(whole, whole$units$attached_to[whole$units$name == name])$name
   expect_true(whole$setup$placed[entry])
-  expect_true(all(whole$units$attached_to[match(setdiff(ids, staff), whole$units$unit_id)] == staff))
+  expect_equal(sum(is.na(whole$units$attached_to[whole$units$unit_id %in% ids])), 1)
+  expect_equal(parent_of("VII(M) Tank Bn"), "132 Regt Corazzata HQ")
+  expect_equal(parent_of("I(L) Tank Bn"), "Ariete (132nd) Div HQ")
   expect_equal(stack_points(whole, "A1715"), 5)
-  expect_equal(nrow(overstacked(whole)), 0)
+  expect_false("A1715" %in% overstacked(whole)$hex)
   far <- place_setup(race, entry, "A1616", staff)
   expect_error(place_setup(far, entry, "A1715", setdiff(ids, staff)[1], parent = staff), class = "rule_violation")
 })

@@ -121,8 +121,7 @@ each plane that must crash land.}
 
 \item{configuration}{Configuration of the plane, see \code{\link[=plane_spec]{plane_spec()}}.}
 
-\item{distance}{Distance to an off-map base, in hexes; measured on the map if left
-out.}
+\item{distance}{Distance flown, in hexes; that of \code{\link[=flight_distance]{flight_distance()}} if left out.}
 
 \item{night}{Whether the mission is flown at night.}
 
@@ -164,6 +163,9 @@ strafers (40.66).}
 
 \item{torpedo_roll}{Two dice for the planes that carry torpedoes against the
 fleet (41.72).}
+
+\item{type}{Which of the withdrawals due the squadron counts for; the first it
+fits if \code{NULL}.}
 }
 \value{
 A game.
@@ -291,6 +293,7 @@ Other aircraft:
 \code{\link{facility_capacity}()},
 \code{\link{flak}()},
 \code{\link{flak_group}()},
+\code{\link{flight_distance}()},
 \code{\link{formation_bonus}()},
 \code{\link{malta_planes}()},
 \code{\link{malta_raid}()},

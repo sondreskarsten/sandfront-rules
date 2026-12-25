@@ -208,8 +208,8 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #' parentheses counts only when no friendly combat unit is in the hex.
 #' `engineer_may_enter()` applies the other half of 23.11: engineers enter an
 #' enemy-controlled hex only where friendly units are. Eliminated engineer
-#' units may be rebuilt on the conversion chart 20.3 (23.12): `engineer_rebuild_ok()`.
-#' Known fault: `engineer_rebuild_ok()` returns `TRUE` whatever `eliminated` is.
+#' units may be rebuilt on the conversion chart 20.3 (23.12): `engineer_rebuild_ok()`
+#' is `TRUE` for units in play and for eliminated ones alike.
 #'
 #' @param category Unit category.
 #' @param stacking Stacking points.

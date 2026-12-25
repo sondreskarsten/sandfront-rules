@@ -3,6 +3,7 @@
 \name{setup_pools}
 \alias{setup_pools}
 \alias{place_setup}
+\alias{setup_load}
 \alias{setup_attach}
 \alias{setup_trucks}
 \alias{place_setup_trucks}
@@ -15,6 +16,12 @@
 setup_pools(state)
 
 place_setup(state, entry = 1, hex = "C2002", units = NULL, parent = NULL)
+
+setup_load(
+  state,
+  unit,
+  load = c(ammunition = 0, fuel = 0, stores = 0, water = 0)
+)
 
 setup_attach(state, unit, parent, detach = FALSE)
 
@@ -65,6 +72,8 @@ require_setup_complete(state)
 \item{unit, parent, from, to}{Unit numbers or names; \code{from} may be \code{"pool"} for the
 pool of first line trucks.}
 
+\item{load}{Supplies the convoy starts with: \code{ammunition}, \code{fuel}, \code{stores}, \code{water}.}
+
 \item{detach}{Whether to detach.}
 
 \item{points}{Light, medium and heavy truck points.}
@@ -72,8 +81,6 @@ pool of first line trucks.}
 \item{side}{Side.}
 
 \item{pool}{Name of a pool in \code{setup_pools()}.}
-
-\item{load}{Supplies the convoy starts with: \code{ammunition}, \code{fuel}, \code{stores}, \code{water}.}
 
 \item{ammunition, fuel, stores, water}{Supply points.}
 
@@ -91,7 +98,7 @@ apart do (61.41), and a unit that starts attached to a formation goes to its
 hex (62.41). With \code{parent} the units start attached to a unit of their side
 that already stands in the hex, before the stacking limit is checked (59.2).
 \code{setup_attach()} attaches or detaches units of one hex without cost (59.2). \code{setup_trucks()} moves first line trucks between units of one hex,
-or hands out a pool of them (59.42, 61.43); the set-up keeps first line trucks
+or hands out a pool of them (59.42, 61.43), \code{setup_load()} puts supplies on those that carry no men (53.11, 59.45); the set-up keeps first line trucks
 apart from the second and third line trucks for supplies and for the air
 facilities (59.41). \code{place_setup_trucks()} places a
 convoy of second and third line trucks: on an air facility if they are listed
@@ -123,6 +130,7 @@ game$setup[entry, c("side", "unit", "at", "placed")]
 game <- place_setup(game, entry, "E3613") |>
   setup_attach("18th NZ Bn", "4th New Zealand Bde HQ") |>
   setup_trucks("1st CCNN Div HQ", "129th Infantry Bn", c(0, 5, 0)) |>
+  setup_load("129th Infantry Bn", c(fuel = 20)) |>
   place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
 game_log(game, 4)[, c("case", "text")]
 # Play cannot begin while a dump is still to be placed
@@ -136,10 +144,12 @@ race$works[race$works$hex == "C4806", ]
 }
 \seealso{
 Other scenarios: 
+\code{\link{game_actions}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},
 \code{\link{scenario_conditions}()},
+\code{\link{scenario_planes}()},
 \code{\link{scenario_replacement_points}()},
 \code{\link{scenario_rules}()},
 \code{\link{setup_area}()},

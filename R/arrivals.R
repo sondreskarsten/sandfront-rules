@@ -47,6 +47,7 @@
 #' gone <- withdraw_unit(game, "42nd Royal Tank Regt")
 #' gone$units[, c("name", "active")]
 #' tail(game_log(gone), 1)
+#' withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL, planes = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
