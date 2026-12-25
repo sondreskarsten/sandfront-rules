@@ -36,7 +36,7 @@ raid_alexandria(
   ships = NULL,
   roll = roll_d6(),
   dice = roll_d66(),
-  campaign = FALSE,
+  campaign = state$options$group \%in\% 5,
   plan_roll = roll_d6()
 )
 

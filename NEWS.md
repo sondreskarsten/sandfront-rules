@@ -4,6 +4,15 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `plan_replacements()` and `roll_production()` plan before play what the scenario asks for: the Axis points of November
+  1941 in Crusader (62.47) and the Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). During play
+  points are planned in the convoy schedule phase only (20.63).
+* A ship is repaired in Valletta as in Alexandria (30.18), and its stages in port count from the first order on (30.37).
+  A ship crippled at Valletta was stuck there for good.
+* `raid_alexandria()` refuses negative damage and more than a ship can take (32.74), and reads the campaign game from the
+  scenario (32.72). No ship sails after the harbour was attacked in the stage (30.43, 32.73).
+* Without the air game the raid of the light flotilla is made at the end of the fleet phase (30.43); it could be planned
+  and never made. Planes over the city hexes of Alexandria meet the ships in its harbour (30.32, 30.38).
 * A warship comes back to Alexandria after its third stage in a row at sea (30.16); it stayed at sea and could go on
   firing. The stage of a trip between Valletta and Alexandria is no stage of repair (30.18, 30.37), and a ship worked on
   in the repair segment no longer sails in the same stage.

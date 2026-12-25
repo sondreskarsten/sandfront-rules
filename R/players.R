@@ -75,6 +75,7 @@ step_plan <- tribble(
   "fleet", "commonwealth", "sail",
   "fleet", "commonwealth", "repair_ship",
   "fleet", "axis", "raid_alexandria",
+  "fleet", "axis", "chariot_attack",
   "air assignment", "both", "transfer_planes",
   "air assignment", "both", "fly_mission",
   "air assignment", "both", "scramble_planes",
@@ -452,7 +453,7 @@ random_orders <- list(
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", "Commonwealth", item, 1))
   },
-  roll_production = function(state, side) if (get_mark(state, "commonwealth", "production rolled") > 0) list() else list(order_of("roll_production")),
+  roll_production = function(state, side) if (get_mark(state, "commonwealth", paste("production rolled for", state$clock$turn)) > 0) list() else list(order_of("roll_production")),
   roll_convoy_tonnage = function(state, side) {
     sails <- state$clock$turn + 1
     if (!state$options$logistics || is.na(convoy_level(sails)) || !is.na(convoy_tonnage_rolled(state, sails))) return(list())
@@ -461,7 +462,7 @@ random_orders <- list(
   plan_convoy = function(state, side) if (state$options$logistics) convoy_orders(state, state$clock$turn + 1) else list(),
   plan_chariot_raid = function(state, side) {
     due <- (stage_index(state) + 7 - 1) %/% 3 + 1
-    ready <- state$options$air && state$options$group %in% c(3, 5) && due >= date_turn(1941, 7, 1) && get_mark(state, "chariot raid", "planned") == 0
+    ready <- state$options$group %in% c(3, 5) && due >= date_turn(1941, 7, 1) && get_mark(state, "chariot raid", "planned") == 0
     if (ready) list(order_of("plan_chariot_raid")) else list()
   },
   plan_supply_units = function(state, side) if (state$options$logistics) list() else list(order_of("plan_supply_units", side)),
@@ -855,7 +856,7 @@ random_orders <- list(
   },
   raid_alexandria = function(state, side) if (state$options$air) list() else list(order_of("raid_alexandria", campaign = state$options$group %in% 5)),
   repair_ship = function(state, side) {
-    hurt <- filter(state$ships, .data$hex == "Alexandria", .data$current < .data$gun, .data$current > 0)
+    hurt <- filter(state$ships, .data$hex %in% c("Alexandria", "Valletta"), .data$current < .data$gun, .data$current > 0)
     map(hurt$ship, \(ship) order_of("repair_ship", ship))
   },
   sail = function(state, side) {
@@ -1012,7 +1013,8 @@ random_orders <- list(
   },
   chariot_attack = function(state, side) {
     planned <- get_mark(state, "chariot raid", "planned")
-    if (planned > 0 && stage_index(state) - planned == 7) list(order_of("chariot_attack")) else list()
+    here <- current_step(state)$key == if (state$options$air) "air missions" else "fleet"
+    if (here && planned > 0 && stage_index(state) - planned == 7) list(order_of("chariot_attack")) else list()
   },
   return_planes = function(state, side) list(order_of("return_planes")),
   land_elsewhere = function(state, side) {
@@ -1665,6 +1667,19 @@ setup_orders <- list(
       if (is.na(convoy_tonnage_rolled(state, sails))) return(list(order_of("roll_convoy_tonnage", turn = sails)))
       orders <- convoy_orders(state, sails)
       if (length(orders) > 0) return(orders)
+    }
+    list()
+  },
+  replacements = function(state) {
+    for (nation in c("German", "Italian", "Commonwealth")) {
+      for (due in replacements_before_play(state, nation)) {
+        rolled <- paste("production rolled for", due - replacement_lead("Commonwealth"))
+        if (nation == "Commonwealth" && get_mark(state, "commonwealth", rolled) == 0) return(list(order_of("roll_production", arrival = due)))
+        listed <- replacement_limits(nation, due - replacement_lead(nation))
+        if (nrow(listed) > 0 && !any(state$pool$arrives_turn == due & state$pool$nation == nation & !state$pool$item %in% c("Infantry", "Light trucks", "Medium trucks", "Heavy trucks"))) {
+          return(map(pick_some(setdiff(listed$item, "Infantry"), 2), \(item) order_of("plan_replacements", nation, item, 1, arrival = due)))
+        }
+      }
     }
     list()
   },

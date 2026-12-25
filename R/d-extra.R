@@ -887,7 +887,8 @@ add_arriving_supply_unit <- function(state, hex, kind) {
 
 #' @rdname plan_supply_units
 #' @export
-raid_alexandria <- function(state, ships = NULL, roll = roll_d6(), dice = roll_d66(), campaign = FALSE, plan_roll = roll_d6()) {
+raid_alexandria <- function(state, ships = NULL, roll = roll_d6(), dice = roll_d66(), campaign = state$options$group %in% 5,
+                            plan_roll = roll_d6()) {
   local_rulings(state)
   require_step(state, "fleet")
   require_rule(!state$options$air, "47.7", "With the air game the fleet is bombed by planes.")
@@ -898,10 +899,13 @@ raid_alexandria <- function(state, ships = NULL, roll = roll_d6(), dice = roll_d
   require_rule(!storm, "32.75", "No attack in a rainstorm or sandstorm on map E.")
   damage <- attack_fleet(roll, dice, campaign)
   harbour <- state$ships$ship[state$ships$hex %in% port_hexes("Alexandria")]
-  require_rule(all(names(ships) %in% harbour) && sum(ships) <= damage, "32.74", "The damage goes to ships in Alexandria harbour only.")
+  require_rule(all(names(ships) %in% harbour) && !anyDuplicated(names(ships)), "32.74", "The damage goes to ships in Alexandria harbour only.")
+  require_rule(all(ships >= 0) && sum(ships) <= damage && all(ships <= state$ships$current[match(names(ships), state$ships$ship)]), "32.74",
+               paste("The attack has", damage, "damage points to spread, and no ship takes more than its gun rating."))
   state <- state |>
     set_mark("axis", "fleet attacks left", left - 1, "game") |>
     set_mark("axis", "fleet attack", 1, "stage") |>
+    set_mark("axis", "harbour struck", 1, "stage") |>
     note("32.74", "the fleet in Alexandria takes ", damage, " damage points")
   if (is.null(ships)) return(usual_spread(state, damage))
   for (ship in names(ships)[ships > 0]) state <- hit_ship(state, ship, ships[[ship]])

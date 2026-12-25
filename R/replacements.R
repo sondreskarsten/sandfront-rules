@@ -9,7 +9,8 @@
 #' (20.62, 20.64); the Commonwealth has no such limit (20.75).
 #' `infantry_and_trucks()` rolls for Commonwealth infantry and trucks (20.73) and
 #' `roll_production()` does so in a game, once in the naval convoy schedule phase;
-#' the points arrive four game-turns later.
+#' the points arrive four game-turns later. With `arrival` it is rolled before play
+#' for the game-turns 105 and 106 of The Long Retreat (63.38).
 #' `replacement_lead()` gives the turns between planning and arrival (20.21,
 #' 20.63, and 20.72 with its errata). `split_by_stage()` spreads the points of a
 #' game-turn as evenly as can be over its operations stages (20.74).
@@ -27,6 +28,7 @@
 #'   trucks.
 #' @param state A game.
 #' @param turn Game-turn: arrival for the Axis, planning for the Commonwealth.
+#' @param arrival Game-turn the points arrive in; the one after the lead if left out.
 #' @param truck_rolls Three dice for light, medium and heavy trucks.
 #' @param infantry_roll Sum of two dice.
 #' @param unit A line of chart 20.3.
@@ -91,22 +93,44 @@ infantry_and_trucks <- function(turn = 1, truck_rolls = roll_d6(3), infantry_rol
 
 #' @rdname replacement_limits
 #' @export
-roll_production <- function(state, truck_rolls = roll_d6(3), infantry_roll = roll_2d6()) {
+roll_production <- function(state, truck_rolls = roll_d6(3), infantry_roll = roll_2d6(), arrival = NULL) {
   local_rulings(state)
-  require_step(state, "convoy schedule")
-  turn <- state$clock$turn
-  require_rule(get_mark(state, "commonwealth", "production rolled") == 0, "20.73", "The dice of the production tables are rolled once a game-turn.")
+  turn <- production_turn(state, "Commonwealth", arrival)
+  rolled <- paste("production rolled for", turn)
+  require_rule(get_mark(state, "commonwealth", rolled) == 0, "20.73", "The dice of the production tables are rolled once a game-turn.")
   require_arrival_allowed(state, "Commonwealth", turn + replacement_lead("Commonwealth"))
   made <- infantry_and_trucks(turn, truck_rolls, infantry_roll)
   points <- c(`Light trucks` = made$light, `Medium trucks` = made$medium, `Heavy trucks` = made$heavy, Infantry = made$infantry)
   if (!state$options$logistics) points <- points[!names(points) %in% c("Light trucks", "Heavy trucks")]
   points <- points[points > 0]
-  state <- set_mark(state, "commonwealth", "production rolled", 1, "turn")
+  state <- set_mark(state, "commonwealth", rolled, 1, "game")
   if (length(points) > 0) {
     state$pool <- bind_rows(shipping_columns(state$pool), tibble(nation = "Commonwealth", item = names(points), points = unname(points), arrives_turn = made$arrives_turn,
                                                                  arrived = FALSE, lane = NA_real_, lost = 0))
   }
   note(state, "20.73", if (length(points) == 0) "nothing" else paste(points, names(points), collapse = ", "), " will arrive in game-turn ", made$arrives_turn)
+}
+
+# 62.47: the Axis plans the replacements of all of November 1941 before Crusader begins, and those of the game-turn after
+# it, whose schedule phase is past; 63.38: the Commonwealth those of game-turns 105 and 106 before The Long Retreat.
+replacements_before_play <- function(state, nation) {
+  axis <- nation != "Commonwealth"
+  if (state$options$setup_group %in% 3 && axis) return(state$clock$turn + 0:2)
+  if (state$options$scenario %in% "The Long Retreat" && !axis) c(105, 106) else numeric()
+}
+
+# The game-turn whose line of the charts is used: the one of the planning, the lead of 20.63 or 20.72 before the arrival.
+production_turn <- function(state, nation, arrival = NULL) {
+  lead <- replacement_lead(nation)
+  if (!setup_is_open(state)) {
+    require_step(state, "convoy schedule")
+    require_rule(is.null(arrival) || arrival == state$clock$turn + lead, "20.63", paste("Points are planned", lead, "game-turns ahead."))
+    return(state$clock$turn)
+  }
+  ahead <- replacements_before_play(state, nation)
+  arrival <- arrival %||% ahead[1]
+  require_rule(arrival %in% ahead, "20.63", paste("No replacement points for game-turn", arrival, "are planned before play."))
+  arrival - lead
 }
 
 # 60.47, 61.38, 63.38, 63.47: the scenarios say when replacement points may arrive.

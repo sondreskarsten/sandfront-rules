@@ -26,7 +26,13 @@ roll_convoy_tonnage(state, roll = roll_d6(), turn = NULL)
 
 sail_convoys(state, lane, percent = 0)
 
-plan_replacements(state, nation = "German", item = "Infantry", points = 1)
+plan_replacements(
+  state,
+  nation = "German",
+  item = "Infantry",
+  points = 1,
+  arrival = NULL
+)
 
 arrivals(state)
 }
@@ -62,6 +68,9 @@ the first that is planned then.}
 \item{item}{Item of \code{\link[=replacement_limits]{replacement_limits()}}.}
 
 \item{points}{Replacement points.}
+
+\item{arrival}{Game-turn the replacement points arrive in: two game-turns after the planning for the Axis, four for
+the Commonwealth; before play the one that is planned then (62.47, 63.38).}
 }
 \value{
 A game, or a tibble for \code{arrivals()}.
@@ -90,7 +99,8 @@ points booked in no convoy go in the largest one of the game-turn. Bizerta takes
 only after it opened (55.17). \code{sail_convoys()} applies a loss from bombing to
 the convoys of the turn (56.13, 56.26). \code{plan_replacements()} books points of
 the pool or of production (20.6, 20.7), within the limits per turn, month and
-game. \code{arrivals()} lists the reinforcements, withdrawals and replacement points
+game, in the convoy schedule phase, or before play the points of November 1941 in Crusader (62.47) and the
+Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). \code{arrivals()} lists the reinforcements, withdrawals and replacement points
 due now. Convoys that sailed unload when the arrival step is reached (56.28), as
 far as the port takes tonnage in that operations stage (55.1, 55.13, 55.14,
 chart 55.3); the rest waits for the next stage. The replacement points of a convoy

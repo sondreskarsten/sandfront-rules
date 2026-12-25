@@ -50,11 +50,14 @@ guns fire at nothing else that stage (30.31, 30.35). The San Giorgio, a ship of
 type \code{"SG"} that never moves, fires its gun rating at Commonwealth ships in its
 hex or the next (30.17, 30.39). \code{plan_chariot_raid()} writes down the raid on
 Alexandria (30.4, 30.41, 30.42) and \code{chariot_attack()} makes it seven stages
-later, in the mission completion segment (30.43), with one die on chart 30.46
+later, in the mission completion segment (30.43), or without the air game at the
+end of the fleet phase, after the ships have gone out, with one die on chart 30.46
 (30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
 so the raid may be written down before July 1941 for a stage in July; the Crusader
 scenario has it too, from December (62.37). A ship on its way between the ports is
-not worked on (30.18), and one worked on stays in port for the stage (30.37). The
+not worked on (30.18), and one worked on stays in port for the stage (30.37). Work
+goes on in Valletta as in Alexandria, both being ports for recovery (30.18), and
+stages in port after the first order count without another order. The
 damage goes to the ships in Alexandria in the order given, or as \code{damage}
 spreads it (chart 30.46).
 }
