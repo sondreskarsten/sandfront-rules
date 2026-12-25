@@ -676,7 +676,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
   hex <- hex_id(hex)
   guns <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side)
   place <- facility_at(state, hex)
-  ships <- if (side == "commonwealth") sum(state$ships$aa[state$ships$hex == hex]) else 0
+  ships <- if (side == "commonwealth") sum(state$ships$aa[ship_in(state, hex)]) else 0
   if (side == "axis" && str_detect(hex, "^lane ")) {
     sailing <- state$convoys$turn == state$clock$turn & state$convoys$lane == as.numeric(str_extract(hex, "\\d+"))
     ships <- convoy_flak(sum(state$convoys$tons[sailing]))
@@ -825,8 +825,8 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   }
   if (target == "fleet") {
     require_rule(side == "axis", "41.34", "Axis coastal shipping cannot be bombed.")
-    names <- units %||% state$ships$ship[state$ships$hex == hex]
-    require_rule(length(names) > 0 && all(state$ships$hex[match(names, state$ships$ship)] %in% hex), "30.32", paste("No such ships are in", hex))
+    names <- units %||% state$ships$ship[ship_in(state, hex)]
+    require_rule(length(names) > 0 && all(names %in% state$ships$ship[ship_in(state, hex)]), "30.32", paste("No such ships are in", hex))
     for (name in names) {
       if (result <= 0 || !name %in% state$ships$ship) next
       part <- min(result, state$ships$current[match(name, state$ships$ship)])
@@ -1736,7 +1736,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' leaves port loses the repair work done on it (30.37). From Alexandria it also takes
 #' a ship to Valletta, which holds five, and from there only back; the stage of the
 #' trip is neither time in port nor time at sea (30.18). A ship that fell below half its
-#' guns stays in port until it has more than half again (30.36). `bombard_from_sea()`
+#' guns stays in port until it has more than half again (30.36). Ships are assigned
+#' before the harbour is attacked in the stage (30.43, 32.73). `bombard_from_sea()`
 #' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 #' the unit joins the combat record as barraged, the hex counts as barraged
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
@@ -1793,6 +1794,12 @@ add_ship <- function(state, ship = "Queen Elizabeth", type = "BB", gun = 6, aa =
   set_mark(state, ship, "full flak", aa, "game")
 }
 
+# A ship in Alexandria lies in the harbour, so planes over a hex of the city meet it (30.32, 30.38).
+ship_in <- function(state, hex) {
+  harbour <- port_hexes("Alexandria")
+  state$ships$hex == hex | hex %in% harbour & state$ships$hex %in% harbour
+}
+
 ship_row <- function(state, ship) {
   row <- match(ship, state$ships$ship)
   if (is.na(row)) abort(paste0("The game has no ship ", ship, "."))
@@ -1811,6 +1818,7 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   mending <- get_mark(state, ship, "below half") > 0
   # 5.2: the assignment segment comes before the repair segment, so a ship worked on this stage stays the stage out.
   require_rule(hex == mine$hex || get_mark(state, ship, "repaired now") == 0, "30.37", paste(ship, "is under repair this stage."))
+  require_rule(get_mark(state, "axis", "harbour struck") == 0, "32.73", "The harbour was attacked, and ships are assigned before that.")
   if (ship_recalled(state, ship)) {
     ports <- if (ruling("F43") == "A") c("Alexandria", "Valletta") else "Alexandria"
     require_rule(hex %in% ports, "30.25", paste(ship, "bombarded and spends the next two stages in", paste(ports, collapse = " or ")))
@@ -1827,7 +1835,8 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
     if (crossing) {
       require_rule(ship_may_sail(mine$gun, mine$current, mending = mending), "30.36", paste(ship, "stays in port until it has more than half its guns again."))
       require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "is on its way this stage."))
-      state <- set_mark(state, ship, "port change", 2, "stage") |> set_mark(ship, "repair stages", 0, "game")
+      state <- set_mark(state, ship, "port change", 2, "stage") |> set_mark(ship, "repair stages", 0, "game") |>
+        set_mark(ship, "worked on", 0, "game")
     }
     state$ships$hex[row] <- hex
     # the stage of the trip is neither time in port nor time at sea
@@ -1841,7 +1850,7 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
   require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "has come into port this stage."))
   require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex, mending), "30.16", paste(ship, "must stay in port."))
-  state <- set_mark(state, ship, "repair stages", 0, "game")
+  state <- set_mark(state, ship, "repair stages", 0, "game") |> set_mark(ship, "worked on", 0, "game")
   state$ships$hex[row] <- hex
   state$ships$at_sea[row] <- if (mine$hex == "Alexandria") 0 else mine$at_sea
   note(state, "30.15", ship, " sails to ", hex)

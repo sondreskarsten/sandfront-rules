@@ -120,6 +120,7 @@ test_that("43.1, 43.22: German bombers keep to the Mediterranean and refit in gr
   field$planes$fuelled <- 26
   field$works <- dplyr::bind_rows(field$works, tibble::tibble(hex = "C2004", kind = "airfield", level = 6, max_level = 6, side = "axis"))
   field <- advance_to(field, "air assignment")
+  field$weather$kind <- "normal"
   expect_equal(case_of(fly_mission(field, "KG 26", "C2004", "transfer", count = 20, distance = 10)), "43.1")
   expect_equal(fly_mission(field, "KG 26", "C2004", "transfer", count = 6, distance = 10)$planes$count, c(20, 6))
 })

@@ -21,7 +21,12 @@ infantry_and_trucks(
   infantry_roll = roll_2d6()
 )
 
-roll_production(state, truck_rolls = roll_d6(3), infantry_roll = roll_2d6())
+roll_production(
+  state,
+  truck_rolls = roll_d6(3),
+  infantry_roll = roll_2d6(),
+  arrival = NULL
+)
 
 replacement_lead(nation = "German")
 
@@ -48,6 +53,8 @@ trucks.}
 \item{infantry_roll}{Sum of two dice.}
 
 \item{state}{A game.}
+
+\item{arrival}{Game-turn the points arrive in; the one after the lead if left out.}
 
 \item{unit}{A line of chart 20.3.}
 
@@ -79,7 +86,8 @@ points take from the shipping of a game-turn, where they go before supplies
 (20.62, 20.64); the Commonwealth has no such limit (20.75).
 \code{infantry_and_trucks()} rolls for Commonwealth infantry and trucks (20.73) and
 \code{roll_production()} does so in a game, once in the naval convoy schedule phase;
-the points arrive four game-turns later.
+the points arrive four game-turns later. With \code{arrival} it is rolled before play
+for the game-turns 105 and 106 of The Long Retreat (63.38).
 \code{replacement_lead()} gives the turns between planning and arrival (20.21,
 20.63, and 20.72 with its errata). \code{split_by_stage()} spreads the points of a
 game-turn as evenly as can be over its operations stages (20.74).

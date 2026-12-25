@@ -1025,7 +1025,8 @@ repair_distance <- function(state, hex, side) {
 #' only after it opened (55.17). `sail_convoys()` applies a loss from bombing to
 #' the convoys of the turn (56.13, 56.26). `plan_replacements()` books points of
 #' the pool or of production (20.6, 20.7), within the limits per turn, month and
-#' game. `arrivals()` lists the reinforcements, withdrawals and replacement points
+#' game, in the convoy schedule phase, or before play the points of November 1941 in Crusader (62.47) and the
+#' Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). `arrivals()` lists the reinforcements, withdrawals and replacement points
 #' due now. Convoys that sailed unload when the arrival step is reached (56.28), as
 #' far as the port takes tonnage in that operations stage (55.1, 55.13, 55.14,
 #' chart 55.3); the rest waits for the next stage. The replacement points of a convoy
@@ -1048,6 +1049,8 @@ repair_distance <- function(state, hex, side) {
 #'   has not been rolled yet.
 #' @param stage Operations stage, 1 to 3, the tonnage is assigned to (erratum
 #'   56.25); the first if left out.
+#' @param arrival Game-turn the replacement points arrive in: two game-turns after the planning for the Axis, four for
+#'   the Commonwealth; before play the one that is planned then (62.47, 63.38).
 #' @param turn Game-turn the convoy sails in; if left out the next one, before play
 #'   the first that is planned then.
 #' @param overflow Whether tonnage over the capacity of the port goes to Tripoli
@@ -1329,9 +1332,9 @@ land_convoys <- function(state) {
 
 #' @rdname plan_convoy
 #' @export
-plan_replacements <- function(state, nation = "German", item = "Infantry", points = 1) {
+plan_replacements <- function(state, nation = "German", item = "Infantry", points = 1, arrival = NULL) {
   local_rulings(state)
-  turn <- state$clock$turn
+  turn <- production_turn(state, nation, arrival)
   limits <- filter(replacement_limits(nation, turn), .data$item == .env$item)
   require_arrival_allowed(state, nation, turn + replacement_lead(nation))
   require_rule(nrow(limits) == 1, "20.66", paste("No", item, "may be planned in game-turn", turn))

@@ -54,6 +54,7 @@ test_that("64.74: the campaign counts the replacement points left in the charts"
   before <- sandfront:::unused_points(game, "axis")
   game$clock$turn <- 60
   game$clock$step <- match("convoy schedule", sequence_of_play()$key)
+  game <- sandfront:::set_mark(game, "game", "setup open", 0, "game")
   planned <- plan_replacements(game, "German", "Infantry", 5)
   expect_equal(before - sandfront:::unused_points(planned, "axis"), 5)
   expect_equal(sandfront:::unused_points(game, "commonwealth"), sum(vapply(charts[["20.78"]]$C_equipment, \(line) line$periods[[1]]$number, numeric(1))))
