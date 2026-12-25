@@ -619,9 +619,10 @@ commando_kind <- function(name) {
 #' @export
 commando_in_supply <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  commando_supplied(repair_stage_index(state) - get_mark(state, me$unit_id, "landed", missing = -Inf))
+  on_own_supplies(state, unit_of(state, unit)$unit_id)
 }
+
+on_own_supplies <- function(state, ids) commando_supplied(repair_stage_index(state) - get_mark(state, ids, "landed", missing = -Inf))
 
 #' @rdname form_raiders
 #' @export

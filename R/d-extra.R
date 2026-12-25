@@ -208,7 +208,7 @@ settle_supply_units <- function(state) {
 }
 
 abstract_move_fuel <- function(state, me, ids, moving, exceeding = FALSE) {
-  if (!abstract_supply_on(state) || moving <= 0 || !on_map(me$hex)) return(state)
+  if (!abstract_supply_on(state) || moving <= 0 || !on_map(me$hex) || on_own_supplies(state, me$unit_id)) return(state)
   rows <- state$units[match(ids, state$units$unit_id), ]
   each <- abstract_unit_fuel(rows$category, rows$stacking, rows$light + rows$medium + rows$heavy, rows$name)
   cpa <- unit_cpa(state, me$unit_id)

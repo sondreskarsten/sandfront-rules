@@ -156,3 +156,32 @@ test_that("55.27: mines laid from the air lower the port and can be swept", {
   expect_equal(air$ports$level[air$ports$port == "Tobruk"], full - 1)
   expect_equal(sandfront:::get_mark(air, "Tobruk", "mines"), 1)
 })
+
+test_that("27.74, 27.84: landed commandos fight for three stages without supplies", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Layforce", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian")) |>
+    advance_to("assault")
+  expect_equal(case_of(close_assault(game, "Layforce", "C2004", attacker_roll = 33, defender_roll = 33)), "50.15")
+  id <- game$units$unit_id[1]
+  ashore <- sandfront:::set_mark(game, id, "landed", sandfront:::repair_stage_index(game), "game")
+  expect_true(is.na(case_of(close_assault(ashore, "Layforce", "C2004", attacker_roll = 33, defender_roll = 33))))
+  expect_equal(sandfront:::spend_water(ashore)$units$no_water[1], 0)
+  expect_equal(sandfront:::spend_stores(ashore)$units$no_stores[1], 0)
+  late <- sandfront:::set_mark(game, id, "landed", sandfront:::repair_stage_index(game) - 3, "game")
+  expect_equal(sandfront:::spend_stores(late)$units$no_stores[1], 1)
+})
+
+test_that("23.12: an eliminated engineer unit is rebuilt, an infantry unit is not", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Sappers", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth"), category = "engineer") |>
+    add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    add_custom_unit("Drafts", "Commonwealth", "C2001", strength_of("m", 4, "Commonwealth"), category = "replacement", stacking = 0) |>
+    edit_unit("Drafts", training = 3) |>
+    advance_to("reorganization") |>
+    surrender_units(c("Sappers", "Foot"), "axis")
+  back <- absorb_replacements(game, "Sappers", "Drafts", 1)
+  expect_true(back$units$active[1])
+  expect_equal(back$units$hex[1], "C2001")
+  expect_equal(case_of(absorb_replacements(game, "Foot", "Drafts", 1)), "19.62")
+})

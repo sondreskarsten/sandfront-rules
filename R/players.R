@@ -229,6 +229,8 @@ sortie <- function(state, side, mission, hexes, aim = NULL, planes = ready_squad
   list(order_of("fly_mission", planes$squadron, hexes[1], mission, count = min(planes$ready, limit), aim = aim))
 }
 
+one_each <- function(orders) orders[!duplicated(map_chr(orders, \(order) as.character(order$arguments[[1]])))]
+
 way_to <- function(state, id, goals = NULL, budget = 4) {
   me <- unit_of(state, id)
   side <- me$side
@@ -277,7 +279,7 @@ in_supply <- function(state, id, ammunition = 0, fuel = 0) {
   ammunition <- ammunition - sum(get_mark(state, ids, "starting ammunition"))
   fuel <- fuel - sum(get_mark(state, ids, "starting fuel"))
   enough <- \(rows) sum(state$supplies$ammunition[rows]) >= ammunition && sum(state$supplies$fuel[rows]) >= fuel
-  ammunition <= 0 && fuel <= 0 || enough(near) && enough(unit_sources(state, me))
+  on_own_supplies(state, id) || ammunition <= 0 && fuel <= 0 || enough(near) && enough(unit_sources(state, me))
 }
 
 abstract_need <- function(state, id, action = "barrage", phasing = TRUE) {
@@ -294,7 +296,7 @@ with_ammunition <- function(state, units, action = "barrage") {
   }
   if (nrow(units) == 0) return(units)
   held <- map2_dbl(units$unit_id, units$hex, \(id, hex) sum(state$supplies$ammunition[usable_supplies(state, hex, units$side[1], id)]))
-  units[held >= pmax(1, ammunition_loads(state, units$unit_id)), ]
+  units[held >= pmax(1, ammunition_loads(state, units$unit_id)) | on_own_supplies(state, units$unit_id), ]
 }
 
 can_run <- function(state, id, points) {
@@ -471,7 +473,7 @@ random_orders <- list(
   },
   search_lanes = function(state, side) {
     lanes <- lanes_open(state)
-    unlist(map(pick_some(lanes, 2), \(lane) sortie(state, side, "convoy reconnaissance", paste("lane", lane), role = 2)), recursive = FALSE)
+    one_each(unlist(map(pick_some(lanes, 2), \(lane) sortie(state, side, "convoy reconnaissance", paste("lane", lane), role = 2)), recursive = FALSE))
   },
   reconnoitre_lane = function(state, side) {
     flown <- filter(busy_planes(state), .data$mission == "convoy reconnaissance")
@@ -483,7 +485,7 @@ random_orders <- list(
   },
   bomb_lanes = function(state, side) {
     lanes <- unique(state$convoys$lane[state$convoys$turn == state$clock$turn & state$convoys$spotted])
-    unlist(map(lanes, \(lane) c(sortie(state, side, "bomb", paste("lane", lane), role = 2), sortie(state, side, "CAP-O", paste("lane", lane), role = 2))), recursive = FALSE)
+    one_each(unlist(map(lanes, \(lane) c(sortie(state, side, "bomb", paste("lane", lane), role = 2), sortie(state, side, "CAP-O", paste("lane", lane), role = 2))), recursive = FALSE))
   },
   bomb_convoy = function(state, side) {
     flown <- filter(busy_planes(state), .data$mission == "bomb", .data$side == .env$side, str_starts(.data$target, "lane "))
@@ -600,6 +602,9 @@ random_orders <- list(
     front <- hex_xy(filter(active_units(state, side), .data$stacking >= 5, on_map(.data$hex))$hex)$x
     staff <- staff[map_lgl(staff, \(hex) !on_map(hex) || length(front) > 0 && if (side == "axis") hex_xy(hex)$x <= max(front) else hex_xy(hex)$x >= min(front))]
     planes <- if (state$options$air) sum(filter(ready_squadrons(state, side), .data$plane %in% unique(state$planes$plane[map_lgl(state$planes$plane, mission_capable, mission = "transport")]))$ready) else 0
+    staff <- staff[map_lgl(staff, \(hex) supply_stack_ok(state, hex, units$kind))]
+    lift <- supply_unit_airlift(side, if (units$kind == "supply unit") "full" else "dummy")$planes
+    if (state$options$air && planes < lift) return(list())
     map(pick_some(staff), \(hex) order_of("fly_supply_unit", units$name, hex, planes))
   },
   form_battle_group = function(state, side) {
@@ -612,6 +617,11 @@ random_orders <- list(
   split_trucks = function(state, side) {
     convoys <- convoy_units(state, side)
     units <- filter(free_units(state, side), .data$category == "infantry", .data$cohesion > -5)
+    if (!state$options$logistics) {
+      first <- filter(active_units(state, side), .data$category == "infantry", on_map(.data$hex))
+      first <- first[historically_motorized(first) & first$light + first$medium + first$heavy == 0, ]
+      if (nrow(first) > 0) units <- units[units$unit_id %in% first$unit_id, ]
+    }
     pair <- pick_row(inner_join(select(units, "unit_id", "hex"), select(filter(convoys, .data$medium >= 2), convoy = "unit_id", "hex"), by = "hex", relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("split_trucks", pair$unit_id, pair$convoy, c(0, 1, 0)))
   },

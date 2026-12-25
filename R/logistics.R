@@ -620,7 +620,7 @@ spend_stores <- function(state) {
   guarded <- filter(camps(state$prisoners), .data$guards > 0)
   for (i in seq_len(nrow(guarded))) state <- feed_captives(state, guarded$hex[i], guarded$side[i], stores_use(guarded$guards[i], "guard"), "51.17")
   units <- filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu"))
-  oasis <- place_of(state, units$hex) %in% "oasis"
+  oasis <- place_of(state, units$hex) %in% "oasis" | on_own_supplies(state, units$unit_id)
   half <- get_mark(state, units$unit_id, "half rations") > 0
   for (i in seq_len(nrow(units))) {
     unit <- pick_rows(units, i)
@@ -753,7 +753,7 @@ spend_water <- function(state) {
   promised <- numeric()
   weather <- weather_at(state$weather, units$hex)
   rate <- map_dbl(unique(weather), \(kind) water_use(1, 0, kind, 0))[match(weather, unique(weather))]
-  flows <- water_flows(state, units$hex, units$side)
+  flows <- water_flows(state, units$hex, units$side) | on_own_supplies(state, units$unit_id)
   for (i in seq_len(nrow(units))) {
     unit <- pick_rows(units, i)
     foot <- unit$category %in% c("infantry", "engineer")

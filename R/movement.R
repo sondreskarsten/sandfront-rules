@@ -1105,7 +1105,9 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
   me <- unit_of(state, unit)
   from <- unit_of(state, replacement)
   require_step(state, "reorganization")
-  require_rule(me$active, "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  lost <- !me$active && me$category == "engineer" && get_mark(state, me$unit_id, "eliminated") > 0
+  require_rule(me$active || lost && engineer_rebuild_ok(lost), "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  if (lost) me$hex <- from$hex
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   source <- strength_in(state, from$unit_id)
   require_rule(replacement_fits(source$class[1], me$category), "19.64", paste(me$name, "cannot use", source$class[1], "points."))
@@ -1128,6 +1130,10 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
     state
   }
   over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
+  if (lost) {
+    state <- set_units(state, me$unit_id, active = TRUE, hex = me$hex, attached_to = NA_integer_, cohesion = 0, cp_spent = 0, engaged = FALSE, pinned = FALSE) |>
+      set_mark(me$unit_id, "eliminated", 0, "game")
+  }
   state |>
     spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
     lose_toe(from$unit_id, taken) |>

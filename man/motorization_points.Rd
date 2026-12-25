@@ -89,8 +89,8 @@ setup_motorization(game)
 crusader <- scenario_game("Operation Crusader", printed_map())
 crusader <- crusader |>
   add_custom_unit("Column", "German", "C4210", trucks = c(0, 40, 0)) |>
-  add_custom_unit("Battery", "German", "C4210", strength_of("a", 2, "German"),
-    category = "artillery", trucks = c(0, 10, 0)) |>
+  add_custom_unit("Battery", "German", "C4210",
+    strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery", trucks = c(0, 10, 0)) |>
   load_starting_points("Column") |>
   load_starting_points("Battery", ammunition = 2)
 supply_units(crusader, "axis", "C4210")

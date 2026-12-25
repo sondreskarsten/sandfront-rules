@@ -199,6 +199,7 @@ is_phasing <- function(state, side) {
 }
 
 spend_ammunition <- function(state, unit, amount, action = "assault") {
+  if (on_own_supplies(state, unit$unit_id)) return(state)
   if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action))
   if (amount <= 0) return(state)
   take_supplies(state, unit$hex, unit$side, ammunition = amount, holder = unit$unit_id, case = "50.15")
@@ -589,7 +590,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     return(surrender_units(state, defenders$unit_id, side))
   }
 
-  if (state$options$logistics && stock(state, hex, defenders$side[1])$ammunition <= 0) {
+  if (state$options$logistics && stock(state, hex, defenders$side[1])$ammunition <= 0 && !any(on_own_supplies(state, fighting$unit_id))) {
     state <- note(state, "15.15", "the units in ", hex, " are out of ammunition")
     return(surrender_units(state, defenders$unit_id, side))
   }
@@ -916,7 +917,7 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
     kept <- if (!is.null(destroy_first) && me$category != "truck" && spoilt$all > 0) spoilt$left / spoilt$all else 1
     state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id)
-    if (me$headquarters) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
+    if (me$headquarters || me$engineering) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
     state <- note(state, "17.5", me$name, " surrenders")
   }
   state
