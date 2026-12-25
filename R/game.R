@@ -79,7 +79,8 @@ game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE
                        spotted = logical(), lost_percent = numeric(), arrived = logical()),
       ships = tibble(ship = character(), type = character(), gun = numeric(), aa = numeric(), current = numeric(), hex = character(),
                      at_sea = numeric(), in_port = numeric(), fired = logical()),
-      pool = tibble(nation = character(), item = character(), points = numeric(), arrives_turn = numeric(), arrived = logical()),
+      pool = tibble(nation = character(), item = character(), points = numeric(), arrives_turn = numeric(), arrived = logical(),
+                    lane = numeric(), lost = numeric()),
       prisoners = tibble(hex = character(), side = character(), nation = character(), points = numeric(), guards = numeric()),
       combat = new_combat(), done = character(),
       marks = tibble(subject = character(), mark = character(), value = numeric(), until = character()),
@@ -350,8 +351,7 @@ check_eliminated <- function(state, id) {
         }
         next
       }
-      state <- set_units(state, one, active = FALSE)
-      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated")
+      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated") |> pass_on_trucks(one)
     }
   }
   state

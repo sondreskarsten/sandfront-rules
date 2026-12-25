@@ -578,17 +578,21 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
       }
     }
   }
+  wrecked <- wrecked_trucks(state, hex, side)
   for (i in seq_len(nrow(groups))) {
     row <- groups$row[i]
     state$vehicles$toe[row] <- state$vehicles$toe[row] - repaired[i] - junked[i]
     state <- note(state, if (groups$status[i] == "destroyed") "22.43" else "22.8", repaired[i], " ", groups$model[i], " repaired in ", hex,
                   if (junked[i] > 0) paste0(", ", junked[i], " junked") else "")
+    share <- if (groups$kind[i] == "truck" && wrecked > 0) (repaired[i] + junked[i]) / wrecked else 0
     if (repaired[i] == 0) next
     nation <- if (groups$status[i] == "captured") c(commonwealth = "Commonwealth", axis = "German")[[side]] else state$vehicles$nation[row]
     label <- paste("repaired", groups$model[i], nrow(state$log))
     if (groups$kind[i] == "truck") {
       points <- as.numeric(c("light", "medium", "heavy") == str_remove(groups$model[i], " truck$")) * repaired[i]
       state <- add_custom_unit(state, label, nation, hex, category = "truck", trucks = points)
+      state <- unload_wreck(state, hex, side, share, tail(state$units$unit_id, 1))
+      wrecked <- wrecked - repaired[i] - junked[i]
     } else {
       table <- if (groups$model[i] %in% weapons$weapon) strength_of(groups$model[i], repaired[i]) else {
         bind_rows(strength_of()[0, ], tibble(model = groups$model[i], class = "recce", toe = repaired[i], cpa = 20))
@@ -647,7 +651,7 @@ check_squadrons <- function(state) {
     alone <- sum(state$units$active & state$units$hex == me$hex & state$units$side == me$side) == 1
     if (squadron_eliminated(alone, me$hex %in% controlled_hexes(state, other_side(me$side)))) {
       limits <- tank_delivery_squadron()
-      state <- set_units(state, me$unit_id, active = FALSE) |>
+      state <- leave_play(state, me$unit_id) |>
         set_mark(me$unit_id, "returns", state$clock$turn + limits$return_turns[1], until = "game") |>
         note("22.63", me$name, " is eliminated alone in an enemy zone of control")
     } else if (me$cp_spent > tank_delivery_squadron()$cpa[1]) {

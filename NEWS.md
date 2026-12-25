@@ -11,7 +11,30 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 4.43: 42 RTR arrives at 28/2 with 4 medium trucks, not 4 Matildas, and 64/2 withdraws the 32nd Army
   Tank Brigade, which returns at 76/2.
 
-* New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5).
+* New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says
+  where the game holds each field.
+
+## State the log sheets record and the game did not
+
+* Cargo follows its trucks. Trucks destroyed (12.46, 27.58, 40.62, 41.32), broken down (21.43, 21.45),
+  towed, repaired, captured, surrendered (50.16, 51.16), split off (8.97), passed to a parent (8.96) or
+  withdrawn take their load with them. Before, the load stayed with the unit whatever happened to the
+  trucks. `split_trucks()` and `raid_hex()` gain `cargo`, and `raid_hex()` gains `convoy`.
+* Open point F203: the trucks of an eliminated unit without a parent in its hex leave play.
+* Trained infantry points ride on a truck convoy with `attach_unit()` (20.44). They take room from
+  supplies, and raids on the convoy (27.58) find them; `raid_hex(replacements = )` is worked out.
+* Replacement points due by sea sail in a lane and share its losses (41.67, 56.24):
+  `plan_convoy(replacements = TRUE)`, columns `lane` and `lost` in `pool`. Before, they landed whatever
+  happened to the convoy. Escapees that return need no shipping (28.24).
+* `prisoners$nation` keeps the nation of prisoners, `vehicles$holder` the side that holds captured
+  vehicles, and `planes$armed` is a number of planes, no longer yes or no for the squadron.
+* A dummy dump added with `add_dump()` can be raided (27.56).
+* `demolish_dump()` finds out by itself whether the dump was just captured and how far the enemy trucks
+  are (54.17), and `victory()` counts the points for voluntary withdrawals (64.75).
+* `game_invariants()` checks that cargo fits its trucks, that no supplies are held by a unit out of play
+  and that no more planes are ready than a squadron has.
+* `sentences$tested` marks the rulebook sentences that a test names. `disposition` `"cited"` only says
+  that a function names the case.
 
 ## Documentation
 

@@ -14,7 +14,9 @@
 #'   sentence is, `meaning` what it says, `values` what it fixes, `in_extraction`
 #'   whether `rules` carries it, `issue` what differs and `disposition` whether a
 #'   function names its case (`cited`, `open`) or why none needs to (`example`,
-#'   `reference`, `not a rule`).
+#'   `reference`, `not a rule`). `cited` says that a function names the case, not that
+#'   it carries out the sentence. `tested` is `TRUE` for a sentence that a test names
+#'   by its `sentence_id`; the tests written before this column name cases only.
 #' * `sentence_values`: the `values` of `sentences`, one row for each key.
 #' * `examples`: the printed examples, with the number of `figures` each fixes.
 #' * `rule_references`: one row for each reference from one case to another.
@@ -160,7 +162,8 @@
 #' The 13 printed forms on which players keep their records (4.5), as data:
 #' `log_sheets` has the forms, `log_sheet_fields` everything printed on them. The
 #' cover of the sheets calls the forms suggestions. The state of a game holds
-#' the values itself; no function fills in a form.
+#' the values itself; no function fills in a form. `held_in` names the column of a
+#' game (`table$column`) or the function that gives the value.
 #'
 #' The truck capacities printed on the form `"trucks"` equal those of chart 54.2
 #' and are left out.
@@ -172,7 +175,9 @@
 #'   `part` (0 for the heading), `kind`, `section`, `line` (the row of boxes or the
 #'   block a field is in), `group` (a heading over several fields), `field` (the label
 #'   as printed), `type`, `symbol` (of a unit box), `rows` (rows to write in), `copies`
-#'   (times the column is printed), `lines` (writing lines in a row), `note` and
+#'   (times the column is printed), `lines` (writing lines in a row), `note`,
+#'   `held_in` (missing for blank cells, the number of a dump, which has no effect
+#'   (4.55), and the requisition form, a message between players of one side) and
 #'   `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
 #'   print leaves unclear; `one_per`, `type` and `note` are this package's words.
 #' @source The log sheets of the 1979 game, read from scans; `data-raw/log-sheets.R`.

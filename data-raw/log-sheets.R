@@ -63,4 +63,87 @@ log_sheet_fields <- map(source_sheets$forms, \(f) {
   mutate(copies = coalesce(copies, 1L), lines = coalesce(lines, 1L), rows = coalesce(rows, 1L)) |>
   select(form, part, kind, section, line, group, field, type, symbol, rows, copies, lines, note, doubt)
 
+unit_forms <- c("armored_division", "infantry_division", "brigade")
+goods <- c(Ammo = "ammunition", Ammunition = "ammunition", Fuel = "fuel", Stores = "stores", Water = "water")
+truck_sizes <- c(Light = "units$light", Medium = "units$medium", Med = "units$medium", Heavy = "units$heavy")
+good_of <- function(section, group, field) {
+  named <- coalesce(goods[section], goods[group], goods[str_remove(field, " Pts\\.$")])
+  if_else(is.na(named), NA_character_, paste0("supplies$", named))
+}
+one_field <- tribble(
+  ~form, ~field, ~held_in,
+  "field_commander", "Units", "units$name",
+  "field_commander", "CPA", "unit_cpa()",
+  "field_commander", "Capability Points Expended", "units$cp_spent",
+  "field_commander", "Cohesion", "units$cohesion",
+  "field_commander", "Breakdown Points", "units$bp",
+  "field_commander", "Offense", "actual_points()",
+  "field_commander", "Defense", "actual_points()",
+  "vehicle_repair", "Vehicle Location", "vehicles$hex",
+  "vehicle_repair", "Vehicle Type", "vehicles$model",
+  "vehicle_repair", "Nr. of Vehicles", "vehicles$toe",
+  "vehicle_repair", "State", "vehicles$status, vehicles$holder",
+  "naval_convoy", "Convoy Lane", "convoys$lane",
+  "naval_convoy", "Game Turn", "convoys$turn",
+  "naval_convoy", "Op Stage", "marks$value",
+  "naval_convoy", "Tonnage", "convoys$tons",
+  "naval_convoy", "Trucks", "pool$item, pool$lane",
+  "naval_convoy", "Infantry", "pool$item, pool$lane",
+  "naval_convoy", "Other", "pool$item, pool$lane",
+  "pow_control", "Hex Nr.", "prisoners$hex",
+  "pow_control", "POW Camp", "prisoners$points",
+  "pow_control", "Guards Marker", "prisoners$guards",
+  "pow_control", "Prisoners Marker", "prisoners$points",
+  "pow_control", "Unit(s) of Origin", "marks$subject",
+  "sgsu", "SGSU", "units$name",
+  "sgsu", "Hex", "planes$base",
+  "sgsu", "AC Type", "planes$plane",
+  "sgsu", "ID", "planes$count",
+  "sgsu", "Pilot", "planes$pilot",
+  "sgsu", "Fuel", "planes$fuelled",
+  "sgsu", "Ready", "planes$refitted",
+  "sgsu", "Ammo", "planes$armed",
+  "sgsu", "Mission", "planes$mission",
+  "air_mission", "Target Hex", "planes$target",
+  "air_mission", "Mission Type", "planes$mission",
+  "air_mission", "Base of Origin", "planes$base",
+  "trucks", "Hex Nr.", "units$hex",
+  "trucks", "CP's Expended", "units$cp_spent",
+  "trucks", "Truck Nr.", "units$unit_id",
+  "trucks", "Combat Arms & Prisoners", "units$attached_to",
+  "supply_dump", "Hex Nr.", "supplies$hex",
+  "supply_dump", "Supply Dump Nr.", NA,
+  "forces_supply_summary", "Stores (once a week)", "stores_use()",
+  "forces_supply_summary", "Total Trucks (Convoy Pts.)", "units$light, units$medium, units$heavy",
+  "forces_supply_summary", "Fuel: Air Force", "maintenance_supplies()",
+  "forces_supply_summary", "Fuel: Combat Units Max.", "fuel_use()",
+  "forces_supply_summary", "Fuel: Combat Units Min.", "fuel_use()",
+  "forces_supply_summary", "Ammo: Combat Units", "ammunition_use()",
+  "forces_supply_summary", "Ammo: Air Force", "maintenance_supplies()",
+  "forces_supply_summary", "Dump/Trucks (page )", "supplies$kind"
+)
+log_sheet_fields <- log_sheet_fields |>
+  left_join(one_field, by = c("form", "field"), relationship = "many-to-one") |>
+  mutate(held_in = case_when(
+    form == "supply_requisition" | kind == "blank_cells" ~ NA,
+    form %in% unit_forms & kind == "unit_boxes" ~ "strength$model, strength$toe, units$attached_to",
+    form == "naval_convoy" & group %in% "Supplies" ~ paste0("convoys$", goods[field]),
+    form %in% unit_forms & kind == "header" ~ if_else(field == "Basic Morale", "units$basic_morale", "units$name"),
+    form %in% unit_forms & field == "Cohesion" ~ "units$cohesion",
+    form %in% unit_forms & section == "Combat Information" ~ "actual_points()",
+    form %in% unit_forms & field == "Notes" ~ "units$garrison, units$engineering, units$assigned_to, units$no_stores, units$no_water",
+    section == "1st Line Trucks" & group %in% "Empty" | group %in% "Empty Trucks" ~ "trucks_needed()",
+    section == "1st Line Trucks" | group %in% "Total Truck Pts." ~ unname(truck_sizes[field]),
+    field == "Trucks with" | form %in% unit_forms & field == "Trucks" & !is.na(section) & section != "Infantry/Guns" ~ "trucks_needed()",
+    form %in% unit_forms & field %in% c("Gun Points", "Infantry Points", "Trucks") | section %in% "Infantry/Guns" ~ "strength$toe",
+    group %in% "Guards" & field == "Nr. Points" ~ "prisoners$guards",
+    group %in% "Guards" & field == "CP's Expended" ~ "units$cp_spent",
+    group %in% "Prisoners" & field == "Nr. Points" ~ "prisoners$points",
+    group %in% "Prisoners" & field == "CP's Expended" ~ "marks$mark",
+    field %in% c("Front Line (approx)", "Other (approx)") ~ "supplies$stores",
+    !is.na(held_in) ~ held_in,
+    .default = good_of(section, group, field)
+  )) |>
+  relocate(held_in, .before = doubt)
+
 usethis::use_data(log_sheets, log_sheet_fields, overwrite = TRUE, compress = "xz")

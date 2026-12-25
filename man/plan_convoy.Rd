@@ -17,7 +17,8 @@ plan_convoy(
   limit = Inf,
   roll = roll_d6(),
   stage = NULL,
-  overflow = FALSE
+  overflow = FALSE,
+  replacements = FALSE
 )
 
 roll_convoy_tonnage(state, roll = roll_d6())
@@ -47,6 +48,9 @@ has not been rolled yet.}
 \item{overflow}{Whether tonnage over the capacity of the port goes to Tripoli
 (erratum to chart 55.3, shipping rate G only).}
 
+\item{replacements}{Whether the Axis replacement points due in that game-turn, and
+booked nowhere else, go in this convoy (56.24, 56.25).}
+
 \item{percent}{Percentage lost.}
 
 \item{nation}{\code{"German"}, \code{"Italian"}, \code{"Commonwealth"} or \code{"trucks"}.}
@@ -72,7 +76,9 @@ booking is tested against it, and a strict game rolls it with the first
 booking. At shipping rate G the tonnage over the capacity of a port may go to
 Tripoli (erratum to chart 55.3): \code{overflow} books it so, and what the port
 cannot unload in a stage unloads at Tripoli within its capacity. A convoy for a port the Commonwealth holds
-is not booked and one already booked never lands (56.15). Bizerta takes convoys
+is not booked and one already booked never lands (56.15). Replacement points due by
+sea share the losses of the convoy they are booked in (41.67) and land with it;
+points booked in no convoy go in the largest one of the game-turn. Bizerta takes convoys
 only after it opened (55.17). \code{sail_convoys()} applies a loss from bombing to
 the convoys of the turn (56.13, 56.26). \code{plan_replacements()} books points of
 the pool or of production (20.6, 20.7), within the limits per turn, month and
@@ -94,6 +100,11 @@ game <- game_new(turn = 40, logistics = TRUE, strict = FALSE) |>
   plan_replacements("German", "Infantry", 10)
 game$convoys
 game$pool
+
+# A game-turn later the points go in a convoy of their own choice and share its losses
+later <- game
+later$clock$turn <- 41
+plan_convoy(later, 2, fuel = 800, limit = 12000, replacements = TRUE)$pool
 
 # The tonnage of the next game-turn, rolled in the row of its month
 roll_convoy_tonnage(game, roll = 4) |> game_log(1)

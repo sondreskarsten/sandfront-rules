@@ -14,7 +14,8 @@ for (name in scenario_list()$name) {
     expect_equal(run$stages, 1)
     expect_setequal(unique(run$invariants$check),
                     c("unit numbers are unique", "no strength below zero", "no supplies below zero", "units on the map or in a box",
-                      "one side in a hex", "stacking limits hold", "clock moves forward", "logged cases are known"))
+                      "one side in a hex", "stacking limits hold", "clock moves forward", "cargo fits its trucks",
+                      "no supplies with a unit out of play", "no more planes ready than there are", "logged cases are known"))
     expect_true(sound(run), info = paste(run$invariants$check[!run$invariants$ok], run$invariants$detail[!run$invariants$ok], collapse = "; "))
     expect_gt(sum(run$units$on_map + run$units$in_box), 0)
     expect_equal(sum(run$units$set_aside), 0)
@@ -70,6 +71,20 @@ test_that("59.11: each invariant reports the state that breaks it", {
   crowd$units$stacking[1] <- 60
   expect_equal(failed(crowd), "stacking limits hold")
   expect_equal(failed(game, since = game), "clock moves forward")
+  column <- game |>
+    add_custom_unit("Column", "Commonwealth", "C2004", category = "truck", trucks = c(0, 2, 0)) |>
+    add_dump("C2004", "commonwealth", fuel = 240)
+  loaded <- load_supplies(column, "Column", fuel = 240)
+  expect_equal(failed(loaded), character())
+  heavy <- loaded
+  heavy$units$medium[heavy$units$name == "Column"] <- 1
+  expect_equal(failed(heavy), "cargo fits its trucks")
+  gone <- loaded
+  gone$units$active[gone$units$name == "Column"] <- FALSE
+  expect_equal(failed(gone), "no supplies with a unit out of play")
+  winged <- add_planes(game, "Hurricane Mk. I", 4, "C2004")
+  winged$planes$armed <- 5
+  expect_equal(failed(winged), "no more planes ready than there are")
   expect_equal(failed(advance(game), since = game), character())
   odd <- sandfront:::note(game, "99.99", "no such case")
   expect_equal(failed(odd), "logged cases are known")

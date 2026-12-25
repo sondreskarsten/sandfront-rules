@@ -23,7 +23,7 @@ victory(
   state,
   in_supply = NULL,
   unused_replacements = c(axis = 0, commonwealth = 0),
-  withdrawal_points = 0,
+  withdrawal_points = NULL,
   axis_supply_line = NULL
 )
 }
@@ -44,8 +44,10 @@ victory(
 
 \item{max_mp}{Truck movement points allowed.}
 
-\item{unused_replacements, withdrawal_points}{Points of 64.74 and 64.75 for the
-Axis and the Commonwealth.}
+\item{unused_replacements}{Points of 64.74 for the Axis and the Commonwealth.}
+
+\item{withdrawal_points}{Points of 64.75 for the Commonwealth; \code{NULL} counts them from
+the battalions that \code{\link[=withdraw_unit]{withdraw_unit()}} took out by choice.}
 
 \item{axis_supply_line}{Whether any Axis combat unit can trace a line of supply
 (60.82, 64.72). \code{NULL} works it out as far as the game holds it: no Axis

@@ -83,8 +83,9 @@ phasing side to randomly chosen hexes that \code{\link[=legal_moves]{legal_moves
 close assaults are played with \code{combat = TRUE}. After every stage and at the end it checks the invariants of
 \code{game_invariants()}: unit numbers are unique, no strength below zero, no
 supplies below zero, every unit in a hex of the map or in a named box, no hex
-with units of both sides, the clock ahead of where it was, and every case in
-the log known to \link{rules} or a section number.
+with units of both sides, the clock ahead of where it was, no more cargo than
+the trucks have room for, no supplies with a unit out of play, no more planes
+ready, fuelled or armed than a squadron has, and every case in the log known to \link{rules} or a section number.
 }
 \details{
 The game is played on \code{\link[=printed_map]{printed_map()}}, the terrain read from the map sheets.

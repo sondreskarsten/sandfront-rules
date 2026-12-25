@@ -242,8 +242,11 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param target Target, see [raid()].
 #' @param roll Die, or two dice added for Rommel.
 #' @param guard Defensive points of the guards; worked out from the hex if `NULL`.
-#' @param guard_roll,replacements,second_roll See [raid()].
-#' @param convoy The truck convoy.
+#' @param guard_roll,second_roll See [raid()].
+#' @param replacements See [raid()]; `NULL` looks for replacement points on the trucks.
+#' @param cargo Supply the truck point destroyed in a raid carries: `"ammunition"`,
+#'   `"fuel"`, `"stores"` or `"water"`; the largest load if `NULL`.
+#' @param convoy The truck convoy; for `raid_hex()` the first one in the hex if `NULL`.
 #' @param exit_path Hexes by which the raider leaves after an interception.
 #' @param kin See [raid_rommel()].
 #' @param sea_hexes Sea hexes the ships moved.
@@ -438,8 +441,8 @@ spot_raider <- function(state, unit, raider, roll = roll_d6()) {
 
 #' @rdname form_raiders
 #' @export
-raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard = NULL, guard_roll = roll_2d6(), replacements = "none",
-                     second_roll = roll_d6()) {
+raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard = NULL, guard_roll = roll_2d6(), replacements = NULL,
+                     second_roll = roll_d6(), cargo = NULL, convoy = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
   hex <- hex_id(hex)
@@ -458,6 +461,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   require_rule(allowed, cases[[target]], paste(me$name, "may not raid the", target, "in", hex))
   dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy")]
   trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck"]
+  if (!is.null(convoy)) trucks <- intersect(trucks, unit_of(state, convoy)$unit_id)
   parked <- which(state$planes$base == hex & state$planes$side == foe & is.na(state$planes$mission))
   there <- switch(target, dump = length(dumps) > 0, convoy = length(trucks) > 0, planes = length(parked) > 0, TRUE)
   require_rule(there, cases[[target]], paste("There is no", target, "to raid in", hex))
@@ -465,6 +469,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   require_rule(me$cp_spent + cost <= raider_values()$cpa, "27.37", paste(me$name, "has too few points left."))
   if (target == "dump" && is.null(guard) && nrow(guards) > 0) guard <- raw_points(strength_in(state, guards$unit_id), "close_assault_defense", alone = TRUE)
   dummy <- target == "dump" && !"dump" %in% dumps
+  replacements <- replacements %||% if (target == "convoy") men_aboard(state, trucks[1]) else "none"
   done <- raid(target, roll, guard, guard_roll, replacements, second_roll, dummy)
   state <- spend_cp(state, me$unit_id, cost, raider_values()$cpa)
   state <- set_units(state, me$unit_id, hex = hex)
@@ -490,7 +495,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
         state$works$level[rows] <- pmax(0, state$works$level[rows] - 1)
         state
       },
-      convoy = lose_trucks(state, trucks[1], 1),
+      convoy = lose_trucks(state, trucks[1], 1, cargo = raider_pick(state, trucks[1], cargo)),
       pipeline = {
         state$works <- bind_rows(state$works, tibble(hex = hex, kind = "destroyed pipeline", level = 0, max_level = 1, side = foe))
         state
@@ -501,9 +506,21 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   state
 }
 
+men_aboard <- function(state, id) {
+  men <- sum(strength_in(state, passengers(state, id))$toe)
+  if (men == 0) return("none")
+  if (truck_room(trucks_of(state, id), "infantry") <= men) "all" else "some"
+}
+
+raider_pick <- function(state, id, cargo = NULL) {
+  aboard <- cargo_of(state, id)
+  if (sum(aboard) == 0) return(NULL)
+  cargo %||% names(which.max(aboard))
+}
+
 #' @rdname form_raiders
 #' @export
-intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements = "none", second_roll = roll_d6(), exit_path = NULL) {
+intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements = NULL, second_roll = roll_d6(), exit_path = NULL, cargo = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
   trucks <- unit_of(state, convoy)
@@ -517,7 +534,7 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
   state <- set_units(state, trucks$unit_id, cp_spent = min(trucks$cp_spent + costs$convoy_cp, max(allowance, trucks$cp_spent)), halted = TRUE)
   state <- set_units(state, me$unit_id, hex = trucks$hex)
   state <- note(state, "27.59", me$name, " intercepts ", trucks$name, " in ", trucks$hex)
-  state <- raid_hex(state, me$unit_id, trucks$hex, "convoy", roll, replacements = replacements, second_roll = second_roll)
+  state <- raid_hex(state, me$unit_id, trucks$hex, "convoy", roll, replacements = replacements, second_roll = second_roll, cargo = cargo, convoy = trucks$unit_id)
   if (is.null(exit_path) || !unit_of(state, me$unit_id)$active) return(state)
   exit <- full_path(unit_of(state, me$unit_id), exit_path)
   cost <- path_cost(state$map, exit, "recce", state$weather)
@@ -788,7 +805,7 @@ free_prisoners <- function(state, hex, captor, points, nation = NULL) {
 
 return_escapees <- function(state, nation, points) {
   due <- state$clock$turn + prisoner_limits()$return_turns
-  state$pool <- bind_rows(state$pool, tibble(nation = nation, item = "Infantry", points = points, arrives_turn = due, arrived = FALSE))
+  state$pool <- bind_rows(state$pool, tibble(nation = nation, item = "Infantry", points = points, arrives_turn = due, arrived = FALSE, lane = 0, lost = 0))
   note(state, "28.24", points, " escapees reach friendly units and return as replacement points in game-turn ", due)
 }
 

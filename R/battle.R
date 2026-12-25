@@ -296,7 +296,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   if (hit$pinned) state <- set_units(state, mark$unit_id, pinned = TRUE)
   if (hit$toe_loss > 0) state <- add_mark(state, mark$unit_id, "combat barrage loss", hit$toe_loss)
   if (hit$truck_loss > 0) state <- add_mark(state, holder, "combat truck loss", hit$truck_loss)
-  if (hit$toe_loss > 0 && class == "infantry" && own_trucks > 0) state <- add_mark(state, mark$unit_id, "combat truck loss", hit$toe_loss)
+  if (hit$toe_loss > 0 && class == "infantry" && own_trucks > 0) state <- add_mark(state, mark$unit_id, "combat carrier loss", hit$toe_loss)
   state
 }
 
@@ -304,14 +304,14 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
 #' @export
 resolve_barrages <- function(state) {
   local_rulings(state)
-  kinds <- c("combat barrage loss", "combat truck loss")
-  due <- filter(state$marks, .data$mark %in% kinds, .data$value > 0)
+  kinds <- c("combat truck loss", "combat carrier loss", "combat barrage loss")
+  due <- filter(state$marks, .data$mark %in% kinds, .data$value > 0) |> arrange(match(.data$mark, .env$kinds))
   state$marks <- filter(state$marks, !.data$mark %in% kinds)
   for (i in seq_len(nrow(due))) {
     me <- unit_of(state, as.integer(due$subject[i]))
     if (!me$active) next
-    if (due$mark[i] == "combat truck loss") {
-      state <- lose_trucks(state, me$unit_id, due$value[i])
+    if (due$mark[i] != "combat barrage loss") {
+      state <- lose_trucks(state, me$unit_id, due$value[i], carried_men = due$mark[i] == "combat carrier loss")
     } else {
       state <- lose_points(state, me$unit_id, due$value[i]) |>
         note("12.45", me$name, " loses ", due$value[i], " strength points to barrage")
@@ -348,8 +348,9 @@ lose_points <- function(state, id, points) {
   lose_toe(state, id, lost)
 }
 
-lose_trucks <- function(state, id, points) {
-  types <- c("light", "medium", "heavy")
+lose_trucks <- function(state, id, points, carried_men = FALSE, cargo = NULL) {
+  types <- truck_types
+  before <- trucks_of(state, id)
   row <- match(id, state$units$unit_id)
   for (i in seq_len(points)) {
     held <- unlist(state$units[row, types])
@@ -357,7 +358,10 @@ lose_trucks <- function(state, id, points) {
     type <- types[which.max(held)]
     state$units[[type]][row] <- state$units[[type]][row] - 1
   }
-  note(state, "12.46", state$units$name[row], " loses ", points, " truck points")
+  state <- note(state, "12.46", state$units$name[row], " loses ", points, " truck points") |>
+    lose_cargo(id, before, cargo, carried_men)
+  if (state$units$category[row] != "truck" || sum(trucks_of(state, id)) > 0) return(state)
+  leave_play(state, id) |> note("12.46", state$units$name[row], " has no trucks left")
 }
 
 armor_rows <- function(state, units) {
@@ -417,9 +421,9 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   for (i in seq_len(nrow(hit))) {
     owner <- unit_of(state, hit$unit_id[i])
     own <- strength_in(state, owner$unit_id)
+    if (hit$class[i] == "infantry") state <- lose_trucks(state, owner$unit_id, hit$lost[i], carried_men = TRUE)
     state <- lose_toe(state, owner$unit_id, if_else(own$model == hit$model[i], hit$lost[i], 0))
     if (is_tank(hit$class[i])) state <- drop_vehicles(state, hex, owner$nation, hit$model[i], "destroyed", hit$lost[i])
-    if (hit$class[i] == "infantry") state <- lose_trucks(state, owner$unit_id, hit$lost[i])
     row <- match(owner$unit_id, state$combat$unit_id)
     if (!is.na(row)) state$combat$fired[row] <- max(0, state$combat$fired[row] - hit$lost[i])
     state <- note(state, "14.43", owner$name, " loses ", hit$lost[i], " ", hit$model[i])
@@ -861,7 +865,8 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
 #' points become prisoners, tanks and guns are captured (17.51, 28.11) and the
 #' units are no longer active. `destroy_first` lets the owner destroy materiel with a die for tanks
 #' and guns and one for trucks (17.56); truck convoys, which move only in their own
-#' phase, cannot be destroyed (17.55). See [voluntary_surrender()] for the
+#' phase, cannot be destroyed (17.55). The captor gets the load of the trucks: a third
+#' of the ammunition, half of the stores and all the fuel (50.16, 51.16). See [voluntary_surrender()] for the
 #' conditions of a surrender that the owner chooses.
 #'
 #' @param state A game.
@@ -887,13 +892,16 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
       if (!foot && !is.null(destroy_first)) toe <- toe - destroy_materiel(toe, "tank or gun", destroy_first[1])
       if (toe > 0) state <- capture(state, me$hex, captor, me$nation, table$model[i], table$class[i], toe)
     }
+    spoilt <- list(all = me$light + me$medium + me$heavy, left = 0)
     for (type in c("light", "medium", "heavy")) {
       points <- me[[type]]
       if (!is.null(destroy_first) && me$category != "truck") points <- points - destroy_materiel(points, "truck", destroy_first[2])
       state <- drop_vehicles(state, me$hex, me$nation, paste(type, "truck"), "captured", points, captor)
+      spoilt$left <- spoilt$left + points
     }
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
-    state <- set_units(state, me$unit_id, active = FALSE)
+    kept <- if (!is.null(destroy_first) && me$category != "truck" && spoilt$all > 0) spoilt$left / spoilt$all else 1
+    state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id)
     state <- note(state, "17.5", me$name, " surrenders")
   }
   state

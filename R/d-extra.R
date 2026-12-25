@@ -335,6 +335,7 @@ capture_in_hex <- function(state, ids, hex) {
     usable <- captured_supplies(dumps$ammunition[i], dumps$stores[i], dumps$fuel[i])
     state <- state |>
       put_supplies(hex, side, dumps$kind[i], NA_character_, usable$ammunition, usable$fuel, usable$stores, dumps$water[i]) |>
+      set_mark(hex, "dump captured", 1, "segment") |>
       note("50.16", "a dump is captured in ", hex, ": a third of the ammunition and half of the stores (51.16) can be used")
   }
   state
@@ -856,7 +857,7 @@ remove_anti_air <- function(state) {
     out <- rows[map_lgl(state$strength$model[rows], \(weapon) whole || abstract_anti_air(unit$nation, unit$id_code, weapon)$points_removed)]
     if (length(out) > 0) state$strength$toe[out] <- 0
     bare <- sum(state$strength$toe[state$strength$unit_id == unit$unit_id]) <= 0
-    if (whole || length(out) > 0 && bare) state <- set_units(state, unit$unit_id, active = FALSE)
+    if (whole || length(out) > 0 && bare) state <- leave_play(state, unit$unit_id)
     case <- switch(unit$nation, Commonwealth = "32.81", German = "32.82", "32.83")
     if (whole || length(out) > 0) state <- note(state, case, unit$name, if (whole || bare) " is removed from play" else " loses its anti-air points")
   }
@@ -893,6 +894,7 @@ monthly_truck_losses <- function(state, side = "axis") {
   percent <- if (total == 0) 0 else 100 * truck_losses(turn, side, 1000) / 1000
   convoy <- mine$category == "truck"
   share <- spread_truck_losses(map_dbl(types, \(type) sum(mine[[type]][convoy])), map_dbl(types, \(type) sum(mine[[type]][!convoy])), percent)
+  before <- map(set_names(mine$unit_id), \(id) trucks_of(state, id))
   for (group in c("convoy", "attached")) {
     for (k in 1:3) {
       left <- share[[group]][k]
@@ -903,6 +905,7 @@ monthly_truck_losses <- function(state, side = "axis") {
       }
     }
   }
+  for (id in mine$unit_id) state <- lose_cargo(state, id, before[[as.character(id)]])
   note(state, "58.42", side, " loses ", sum(share$convoy), " truck points in convoys and ", sum(share$attached), " with units (", percent, "%)")
 }
 

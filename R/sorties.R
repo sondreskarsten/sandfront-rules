@@ -919,8 +919,8 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   if (result == 0) return(state)
   if (target == "infantry") {
     carried <- ids[map_lgl(ids, \(id) sum(unlist(unit_of(state, id)[c("light", "medium", "heavy")])) > 0 && unit_mover(state, id) != "foot")]
+    for (id in carried) state <- lose_trucks(state, id, result, carried_men = TRUE) |> note("40.61", "the trucks that carried the infantry are lost with it")
     state <- hit_target(state, hex, "flak", result, side, ids)
-    for (id in carried) state <- lose_trucks(state, id, result) |> note("40.61", "the trucks that carried the infantry are lost with it")
     return(state)
   }
   if (target %in% c("convoy", "first line trucks")) return(hit_target(state, hex, "trucks", result, side, ids))
