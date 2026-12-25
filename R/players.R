@@ -140,6 +140,7 @@ step_plan <- tribble(
   "release", "phasing", "release_reserve",
   "release", "phasing", "repeat_movement",
   "truck convoy", "phasing", "move_to_map",
+  "truck convoy", "phasing", "move_sgsu",
   "truck convoy", "phasing", "haul_supplies",
   "truck convoy", "phasing", "sail_coastal",
   "truck convoy", "phasing", "buy_rolling_stock",
@@ -897,7 +898,21 @@ random_orders <- list(
     bare <- filter(state$planes, .data$side == .env$side, on_map(.data$base), .data$count > 0, !.data$squadron %in% crews$name[crews$category == "sgsu"])
     bare <- bare[!duplicated(bare$squadron), ]
     one <- pick_row(bare[map_lgl(bare$squadron, \(squadron) sgsu_may_arrive(bare$nation[match(squadron, bare$squadron)], state$clock$turn, FALSE, get_mark(state, squadron, "sgsu lost", NA))), ])
-    map(seq_len(nrow(one)), \(i) order_of("add_sgsu", one$squadron, one$base, one$nation))
+    if (nrow(one) == 0) return(list())
+    # 34.82: captured planes go to a unit of an Axis nation with planes in play, or of the Commonwealth.
+    own <- intersect(c("Italian", "German"), state$planes$nation[state$planes$side == side])
+    nation <- if (side == "commonwealth") "Commonwealth" else if (one$nation != "Commonwealth") one$nation else pick_some(if (length(own) > 0) own else "Italian")
+    list(order_of("add_sgsu", one$squadron, pick_some(sgsu_ports(side)), nation))
+  },
+  move_sgsu = function(state, side) {
+    crews <- filter(active_units(state, side), .data$category == "sgsu", on_map(.data$hex), .data$cp_spent == 0)
+    crews$base <- state$planes$base[match(crews$name, state$planes$squadron)]
+    crews <- crews[which(on_map(crews$base) & crews$hex != crews$base & !map_lgl(crews$base, \(hex) enemy_holds(state, hex, side))), ]
+    compact(pmap(crews[pick_some(seq_len(nrow(crews)), 5), c("unit_id", "base")], \(unit_id, base) {
+      points <- detect(c(unit_cpa(state, unit_id), 15, 5), \(cp) can_run(state, unit_id, cp)) %||% 1
+      way <- way_to(state, unit_id, base, points)
+      if (!is.null(way)) order_of("move_unit", unit_id, way$path, off_road = way$off_road)
+    }))
   },
   release_from_base = function(state, side) {
     if (state$clock$turn <= 26) return(list())
