@@ -50,13 +50,11 @@ may_withdraw_again,applied,"64.75, no unit returns by choice in a game"
 minefield_combat_shift,applied,26.26 in close_assault()
 minefield_entry_cp,applied,26.24 in walk_path()
 minefield_revealed,applied,26.14 in enter_minefield()
-motorization_order_ok,open,"32.54, no action asks for it"
 motorization_rate,not checked,
 patrol_allowed,applied,16.13 to 16.22 in patrol()
 port_type,lookup,tables and entry points for the user
 printed_map,lookup,tables and entry points for the user
 prisoner_points,not checked,
-rail_units,not checked,
 refit_groups,not checked,
 refit_plane,open,"38.39, the optional roll for each plane is not offered"
 replacement_battalions,not checked,

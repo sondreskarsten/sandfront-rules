@@ -7,6 +7,7 @@
 \alias{setup_attach}
 \alias{setup_trucks}
 \alias{place_setup_trucks}
+\alias{place_setup_supply_unit}
 \alias{place_setup_dump}
 \alias{place_setup_work}
 \alias{setup_open_items}
@@ -34,6 +35,14 @@ place_setup_trucks(
   hex = "Tripoli",
   points = c(0, 1, 0),
   load = c(ammunition = 0, fuel = 0, stores = 0, water = 0)
+)
+
+place_setup_supply_unit(
+  state,
+  side = "axis",
+  pool = "Dump 1",
+  hex = "C4510",
+  dummy = FALSE
 )
 
 place_setup_dump(
@@ -82,9 +91,9 @@ pool of first line trucks.}
 
 \item{pool}{Name of a pool in \code{setup_pools()}.}
 
-\item{ammunition, fuel, stores, water}{Supply points.}
-
 \item{dummy}{Whether a dummy is placed.}
+
+\item{ammunition, fuel, stores, water}{Supply points.}
 }
 \value{
 A game; \code{setup_pools()} and \code{setup_open_items()} tibbles.
@@ -111,6 +120,9 @@ hold nor less than a real dump must hold (61.36, 61.44, 62.35, 62.45, 63.35,
 63.45, 63.81), dummies never with an air facility (59.53), air facility supplies
 only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
 and Axis dumps of 60.34 not within four hexes of the Commonwealth.
+Without the logistics rules \code{place_setup_supply_unit()} places supply units,
+depots and dummies instead of dumps, those that stand together in one order
+(32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
 \code{place_setup_work()} places fortifications, air facilities, repair facilities
 and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
@@ -133,6 +145,10 @@ game <- place_setup(game, entry, "E3613") |>
   setup_load("129th Infantry Bn", c(fuel = 20)) |>
   place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
 game_log(game, 4)[, c("case", "text")]
+# Without the logistics rules
+scenario_game("Graziani's Offensive") |>
+  place_setup_supply_unit("axis", "Dump 1", "C4510") |>
+  supply_units("axis", "C4510")
 # Play cannot begin while a dump is still to be placed
 tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
 \donttest{

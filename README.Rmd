@@ -114,8 +114,6 @@ readings stay defensible the choice is a ruling: `rulings()` lists them,
   `?map_hexes`. `example_map()` and `open_map()` are made-up maps for tests.
 * `simulate_game()` gives orders at random. It checks that the engine plays
   and keeps its invariants, not that play is sensible.
-* Without the logistics rules a scenario starts with its supply units as one
-  stock in each hex, and units pay no fuel or ammunition (32.0).
 * A function that names a case does not have to be reached by a played game:
   `coverage()` counts names. Some exported rule functions are for players to
   look up and are called by no other function.

@@ -47,6 +47,8 @@ options <- tribble(
   "F203", "What becomes of the trucks and cargo of an eliminated unit without a parent in its hex?", "they leave play with it", "they stay as a truck convoy of the same nation", NA, NA,
   "F205", "What does a step cost a formation of men on foot and vehicles?", "the dearer of the two costs", "the cost for men on foot", NA, NA,
   "F204", "Does the hexside that the phasing player assaults across shift the anti-armor fire of the non-phasing player?", "no, only the hex of the armor fired at shifts it", "yes, as it shifts the fire of the phasing player", NA, NA,
+  "F206", "When does the Axis run trains on the captured railway?", "in its truck convoy movement phase of each operations stage", "in the naval convoy stage, once a game-turn", NA, NA,
+  "F207", "Which rail hexes does the Axis hold when a scenario begins?", "those where its combat units stand", "all west of its most easterly unit", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -210,6 +212,8 @@ resolved <- tribble(
   "F202", "A", "inferred", "59.51 says each scenario lists where and how much supply a player starts with, and no list names fuel in tanks. 59.45 adds supplies only on trucks.",
   "F205", "A", "inferred", "A formation moves as one stack, so it goes only where all of it can go (8.42) and is not done before its slowest part has paid.",
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
+  "F206", "A", "inferred", "54.43 counts the load for each operations stage and 54.46 applies the Commonwealth rail rules, which act in each operations stage. The naval convoy stage comes once a game-turn.",
+  "F207", "A", "inferred", "54.41 names the last passage of a land combat unit; the scenarios record no earlier passage.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

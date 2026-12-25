@@ -90,12 +90,12 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9300948
+#> [1] 0.9306872
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        109
+#> 1 inferred        112
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9
@@ -134,8 +134,6 @@ defensible the choice is a ruling: `rulings()` lists them,
   for tests.
 - `simulate_game()` gives orders at random. It checks that the engine
   plays and keeps its invariants, not that play is sensible.
-- Without the logistics rules a scenario starts with its supply units as
-  one stock in each hex, and units pay no fuel or ammunition (32.0).
 - A function that names a case does not have to be reached by a played
   game: `coverage()` counts names. Some exported rule functions are for
   players to look up and are called by no other function.

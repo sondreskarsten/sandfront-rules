@@ -58,7 +58,9 @@ segment of the captor for at most eight capability points, once in a stage
 (28.13), with one guard point for each five (28.17 with errata) and at most 40
 points in a hex (28.14); a truck convoy that can carry them takes them along
 (28.18). Those without a guard escape (28.23) and those that reach the Sirte
-box, Alexandria or Cairo leave the game (28.16). \code{release_unguarded()} lets the
+box, Alexandria or Cairo leave the game (28.16). Axis prisoners enter the
+\code{"Sirte"} box from hex A2802, where units leave the map, with a whole stage of
+movement (8.85); their guards and trucks stay in A2802. \code{release_unguarded()} lets the
 prisoners of hexes without guards go, for instance after the guards retreated
 (28.13, 28.17, 28.23). Escapees within eight capability points of a friendly
 unit leave play and come back a month later as infantry replacement points; the

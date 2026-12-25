@@ -500,6 +500,7 @@ after_move <- function(state, me, from, to, mover, passed = to) {
   if (me$engaged) state <- release_engaged(state, from, me$side)
   state <- retake_escapees(state, me, to)
   if (me$category %in% non_combat && length(ids) == 1) return(state)
+  state <- hold_rails(state, me$side, c(from, passed), ids)
   near <- pick_rows(state$units, which(state$units$active & state$units$side != me$side & state$units$hex %in% hex_neighbours(to)))
   gone <- near$unit_id[is_collapsed(near$cohesion)]
   if (length(gone) > 0) {
@@ -1180,6 +1181,10 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
     note("19.68", me$name, " absorbs ", points, " points")
 }
 
+historically_motorized <- function(units) {
+  unit_types$historically_motorized[match(paste(units$nation, units$id_code), paste(unit_types$nation, unit_types$id_code))] %in% TRUE
+}
+
 #' @rdname check_breakdowns
 #' @export
 split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL) {
@@ -1195,6 +1200,12 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
   held <- unlist(from[types]) - points
   own <- unlist(me[types]) + points
   require_rule(all(held >= 0) && all(own >= 0), "8.95", "There are not that many truck points.")
+  if (!state$options$logistics && any(points > 0) && !historically_motorized(me)) {
+    foot <- filter(state$units, .data$active, .data$side == me$side, .data$category == "infantry", on_map(.data$hex))
+    foot <- foot[historically_motorized(foot), ]
+    require_rule(motorization_order_ok(c(rep(TRUE, nrow(foot)), FALSE), c(foot$light + foot$medium + foot$heavy > 0, TRUE)), "32.54",
+                 "The infantry that was motorized historically is carried first.")
+  }
   loaned <- if (any(points < 0)) me$unit_id else from$unit_id
   before <- trucks_of(state, loaned)
   for (i in 1:3) {
@@ -1206,7 +1217,7 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 
 #' Rail movement and the boxes off the map
 #'
-#' `rail_move()` carries one stack of Commonwealth units along the railroad in the
+#' `rail_move()` carries one stack of units along the railroad in the
 #' Commonwealth rail movement phase (8.7, 8.71, 8.72). Once in a stage a stack may
 #' go east and once a stack may go west (8.74), with at most two stacking points
 #' (8.75). The units board and leave anywhere on the line (8.77), but they start
@@ -1215,8 +1226,11 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' that are destroyed or not built carry no trains (8.47, 8.76), and no hex west
 #' of a rail hex that an Axis combat unit holds is used (8.78). A unit that went
 #' by rail earns no reorganization points in that stage (errata to 8.73): it gets
-#' the mark `by rail`. Supplies go by rail under 54.3, and the Axis under 54.4
-#' (errata to 8.71).
+#' the mark `by rail`. Units do not go the way that supplies went in the stage
+#' (54.31), and supplies go by rail under 54.3. The Axis moves units along the
+#' connected rail hexes it controls once it has rolling stock there (errata to
+#' 8.71, 54.41, 54.46), in its truck convoy movement phase (54.43, F206) and with
+#' 900 tons of rolling stock for each stacking point (54.44).
 #'
 #' `off_map_move()` moves an Axis unit one operations stage between the boxes of
 #' Tunis, Gabes, Tripoli and Tripolitania and the map, which it enters and
@@ -1252,31 +1266,39 @@ rail_move <- function(state, units, path) {
   local_rulings(state)
   ids <- find_unit(state, units)
   crew <- state$units[match(ids, state$units$unit_id), ]
-  require_rule(all(crew$side == "commonwealth"), "8.71", "Only the Commonwealth moves units on this railroad; the Axis uses it under 54.4.")
-  require_step(state, "rail", "commonwealth")
+  side <- crew$side[1]
+  axis <- side == "axis"
+  require_rule(all(crew$side == side) && (!axis || get_mark(state, "axis", "rolling stock") > 0), "8.71", "The Axis moves units on this railroad only with rolling stock of its own (54.4).")
+  if (axis) require_step(state, "truck convoy", "axis") else require_step(state, "rail", "commonwealth")
+  require_rule(!axis || !railway_closed(state), "54.34", "The railway is closed this stage: in one operations stage of each month it carries nothing.")
   path <- hex_id(path)
   require_rule(length(path) >= 2 && all(crew$hex == path[1]), "8.73", "The units must start on the first rail hex of the path.")
   require_rule(all(crew$cp_spent == 0), "8.73", "Units that go by rail have spent no capability points in the stage.")
   rails <- working_rails(state)
   linked <- map2_lgl(head(path, -1), tail(path, -1), \(a, b) any((rails$from == a & rails$to == b) | (rails$from == b & rails$to == a)))
   require_rule(all(linked), "8.76", "The path is not a railroad that is built and intact.")
-  foes <- filter(state$units, .data$active, .data$side == "axis", on_map(.data$hex))
-  require_rule(!path[1] %in% controlled_hexes(state, "axis"), "8.73", "Units in an enemy zone of control do not go by rail.")
-  require_rule(!any(path[-1] %in% c(foes$hex, enemy_controlled(state, "commonwealth"))), "8.73", "Trains enter no enemy-occupied hex and no enemy zone of control.")
-  held <- intersect(combat_units(state, "axis")$hex, c(rails$from, rails$to))
-  barred <- length(held) > 0 && any(hex_xy(path)$x < max(hex_xy(held)$x))
-  require_rule(!barred, "8.78", "Rail hexes west of a rail hex held by an Axis combat unit are not used.")
+  foes <- filter(state$units, .data$active, .data$side != .env$side, on_map(.data$hex))
+  require_rule(!path[1] %in% controlled_hexes(state, other_side(side)), "8.73", "Units in an enemy zone of control do not go by rail.")
+  require_rule(!any(path[-1] %in% c(foes$hex, enemy_controlled(state, side))), "8.73", "Trains enter no enemy-occupied hex and no enemy zone of control.")
+  require_rule(axis || !rail_barred(state, path), "8.78", "Rail hexes west of a rail hex held by an Axis combat unit are not used.")
+  require_rule(!axis || all(path %in% axis_rails(state, path[1])), "54.41", "The Axis runs trains only over the connected rail hexes that it controls.")
   east <- hex_xy(tail(path, 1))$x > hex_xy(path[1])$x
   way <- paste("rail", if (east) "east" else "west")
-  require_rule(get_mark(state, "commonwealth", way) == 0, "8.74", paste("A stack has gone", if (east) "east" else "west", "by rail in this stage."))
+  run <- paste(side, "railway", rail_direction(path[1], tail(path, 1)))
+  require_rule(get_mark(state, side, way) == 0, "8.74", paste("A stack has gone", if (east) "east" else "west", "by rail in this stage."))
+  require_rule(get_mark(state, run, "tons") == 0, "54.31", "The railway has carried supplies that way in this stage; it carries units or supplies, not both.")
   all_ids <- unique(unlist(map(ids, \(id) carried_with(state, id))))
-  require_rule(stack_points(state, path[1], units = ids) <= 2, "8.75", "Rail movement carries at most two stacking points.")
+  points <- stack_points(state, path[1], units = ids)
+  require_rule(points <= 2, "8.75", "Rail movement carries at most two stacking points.")
+  require_rule(!axis || points <= rail_units(get_mark(state, "axis", "rolling stock"), length(axis_rails(state, path[1]))), "54.44",
+               "Each stacking point needs rolling stock for 900 tons.")
   state |>
     set_units(all_ids, hex = tail(path, 1)) |>
     carry_cargo(all_ids, tail(path, 1)) |>
-    set_mark("commonwealth", way, 1, "stage") |>
+    set_mark(side, way, 1, "stage") |>
+    set_mark(run, "troops", 1, "stage") |>
     set_mark(all_ids, "by rail", 1, "stage") |>
-    note("8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
+    note(if (axis) "54.44" else "8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
 }
 
 road_from <- function(map, hex, n) {

@@ -119,6 +119,10 @@ test_that("27.35: the weekly draw of a raider", {
 
 test_that("27.35: a raider without water at the end of the game-turn is eliminated", {
   game <- raider_game() |> form_raiders("Cars", "LRDG") |> edit_unit("LRDG 2", hex = "C1808")
+  dry <- advance_to(game, "turn end")
+  expect_true(unit_of(dry, "LRDG 1")$active)
+  game$options$logistics <- TRUE
+  game <- add_dump(game, "C1808", "commonwealth", ammunition = 5, fuel = 5, water = 5)
   after <- supply_raider(game, "LRDG 2") |> advance_to("turn end")
   expect_false(unit_of(after, "LRDG 1")$active)
   expect_true(unit_of(after, "LRDG 2")$active)

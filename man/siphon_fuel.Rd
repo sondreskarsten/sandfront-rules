@@ -40,7 +40,12 @@ railway_closed(state)
 
 close_railway(state)
 
-buy_rolling_stock(state, hex = "C2002", sets = 1, hexes = 5)
+buy_rolling_stock(
+  state,
+  hex = "C2002",
+  sets = 1,
+  hexes = length(axis_rails(state, hex_id(hex)))
+)
 }
 \arguments{
 \item{state}{A game.}
@@ -109,7 +114,8 @@ carries nothing in the current stage: the stage that was named or, if none
 was named, the last operations stage of the month (54.34). The Axis uses the
 line with rolling stock it bought
 with \code{buy_rolling_stock()}: 250 stores and 100 fuel at a rail hex for 300 tons a
-stage, on at least five connected hexes it controls, never on the Barce line
+stage, on at least five connected hexes it controls (those its combat units went
+through last, 54.41, F207), in its truck convoy movement phase (F206), never on the Barce line
 and never with new track (54.4, 54.42, 54.43, 54.45, 54.46). \code{rail_load_ok()} is
 the test of what a train carries.
 
@@ -149,8 +155,11 @@ recover_vehicles(game, "Pioniere", "C1905", "medium truck") |> game_log(1)
 
 # The Axis buys rolling stock and runs a train
 game_new(example_map(), logistics = TRUE, strict = FALSE) |>
-  add_dump("C2002", "axis", fuel = 5000, stores = 500) |>
-  buy_rolling_stock("C2002", sets = 2, hexes = 9) |>
+  add_dump("C2002", "axis", fuel = 5200, stores = 500) |>
+  add_dump("C2008", "axis") |>
+  add_custom_unit("Panzer", "German", "C2002", strength_of("Pz III H", 5)) |>
+  move_unit("Panzer", sprintf("C20\%02d", 2:8)) |>
+  buy_rolling_stock("C2002", sets = 2) |>
   rail_supplies("C2002", "C2008", "fuel", 4800, side = "axis") |>
   game_log(2)
 

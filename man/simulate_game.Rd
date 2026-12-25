@@ -39,7 +39,8 @@ of the scenario.}
 \item{map}{A map such as \code{\link[=printed_map]{printed_map()}}, or \code{NULL} for \code{open_map()}.}
 
 \item{moves}{How often a player may give the orders that repeat within a step,
-such as a move, a barrage or a flight.}
+such as a move, a truck convoy, a barrage or a flight; \code{Inf} lets a player go
+on until it has no order left.}
 
 \item{budget}{Capability points a moving unit may spend at most; the random
 player stops at half of the allowance of the unit in any case.}

@@ -417,6 +417,7 @@ supply_raider <- function(state, unit) {
 check_raider_supply <- function(state) {
   local_rulings(state)
   require_step(state, "turn end")
+  if (!state$options$logistics) return(state)
   teams <- filter(state$units, .data$active, .data$category == "raider", raider_kind(.data$name) %in% c("LRDG", "Almasy"))
   for (id in teams$unit_id[get_mark(state, teams$unit_id, "raider water") == 0]) {
     state <- eliminate_raider(state, id, "27.35", "no water this game-turn")
@@ -677,7 +678,9 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
 #' (28.13), with one guard point for each five (28.17 with errata) and at most 40
 #' points in a hex (28.14); a truck convoy that can carry them takes them along
 #' (28.18). Those without a guard escape (28.23) and those that reach the Sirte
-#' box, Alexandria or Cairo leave the game (28.16). `release_unguarded()` lets the
+#' box, Alexandria or Cairo leave the game (28.16). Axis prisoners enter the
+#' `"Sirte"` box from hex A2802, where units leave the map, with a whole stage of
+#' movement (8.85); their guards and trucks stay in A2802. `release_unguarded()` lets the
 #' prisoners of hexes without guards go, for instance after the guards retreated
 #' (28.13, 28.17, 28.23). Escapees within eight capability points of a friendly
 #' unit leave play and come back a month later as infantry replacement points; the
@@ -755,8 +758,9 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
     mover <- unit_mover(state, trucks$unit_id)
     budget <- unit_cpa(state, trucks$unit_id) - trucks$cp_spent
   }
-  path <- cheapest_path(state$map, from, to, avoid = foes, mover = mover, weather = state$weather)
-  cost <- if (length(path) == 0) Inf else sum(path_cost(state$map, path, mover, state$weather)$cp)
+  box <- group$side == "axis" && to == "Sirte" && from == hex_id("A2802")
+  path <- if (box) character() else cheapest_path(state$map, from, to, avoid = foes, mover = mover, weather = state$weather)
+  cost <- if (box) budget else if (length(path) == 0) Inf else sum(path_cost(state$map, path, mover, state$weather)$cp)
   require_rule(cost <= budget, "28.13", paste("Prisoners move at most", budget, "points;", to, "costs", cost))
   care <- prisoner_care(group$points, watch, TRUE)
   moved <- group$points - care$escaped
@@ -764,8 +768,8 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   exits <- if (group$side == "axis") "Sirte" else c("Cairo", "Alexandria", hex_id(unlist(locations$hex[locations$place %in% c("Cairo", "Alexandria")])))
   require_rule(to %in% exits || held + moved <= limits$max_per_hex, "28.14", paste("No more than", limits$max_per_hex, "prisoner points fit in", to))
   state$prisoners <- state$prisoners[-row, ]
-  if (!is.null(convoy)) state <- spend_cp(state, trucks$unit_id, cost) |> set_units(trucks$unit_id, hex = to)
-  if (is.null(guards) && nrow(escort) > 0) state <- spend_cp(state, escort$unit_id, min(cost, limits$guard_cpa)) |> set_units(escort$unit_id, hex = to)
+  if (!is.null(convoy)) state <- spend_cp(state, trucks$unit_id, cost) |> set_units(trucks$unit_id, hex = if (box) from else to)
+  if (is.null(guards) && nrow(escort) > 0) state <- spend_cp(state, escort$unit_id, min(cost, limits$guard_cpa)) |> set_units(escort$unit_id, hex = if (box) from else to)
   state <- note(state, "28.13", moved, " prisoner points march to ", to, "; ", care$escaped, " escape")
   away <- first_points(held_here$points, care$escaped)
   for (i in which(away > 0)) state <- free_prisoners(state, from, group$side, away[i], held_here[["nation"]][i])

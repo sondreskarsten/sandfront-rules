@@ -63,7 +63,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   state <- land_planes(state, turn, stage, planes)
   state <- land_ships(state, turn, stage)
   state <- return_formations(state, if (hex_id(commonwealth) %in% home_bases()) commonwealth else "E1730")
-  due <- filter(arrival_dates(), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
+  due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (hex_id(axis) %in% c("Benghazi", port_hexes("Benghazi"))) require_benghazi(state, due[due$nation != "Commonwealth", ])
   due <- due[map_lgl(nation_side(due$nation), \(side) scenario_allows(state, "reinforcements", side)), ]
@@ -100,7 +100,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
 announce_arrivals <- function(state) {
   turn <- state$clock$turn
   stage <- current_step(state)$stage
-  units <- sum(arrival_dates()$arrives_turn %in% turn & arrival_dates()$arrives_stage %in% stage & !arrival_dates()$unit_id %in% state$units$unit_id)
+  units <- sum(arrival_dates(state$options$scenario)$arrives_turn %in% turn & arrival_dates(state$options$scenario)$arrives_stage %in% stage & !arrival_dates(state$options$scenario)$unit_id %in% state$units$unit_id)
   points <- sum(state$pool$arrives_turn %in% turn & !state$pool$arrived %in% TRUE)
   nations <- c("Commonwealth", "German", "Italian")
   pilots <- isTRUE(state$options$air) && stage %in% 1 && get_mark(state, "pilots", paste("arrived", turn)) == 0 &&
@@ -279,7 +279,10 @@ replacement_instructed <- function(state, me) {
 #' [order_of_battle] arrives, as the reinforcement track shows it (20.11). Eight
 #' units have another date on the reinforcement schedule than on their unit sheet
 #' (ruling F90), and four are dated on their sheet but missing from the schedule
-#' (ruling F91).
+#' (ruling F91). In The Race for Tobruk the 18th Australian Brigade arrives in the
+#' first stage of April 1941 (61.38).
+#'
+#' @param scenario Name of the scenario that is played, or `NA`.
 #'
 #' @returns A tibble with `unit_id`, `name`, `nation`, `arrives_turn` and
 #'   `arrives_stage`.
@@ -287,7 +290,8 @@ replacement_instructed <- function(state, me) {
 #' @export
 #' @examples
 #' arrival_dates() |> dplyr::filter(arrives_turn == 22)
-arrival_dates <- function() {
+#' arrival_dates("The Race for Tobruk") |> dplyr::filter(name == "2/9 Aus Infantry Bn")
+arrival_dates <- function(scenario = NA) {
   schedule <- tribble(
     ~name, ~turn, ~stage,
     "22nd Armored Bde HQ", 51, 2,
@@ -308,7 +312,10 @@ arrival_dates <- function() {
     dates <- mutate(dates, arrives_turn = coalesce(schedule$turn[row], .data$arrives_turn), arrives_stage = coalesce(schedule$stage[row], .data$arrives_stage))
   }
   if (ruling("F91") == "B") dates <- filter(dates, !.data$name %in% unlisted)
-  dates
+  if (!scenario %in% "The Race for Tobruk") return(dates)
+  brigade <- order_of_battle$unit_id[order_of_battle$name %in% "18th Aus Infantry Bde HQ" | order_of_battle$parent %in% "18th Aus Infantry Bde HQ"]
+  late <- dates$unit_id %in% brigade
+  mutate(dates, arrives_turn = if_else(late, date_turn(1941, 4, 1), .data$arrives_turn), arrives_stage = if_else(late, 1, .data$arrives_stage))
 }
 
 planes_wait <- function(state, turn, stage) isTRUE(state$options$air) && stage %in% 1 && get_mark(state, "planes", paste("arrived", turn)) == 0

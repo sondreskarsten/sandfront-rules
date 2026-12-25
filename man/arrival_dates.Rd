@@ -4,7 +4,10 @@
 \alias{arrival_dates}
 \title{Arrival dates}
 \usage{
-arrival_dates()
+arrival_dates(scenario = NA)
+}
+\arguments{
+\item{scenario}{Name of the scenario that is played, or \code{NA}.}
 }
 \value{
 A tibble with \code{unit_id}, \code{name}, \code{nation}, \code{arrives_turn} and
@@ -15,10 +18,12 @@ A tibble with \code{unit_id}, \code{name}, \code{nation}, \code{arrives_turn} an
 \link{order_of_battle} arrives, as the reinforcement track shows it (20.11). Eight
 units have another date on the reinforcement schedule than on their unit sheet
 (ruling F90), and four are dated on their sheet but missing from the schedule
-(ruling F91).
+(ruling F91). In The Race for Tobruk the 18th Australian Brigade arrives in the
+first stage of April 1941 (61.38).
 }
 \examples{
 arrival_dates() |> dplyr::filter(arrives_turn == 22)
+arrival_dates("The Race for Tobruk") |> dplyr::filter(name == "2/9 Aus Infantry Bn")
 }
 \seealso{
 Other replacements: 

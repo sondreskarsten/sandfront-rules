@@ -27,7 +27,8 @@ drawn, so that they do not change the dice.}
 
 \item{player}{A function such as \code{random_player()}.}
 
-\item{tries}{How often the orders that may repeat are asked for.}
+\item{tries}{How often the orders that may repeat are asked for; with \code{Inf} until
+the player gives no more.}
 }
 \value{
 \code{game_actions()} a tibble; \code{random_player()} a list of orders;
