@@ -99,6 +99,7 @@ roll_production <- function(state, truck_rolls = roll_d6(3), infantry_roll = rol
   require_arrival_allowed(state, "Commonwealth", turn + replacement_lead("Commonwealth"))
   made <- infantry_and_trucks(turn, truck_rolls, infantry_roll)
   points <- c(`Light trucks` = made$light, `Medium trucks` = made$medium, `Heavy trucks` = made$heavy, Infantry = made$infantry)
+  if (!state$options$logistics) points <- points[!names(points) %in% c("Light trucks", "Heavy trucks")]
   points <- points[points > 0]
   state <- set_mark(state, "commonwealth", "production rolled", 1, "turn")
   if (length(points) > 0) {

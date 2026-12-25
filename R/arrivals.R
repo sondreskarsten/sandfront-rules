@@ -191,6 +191,7 @@ land_listed_trucks <- function(state, due, commonwealth, axis) {
     key <- paste("trucks", state$clock$turn, current_step(state)$stage, nation, i)
     if (get_mark(state, key, "arrived") > 0 || !scenario_allows(state, "reinforcements", nation_side(nation))) next
     points <- map_dbl(set_names(truck_types), \(type) as.numeric(listed$trucks[[i]][[type]] %||% 0))
+    if (!state$options$logistics) points <- c(light = 0, medium = motorization_rate(points[["medium"]], points[["heavy"]], state$options$air), heavy = 0)
     ids <- if (nrow(listed$units[[i]]) > 0) due$unit_id[due$nation == nation]
     state <- set_mark(state, key, "arrived", 1, "turn")
     state <- if (length(ids) == 0) {

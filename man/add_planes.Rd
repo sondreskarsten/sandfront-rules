@@ -30,7 +30,8 @@ ready_planes(
   roll = roll_d6(),
   refuel = TRUE,
   refit = TRUE,
-  arm = TRUE
+  arm = TRUE,
+  by_plane = FALSE
 )
 
 fly_mission(

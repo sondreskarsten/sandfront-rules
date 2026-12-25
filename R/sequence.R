@@ -201,7 +201,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
     state <- set_units(state, ids, reserve = 2)
     if (!again) state <- remove_dummy_minefields(state, phase_over = TRUE)
   }
-  if (now$key == "movement") state <- remove_dummy_minefields(state)
+  if (now$key == "movement") state <- remove_dummy_minefields(state) |> settle_marsh()
   if (now$key == "barrage") state <- resolve_barrages(state)
   if (now$key == "assault") {
     # 10.31, 10.36: before end_combat(), which empties the record of what was attacked.
@@ -368,7 +368,7 @@ enter_step <- function(state, rolls, recall = NULL) {
     },
     weather = start_weather(state, rolls),
     stores = spend_stores(state),
-    arrival = announce_arrivals(land_convoys(state)),
+    arrival = announce_arrivals(release_from_tripoli(land_convoys(state))),
     reserve = set_units(state, state$units$unit_id[state$units$side %in% now$side], near_enemy = TRUE),
     `truck convoy` = keep_rolling_stock(state),
     maintenance = {

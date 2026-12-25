@@ -319,7 +319,7 @@ add_count <- function(state, subject, mark, n, until = "turn") {
 
 #' @rdname add_planes
 #' @export
-ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6(), refuel = TRUE, refit = TRUE, arm = TRUE) {
+ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6(), refuel = TRUE, refit = TRUE, arm = TRUE, by_plane = FALSE) {
   local_rulings(state)
   require_step(state, c("air maintenance", "strategic maintenance"))
   if (state$options$strict) {
@@ -360,7 +360,8 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   waiting <- if (refit) min(room("refitted"), mine$count - mine$refitted) else 0
   groups <- if (boxed) refit_groups(waiting) else waiting
   rolls <- c(roll, if (length(groups) > length(roll)) roll_d6(length(groups) - length(roll)))[seq_along(groups)]
-  mended <- min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, plane_spec(mine$plane, 1)$nation, other_squadron, die))))
+  if (by_plane) rolls <- if (length(roll) == waiting) roll else replicate(waiting, roll_2d6())
+  mended <- if (by_plane) sum(map_lgl(rolls, \(dice) refit_plane(plane_spec(mine$plane, 1)$nation, other_squadron, dice))) else min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, plane_spec(mine$plane, 1)$nation, other_squadron, die))))
   thirsty <- if (refuel) min(room("refuelled"), mine$count - mine$fuelled) else 0
   empty <- if (arm) mine$count - mine$armed else 0
   arming <- empty > 0
