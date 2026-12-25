@@ -159,6 +159,8 @@ positions <- list(
     fly_mission("274 Sqn", "C2005", "bomb", configuration = 3) |> fly_mission("JG 27", "C2005", "CAP-D"),
   abort_mission = \() air() |> add_planes("Hurricane Mk. IIB", 6, "C2002", squadron = "274 Sqn") |> add_planes("C.R. 42 Falco", 3, "C2009", "Italian", "150a") |>
     fly_mission("274 Sqn", "C2005", "bomb", configuration = 3) |> fly_mission("150a", "C2005", "CAP-D"),
+  decline_air_combat = \() air() |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> add_planes("C.R. 42 Falco", 6, "C2009", "Italian", "150a") |>
+    fly_mission("33 Sqn", "C2005", "CAP-D") |> fly_mission("150a", "C2005", "CAP-D"),
   land_elsewhere = \() air() |> add_planes("Hurricane Mk. I", 2, "C2002", squadron = "33 Sqn") |> fly_mission("33 Sqn", "C2008", "CAP-O") |>
     add_custom_unit("Panzer", "German", "C2002", strength_of("Pz III H", 5)),
   react_supply_unit = \() land() |> add_supply_unit("C2002", "commonwealth", motorization = 30, name = "S1") |> add_custom_unit("Foot", "Italian", "C2003", foot()) |>

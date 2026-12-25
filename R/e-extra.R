@@ -392,6 +392,7 @@ bomb_convoy <- function(state, squadron, lane = 2, roll = roll_d66(), with = NUL
   rows <- lane_rows(state, c(squadron, with), lane, "bomb")
   require_rule(length(rows) > 0, "41.62", paste("No bombers are over lane", lane))
   require_rule(all(state$planes$side[rows] == "commonwealth"), "41.62", "Only the Commonwealth bombs convoys.")
+  require_passage(state, rows)
   convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
   require_rule(length(convoy) > 0 && all(state$convoys$spotted[convoy]), "41.64", paste("No convoy was located in lane", lane))
   require_rule(get_mark(state, paste("lane", lane), "bombed") == 0, "41.66", paste("The convoy in lane", lane, "was bombed; all bombers of a lane attack together."))

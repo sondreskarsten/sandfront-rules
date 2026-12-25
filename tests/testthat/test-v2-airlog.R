@@ -28,7 +28,7 @@ raid_v2 <- function() {
 }
 
 test_that("45.32, 45.18: the fighters in excess attack the screened bombers, a part of a squadron (R2-A-05)", {
-  game <- raid_v2()
+  game <- fight_planes(raid_v2(), c("Hurri A", "Hurri B"), c("JG 27", "150a"), rolls = rep(66, 100))
   # 24 Hurricanes against 21 escorts: three in excess, and a squadron has twelve
   expect_equal(case_of(fight_planes(game, "Hurri B", "KG 30", rolls = rep(66, 60))), "45.32")
   expect_equal(case_of(fight_planes(game, "Hurri B", "KG 30", rolls = rep(66, 60), count = 4)), "45.32")
@@ -62,7 +62,7 @@ flak_v2 <- function() {
   strict_v2() |> add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "45 Sqn") |> add_planes("167 Maryland", 12, "C2002", squadron = "55 Sqn") |>
     add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> fly_to("air assignment") |>
-    fly_mission("55 Sqn", "C2005", "reconnaissance") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
+    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
     fly_to("flak")
 }
 flak_down <- function(game, squadron = "45 Sqn") 12 - planes_in(game, squadron)
