@@ -66,8 +66,8 @@ westernmost division on the map if left out.}
 
 \item{dice}{Two dice, 11 to 66.}
 
-\item{ships}{Damage points by ship name; the first ship in harbour takes all if
-left out.}
+\item{ships}{Damage points by ship name; if left out the ships in harbour take them
+in turn, each up to its guns.}
 
 \item{campaign}{Whether it is a campaign game.}
 

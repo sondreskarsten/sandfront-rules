@@ -11,7 +11,9 @@
 #' Alexandria (30.4, 30.41, 30.42) and `chariot_attack()` makes it seven stages
 #' later, in the mission completion segment (30.43), with one die on chart 30.46
 #' (30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
-#' so the raid may be written down before July 1941 for a stage in July. The
+#' so the raid may be written down before July 1941 for a stage in July; the Crusader
+#' scenario has it too, from December (62.37). A ship on its way between the ports is
+#' not worked on (30.18), and one worked on stays in port for the stage (30.37). The
 #' damage goes to the ships in Alexandria in the order given, or as `damage`
 #' spreads it (chart 30.46).
 #'
@@ -58,6 +60,7 @@ plan_chariot_raid <- function(state, campaign = TRUE) {
   require_rule(campaign, "30.45", "The raid is made only in the campaign game.")
   due <- (stage_index(state) + 7 - 1) %/% 3 + 1
   require_rule(due >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
+  require_rule(scenario_allows(state, "flotilla", "axis", due, (stage_index(state) + 7 - 1) %% 3 + 1), "62.37", "The scenario has no raid on Alexandria at that time.")
   require_rule(get_mark(state, "chariot raid", "planned") == 0, "30.45", "The raid is made once in a game.")
   set_mark(state, "chariot raid", "planned", stage_index(state), "game") |>
     note("30.42", "the raid on Alexandria is planned for the seventh operations stage from now")
@@ -85,6 +88,11 @@ chariot_attack <- function(state, ship = NULL, roll = roll_d6(), dice = roll_d6(
     for (name in names(spread)) if (spread[[name]] > 0) state <- hit_ship(state, name, spread[[name]])
     return(state)
   }
+  usual_spread(state, damage, ship)
+}
+
+# Damage points on the ships in Alexandria in turn, no ship taking more than its guns (30.46, 32.74).
+usual_spread <- function(state, damage, ship = NULL) {
   names <- ship %||% state$ships$ship[state$ships$hex == "Alexandria"]
   for (name in names) {
     row <- match(name, state$ships$ship)
@@ -106,6 +114,7 @@ repair_ship <- function(state, ship) {
   require_rule(mine$hex == "Alexandria", "30.37", paste(ship, "is repaired in Alexandria."))
   require_rule(mine$current < mine$gun && mine$current > 0, "30.36", paste(ship, "needs no repair."))
   require_rule(get_mark(state, ship, "repaired now") == 0, "30.37", paste(ship, "was worked on this stage."))
+  require_rule(get_mark(state, ship, "port change") < 2, "30.18", paste(ship, "is on its way between the ports this stage."))
   done <- get_mark(state, ship, "repair stages") + 1
   state <- set_mark(state, ship, "repaired now", 1, "stage")
   if (ship_repair(done) < 1) return(set_mark(state, ship, "repair stages", done, "game") |> note("30.37", ship, ": repair stage ", done, " of 6"))

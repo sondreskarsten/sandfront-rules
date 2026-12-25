@@ -72,9 +72,9 @@ step_plan <- tribble(
   "arrival", "commonwealth", "release_from_base",
   "arrival", "commonwealth", "return_squadron",
   "arrival", "commonwealth", "ship_supply_unit",
-  "fleet", "axis", "raid_alexandria",
-  "fleet", "commonwealth", "repair_ship",
   "fleet", "commonwealth", "sail",
+  "fleet", "commonwealth", "repair_ship",
+  "fleet", "axis", "raid_alexandria",
   "air assignment", "both", "transfer_planes",
   "air assignment", "both", "fly_mission",
   "air assignment", "both", "scramble_planes",
@@ -461,7 +461,7 @@ random_orders <- list(
   plan_convoy = function(state, side) if (state$options$logistics) convoy_orders(state, state$clock$turn + 1) else list(),
   plan_chariot_raid = function(state, side) {
     due <- (stage_index(state) + 7 - 1) %/% 3 + 1
-    ready <- state$options$air && state$options$group %in% 5 && due >= date_turn(1941, 7, 1) && get_mark(state, "chariot raid", "planned") == 0
+    ready <- state$options$air && state$options$group %in% c(3, 5) && due >= date_turn(1941, 7, 1) && get_mark(state, "chariot raid", "planned") == 0
     if (ready) list(order_of("plan_chariot_raid")) else list()
   },
   plan_supply_units = function(state, side) if (state$options$logistics) list() else list(order_of("plan_supply_units", side)),
