@@ -399,7 +399,8 @@ arrival_base <- function(state, nation, plane) {
   fields <- c(setdiff(off_map_fields, "Port Said"), hexes_of("Cairo"), hexes_of("Alexandria"))
   detect(fields, \(b) nrow(open_squadrons(state, nation, plane, b)) > 0) %||%
     detect(fields, \(b) base_room(state, b, "commonwealth") > 0) %||%
-    detect(fields, \(b) nrow(open_squadrons(state, nation, plane, b, mixed = TRUE)) > 0) %||% fields[1]
+    detect(fields, \(b) nrow(open_squadrons(state, nation, plane, b, mixed = TRUE)) > 0) %||%
+    fields[on_map(fields)][which.max(map_dbl(fields[on_map(fields)], \(b) base_room(state, b, "commonwealth")))]
 }
 
 # 35.21, 35.23: the squadrons at a base that still take planes of this type. 35.21 advises
@@ -418,9 +419,12 @@ one_class <- function(planes) {
   length(unique(class[!is.na(class)])) <= 1
 }
 
+# 34.81: the squadron capacity limits arrivals on Malta and at the fields off the map, not in Cairo and Alexandria.
+arrival_full <- function(state, base) !on_map(base) && base_room(state, base, "commonwealth") <= 0
+
 arrival_room <- function(state, nation, plane, base) {
   open <- open_squadrons(state, nation, plane, base)
-  if (nrow(open) == 0 && nation == "Commonwealth" && base_room(state, base, "commonwealth") <= 0) open <- open_squadrons(state, nation, plane, base, mixed = TRUE)
+  if (nrow(open) == 0 && nation == "Commonwealth" && arrival_full(state, base)) open <- open_squadrons(state, nation, plane, base, mixed = TRUE)
   if (nrow(open) > 0) open$left[1] else sum(squadron_capacity(nation, state$clock$turn))
 }
 
@@ -430,7 +434,7 @@ station_planes <- function(state, side, nation, plane, base, count) {
   require_rule(allowed, "34.81", paste(nation, "planes do not arrive at", base))
   size <- sum(squadron_capacity(nation, state$clock$turn))
   while (count > 0) {
-    full <- side == "commonwealth" && base_room(state, base, side) <= 0
+    full <- side == "commonwealth" && arrival_full(state, base)
     held <- open_squadrons(state, nation, plane, base)
     if (nrow(held) == 0 && full) held <- open_squadrons(state, nation, plane, base, mixed = TRUE)
     if (nrow(held) > 0) {
