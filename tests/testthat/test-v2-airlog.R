@@ -319,7 +319,20 @@ test_that("30.55, 30.52: move_by_sea() in the truck convoy step (R2-L-42)", {
   expect_equal(tail(game_log(moved)$case, 1), "30.55")
   expect_equal(case_of(move_by_sea(moved, "Foot", "Tobruk", "Alexandria")), "30.55")
   other <- add_custom_unit(moved, "More", "Commonwealth", "Alexandria", strength_of("m", 3, "Commonwealth"))
-  expect_equal(case_of(move_by_sea(other, "More")), "30.52")
+  expect_equal(case_of(move_by_sea(other, "More")), "30.54")
+  expect_equal(case_of(move_by_sea(other, "More", "Alexandria", "Bardia")), "30.54")
+  expect_equal(case_of(move_by_sea(set_units(other, other$units$unit_id[2], hex = moved$units$hex[1]), "More", "Tobruk", "Alexandria")), "30.52")
+})
+
+test_that("30.54, 55.3: units share a transfer up to the smaller port, and a small port takes one unit without points", {
+  game <- game_new(strict = TRUE)
+  for (name in c("One", "Two", "Three")) game <- add_custom_unit(game, name, "Commonwealth", "Alexandria", strength_of("m", 1, "Commonwealth"), stacking = 0)
+  step <- step_v2(game, "truck convoy")
+  both <- step |> move_by_sea("One") |> move_by_sea("Two")
+  expect_equal(both$units$hex[1:2], rep(unlist(locations$hex[locations$place == "Tobruk"])[1], 2))
+  expect_equal(case_of(move_by_sea(both, "Three")), "30.54")
+  small <- move_by_sea(step, "One", "Alexandria", "Bardia")
+  expect_equal(case_of(move_by_sea(small, "Two", "Alexandria", "Bardia")), "30.54")
 })
 
 test_that("20.84, 20.9, 64.75: withdraw_unit() takes a unit out of play (R2-L-42)", {

@@ -1858,10 +1858,14 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   require_rule(me$hex %in% c(home, from), "30.55", paste(me$name, "is not in", from))
   level <- \(port) coalesce(state$ports$level[match(port, state$ports$port)], port_spec(port)$level)
   ids <- with_attached(state, me$unit_id)
-  size <- sum(state$units$stacking[match(ids, state$units$unit_id)])
+  own <- stack_points(state, me$hex, units = me$unit_id)
+  # 30.52, 30.54: one transfer a stage through a port, by as many units as the smaller port takes. 55.3: a unit
+  # without stacking points takes the one place of a small port.
+  way <- paste("sea transfer from", from, "to", to)
+  size <- (if (own == 0) 0.5 else own) + get_mark(state, way, "points sent")
   require_rule(sea_transfer_allowed(from, to, size, level(from), level(to)), "30.54", paste("The ports do not handle", size, "stacking points."))
   used <- paste("sea transfer", c(from, to))
-  require_rule(!any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")
+  require_rule(way %in% state$done || !any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")
   closed <- map_lgl(c(from, to), \(port) {
     row <- match(port, state$ports$port)
     !is.na(row) && (state$ports$level[row] <= 0 || !port_handles_troops(port, min(state$ports$level[row], port_spec(port)$level - state$ports$blocked[row])))
@@ -1869,8 +1873,10 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   require_rule(!any(closed), "30.58", "A port knocked out by bombing or blocked below two thirds of its capacity handles no troops.")
   held <- any(state$units$active & state$units$side == "axis" & state$units$hex %in% c(home, there) & !state$units$category %in% non_combat)
   require_rule(!held, "30.56", "Troops go by sea between ports the Commonwealth controls.")
-  state$done <- c(state$done, used)
-  state <- add_count(state, from, "troops through", size, "stage") |> add_count(to, "troops through", size, "stage")
+  state$done <- c(state$done, used, way)
+  state <- set_mark(state, way, "points sent", size, "stage") |>
+    add_count(from, "troops through", own, "stage") |>
+    add_count(to, "troops through", own, "stage")
   state |>
     spend_cp(ids, unit_cpa(state, me$unit_id)) |>
     set_units(ids, hex = there[1]) |>
