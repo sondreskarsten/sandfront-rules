@@ -4,7 +4,7 @@
 \alias{assign_unit}
 \alias{free_slots}
 \alias{form_battle_group}
-\alias{restore_headquarters}
+\alias{rebuild_headquarters}
 \alias{augment_anti_tank}
 \title{Assignments and battle groups in a game}
 \usage{
@@ -14,7 +14,7 @@ free_slots(state, parent)
 
 form_battle_group(state, units, name = "Kampfgruppe")
 
-restore_headquarters(state, headquarters, replacement)
+rebuild_headquarters(state, headquarters, replacement)
 
 augment_anti_tank(state, unit, replacement, points = 3)
 }
@@ -34,7 +34,7 @@ has in the order of battle.}
 
 \item{headquarters}{Unit number or name of the eliminated headquarters.}
 
-\item{replacement}{Unit number or name of the anti-tank replacement points.}
+\item{replacement}{Unit number or name of the anti-tank or infantry replacement points.}
 
 \item{points}{Points to add.}
 }
@@ -65,13 +65,14 @@ at least one German unit and at most two artillery units, all German groups
 together have at most three Italian units, and a group is disbanded when its
 last unit of its own nation is detached: \code{\link[=detach_unit]{detach_unit()}} then sets the others
 free and turns its anti-tank guns into replacement points.
-\code{restore_headquarters()} brings an eliminated headquarters back in the hex of 2
-trained infantry replacement points, while at least half of the units assigned
-to it are left and none of those is attached elsewhere (19.63, 19.67).
 \code{augment_anti_tank()} gives trained anti-tank points in the hex to an Axis
 brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
 battalion (19.91 to 19.97), within \code{\link[=anti_tank_battery_ok]{anti_tank_battery_ok()}} and
 \code{\link[=infantry_anti_tank_ok]{infantry_anti_tank_ok()}}, for the points of a rebuilt unit (19.83).
+\code{rebuild_headquarters()} brings an eliminated headquarters back for two trained
+infantry points in the hex, if at least half of the units assigned to it exist
+and are not attached to others (\code{\link[=revive_headquarters]{revive_headquarters()}}, 19.63). It returns
+where the points are, as a cadre without strength points (19.67).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
@@ -90,6 +91,14 @@ tail(game_log(group), 1)
 crusader <- game_new(example_map(), turn = 60, strict = FALSE) |>
   add_units(order_of_battle$unit_id[order_of_battle$name == "21st Panzer Div HQ"], "C2102")
 free_slots(crusader, "21st Panzer Div HQ")
+cadre <- game |>
+  edit_unit("Bde HQ", active = FALSE) |>
+  edit_unit("1 Bn", attached_to = NA) |>
+  add_custom_unit("Drafts", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth"),
+                  category = "replacement", stacking = 0) |>
+  edit_unit("Drafts", training = 3) |>
+  rebuild_headquarters("Bde HQ", "Drafts")
+game_log(cadre, 1)
 guns <- group |>
   add_custom_unit("Pak", "German", "C2102", strength_of("5cm Pak 38", 4, "German"),
                   category = "replacement", stacking = 0) |>

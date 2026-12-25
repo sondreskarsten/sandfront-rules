@@ -3,6 +3,7 @@
 \docType{data}
 \name{order_of_battle}
 \alias{order_of_battle}
+\alias{formation_moves}
 \alias{unit_types}
 \alias{weapons}
 \alias{aircraft}
@@ -13,13 +14,15 @@
 \format{
 Tibbles; \code{scenarios} is a list.
 
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 59 rows and 12 columns.
+
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 124 rows and 30 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 81 rows and 24 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 102 rows and 20 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 289 rows and 8 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 289 rows and 9 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 31 rows and 6 columns.
 
@@ -30,6 +33,8 @@ The unit sheets, charts and scenario sections of the game.
 }
 \usage{
 order_of_battle
+
+formation_moves
 
 unit_types
 
@@ -44,9 +49,11 @@ locations
 scenarios
 }
 \description{
-\code{order_of_battle} holds the lines of the unit sheets, \code{unit_types} and
+\code{order_of_battle} holds the lines of the unit sheets, with the symbol of the
+counter in \code{symbol}, \code{unit_types} and
 \code{weapons} the ratings of unit types and weapon systems, \code{aircraft} the ratings
-of the planes, \code{reinforcements} the reinforcement tracks, \code{locations} the
+of the planes, \code{reinforcements} the reinforcement tracks with their remarks in \code{note}, \code{formation_moves} the
+units of the formations that these withdraw and return, \code{locations} the
 named places with their hexes and \code{scenarios} the set-ups of the scenarios.
 }
 \examples{

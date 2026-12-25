@@ -131,7 +131,11 @@ unit_strength <- function(unit_id = 1, turn = 1) {
     type <- filter(unit_types, .data$nation == unit$nation, .data$id_code == unit$id_code)
     rated <- nrow(type) == 1 && any(!is.na(unlist(type[c("close_assault_attack", "close_assault_defense", "anti_air")])))
     troops <- if (rated && !is.na(unit$toe)) strength_of(unit$id_code, unit$toe, unit$nation, turn)
-    bind_rows(troops, from_arms) |> mutate(unit_id = id, .before = 1)
+    table <- bind_rows(troops, from_arms) |> mutate(unit_id = id, .before = 1)
+    if (nrow(table) == 0) return(table)
+    if (is_emplaced(unit)) table$cpa <- 0
+    if (unit$nation == "Commonwealth" && !unit$symbol %in% "acar") table$bar[table$class == "recce"] <- 0
+    table
   }) |>
     list_rbind()
 }

@@ -8,7 +8,7 @@ truck_check <- function(enemy_stacking = 2, screen = FALSE) {
   if (screen) game <- add_custom_unit(game, "Screen", "Commonwealth", "C2004", strength_of("m", 4, "Commonwealth"))
   game <- advance_to(game, "movement")
   id <- game$units$unit_id[1]
-  sandfront:::note_start_hex(game, game$units[1, ], id, "C2003") |> edit_unit("Tanks", hex = "C2001", bp = 40)
+  sandfront:::mark_start_near_enemy(game, game$units[1, ], id, "vehicle") |> edit_unit("Tanks", hex = "C2001", bp = 40)
 }
 
 test_that("21.41: half of the breakdowns stay where the unit began near a large enemy", {
@@ -62,25 +62,6 @@ test_that("6.11: guns printed with an allowance of 0 count as 10 outside movemen
   id <- game$units$unit_id
   expect_equal(sandfront:::spend_cp(game, id, 3, cpa = 0)$units$cohesion, 0)
   expect_lt(sandfront:::spend_cp(game, id, 12, cpa = 0)$units$cohesion, 0)
-})
-
-test_that("19.63: an eliminated headquarters is revived with two infantry points", {
-  game <- game_new(example_map(), strict = FALSE) |>
-    add_custom_unit("Bde HQ", "Commonwealth", "C2002", category = "headquarters", stacking = 2) |>
-    add_custom_unit("1 Bn", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")) |>
-    add_custom_unit("2 Bn", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")) |>
-    add_custom_unit("Drafts", "Commonwealth", "C2001", strength_of("m", 3, "Commonwealth"), category = "replacement", stacking = 0) |>
-    edit_unit("Drafts", training = 3) |>
-    advance_to("reorganization")
-  game <- edit_unit(game, c("1 Bn", "2 Bn"), assigned_to = game$units$unit_id[1])
-  expect_equal(case_of(restore_headquarters(game, "Bde HQ", "Drafts")), "19.63")
-  lost <- surrender_units(game, "Bde HQ", "axis")
-  back <- restore_headquarters(lost, "Bde HQ", "Drafts")
-  expect_true(back$units$active[1])
-  expect_equal(back$units$hex[1], "C2001")
-  expect_equal(back$strength$toe[back$strength$unit_id == back$units$unit_id[4]], 1)
-  gone <- surrender_units(lost, c("1 Bn", "2 Bn"), "axis")
-  expect_equal(case_of(restore_headquarters(gone, "Bde HQ", "Drafts")), "19.63")
 })
 
 test_that("27.76, 27.89: a commando point takes three infantry points trained for 12 stages", {
@@ -161,6 +142,7 @@ test_that("27.74, 27.84: landed commandos fight for three stages without supplie
   game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
     add_custom_unit("Layforce", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")) |>
     add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian")) |>
+    add_dump("C2004", "axis", ammunition = 50) |>
     advance_to("assault")
   expect_equal(case_of(close_assault(game, "Layforce", "C2004", attacker_roll = 33, defender_roll = 33)), "50.15")
   id <- game$units$unit_id[1]
@@ -169,7 +151,7 @@ test_that("27.74, 27.84: landed commandos fight for three stages without supplie
   expect_equal(sandfront:::spend_water(ashore)$units$no_water[1], 0)
   expect_equal(sandfront:::spend_stores(ashore)$units$no_stores[1], 0)
   late <- sandfront:::set_mark(game, id, "landed", sandfront:::repair_stage_index(game) - 3, "game")
-  expect_equal(sandfront:::spend_stores(late)$units$no_stores[1], 1)
+  expect_equal(sandfront:::spend_stores(late)$units$no_stores[1], game$units$no_stores[1] + 1)
 })
 
 test_that("23.12: an eliminated engineer unit is rebuilt, an infantry unit is not", {

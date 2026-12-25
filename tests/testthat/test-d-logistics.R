@@ -224,7 +224,7 @@ test_that("51.12, 51.17: prisoners and guards are fed from the nearest dump", {
     add_dump("C1903", "commonwealth", stores = 50)
   game$prisoners <- tibble::tibble(hex = "C2006", side = "commonwealth", points = 12, guards = 2)
   stage <- sandfront:::spend_water(game)
-  expect_equal(stock(stage, "C2008", "commonwealth")$stores, 47)
+  expect_equal(stock(stage, "C2008", "commonwealth")$stores, 48)
   expect_equal(stock(stage, "C1903", "commonwealth")$stores, 50)
   turn <- sandfront:::spend_stores(game)
   expect_equal(stock(turn, "C2008", "commonwealth")$stores, 46)

@@ -527,6 +527,7 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
     out
   }
   repaired <- rep(0, nrow(groups))
+  attempted <- rep(FALSE, nrow(groups))
   junked <- rep(0, nrow(groups))
   for (g in unique(groups$roll)) {
     members <- which(groups$roll == g)
@@ -554,6 +555,7 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
       }
     }
     if (sum(tried) == 0) next
+    attempted[members[tried > 0]] <- TRUE
     if (status == "destroyed") {
       for (k in which(tried > 0)) {
         result <- repair("tank", "destroyed", place, tried[k], next_die(tried[k]), squad, controller = side, owner = owner)
@@ -585,6 +587,7 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
     state <- note(state, if (groups$status[i] == "destroyed") "22.43" else "22.8", repaired[i], " ", groups$model[i], " repaired in ", hex,
                   if (junked[i] > 0) paste0(", ", junked[i], " junked") else "")
     share <- if (groups$kind[i] == "truck" && wrecked > 0) (repaired[i] + junked[i]) / wrecked else 0
+    if (attempted[i] && repaired[i] == 0 && groups$status[i] != "destroyed" && place == "field") state <- set_mark(state, paste(hex, groups$model[i]), "field repair failed", 1, "stage")
     if (repaired[i] == 0) next
     nation <- if (groups$status[i] == "captured") c(commonwealth = "Commonwealth", axis = "German")[[side]] else state$vehicles$nation[row]
     label <- paste("repaired", groups$model[i], nrow(state$log))
@@ -594,7 +597,9 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
       state <- unload_wreck(state, hex, side, share, tail(state$units$unit_id, 1))
       wrecked <- wrecked - repaired[i] - junked[i]
     } else {
-      table <- if (groups$model[i] %in% weapons$weapon) strength_of(groups$model[i], repaired[i]) else {
+      made <- state$vehicles$nation[row]
+      known <- groups$model[i] %in% c(weapons$weapon, unit_types$id_code[unit_types$nation == made])
+      table <- if (known) strength_of(groups$model[i], repaired[i], made) else {
         bind_rows(strength_of()[0, ], tibble(model = groups$model[i], class = "recce", toe = repaired[i], cpa = 20))
       }
       state <- add_custom_unit(state, label, nation, hex, table, "replacement", 0)

@@ -145,7 +145,7 @@ weather_at <- function(weather = weather_roll(), hex = "C4807", terrain = "clear
   known <- str_detect(hex, "^[A-E]\\d{4}$")
   section <- if_else(hex %in% "Deversoir", "E", str_sub(hex, 1, 1))
   inside <- section %in% weather$sections
-  spared <- weather$kind == "sandstorm" & terrain %in% "delta"
+  spared <- weather$kind == "sandstorm" & (terrain %in% c("delta", "sea") | inside & is_sea(hex))
   if_else((known | section == "E") & inside & !spared, weather$kind, "normal")
 }
 

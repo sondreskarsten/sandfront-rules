@@ -153,7 +153,7 @@ test_that("20.12 (sequence): advance() names what is due in the arrival phase an
   expect_match(said$text[said$case == "20.12"], paste0("^", due, " units"))
   expect_equal(nrow(at$units), 0)
   landed <- arrive(at)
-  expect_equal(nrow(landed$units), due)
+  expect_equal(sum(landed$units$category != "truck"), due)
   # nothing is due: no line, and the game-turn runs to its end untouched
   free <- setdiff(40:99, dates$arrives_turn)[1]
   done <- quiet_to(game_new(example_map(), turn = free), "turn end")

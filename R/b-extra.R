@@ -221,7 +221,7 @@ retreat_before_assault_moves <- function(state, unit, budget = NULL) {
   require_rule(!me$pinned, "13.1", paste(me$name, "is pinned."))
   require_rule(me$cohesion > -26, "13.1", paste(me$name, "is at cohesion -26 or worse."))
   cpa <- unit_cpa(state, me$unit_id)
-  mover <- unit_mover(state, me$unit_id)
+  mover <- step_movers(state, me$unit_id)
   in_zoc <- me$hex %in% enemy_controlled_from(state, me)
   breaking <- retreat_break_off(me$engaged, in_zoc)
   adjacent <- any(combat_units(state, other_side(me$side))$hex %in% hex_neighbours(me$hex))

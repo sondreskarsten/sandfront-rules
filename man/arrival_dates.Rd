@@ -27,6 +27,7 @@ arrival_dates("The Race for Tobruk") |> dplyr::filter(name == "2/9 Aus Infantry 
 }
 \seealso{
 Other replacements: 
-\code{\link{arrive}()}
+\code{\link{arrive}()},
+\code{\link{withdrawals_listed}()}
 }
 \concept{replacements}

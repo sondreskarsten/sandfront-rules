@@ -214,13 +214,14 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' together have at most three Italian units, and a group is disbanded when its
 #' last unit of its own nation is detached: [detach_unit()] then sets the others
 #' free and turns its anti-tank guns into replacement points.
-#' `restore_headquarters()` brings an eliminated headquarters back in the hex of 2
-#' trained infantry replacement points, while at least half of the units assigned
-#' to it are left and none of those is attached elsewhere (19.63, 19.67).
 #' `augment_anti_tank()` gives trained anti-tank points in the hex to an Axis
 #' brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
 #' battalion (19.91 to 19.97), within [anti_tank_battery_ok()] and
 #' [infantry_anti_tank_ok()], for the points of a rebuilt unit (19.83).
+#' `rebuild_headquarters()` brings an eliminated headquarters back for two trained
+#' infantry points in the hex, if at least half of the units assigned to it exist
+#' and are not attached to others ([revive_headquarters()], 19.63). It returns
+#' where the points are, as a cadre without strength points (19.67).
 #'
 #' @param state A game.
 #' @param unit,parent Unit numbers or names.
@@ -229,9 +230,9 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #'   has in the order of battle.
 #' @param units Unit numbers or names of the group.
 #' @param name Name of the battle group.
-#' @param replacement Unit number or name of the anti-tank replacement points.
-#' @param headquarters Unit number or name of the eliminated headquarters.
+#' @param replacement Unit number or name of the anti-tank or infantry replacement points.
 #' @param points Points to add.
+#' @param headquarters Unit number or name of the eliminated headquarters.
 #'
 #' @returns A game, or for `free_slots()` a tibble with `unit` and `count`, `NULL`
 #'   for a parent without a row on the chart.
@@ -254,6 +255,14 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' crusader <- game_new(example_map(), turn = 60, strict = FALSE) |>
 #'   add_units(order_of_battle$unit_id[order_of_battle$name == "21st Panzer Div HQ"], "C2102")
 #' free_slots(crusader, "21st Panzer Div HQ")
+#' cadre <- game |>
+#'   edit_unit("Bde HQ", active = FALSE) |>
+#'   edit_unit("1 Bn", attached_to = NA) |>
+#'   add_custom_unit("Drafts", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth"),
+#'                   category = "replacement", stacking = 0) |>
+#'   edit_unit("Drafts", training = 3) |>
+#'   rebuild_headquarters("Bde HQ", "Drafts")
+#' game_log(cadre, 1)
 #' guns <- group |>
 #'   add_custom_unit("Pak", "German", "C2102", strength_of("5cm Pak 38", 4, "German"),
 #'                   category = "replacement", stacking = 0) |>
@@ -525,24 +534,25 @@ parent_regiments_full <- function(state, unit) {
 
 #' @rdname assign_unit
 #' @export
-restore_headquarters <- function(state, headquarters, replacement) {
+rebuild_headquarters <- function(state, headquarters, replacement) {
   local_rulings(state)
   me <- unit_of(state, headquarters)
   from <- unit_of(state, replacement)
-  require_step(state, "reorganization")
-  require_rule(me$headquarters && !me$active && get_mark(state, me$unit_id, "eliminated") > 0, "19.63", paste(me$name, "is no eliminated headquarters."))
+  require_step(state, "reorganization", me$side)
+  away <- get_mark(state, me$unit_id, "sent away") + get_mark(state, me$unit_id, "withdrawn in game-turn")
+  require_rule(me$headquarters && !me$active && away == 0, "19.63", paste(me$name, "is not an eliminated headquarters."))
   source <- strength_in(state, from$unit_id)
-  require_rule(from$active && from$category == "replacement" && from$nation == me$nation && source$class[1] == "infantry", "19.63", "A headquarters is revived with infantry replacement points of its nation.")
+  require_rule(from$category == "replacement" && from$nation == me$nation && source$class[1] == "infantry", "19.63", "A headquarters takes infantry replacement points of its own nation.")
   require_rule(from$training >= training_stages("infantry"), "20.43", "The points are not trained.")
-  own <- filter(state$units, .data$assigned_to %in% me$unit_id)
-  left <- sum(own$active & (is.na(own$attached_to) | own$attached_to %in% own$unit_id))
-  require_rule(nrow(own) > 0 && revive_headquarters(left, nrow(own), source$toe[1]), "19.63",
-               paste(me$name, "needs 2 infantry points and half of its", nrow(own), "assigned units, not attached elsewhere;", left, "are left."))
+  parts <- pick_rows(state$units, which(state$units$assigned_to %in% me$unit_id))
+  left <- sum(parts$active & (is.na(parts$attached_to) | parts$attached_to == me$unit_id))
+  require_rule(nrow(parts) > 0 && revive_headquarters(left, nrow(parts), source$toe[1]), "19.63",
+               paste(me$name, "needs two infantry points, and half of its units in play and not attached to others."))
+  state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
   state |>
-    set_units(me$unit_id, active = TRUE, hex = from$hex, attached_to = NA_integer_, cohesion = 0, cp_spent = 0, engaged = FALSE, pinned = FALSE) |>
-    set_mark(me$unit_id, "eliminated", 0, "game") |>
+    set_units(me$unit_id, active = TRUE, hex = from$hex, attached_to = NA_integer_, light = 0, medium = 0, heavy = 0, cohesion = 0) |>
     lose_toe(from$unit_id, 2) |>
-    note("19.63", me$name, " is revived in ", from$hex, " with 2 infantry replacement points")
+    note("19.63", me$name, " is revived in ", from$hex, " with two infantry points")
 }
 
 #' @rdname assign_unit

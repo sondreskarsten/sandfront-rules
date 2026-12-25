@@ -10,6 +10,12 @@
 #' 34.87), the Commonwealth ones at a field off the map or in Cairo, the Axis ones in
 #' the Tripoli box and the German bombers of 43.11 in the Mediterranean (34.81).
 #' `planes` divides them otherwise; at most a tenth of a month's planes go to Malta.
+#' The truck points that the schedule lists come as first line trucks with the units
+#' of their nation, shared out by the strength points on foot, or alone when the
+#' schedule names no unit (4.43); [split_trucks()] moves them. The Tiger convoy brings its
+#' tank points to Alexandria in 32/3 (20.14). Of the truck points that the production
+#' tables give, a tenth supplies the air facilities without the air game (58.43). To
+#' Benghazi the Axis diverts one battalion or two companies in a stage (20.15).
 #' The warships of chart 30.6 join the fleet at Alexandria. `withdrawals_due()` lists
 #' the squadrons the Commonwealth gives up at the start of the month (34.85), which
 #' [withdraw_squadron()] takes off; [advance()] does not leave the step while a due
@@ -56,13 +62,17 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   state <- land_pilots(state, turn, stage, pilot_rolls)
   state <- land_planes(state, turn, stage, planes)
   state <- land_ships(state, turn, stage)
+  state <- return_formations(state, if (hex_id(commonwealth) %in% home_bases()) commonwealth else "E1730")
   due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
+  if (hex_id(axis) %in% c("Benghazi", port_hexes("Benghazi"))) require_benghazi(state, due[due$nation != "Commonwealth", ])
+  due <- due[map_lgl(nation_side(due$nation), \(side) scenario_allows(state, "reinforcements", side)), ]
   if (nrow(due) > 0) {
     state <- add_units(state, due$unit_id, if_else(due$nation == "Commonwealth", hex_id(commonwealth), hex_id(axis))) |>
       arrive_attached(due$unit_id) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
+  state <- land_listed_trucks(state, due, hex_id(commonwealth), hex_id(axis)) |> land_tiger_convoy()
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
   state$pool$landed <- coalesce(state$pool$landed, 0)
   state$pool <- shipping_columns(state$pool)
@@ -132,8 +142,11 @@ arrive_attached <- function(state, ids) {
 }
 
 add_replacements <- function(state, nation, item, points, hex) {
-  known <- item %in% weapons$weapon
-  table <- if (known) strength_of(item, points) else {
+  kind <- str_match(item, "^(Light|Medium|Heavy)( trucks)?$")[, 2]
+  if (!is.na(kind)) return(add_truck_points(state, nation, str_to_lower(kind), points, hex))
+  model <- production_weapon(nation, item)
+  known <- model %in% weapons$weapon
+  table <- if (known) strength_of(model, points, nation, state$clock$turn) else {
     class <- case_when(str_detect(item, "(?i)infantry") ~ "infantry", str_detect(item, "(?i)recce") ~ "recce",
                        str_detect(item, "(?i)matilda|valentine|crusader|stuart|grant|sherman|^CA |^CV |^Pz") ~ "tank", .default = "artillery")
     bind_rows(strength_of()[0, ], tibble(model = item, class = class, toe = points, cpa = if (class == "infantry") 10 else 20))
@@ -142,18 +155,92 @@ add_replacements <- function(state, nation, item, points, hex) {
     note("20.21", points, " ", nation, " ", item, " points arrive")
 }
 
+# 20.62, 20.73: truck points of the production tables are trucks without a unit. Without the air game a tenth of
+# them supplies the air facilities (58.43). Axis trucks have one table for both nations and come as Italian ones,
+# which either nation may attach.
+add_truck_points <- function(state, nation, kind, points, hex) {
+  landed <- if (state$options$air) points else trucks_after_air_share(points)
+  if (landed > 0) state <- add_truck_unit(state, paste(kind, "trucks"), if (nation == "trucks") "Italian" else nation, hex, set_names(landed, kind))
+  note(state, if (landed < points) "58.43" else "20.21", landed, " of ", points, " ", kind, " truck points arrive",
+       if (landed < points) "; the others supply the air facilities" else "")
+}
+
+add_truck_unit <- function(state, name, nation, hex, points) {
+  trucks <- map_dbl(set_names(truck_types), \(type) coalesce(unname(points[type]), 0))
+  add_custom_unit(state, paste(nation, name, nrow(state$units) + 1), nation, hex, category = "truck", trucks = unname(trucks))
+}
+
+# 20.15: what the Axis may divert to Benghazi in a stage.
+require_benghazi <- function(state, due) {
+  west <- combat_units(state, "commonwealth")$hex
+  west <- west[on_map(west)]
+  size <- order_of_battle$stacking_points[match(due$unit_id, order_of_battle$unit_id)]
+  sites <- port_hexes("Benghazi")
+  held <- stack_points(state, sites[1]) + sum(size, na.rm = TRUE) <= stacking_limit(state$map$hexes$terrain[match(sites[1], state$map$hexes$hex)] %|NA|% "clear")
+  ok <- benghazi_diversion_ok(sum(size >= 1, na.rm = TRUE), sum(size < 1, na.rm = TRUE), 0, any(hex_xy(west)$x <= hex_xy("D3714")$x), port_level(state, "Benghazi"), held)
+  require_rule(ok, "20.15", "Benghazi takes one battalion or two companies in a stage, with no Commonwealth unit west of Mersa Matruh and the port at level 3 or better.")
+  invisible(state)
+}
+
+# 4.43: the truck points on the reinforcement track are first line trucks. They go to the units that arrive with
+# them, by strength points on foot, and stand alone if no unit does; split_trucks() passes them on.
+land_listed_trucks <- function(state, due, commonwealth, axis) {
+  listed <- filter(reinforcements, .data$action == "arrive", .data$turn == state$clock$turn, .data$stage == current_step(state)$stage)
+  for (i in which(map_lgl(listed$trucks, \(t) sum(unlist(t)) > 0))) {
+    nation <- listed$nation[i]
+    key <- paste("trucks", state$clock$turn, current_step(state)$stage, nation, i)
+    if (get_mark(state, key, "arrived") > 0 || !scenario_allows(state, "reinforcements", nation_side(nation))) next
+    points <- map_dbl(set_names(truck_types), \(type) as.numeric(listed$trucks[[i]][[type]] %||% 0))
+    ids <- if (nrow(listed$units[[i]]) > 0) due$unit_id[due$nation == nation]
+    state <- set_mark(state, key, "arrived", 1, "turn")
+    state <- if (length(ids) == 0) {
+      add_truck_unit(state, "first line trucks", nation, if (nation == "Commonwealth") commonwealth else axis, points)
+    } else {
+      hand_out_trucks(state, ids, points)
+    }
+    state <- note(state, "4.43", paste(points, truck_types, collapse = ", "), " truck points arrive", if (!is.na(listed$note[i])) paste0(" (", listed$note[i], ")") else "")
+  }
+  state
+}
+
+hand_out_trucks <- function(state, ids, points) {
+  rows <- match(ids, state$units$unit_id)
+  slow <- coalesce(state$strength$cpa, 0) <= 10
+  need <- map_dbl(ids, \(id) sum(state$strength$toe[slow & state$strength$unit_id == id]))
+  if (sum(need) == 0) need <- as.numeric(seq_along(ids) == 1)
+  for (type in truck_types) state$units[[type]][rows] <- state$units[[type]][rows] + share_out(points[[type]], need)
+  state
+}
+
+share_out <- function(points, weights) {
+  exact <- points * weights / sum(weights)
+  whole <- floor_safe(exact)
+  whole + (rank(whole - exact, ties.method = "first") <= round(points - sum(whole)))
+}
+
+# 20.14: the Tiger convoy brings tank replacement points to Alexandria in the third stage of game-turn 32.
+land_tiger_convoy <- function(state) {
+  due <- state$clock$turn == 32 && current_step(state)$stage %in% 3 && get_mark(state, "Tiger convoy", "arrived") == 0
+  if (!due || !scenario_allows(state, "reinforcements", "commonwealth")) return(state)
+  site <- port_hexes("Alexandria")[1]
+  for (tank in names(tiger_convoy)) state <- add_replacements(state, "Commonwealth", tank, tiger_convoy[[tank]], site)
+  set_mark(state, "Tiger convoy", "arrived", 1, "game") |> note("20.14", "the Tiger convoy unloads ", sum(tiger_convoy), " tank points in Alexandria")
+}
+
+tiger_convoy <- c(`Mark VI Light` = 4, `Crusader Mk.I` = 13, `Matilda Mk.II` = 27, `A13 Cruiser` = 3)
+
 #' @rdname arrive
 #' @export
 withdraw_unit <- function(state, unit, voluntary = FALSE) {
   local_rulings(state)
   me <- unit_of(state, unit)
   base <- hex_id(unlist(locations$hex[locations$place %in% c("Cairo", "Alexandria")]))
-  toe <- sum(strength_in(state, me$unit_id)$toe)
-  ok <- withdrawal_ok(toe, max(me$max_toe, toe), me$hex %in% c(base, "Cairo", "Alexandria"))
-  if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
   gone <- with_attached(state, me$unit_id)
+  ok <- withdrawal_ok(formation_share(state, gone), 1, me$hex %in% c(base, "Cairo", "Alexandria"))
+  if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
   if (voluntary) {
     sent <- gone[state$units$category[match(gone, state$units$unit_id)] %in% c("infantry", "tank", "artillery", "anti-tank", "recce")]
+    sent <- sent[map_dbl(sent, \(id) formation_share(state, id)) >= 0.75]
     state <- set_mark(state, sent, "withdrawn in game-turn", state$clock$turn, "game")
   }
   leave_play(state, gone) |>

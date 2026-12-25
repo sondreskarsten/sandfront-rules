@@ -68,6 +68,7 @@ plan_chariot_raid <- function(state, campaign = TRUE) {
 chariot_attack <- function(state, ship = NULL, roll = roll_d6(), dice = roll_d6(3), damage = NULL) {
   local_rulings(state)
   require_step(state, "air missions")
+  require_scenario(state, "flotilla", "axis")
   require_rule(state$clock$turn >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
   spread <- damage
   planned <- get_mark(state, "chariot raid", "planned")
@@ -135,9 +136,10 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
     require_rule(all(get_mark(state, ids, "fired at ships") == 0) && all(map_dbl(ids, \(id) fired_toe(state, id)) == 0), "30.35",
                  "Guns that fire at ships fire at nothing else that stage.")
     table <- filter(strength_in(state, ids), .data$toe > 0, coalesce(.data$barrage, 0) > 0)
-    able <- coastal_fire_ok(table$vulnerability, table$cpa)
+    fixed <- is_emplaced(crews)[match(table$unit_id, crews$unit_id)]
+    able <- coastal_fire_ok(table$vulnerability, if_else(fixed, 0, 15))
     require_rule(nrow(table) > 0 && all(able), "30.35", "Only guns with a vulnerability of six or more, or emplaced guns, fire at ships.")
-    points <- sum(map_dbl(seq_len(nrow(table)), \(i) coastal_battery(table$toe[i] * table$barrage[i], coalesce(table$vulnerability[i], 0), table$cpa[i] %in% 0)))
+    points <- sum(map_dbl(seq_len(nrow(table)), \(i) coastal_battery(table$toe[i] * table$barrage[i], coalesce(table$vulnerability[i], 0), fixed[i])))
     state <- set_mark(state, ids, "fired at ships", 1, "stage")
   }
   damage <- bombard("fleet", points, "bombs", 0, FALSE, roll)
@@ -220,6 +222,7 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2d6(), scenario = "Campaign Game (64.0, either)") {
   local_rulings(state)
   require_step(state, c("air planning", "malta raid"))
+  require_scenario(state, "malta attack", "axis")
   require_rule(get_mark(state, "Malta", "raid level") == 0, "44.24", "The Axis raids Malta once a game-turn.")
   used <- get_mark(state, "Malta", paste("level", level, "used"))
   require_rule(used < malta_commitment(scenario, level), "44.23", paste("Level", level, "has been used", used, "game-turns."))

@@ -53,6 +53,12 @@ first operations stage, two dice for each nationality on its pilot table
 34.87), the Commonwealth ones at a field off the map or in Cairo, the Axis ones in
 the Tripoli box and the German bombers of 43.11 in the Mediterranean (34.81).
 \code{planes} divides them otherwise; at most a tenth of a month's planes go to Malta.
+The truck points that the schedule lists come as first line trucks with the units
+of their nation, shared out by the strength points on foot, or alone when the
+schedule names no unit (4.43); \code{\link[=split_trucks]{split_trucks()}} moves them. The Tiger convoy brings its
+tank points to Alexandria in 32/3 (20.14). Of the truck points that the production
+tables give, a tenth supplies the air facilities without the air game (58.43). To
+Benghazi the Axis diverts one battalion or two companies in a stage (20.15).
 The warships of chart 30.6 join the fleet at Alexandria. \code{withdrawals_due()} lists
 the squadrons the Commonwealth gives up at the start of the month (34.85), which
 \code{\link[=withdraw_squadron]{withdraw_squadron()}} takes off; \code{\link[=advance]{advance()}} does not leave the step while a due
@@ -81,6 +87,7 @@ withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
 }
 \seealso{
 Other replacements: 
-\code{\link{arrival_dates}()}
+\code{\link{arrival_dates}()},
+\code{\link{withdrawals_listed}()}
 }
 \concept{replacements}
