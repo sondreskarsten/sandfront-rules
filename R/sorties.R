@@ -1054,7 +1054,8 @@ return_planes <- function(state, rolls = NULL) {
 #' the ground are captured and fly for the captor a game-turn later, or are
 #' destroyed (35.27). `reassign_planes()` moves planes between squadrons at one
 #' base in the organization phase (35.22, 35.25). `withdraw_squadron()` takes a
-#' Commonwealth squadron out of play from Malta or map section E (34.85).
+#' Commonwealth squadron with all its planes out of play from Malta or map section E
+#' (34.85); the special squadrons that the schedule names are among them (34.86).
 #'
 #' `abort_mission()` sends planes home before they have acted (39.31, 39.32,
 #' 45.14): all or some (39.34), fighters within ten maneuver points of the best
@@ -1315,11 +1316,18 @@ withdraw_squadron <- function(state, squadron, type = NULL) {
   rows <- which(state$planes$squadron == squadron)
   require_rule(length(rows) > 0 && all(state$planes$side[rows] == "commonwealth"), "34.85", "Only Commonwealth squadrons are withdrawn.")
   bases <- state$planes$base[rows]
-  require_rule(all(base_region(bases) == "Malta" | str_starts(bases, "E") | !on_map(bases)), "34.85", "Squadrons are withdrawn from Malta or map section E.")
+  require_rule(all(withdrawal_base(bases)), "34.85", "Squadrons are withdrawn from Malta or map section E.")
   gone <- sum(state$planes$count[rows])
   due <- filter(withdrawals_due(state), .data$due > 0)
   open <- keep(type %||% due$type, \(t) squadron %in% withdrawal_candidates(state, t)$squadron)
-  if (length(open) > 0) state <- add_count(state, "withdrawn", open[1], 1, "turn")
+  if (length(open) > 0) {
+    asked <- special_withdrawals(state, open[1])
+    fits <- squadron %in% asked$squadrons
+    left <- due$due[due$type == open[1]]
+    require_rule(fits || length(asked$squadrons) == 0 || left > asked$due, "34.86", paste("The schedule asks for", asked$due, "more squadron with 12 of the planes it names."))
+    state <- add_count(state, "withdrawn", open[1], 1, "turn")
+    if (fits && asked$due > 0) state <- add_count(state, "withdrawn as asked", open[1], 1, "turn")
+  }
   state$planes <- state$planes[-rows, ]
   if (!is.null(state$pilots)) state$pilots <- filter(state$pilots, .data$squadron != .env$squadron)
   note(state, "34.85", squadron, " is withdrawn with ", gone, " planes and its pilots")

@@ -522,11 +522,27 @@ withdrawal_candidates <- function(state, type = "bombing") {
     spec <- filter(aircraft, .data$plane == .env$plane)
     any(!is.na(spec[[c(`combat air patrol` = "cap", bombing = "bomb", reconnaissance = "reconnaissance")[[type]]]]))
   }
-  state$planes |>
-    filter(.data$side == "commonwealth", .data$count > 0, base_region(.data$base) == "Malta" | str_starts(.data$base, "E") | !on_map(.data$base)) |>
+  held <- filter(state$planes, .data$side == "commonwealth", .data$count > 0)
+  away <- held$squadron[!withdrawal_base(held$base)]
+  held |>
+    filter(!.data$squadron %in% away) |>
     filter(map_lgl(.data$plane, able)) |>
     summarise(count = sum(.data$count), .by = "squadron") |>
     filter(.data$count >= 12)
+}
+
+withdrawal_base <- function(base) base_region(base) == "Malta" | str_starts(base, "E") | !on_map(base)
+
+# 34.86: some months ask for squadrons with 12 Beaufighters or with 12 planes of 9 bomb points or more.
+special_withdrawals <- function(state, type = "bombing") {
+  asked <- filter(withdrawals_due(state), .data$type == .env$type)$condition %|NA|% ""
+  number <- if (length(asked) == 0 || asked == "") 0 else if (str_starts(asked, "two")) 2 else 1
+  wanted <- if (type == "bombing") unique(aircraft$plane[which(aircraft$bombload >= 9)]) else unique(aircraft$plane[str_starts(aircraft$plane, "Beaufighter")])
+  fit <- state$planes |>
+    filter(.data$plane %in% wanted) |>
+    summarise(count = sum(.data$count), .by = "squadron") |>
+    filter(.data$count >= 12)
+  list(due = number - get_mark(state, "withdrawn as asked", type), squadrons = intersect(withdrawal_candidates(state, type)$squadron, fit$squadron))
 }
 
 require_withdrawals <- function(state) {

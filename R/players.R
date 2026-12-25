@@ -393,7 +393,9 @@ random_orders <- list(
     out <- list()
     for (i in seq_len(nrow(due))) {
       open <- setdiff(withdrawal_candidates(state, due$type[i])$squadron, taken)
-      go <- pick_some(open, due$due[i])
+      asked <- special_withdrawals(state, due$type[i])
+      first <- pick_some(setdiff(asked$squadrons, taken), min(due$due[i], max(0, asked$due)))
+      go <- c(first, pick_some(setdiff(open, first), due$due[i] - length(first)))
       taken <- c(taken, go)
       out <- c(out, map(go, \(squadron) order_of("withdraw_squadron", squadron, due$type[i])))
     }
