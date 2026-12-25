@@ -18,7 +18,7 @@ An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) w
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 21 rows and 4 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 6641 rows and 11 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 6641 rows and 12 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2769 rows and 5 columns.
 
@@ -65,7 +65,9 @@ footnote. \code{sentence_id} is the case and a running number, \code{kind} tells
 sentence is, \code{meaning} what it says, \code{values} what it fixes, \code{in_extraction}
 whether \code{rules} carries it, \code{issue} what differs and \code{disposition} whether a
 function names its case (\code{cited}, \code{open}) or why none needs to (\code{example},
-\code{reference}, \verb{not a rule}).
+\code{reference}, \verb{not a rule}). \code{cited} says that a function names the case, not that
+it carries out the sentence. \code{tested} is \code{TRUE} for a sentence that a test names
+by its \code{sentence_id}; the tests written before this column name cases only.
 \item \code{sentence_values}: the \code{values} of \code{sentences}, one row for each key.
 \item \code{examples}: the printed examples, with the number of \code{figures} each fixes.
 \item \code{rule_references}: one row for each reference from one case to another.

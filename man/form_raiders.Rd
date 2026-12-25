@@ -33,8 +33,10 @@ raid_hex(
   roll = roll_d6(),
   guard = NULL,
   guard_roll = roll_2d6(),
-  replacements = "none",
-  second_roll = roll_d6()
+  replacements = NULL,
+  second_roll = roll_d6(),
+  cargo = NULL,
+  convoy = NULL
 )
 
 intercept_convoy(
@@ -42,9 +44,10 @@ intercept_convoy(
   unit,
   convoy,
   roll = roll_d6(),
-  replacements = "none",
+  replacements = NULL,
   second_roll = roll_d6(),
-  exit_path = NULL
+  exit_path = NULL,
+  cargo = NULL
 )
 
 raid_on_rommel(state, unit, roll = roll_2d6(), kin = FALSE)
@@ -78,9 +81,14 @@ sas_raid(state, unit, roll = roll_d6())
 
 \item{guard}{Defensive points of the guards; worked out from the hex if \code{NULL}.}
 
-\item{guard_roll, replacements, second_roll}{See \code{\link[=raid]{raid()}}.}
+\item{guard_roll, second_roll}{See \code{\link[=raid]{raid()}}.}
 
-\item{convoy}{The truck convoy.}
+\item{replacements}{See \code{\link[=raid]{raid()}}; \code{NULL} looks for replacement points on the trucks.}
+
+\item{cargo}{Supply the truck point destroyed in a raid carries: \code{"ammunition"},
+\code{"fuel"}, \code{"stores"} or \code{"water"}; the largest load if \code{NULL}.}
+
+\item{convoy}{The truck convoy; for \code{raid_hex()} the first one in the hex if \code{NULL}.}
 
 \item{exit_path}{Hexes by which the raider leaves after an interception.}
 

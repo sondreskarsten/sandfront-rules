@@ -157,7 +157,7 @@ test_that("21.52: a battalion that moves next to broken down enemy vehicles capt
   game$vehicles <- tibble::tibble(hex = "C2305", nation = "Commonwealth", model = "Matilda Mk.II", status = "broken down", toe = 3,
                                   towed_stage = FALSE, towed_phase = FALSE)
   taken <- move_unit(game, "Panzer", c("C2307", "C2306"))
-  expect_equal(taken$vehicles$nation, "German")
+  expect_equal(taken$vehicles$holder, "axis")
   expect_true("21.52" %in% taken$log$case)
   company <- edit_unit(game, "Panzer", stacking = 0)
   expect_equal(move_unit(company, "Panzer", c("C2307", "C2306"))$vehicles$nation, "Commonwealth")

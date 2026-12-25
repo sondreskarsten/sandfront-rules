@@ -83,6 +83,8 @@ own_allowance <- function(units, strength) {
   raiders <- which(units$category == "raider")
   out[raiders] <- map_dbl(raiders, \(i) raider_limits(str_extract(units$name[i], "LRDG|Almasy|Layforce|SAS"))$cpa)
   out[units$name == "Rommel" & units$side == "axis"] <- 60
+  on_trucks <- units$category == "replacement" & units$category[match(units$attached_to, units$unit_id)] %in% "truck"
+  out[on_trucks] <- Inf
   out
 }
 

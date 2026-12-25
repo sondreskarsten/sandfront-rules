@@ -233,7 +233,7 @@ malta_raid <- function(state, level = 1, based = c("Ju. 88D" = 0), roll = roll_2
   if (nrow(extra) > 0) {
     state$planes <- bind_rows(state$planes, tibble(
       plane = extra$plane, side = "axis", nation = map_chr(extra$plane, \(p) plane_spec(p, 1)$nation), squadron = paste("Malta table", extra$plane),
-      base = "Sicily", count = extra$outside, refitted = extra$outside, fuelled = extra$outside, armed = TRUE, mission = NA_character_,
+      base = "Sicily", count = extra$outside, refitted = extra$outside, fuelled = extra$outside, armed = extra$outside, mission = NA_character_,
       target = NA_character_, configuration = 1, pilot = 0
     ))
   }
@@ -336,7 +336,7 @@ bomb_convoy <- function(state, squadron, lane = 2, roll = roll_d66(), with = NUL
   loads <- counts * pmax(coalesce(as.numeric(spec$bombload), 0), coalesce(as.numeric(spec$torpedo), 0))
   points <- bomb_points(loads, FALSE, 0, sum(counts[fish]) / sum(counts))
   percent <- if (points > 0) bombard("axis convoy", points, "bombs", 0, FALSE, roll) else 0
-  state$planes$armed[rows] <- FALSE
+  state$planes$armed[rows] <- 0
   state$convoys$lost_percent[convoy] <- pmin(100, state$convoys$lost_percent[convoy] + percent)
   note(state, "41.66", points, " bomb points on the convoy in lane ", lane, ", roll ", roll, ": ", percent, "% of each cargo is lost (41.67)")
 }

@@ -66,17 +66,20 @@ run <- simulate_game("Graziani's Offensive", stages = 1, seed = 1, max_units = 1
 run$ok
 #> [1] TRUE
 dplyr::count(run$invariants, check, ok)
-#> # A tibble: 8 x 3
-#>   check                        ok        n
-#>   <chr>                        <lgl> <int>
-#> 1 clock moves forward          TRUE      2
-#> 2 logged cases are known       TRUE      2
-#> 3 no strength below zero       TRUE      2
-#> 4 no supplies below zero       TRUE      2
-#> 5 one side in a hex            TRUE      2
-#> 6 stacking limits hold         TRUE      2
-#> 7 unit numbers are unique      TRUE      2
-#> 8 units on the map or in a box TRUE      2
+#> # A tibble: 11 x 3
+#>    check                               ok        n
+#>    <chr>                               <lgl> <int>
+#>  1 cargo fits its trucks               TRUE      2
+#>  2 clock moves forward                 TRUE      2
+#>  3 logged cases are known              TRUE      2
+#>  4 no more planes ready than there are TRUE      2
+#>  5 no strength below zero              TRUE      2
+#>  6 no supplies below zero              TRUE      2
+#>  7 no supplies with a unit out of play TRUE      2
+#>  8 one side in a hex                   TRUE      2
+#>  9 stacking limits hold                TRUE      2
+#> 10 unit numbers are unique             TRUE      2
+#> 11 units on the map or in a box        TRUE      2
 ```
 
 The share of the 1,688 cases that at least one function names, and the
@@ -84,12 +87,12 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9235782
+#> [1] 0.9241706
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        106
+#> 1 inferred        107
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9

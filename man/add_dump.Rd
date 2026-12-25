@@ -45,8 +45,8 @@ demolish_dump(
   state,
   unit,
   extra_thirds = 0,
-  just_captured = FALSE,
-  enemy_cp = 0,
+  just_captured = NULL,
+  enemy_cp = NULL,
   roll = roll_d6(),
   retreating = FALSE
 )
@@ -74,7 +74,7 @@ treat_water(state, unit, attempt = c("poison", "sweeten"), roll = roll_d6())
 
 \item{extra_thirds}{Extra thirds of the allowance, 0 to 2.}
 
-\item{just_captured, enemy_cp}{See \code{\link[=blow_dump]{blow_dump()}}.}
+\item{just_captured, enemy_cp}{See \code{\link[=blow_dump]{blow_dump()}}; \code{NULL} reads them from the game.}
 
 \item{roll, check}{Dice.}
 
@@ -94,7 +94,10 @@ the supply distribution segment, two capability points at other times (53.24,
 no more than chart 54.12 allows (54.13, and the supply distribution segment of
 48.0), supplies that came by rail stay for the stage (54.35) and supplies a truck
 unloaded do not leapfrog on another truck (53.25). Only trucks carry cargo
-(49.2). \code{build_dump()} opens a dump (24.9, 54.1, 54.11). \code{demolish_dump()} blows
+(49.2). The load of a unit follows its trucks: what is lost with them (12.46,
+40.62, 41.32), captured (50.16, 51.16), split off or left in play goes the same
+way, and room taken by replacement points that ride along is not there for
+supplies. \code{build_dump()} opens a dump (24.9, 54.1, 54.11). \code{demolish_dump()} blows
 one up (54.14). \code{draw_from_well()} and \code{treat_water()} use wells (52.1, 52.11,
 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 movement and combat take their fuel and ammunition from the stock in the hex,

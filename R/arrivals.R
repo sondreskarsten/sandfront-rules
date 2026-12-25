@@ -52,18 +52,21 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   }
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
   state$pool$landed <- coalesce(state$pool$landed, 0)
+  state$pool <- shipping_columns(state$pool)
   points <- which(state$pool$arrives_turn == turn & !state$pool$arrived)
+  shipped <- points[!state$pool$lane[points] %in% c(NA, 0)]
+  points <- setdiff(points, shipped[get_mark(state, convoy_key(turn, state$pool$lane[shipped]), "losses taken") == 0])
   # 20.74: the Commonwealth points of a game-turn, all types together, come in three shares as even as possible.
   ours <- which(state$pool$arrives_turn == turn & state$pool$nation == "Commonwealth")
   share <- if (stage %in% 1:3) sum(split_by_stage(sum(state$pool$points[ours]))[seq_len(stage)]) - sum(state$pool$landed[ours]) else Inf
   for (row in points) {
     batch <- state$pool[row, ]
-    left <- batch$points - batch$landed
+    left <- batch$points - batch$lost - batch$landed
     now <- if (batch$nation == "Commonwealth") min(left, share) else left
     if (batch$nation == "Commonwealth") share <- share - now
     if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation == "Commonwealth") commonwealth else axis)
     state$pool$landed[row] <- batch$landed + now
-    state$pool$arrived[row] <- state$pool$landed[row] >= batch$points
+    state$pool$arrived[row] <- state$pool$landed[row] >= batch$points - batch$lost
   }
   state
 }
@@ -129,7 +132,12 @@ withdraw_unit <- function(state, unit, voluntary = FALSE) {
   toe <- sum(strength_in(state, me$unit_id)$toe)
   ok <- withdrawal_ok(toe, max(me$max_toe, toe), me$hex %in% c(base, "Cairo", "Alexandria"))
   if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
-  set_units(state, with_attached(state, me$unit_id), active = FALSE) |>
+  gone <- with_attached(state, me$unit_id)
+  if (voluntary) {
+    sent <- gone[state$units$category[match(gone, state$units$unit_id)] %in% c("infantry", "tank", "artillery", "anti-tank", "recce")]
+    state <- set_mark(state, sent, "withdrawn in game-turn", state$clock$turn, "game")
+  }
+  leave_play(state, gone) |>
     note(if (voluntary) "20.9" else "20.84", me$name, if (ok) " is withdrawn" else " is eliminated because it could not withdraw as required")
 }
 
