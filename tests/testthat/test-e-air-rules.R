@@ -218,7 +218,8 @@ test_that("42.46 and 42.48: drops", {
   expect_false(airdrop_allowed("clear", feature_distance = 3))
   expect_true(airdrop_allowed("desert", feature_distance = 2))
   expect_false(airdrop_allowed("clear", enemy_zoc = TRUE))
-  expect_true(airdrop_allowed("rough", enemy_zoc = TRUE, friendly_occupied = TRUE, supplies = TRUE))
+  expect_true(airdrop_allowed("clear", 9, enemy_zoc = TRUE, friendly_occupied = TRUE, supplies = TRUE))
+  expect_false(airdrop_allowed("rough", enemy_zoc = TRUE, friendly_occupied = TRUE, supplies = TRUE))
 })
 
 test_that("42.24: tanks are described first and strength within two", {
@@ -228,7 +229,7 @@ test_that("42.24: tanks are described first and strength within two", {
 })
 
 test_that("41.35: a truck point is lost with each tenth of a dump", {
-  expect_equal(dump_truck_loss(c(0, 10, 30, 75)), c(0, 1, 3, 7))
+  expect_equal(dump_truck_loss(c(0, 10, 30, 75)), c(0, 1, 3, 8))
 })
 
 test_that("41.73: 160 tons from 30 planes, 17 with torpedoes, count as 200", {

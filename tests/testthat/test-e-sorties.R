@@ -47,6 +47,8 @@ test_that("37.31 to 37.34: an emergency flight escapes on the die", {
   game <- air_game() |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn", refitted = 0, fuelled = 4) |>
     add_custom_unit("Panzer", "German", "C2003", strength_of("Pz III H", 5))
+  expect_error(emergency_flight_from(game, "33 Sqn", "C2009", rolls = c(1, 3, 4, 6)), "42.11", class = "rule_violation")
+  game$works <- dplyr::bind_rows(game$works, tibble::tibble(hex = "C2009", kind = "airfield", level = 6, max_level = 6, side = "commonwealth"))
   game <- emergency_flight_from(game, "33 Sqn", "C2009", rolls = c(1, 3, 4, 6))
   expect_equal(last_case(game), "37.33")
   expect_equal(game$planes$count[game$planes$base == "C2009"], 2)

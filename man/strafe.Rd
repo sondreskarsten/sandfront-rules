@@ -8,7 +8,7 @@ strafe(
   tacair = 12,
   target = c("infantry", "convoy", "first line trucks", "dump", "planes", "armor",
     "pipeline"),
-  fortification = 0,
+  fortification = NULL,
   major_city = FALSE,
   plane = NULL,
   roll = roll_d66(),
@@ -21,11 +21,12 @@ strafe(
 \item{target}{\code{"infantry"}, \code{"convoy"}, \code{"first line trucks"}, \code{"dump"},
 \code{"planes"}, \code{"armor"} or \code{"pipeline"}.}
 
-\item{fortification}{Fortification level.}
+\item{fortification}{Fortification level, 0 for one that was lowered to nothing
+and still shelters infantry (25.16), \code{NULL} where there is none.}
 
 \item{major_city}{Whether the hex is a major city, where strafing is barred.}
 
-\item{plane}{Name of the plane; only the Hurricane Mk. IID strafes armor.}
+\item{plane}{Names of the planes; only the Hurricane Mk. IID strafes armor.}
 
 \item{roll}{Two dice, 11 to 66.}
 

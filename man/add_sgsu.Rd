@@ -48,7 +48,9 @@ scramble_planes(
   hex,
   roll = roll_d6(),
   night = FALSE,
-  path = NULL
+  path = NULL,
+  configuration = NULL,
+  plane = NULL
 )
 
 intercept_mission(state, squadron, target, path, rolls = NULL, pairing = NULL)
@@ -67,7 +69,8 @@ assign_pilot(
   pilot = 1,
   moved = FALSE,
   new_type = FALSE,
-  aces = FALSE
+  aces = FALSE,
+  from = NULL
 )
 
 recover_planes(state, squadron, rolls = NULL)
@@ -86,7 +89,7 @@ deliver_by_air(
   fuel = 0,
   stores = 0,
   water = 0,
-  feature_distance = 1
+  feature_distance = NULL
 )
 }
 \arguments{
@@ -118,6 +121,11 @@ fits if \code{NULL}.}
 
 \item{path}{Hexes of a flight path.}
 
+\item{configuration}{Line of the aircraft chart the planes fly with; the first
+that scrambles if left out.}
+
+\item{plane}{Type of plane in a squadron of several types.}
+
 \item{target}{Squadron that is intercepted.}
 
 \item{pairing}{See \code{\link[=match_up]{match_up()}}.}
@@ -126,9 +134,10 @@ fits if \code{NULL}.}
 
 \item{distance}{Distance in hexes for a flight off the map.}
 
-\item{pilot}{Pilot rating.}
+\item{pilot}{Pilot rating; one German pilot is rated 6 (40.15).}
 
-\item{moved}{Whether the pilot comes from another squadron.}
+\item{moved}{Whether the pilot comes from another squadron, which he then leaves
+(40.13): the one named in \code{from}, or the first with a pilot of that rating.}
 
 \item{new_type}{Whether he must learn another type of plane.}
 
@@ -142,7 +151,7 @@ from -2 to 2.}
 \item{ammunition, fuel, stores, water}{Supplies carried.}
 
 \item{feature_distance}{Hexes from the drop hex to the nearest recognizable
-feature (42.44).}
+feature (42.44), measured on the map if left out.}
 }
 \value{
 A game.

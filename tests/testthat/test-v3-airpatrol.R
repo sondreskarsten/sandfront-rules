@@ -67,7 +67,8 @@ test_that("35.26, 35.27, 39.16: the reserve, captured planes and strategic squad
 })
 
 test_that("37.35, erratum 37.31: one emergency flight, and none from a major city", {
-  game <- over_front() |> add_custom_unit("Patrol", "Italian", "C2013", strength_of("s", 6, "Italian"))
+  game <- over_front() |> add_custom_unit("Patrol", "Italian", "C2013", strength_of("s", 6, "Italian")) |>
+    facility("C2015", "airfield", 6)
   stuck <- emergency_flight_from(game, "73", "C2015", rolls = rep(6, 12))
   expect_equal(case_of(emergency_flight_from(stuck, "73", "C2015", rolls = rep(1, 12))), "37.35")
   city <- game |> add_planes("Blenheim Mk. IV", 12, "C2010", squadron = "City") |> add_custom_unit("Column", "Italian", "C2011", strength_of("s", 6, "Italian"))

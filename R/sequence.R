@@ -205,6 +205,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
   }
   if (now$key == "movement") state <- remove_dummy_minefields(state) |> settle_marsh()
   if (now$key == "barrage") state <- resolve_barrages(state)
+  if (now$key == "air combat") state <- meet_patrols(state)
   if (now$key == "assault") {
     # 10.31, 10.36: before end_combat(), which empties the record of what was attacked.
     if (!is.na(now$side) && length(unmet_duty(state)) > 0) state <- leave_duty(state, paths)
