@@ -70,6 +70,7 @@ test_that("45.32, 45.25 (R2-A-05): the fighters in excess attack the screened pl
     fly_mission("KG 30", "C2005", "bomb") |>
     fly_to("air combat")
   dice <- rep(c(66, 11), 30)
+  game <- fight_planes(game, c("Hurri A", "Hurri B"), c("JG 27", "150a"), rolls = rep(66, 100))
   two <- fight_planes(game, "Hurri B", "KG 30", rolls = dice, count = 2)
   three <- fight_planes(two, "Hurri A", "KG 30", rolls = dice, count = 1)
   expect_lt(left(three, "KG 30"), 12)

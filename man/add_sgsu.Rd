@@ -7,6 +7,7 @@
 \alias{reassign_planes}
 \alias{withdraw_squadron}
 \alias{abort_mission}
+\alias{decline_air_combat}
 \alias{scramble_planes}
 \alias{intercept_mission}
 \alias{search_at_night}
@@ -38,6 +39,8 @@ reassign_planes(state, from, to, count = 1)
 withdraw_squadron(state, squadron, type = NULL)
 
 abort_mission(state, squadron, count = NULL)
+
+decline_air_combat(state, hex)
 
 scramble_planes(
   state,
@@ -73,7 +76,7 @@ storm_refits(state)
 
 lay_mines(state, squadron, rolls = NULL)
 
-reconnoitre_hex(state, squadron, roll = roll_d6())
+reconnoitre_hex(state, squadron, roll = roll_d6(), misstated = 0)
 
 deliver_by_air(
   state,
@@ -131,6 +134,9 @@ fits if \code{NULL}.}
 
 \item{aces}{Whether pilots earn their own ratings (40.18).}
 
+\item{misstated}{Strength points the owner adds to what is told of each unit,
+from -2 to 2.}
+
 \item{unit}{Unit number or name.}
 
 \item{ammunition, fuel, stores, water}{Supplies carried.}
@@ -162,7 +168,8 @@ enemy patrol fighter (39.35), others behind a sufficient screen (39.36, 39.37),
 never fighters on offensive patrol or those that screen (39.37, 40.26). The
 fuel and the bombs are spent (39.33, 41.13). \code{scramble_planes()} rolls for a
 squadron on the ground to reach enemy planes (37.14, 40.3, 40.32 to 40.34): the
-whole ready part of one squadron, never its reserve (35.26), by night only
+whole ready part of one squadron, never its reserve (35.26), not one set aside
+for strategic missions (39.16), by night only
 night fighters against a night mission (40.91, 41.46). Planes that fail have
 flown all the same (40.33). \code{intercept_mission()} lets three or more fighters on
 offensive patrol fight a mission whose path enters their air zone, once a
@@ -172,7 +179,8 @@ for patrolling fighters to find night bombers in their own hex (41.46, 41.47).
 at its better maneuver rating, a fighter-bomber becomes a fighter and bombs
 nothing, and a plane now beyond its range crash lands on return.
 \code{emergency_flight_from()} lets fuelled planes, reserves too, escape an enemy
-next to their base at twice their range (37.3, 37.31 to 37.34).
+next to their base at twice their range (37.3, 37.31 to 37.34), once (37.35);
+planes in a major city are in no such danger (1979 erratum to 37.31).
 \code{land_elsewhere()} sends planes whose base is lost to another facility, or to a
 crash landing (37.23, 36.13). \code{assign_pilot()} gives a fighter squadron its
 pilot (34.23, 35.24, 40.12 to 40.16). \code{recover_planes()} rolls for fighters
@@ -184,7 +192,11 @@ the rated pilots who went down: one who lives flies again three stages later
 (40.17), the others leave the roster.
 \code{storm_refits()} undoes a fifth of the refits in a sandstorm (38.37).
 \code{lay_mines()} rolls for each six bombers over a port (41.39).
-\code{reconnoitre_hex()} reports enemy units, tanks first (42.23, 42.24).
+\code{reconnoitre_hex()} reports enemy units, tanks first and dummy tanks among them
+with three strength points (42.23, 42.24); the owner may misstate a strength by
+up to two points. \code{decline_air_combat()} is for the case that neither side wants
+to fight over a hex without fighters on offensive patrol: all planes there go
+home and their missions are cancelled (45.14).
 \code{deliver_by_air()} lands or drops a unit or supplies (42.3, 42.32 to 42.37, 42.4,
 42.41 to 42.48).
 }
@@ -198,6 +210,14 @@ game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   scramble_planes("33 Sqn", "C2004", roll = 2)
 game$planes
 game_log(game)
+# Neither side wants to fight over C2005: all planes go home
+met <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_planes("Hurricane Mk. I", 12, "C2002", "Commonwealth", "33 Sqn") |>
+  add_planes("C.R. 42 Falco", 9, "C2009", "Italian", "150a") |>
+  fly_mission("33 Sqn", "C2005", "CAP-D") |>
+  fly_mission("150a", "C2005", "CAP-D") |>
+  decline_air_combat("C2005")
+met$planes[, c("squadron", "mission")]
 air_game <- function(...) game_new(example_map(), air = TRUE, strict = FALSE, ...)
 
 # A pilot joins, planes change squadron, and an enemy reaches the base

@@ -4,6 +4,18 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* No air mission is flown under an enemy patrol that was not fought or did not leave (40.26, 45.14). The new
+  `decline_air_combat()` sends all planes over a hex home when neither side wants to fight (45.14).
+* The fighters over a hex fight one first wave, and the screened planes are attacked only after it (45.18, 45.24).
+* The same planes reconnoitre a hex once, and no bombing is ordered over a hex that is reconnoitred (42.23, 42.25); dummy
+  tanks are reported as three points, and `reconnoitre_hex(misstated = )` lets the owner be two points off (42.24).
+* `scramble_planes()` leaves out the reserve (35.26), captured planes before their game-turn (35.27) and squadrons on
+  strategic missions (39.16). A second emergency flight is refused (37.35), and planes in major cities are not disturbed
+  by enemy units next to them (1979 erratum to 37.31 and 39.11).
+* A squadron does not transfer to a facility that is full (36.12, 36.2). Planes on the ground are lost by a share of all
+  of them, for the levels that were really destroyed (41.36). Transports carry one load, mines are laid once.
+* The Axis plans points for the second and third game-turns before The Race for Tobruk (61.44); 60.47 does not hold in the
+  full campaign.
 * `plan_replacements()` and `roll_production()` plan before play what the scenario asks for: the Axis points of November
   1941 in Crusader (62.47) and the Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). During play
   points are planned in the convoy schedule phase only (20.63).
@@ -24,6 +36,15 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   road to Tripoli leaves the map (64.71, 64.72). `supply_line()` takes the dumps that count.
 * A fortification needs an infantry battalion of three points beside the engineers (24.42); two engineer battalions
   were accepted.
+* The simulated player keeps a supply line: up to 12 truck convoys at a time go to the hexes in need (53.12, 54.16), ships and
+  trains bring no more than the receiving dump takes (54.13), trains go to built dumps on the connected line (54.35), and
+  engineers tear up railroad only near the enemy (24.66) and rebuild it where it is torn (24.63). Coastal ships carry
+  ammunition and stores too (56.34), and a convoy counts the fuel it carries (49.18). Empty Axis convoys fetch
+  supplies in Tripoli (8.84, 8.85, 8.88). One convoy a phase left the front without water, stores and ammunition.
+* The simulated player repairs tanks only where the replacement points they become find room (22.11, 22.5, 9.31). A game
+  stopped with repaired tanks in a full Alexandria, held by units that may not leave yet (61.38).
+* A truck convoy takes the water of its own trucks from the water it carries (52.42, 52.45). It counted as without water
+  (52.51) and could not move, whatever its load.
 * The squadrons that the withdrawal schedule names, with 12 Beaufighters or with 12 bombers of 9 bomb points, have to be
   among those withdrawn (34.86), as long as the Commonwealth has one. A squadron with planes at other bases is no
   candidate (34.85); a game stopped when the simulated player chose one.
