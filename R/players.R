@@ -368,6 +368,30 @@ supplied_by_convoy <- function(state, side) {
   trucks$hex[loaded & trucks$cp_spent > 0]
 }
 
+haul_orders <- function(state, me, open, rich, needy) {
+  side <- me$side
+  load <- cargo_of(state, me$unit_id)
+  full <- sum(load[c("ammunition", "stores", "water")]) > 5
+  unload <- function(hex) {
+    free <- room_in_dump(state, hex, side)
+    own <- me$light + me$medium + me$heavy
+    spare <- c(0, own * ceiling_safe(unit_cpa(state, me$unit_id) / 5), 0, own)
+    brought <- pmin(floor(pmax(0, c(load[["ammunition"]], load[["fuel"]], load[["stores"]], load[["water"]]) - spare)), free)
+    if (sum(brought) == 0) return(list())
+    list(order_of("load_supplies", me$unit_id, ammunition = brought[1], fuel = brought[2], stores = brought[3], water = brought[4], unload = TRUE))
+  }
+  if (full && me$hex %in% needy) return(unload(me$hex))
+  way <- way_to(state, me$unit_id, if (full) open else rich, unit_cpa(state, me$unit_id) - 5)
+  if (is.null(way)) return(list())
+  c(list(order_of("move_unit", me$unit_id, way$path, off_road = way$off_road)), if (full && tail(way$path, 1) %in% needy) unload(tail(way$path, 1)))
+}
+
+room_in_dump <- function(state, hex, side) {
+  room <- unlist(dump_capacity(dump_place(state, hex, side)))
+  held <- unlist(stock_of_dumps(state, hex, side))[names(room)]
+  replace(pmax(room - held, 0), is.infinite(room), Inf)
+}
+
 convoy_units <- function(state, side) {
   filter(active_units(state, side), .data$category == "truck", is.na(.data$attached_to), .data$light + .data$medium + .data$heavy > 0)
 }
@@ -716,9 +740,12 @@ random_orders <- list(
     kinds <- tibble(kind = engineer_kind(crew$category, crew$stacking, crew$headquarters, crew$engineering, crew$name), nation = crew$nation,
                     toe = sum(strength_in(state, crew$unit_id)$toe), foot = crew$category == "infantry")
     known <- c("fortification", "rebuild fortification", "minefield", "dummy minefield", "airfield", "landing strip", "rebuild airfield", "flying boat basin",
-               "alighting area", "temporary repair facility", "destroy railroad")
+               "alighting area", "temporary repair facility", "destroy railroad", "rebuild railroad")
     zone <- crew$hex %in% enemy_controlled(state, side)
-    if (line_state(state, crew$hex, "railroad") != "open") known <- setdiff(known, "destroy railroad")
+    foes <- unique(active_units(state, other_side(side))$hex)
+    threatened <- any(hex_distance(crew$hex, foes[on_map(foes)]) <= 5)
+    if (line_state(state, crew$hex, "railroad") != "open" || !threatened) known <- setdiff(known, "destroy railroad")
+    if (line_state(state, crew$hex, "railroad") != "destroyed") known <- setdiff(known, "rebuild railroad")
     if (length(under_way) > 0 || !weather_effects(weather_at(state$weather, crew$hex, spot$terrain))$construction) return(list())
     fits <- keep(known, \(project) construction_crew_ok(project, kinds) &&
                    construction_site_ok(project, spot$terrain, spot$place, spot$coastal, zone, FALSE, works, under_way))
@@ -813,7 +840,8 @@ random_orders <- list(
     if (!state$options$logistics || length(open) == 0) return(list())
     port <- pick_some(open)
     tons <- min(port_capacity(port, port_level(state, port))$tons, port_capacity("Alexandria", port_level(state, "Alexandria"))$tons)
-    list(order_of("ship_supplies", "Alexandria", port, ammunition = floor(0.3 * tons / 4), fuel = floor(0.3 * tons * 8), stores = floor(0.3 * tons)))
+    load <- floor(pmin(c(0.3 * tons / 4, 0.3 * tons * 8, 0.3 * tons), room_in_dump(state, port_hexes(port)[1], side)[1:3]))
+    if (sum(load) == 0) list() else list(order_of("ship_supplies", "Alexandria", port, ammunition = load[[1]], fuel = load[[2]], stores = load[[3]]))
   },
   receive_supply_units = function(state, side) {
     if (state$options$logistics) return(list())
@@ -1405,27 +1433,29 @@ random_orders <- list(
     held <- filter(active_units(state, side), .data$reserve > 0, is.na(.data$attached_to))
     map(pick_some(held$unit_id), \(id) order_of("release_reserve", id))
   },
+  # 53.12, 54.16: the largest convoys go first and spread over the hexes in need.
   haul_supplies = function(state, side) {
     if (!state$options$logistics) return(list())
-    me <- pick_row(filter(convoy_units(state, side), on_map(.data$hex), .data$cp_spent == 0, !.data$moved_now))
-    if (nrow(me) == 0) return(list())
-    load <- cargo_of(state, me$unit_id)
-    full <- sum(load[c("ammunition", "stores", "water")]) > 5
+    trucks <- filter(convoy_units(state, side), on_map(.data$hex), .data$cp_spent == 0, !.data$moved_now)
     needy <- needy_hexes(state, side)
-    goals <- if (full) needy else rich_dumps(state, side)
-    if (length(goals) == 0) return(list())
-    unload <- function(hex) {
-      free <- pmax(0, unlist(dump_capacity(dump_place(state, hex, side))) - unlist(stock_of_dumps(state, hex, side)))
-      own <- me$light + me$medium + me$heavy
-      spare <- c(0, own * ceiling_safe(unit_cpa(state, me$unit_id) / 5), 0, own)
-      brought <- pmin(floor(pmax(0, c(load[["ammunition"]], load[["fuel"]], load[["stores"]], load[["water"]]) - spare)), free)
-      if (sum(brought) == 0) return(list())
-      list(order_of("load_supplies", me$unit_id, ammunition = brought[1], fuel = brought[2], stores = brought[3], water = brought[4], unload = TRUE))
+    rich <- rich_dumps(state, side)
+    loaded <- map_lgl(trucks$unit_id, \(id) sum(cargo_of(state, id)[c("ammunition", "stores", "water")]) > 5)
+    trucks <- trucks[if_else(loaded, length(needy) > 0, length(rich) > 0 & !trucks$hex %in% rich), ]
+    trucks <- trucks[order(-(trucks$light + trucks$medium + trucks$heavy), stats::runif(nrow(trucks))), ]
+    open <- needy
+    out <- list()
+    for (i in seq_len(min(nrow(trucks), 24))) {
+      if (length(open) == 0) open <- needy
+      orders <- haul_orders(state, trucks[i, ], open, rich, needy)
+      done <- list(state = state, case = NA_character_)
+      for (order in orders) if (is.na(done$case)) done <- carry_out(done$state, order)
+      if (length(orders) == 0 || !is.na(done$case)) next
+      out <- c(out, orders)
+      state <- done$state
+      at <- state$units$hex[match(trucks$unit_id[i], state$units$unit_id)]
+      if (length(open) > 0) open <- open[-which.min(hex_distance(at, open))]
     }
-    if (full && me$hex %in% needy) return(unload(me$hex))
-    way <- way_to(state, me$unit_id, goals, unit_cpa(state, me$unit_id) - 5)
-    if (is.null(way)) return(list())
-    c(list(order_of("move_unit", me$unit_id, way$path, off_road = way$off_road)), if (full && tail(way$path, 1) %in% needy) unload(tail(way$path, 1)))
+    out
   },
   sail_coastal = function(state, side) {
     if (side != "axis" || !state$options$logistics) return(list())
@@ -1437,7 +1467,7 @@ random_orders <- list(
     here <- open[map_lgl(open, \(port) nrow(ship) == 1 && ship$hex %in% port_hexes(port))]
     if (nrow(ship) == 0 || length(open) < 2 || length(here) == 0) return(list())
     to <- pick_some(setdiff(open, here))
-    fuel <- floor(min(get_mark(state, ship$holder, "tonnage") * 8, stock_of_dumps(state, ship$hex, "axis")$fuel / 2))
+    fuel <- floor(min(get_mark(state, ship$holder, "tonnage") * 8, stock_of_dumps(state, ship$hex, "axis")$fuel / 2, room_in_dump(state, port_hexes(to)[1], side)[["fuel"]]))
     list(order_of("sail_coastal", ship$holder, to, sea_hexes = 35, load = if (fuel > 0) c(fuel = fuel), unload = fuel > 0))
   },
   move_by_sea = function(state, side) {
@@ -1520,10 +1550,14 @@ random_orders <- list(
     rails <- setdiff(rails, foes)
     from <- intersect(c("E3613", "E3714", "E1730"), rails)[1]
     to <- intersect(dumps_of(state, side)$hex, setdiff(rails, from))
-    to <- to[map_lgl(to, \(hex) !str_starts(hex, "E"))]
-    if (is.na(from) || length(to) == 0) return(list())
+    if (is.na(from)) return(list())
+    to <- to[get_mark(state, to, "dump built") > 0 & map_lgl(to, \(hex) rail_connected(state, from, hex))]
+    if (length(to) == 0) return(list())
     to <- to[which.min(hex_xy(to)$x)]
-    list(order_of("rail_supplies", from, to, pick_some(c("fuel", "stores", "ammunition")), 200))
+    if (get_mark(state, paste("commonwealth railway", rail_direction(from, to)), "tons") > 0) return(list())
+    kind <- pick_some(c("fuel", "stores", "ammunition"))
+    amount <- floor(min(rail_capacity("commonwealth") / supply_tons(kind == "ammunition", kind == "fuel", kind == "stores"), room_in_dump(state, to, side)[[kind]], stock_of_dumps(state, from, side)[[kind]]))
+    if (amount == 0) list() else list(order_of("rail_supplies", from, to, kind, amount))
   },
   rail_move = function(state, side) {
     if (side == "axis" && (get_mark(state, "axis", "rolling stock") == 0 || railway_closed(state))) return(list())
