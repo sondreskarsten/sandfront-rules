@@ -60,6 +60,10 @@ step. \code{choose_player_a()} is the initiative declaration (7.15).
 \code{repeat_movement()} starts another round of movement and combat (8.22).
 }
 \details{
+Known fault: a game made by \code{\link[=game_new]{game_new()}} and not by \code{\link[=scenario_game]{scenario_game()}} stops
+with an error when \code{advance()} enters a stage of game-turn 58, see
+\code{\link[=stage_events]{stage_events()}}.
+
 A game starts on its first step, so what that step does without a choice is
 done when the step is left: the initiative of the first game-turn is rolled
 if no scenario has set it (7.14, 7.15), also when the game starts in a later

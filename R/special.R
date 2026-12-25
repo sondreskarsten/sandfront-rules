@@ -19,7 +19,8 @@
 #' segment for 10 stores (16.4, 16.41, 16.42, 16.43) and `remove_dummy_tanks()`
 #' takes it off when its formation is assaulted or loses its armor to anti-armor
 #' fire (16.46). `move_by_rail()` carries Commonwealth units along the railroad
-#' (54.3).
+#' under the rail movement rules (8.71 to 8.78; 54.3 is the same railway carrying
+#' supplies, see [rail_supplies()]).
 #'
 #' @param state A game.
 #' @param units Unit numbers or names.

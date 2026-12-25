@@ -100,8 +100,9 @@ points for the unit, none if an enemy combat unit is next to either hex.
 Commonwealth railway in the rail phase (54.3, 54.31, 54.33, 54.35, and the
 sequence of play of 48.0 against 54.43): 1,500 tons in a stage in each direction
 (54.32), not in the direction troops took that stage, and not again that stage
-once unloaded. \code{close_railway()} names the stage of the month in which the
-railway is not used (54.34). \code{railway_closed()} tells whether the railway
+once unloaded. The stage of the month in which the railway is not used (54.34)
+is named by \code{close_railway()}, which the package does not export, so at
+present a player cannot name it. \code{railway_closed()} tells whether the railway
 carries nothing in the current stage: the stage that was named or, if none
 was named, the last operations stage of the month (54.34). The Axis uses the
 line with rolling stock it bought

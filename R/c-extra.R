@@ -209,6 +209,7 @@ squadron_eliminated <- function(alone = TRUE, enemy_zoc = TRUE) alone && enemy_z
 #' `engineer_may_enter()` applies the other half of 23.11: engineers enter an
 #' enemy-controlled hex only where friendly units are. Eliminated engineer
 #' units may be rebuilt on the conversion chart 20.3 (23.12): `engineer_rebuild_ok()`.
+#' Known fault: `engineer_rebuild_ok()` returns `TRUE` whatever `eliminated` is.
 #'
 #' @param category Unit category.
 #' @param stacking Stacking points.

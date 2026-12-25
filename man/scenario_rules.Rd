@@ -78,7 +78,10 @@ stage of Crusader (62.32).
 }
 
 \code{convoy_lanes_allowed()} gives the lanes the Italian player may plan at the
-start (60.37). \code{scenario_initiative()} gives the side that holds the initiative
+start (60.37). Known fault: it returns a result only for the scenarios of
+group 1 up to 4 September 1940 and for group 2 in game-turn 26; any other
+scenario and game-turn stops with an error (8 of the 888 combinations of
+scenario and game-turn work). \code{scenario_initiative()} gives the side that holds the initiative
 without a roll: the Italians in game-turn 1 (60.6), the Axis to the end of
 game-turn 27 (61.5), the Commonwealth in the first stage of Crusader (62.7) and
 the Axis in the first stage of El Alamein (63.6), unless the players choose to

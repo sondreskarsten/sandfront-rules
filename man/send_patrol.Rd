@@ -84,7 +84,8 @@ hex must tell (16.5, 16.51 to 16.55), a dummy tank battalion included (16.45).
 segment for 10 stores (16.4, 16.41, 16.42, 16.43) and \code{remove_dummy_tanks()}
 takes it off when its formation is assaulted or loses its armor to anti-armor
 fire (16.46). \code{move_by_rail()} carries Commonwealth units along the railroad
-(54.3).
+under the rail movement rules (8.71 to 8.78; 54.3 is the same railway carrying
+supplies, see \code{\link[=rail_supplies]{rail_supplies()}}).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>

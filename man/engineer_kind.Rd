@@ -68,6 +68,7 @@ parentheses counts only when no friendly combat unit is in the hex.
 \code{engineer_may_enter()} applies the other half of 23.11: engineers enter an
 enemy-controlled hex only where friendly units are. Eliminated engineer
 units may be rebuilt on the conversion chart 20.3 (23.12): \code{engineer_rebuild_ok()}.
+Known fault: \code{engineer_rebuild_ok()} returns \code{TRUE} whatever \code{eliminated} is.
 }
 \examples{
 engineer_kind(c("engineer", "construction", "headquarters"), c(1, 0, 3),

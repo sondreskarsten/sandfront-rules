@@ -1450,7 +1450,10 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' * `"raid on rommel"`: not at El Alamein (63.5); free in the campaign (64.51).
 #'
 #' `convoy_lanes_allowed()` gives the lanes the Italian player may plan at the
-#' start (60.37). `scenario_initiative()` gives the side that holds the initiative
+#' start (60.37). Known fault: it returns a result only for the scenarios of
+#' group 1 up to 4 September 1940 and for group 2 in game-turn 26; any other
+#' scenario and game-turn stops with an error (8 of the 888 combinations of
+#' scenario and game-turn work). `scenario_initiative()` gives the side that holds the initiative
 #' without a roll: the Italians in game-turn 1 (60.6), the Axis to the end of
 #' game-turn 27 (61.5), the Commonwealth in the first stage of Crusader (62.7) and
 #' the Axis in the first stage of El Alamein (63.6), unless the players choose to
@@ -1709,7 +1712,10 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' of all this. `release_from_base()` releases a unit, `held_in_base()` tells
 #' whether units are still held and `require_released()` stops a move of a unit
 #' that is. `stage_events()` does what a scenario fixes for the start of a stage:
-#' the tanks that join 42 RTR in game-turn 58 (62.32).
+#' the tanks that join 42 RTR in game-turn 58 (62.32). Known fault: in game-turn
+#' 58 it stops with an error on a game that [scenario_game()] did not start, and
+#' so do [advance()] and [advance_to()] when such a game enters a stage of that
+#' game-turn.
 #'
 #' @param state A game started with [scenario_game()].
 #' @param unit Unit number or name.

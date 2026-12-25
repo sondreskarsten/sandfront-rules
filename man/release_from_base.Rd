@@ -37,7 +37,10 @@ a tank battalion may go as well, and the 18th Australian Brigade moves on top
 of all this. \code{release_from_base()} releases a unit, \code{held_in_base()} tells
 whether units are still held and \code{require_released()} stops a move of a unit
 that is. \code{stage_events()} does what a scenario fixes for the start of a stage:
-the tanks that join 42 RTR in game-turn 58 (62.32).
+the tanks that join 42 RTR in game-turn 58 (62.32). Known fault: in game-turn
+58 it stops with an error on a game that \code{\link[=scenario_game]{scenario_game()}} did not start, and
+so do \code{\link[=advance]{advance()}} and \code{\link[=advance_to]{advance_to()}} when such a game enters a stage of that
+game-turn.
 }
 \examples{
 game <- scenario_game("The Race for Tobruk")
