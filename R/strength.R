@@ -32,14 +32,15 @@ strength_of <- function(model = "Matilda Mk.II", toe = 1, nation = NULL, turn = 
                        "close_assault_defense", "anti_air"), c("", "_paren"), paste0))
   if (is.null(nation) || model %in% weapons$weapon) {
     row <- weapons[weapons$weapon == model, ]
-    if (!is.null(nation) && nation %in% row$nation) row <- filter(row, .data$nation == .env$nation)
+    if (!is.null(nation) && nation %in% row$nation) row <- pick_rows(row, which(row$nation == nation))
     if (nrow(row) == 0) abort(paste0("Unknown weapon: ", model, "."))
     row <- row[1, ]
     early <- turn < 63 && !is.na(row$anti_armor_before_turn_63)
     bar <- if (row$nation == "German" && row$class == "tank" && turn < 31) row$bar + 1 else row$bar
-    out <- row |>
-      mutate(anti_armor = if (early) .data$anti_armor_before_turn_63 else .data$anti_armor, bar = .env$bar,
-             model = .data$weapon, toe = .env$toe)
+    out <- unclass(row)
+    if (early) out$anti_armor <- row$anti_armor_before_turn_63
+    out$bar <- bar
+    out$model <- row$weapon
   } else {
     row <- unit_types[unit_types$nation == nation & unit_types$id_code == model, ]
     if (nrow(row) == 0) abort(paste0("Unknown unit code: ", model, "."))
@@ -51,12 +52,14 @@ strength_of <- function(model = "Matilda Mk.II", toe = 1, nation = NULL, turn = 
       .default = "headquarters"
     )
     vehicle <- class == "recce" && (coalesce(row$armor_protection, 0) > 0)
-    out <- row |>
-      mutate(model = .data$id_code, class = .env$class, toe = .env$toe,
-             fuel_rate = if (.data$cpa > 10) 1 else 0,
-             bar = if (.env$vehicle) coalesce(.data$bar, -1) else NA_real_)
+    out <- unclass(row)
+    out$model <- row$id_code
+    out$class <- class
+    out$fuel_rate <- if (row$cpa > 10) 1 else 0
+    out$bar <- if (vehicle) coalesce(row$bar, -1) else NA_real_
   }
-  select(out, "model", "class", "toe", all_of(columns), "cpa", "fuel_rate", "bar")
+  out$toe <- toe
+  as_tibble(out[c("model", "class", "toe", columns, "cpa", "fuel_rate", "bar")])
 }
 
 #' Ratings that change with the game-turn

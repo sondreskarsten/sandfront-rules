@@ -304,7 +304,7 @@ enemy_next_to <- function(state, hex, side) {
   if (!on_map(hex)) return(FALSE)
   foes <- combat_units(state, other_side(side))$hex
   foes <- foes[on_map(foes)]
-  any(map_lgl(foes, \(f) hex_distance(hex, f) <= 1))
+  any(hex_distance(hex, foes) <= 1)
 }
 
 fighter_rows <- function(state, hex, side) {

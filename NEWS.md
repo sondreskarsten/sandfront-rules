@@ -114,6 +114,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   zones of control are kept per hex. With 230 to 400 units on the printed map the stores, water and
   ammunition of all units take 7 to 20 times less time, truck convoys 3 to 9 times, fights 2 to 6 times
   and air missions 1.4 to 4 times. The resulting game states are identical.
+* `simulate_game()` sets up a game and plays its first two stages in about half the time. Places in the
+  scenario texts, the front line, formations and the cost of each step on the map are kept once worked out.
 
 # sandfront 0.3.1
 

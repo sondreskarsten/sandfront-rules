@@ -233,15 +233,16 @@ spotting_allowed <- function(tried = FALSE, cp_available = 1) !tried && cp_avail
 #' sas_cpa(with_lrdg = TRUE)
 #' sas_raid_allowed(stages_since_raid = 4)
 raider_limits <- function(unit = NULL) {
-  limits <- tribble(
-    ~unit, ~side, ~max_units, ~cpa, ~raid_cp, ~return_after_turns, ~free_supply_stages, ~from,
-    "LRDG", "commonwealth", 2, 50, 5, 4, 0, "recce or armored car unit at full morale",
-    "Almasy", "axis", 1, 50, 5, 4, 0, "German recce or armored car unit",
-    "Layforce", "commonwealth", 1, 10, NA, NA, 3, "one game-turn in Alexandria",
-    "SAS", "commonwealth", 1, 15, 3, NA, 3, "six stages between raids, one raid a month"
-  )
-  if (is.null(unit)) limits else filter(limits, .data$unit == .env$unit)
+  if (is.null(unit)) raider_table else pick_rows(raider_table, which(raider_table$unit == unit))
 }
+
+raider_table <- tribble(
+  ~unit, ~side, ~max_units, ~cpa, ~raid_cp, ~return_after_turns, ~free_supply_stages, ~from,
+  "LRDG", "commonwealth", 2, 50, 5, 4, 0, "recce or armored car unit at full morale",
+  "Almasy", "axis", 1, 50, 5, 4, 0, "German recce or armored car unit",
+  "Layforce", "commonwealth", 1, 10, NA, NA, 3, "one game-turn in Alexandria",
+  "SAS", "commonwealth", 1, 15, 3, NA, 3, "six stages between raids, one raid a month"
+)
 
 #' @rdname raider_limits
 #' @export

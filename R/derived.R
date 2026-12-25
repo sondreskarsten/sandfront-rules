@@ -23,6 +23,8 @@ set_cells <- function(table, column, rows, value) {
 }
 
 derived_cache <- new.env(parent = emptyenv())
+derived_cache$areas <- list()
+derived_cache$room <- list()
 
 # 53.11: first line trucks carry the men of their unit or its supplies. What the cargo fills is not there for the men.
 first_line_cargo <- function(state) {
@@ -49,17 +51,26 @@ unit_facts <- function(state) {
   units <- unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "attached_to", "light", "medium", "heavy", "active")]
   strength <- unclass(state$strength)[c("unit_id", "class", "toe", "cpa")]
   marks <- state$marks
+  read <- list(units = units, strength = strength, marks = marks, supplies = unclass(state$supplies)[c("kind", "holder", "ammunition", "fuel", "stores", "water")])
+  if (identical(derived_cache$read, read)) return(derived_cache$facts)
   led <- marks$subject[marks$mark == "began stage with Rommel" & coalesce(marks$value, 0) != 0]
   seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state))
-  kept <- derived_cache$kept
+  facts <- keep_recent("kept", seen, \() derive_units(spare_trucks(units, seen$cargo), strength, led))
+  derived_cache$read <- read
+  derived_cache$facts <- facts
+  facts
+}
+
+keep_recent <- function(name, seen, find) {
+  kept <- derived_cache[[name]]
   for (i in seq_along(kept)) {
     if (identical(kept[[i]]$seen, seen)) {
-      if (i > 1) derived_cache$kept <- c(kept[i], kept[-i])
+      if (i > 1) derived_cache[[name]] <- c(kept[i], kept[-i])
       return(kept[[i]]$facts)
     }
   }
-  facts <- derive_units(spare_trucks(units, seen$cargo), strength, led)
-  derived_cache$kept <- head(c(list(list(seen = seen, facts = facts)), kept), 6)
+  facts <- find()
+  derived_cache[[name]] <- head(c(list(list(seen = seen, facts = facts)), derived_cache[[name]]), 6)
   facts
 }
 
@@ -141,6 +152,20 @@ own_allowance <- function(units, strength) {
 }
 
 derive_units <- function(units, strength, led = character()) {
+  placeless <- units[names(units) != "hex"]
+  formed <- keep_recent("formed", list(units = placeless, strength = strength), \() derive_formations(placeless, strength))
+  cpa <- formed$cpa
+  rommel <- which(units$name == "Rommel" & units$active)
+  if (length(rommel) == 1) {
+    beside <- units$hex == units$hex[rommel] & as.character(units$unit_id) %in% led
+    cpa[beside] <- cpa[beside] + 5
+  }
+  mover <- if_else(cpa <= 10, "foot", formed$rides)
+  split <- unique(units$hex[formed$over[units$hex[formed$over] != units$hex[formed$member]]])
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, split = split, led = led)
+}
+
+derive_formations <- function(units, strength) {
   n <- length(units$unit_id)
   pairs <- formation_pairs(units)
   over <- pairs$over
@@ -148,24 +173,17 @@ derive_units <- function(units, strength, led = character()) {
   within <- function(test) tabulate(over[test[member]], n)
   cpa <- least_by(own_allowance(units, strength)[member], over, n)
   cpa[!is.finite(cpa)] <- 30
-  rommel <- which(units$name == "Rommel" & units$active)
-  if (length(rommel) == 1) {
-    beside <- units$hex == units$hex[rommel] & as.character(units$unit_id) %in% led
-    cpa[beside] <- cpa[beside] + 5
-  }
   size <- tabulate(over, n)
   heavier <- sum_by((units$medium + units$heavy)[member], over, n)
   light <- sum_by(units$light[member], over, n)
-  mover <- case_when(
-    cpa <= 10 ~ "foot",
+  rides <- case_when(
     within(units$category == "truck") > 0 & heavier > 0 ~ "truck",
     within(units$category == "truck") > 0 ~ "light truck",
     light > 0 & within(units$category %in% c("infantry", "engineer")) > 0 ~ "light truck",
     within(units$category == "recce") == size ~ "recce",
     .default = "motorized"
   )
-  split <- unique(units$hex[over[units$hex[over] != units$hex[member]]])
-  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = size, split = split, led = led)
+  list(over = over, member = member, cpa = cpa, size = size, rides = rides)
 }
 
 fact_of <- function(state, id, fact) {

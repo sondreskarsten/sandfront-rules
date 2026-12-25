@@ -136,6 +136,8 @@ flag_text <- c(flag_text,
   F162 = "35.14 charges the upkeep of ground support units per operations stage and names no step. Read as: once, at the air maintenance of the stage, not at the strategic maintenance.",
   F104 = "14.35 sends a shift below column 1 to column 0. The note to chart 14.6 keeps column 0 for attacks with 1 to 4 raw points before terrain. The package uses 14.35. Needs confirmation.")
 
+stopifnot(!anyDuplicated(names(flag_text)), !anyDuplicated(rulings_options$flag), all(rulings_options$flag %in% names(flag_text)))
+
 open_points <- tibble(flag = names(flag_text), note = unname(flag_text)) |>
   mutate(number = as.integer(str_remove(flag, "F"))) |>
   arrange(number) |>
