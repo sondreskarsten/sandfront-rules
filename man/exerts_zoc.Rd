@@ -86,6 +86,10 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Brigade", "German", "C2008", strength_of("Pz III H", 9), stacking = 2)
 controlled_hexes(game, "axis")
 exerts_zoc_into(game, "C2007", "axis")
+# A friendly combat unit in C2007 cancels the enemy zone there for movement
+guarded <- add_custom_unit(game, "Guard", "Commonwealth", "C2007", strength_of("Matilda Mk.II", 4))
+enemy_controlled(guarded, "commonwealth")
+setdiff(controlled_hexes(guarded, "axis"), enemy_controlled(guarded, "commonwealth"))
 }
 \seealso{
 Other movement: 

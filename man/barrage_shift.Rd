@@ -51,10 +51,12 @@ Shifts are numbers, the other two functions return logicals.
 }
 \description{
 Column shifts for barrage, anti-armor fire and close assault, negative in the
-defender's favour (8.36, 8.49, 8.37, 12.34, 14.33, 15.3). Barrage uses the best single
-effect. Anti-armor uses the best effect in the hex plus the hexside. Close
-assault adds all effects, with one hexside type for each assault path. Hexside
-shifts for anti-armor follow the notes to chart 14.6 and are zero at best.
+defender's favour (8.36, 8.49, 8.37, 12.34, 14.33, 15.3). \code{barrage_shift()}
+uses the best single effect of terrain and fortification (12.34).
+\code{anti_armor_shift()} uses the best effect in the hex plus the hexside (14.33)
+and one column more for a minefield. \code{close_assault_shift()} adds all effects,
+with one hexside type for each assault path (15.3). Hexside shifts for
+anti-armor follow the notes to chart 14.6 and are zero at best.
 }
 \details{
 \code{assault_barred()} and \code{anti_armor_barred()} tell whether the hexside or hex
@@ -65,6 +67,9 @@ barrage_shift("rough", fortification = 2)
 anti_armor_shift("rough", sides = "ridge")
 close_assault_shift("rough", fortification = 2, sides = "ridge")
 assault_barred("salt marsh", motorized = TRUE)
+anti_armor_barred(sides = "ridge")
+anti_armor_barred(sides = "ridge", route = "track")
+anti_armor_barred(sides = "down escarpment", route = "road")
 }
 \seealso{
 Other combat: 

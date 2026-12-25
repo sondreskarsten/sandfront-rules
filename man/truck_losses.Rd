@@ -95,6 +95,9 @@ abstract_convoy_losses(20, supply_units = 3, motorization = 20, replacements = 4
 replacement_convoy_losses(c(German = 6, Italian = 1), percent = 10)
 spread_truck_losses(percent = 10)
 trucks_after_air_share(25)
+fuel_after_air_share(100)
+fleet_attacks(roll = 3, campaign = TRUE)
+attack_fleet(roll = 3, dice = 34)
 }
 \seealso{
 Other abstract rules: 

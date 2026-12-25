@@ -1,7 +1,7 @@
 #' Cost of a step
 #'
-#' Capability points and breakdown points for entering a hex (8.3, 8.4, 8.37,
-#' 21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
+#' `step_cost()` gives the capability points and breakdown points for entering a
+#' hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
 #' and the hexside (8.31), and some steps are closed to some units (8.32). A road
 #' replaces the hex cost and cancels hexsides (8.33). A track halves hex and
 #' hexside costs and breakdown points (8.46 with the errata to 8.37), except for
@@ -271,10 +271,12 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #' Combat shifts of terrain
 #'
 #' Column shifts for barrage, anti-armor fire and close assault, negative in the
-#' defender's favour (8.36, 8.49, 8.37, 12.34, 14.33, 15.3). Barrage uses the best single
-#' effect. Anti-armor uses the best effect in the hex plus the hexside. Close
-#' assault adds all effects, with one hexside type for each assault path. Hexside
-#' shifts for anti-armor follow the notes to chart 14.6 and are zero at best.
+#' defender's favour (8.36, 8.49, 8.37, 12.34, 14.33, 15.3). `barrage_shift()`
+#' uses the best single effect of terrain and fortification (12.34).
+#' `anti_armor_shift()` uses the best effect in the hex plus the hexside (14.33)
+#' and one column more for a minefield. `close_assault_shift()` adds all effects,
+#' with one hexside type for each assault path (15.3). Hexside shifts for
+#' anti-armor follow the notes to chart 14.6 and are zero at best.
 #'
 #' `assault_barred()` and `anti_armor_barred()` tell whether the hexside or hex
 #' rules the attack out (8.44, 14.34, 15.34).
@@ -297,6 +299,9 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #' anti_armor_shift("rough", sides = "ridge")
 #' close_assault_shift("rough", fortification = 2, sides = "ridge")
 #' assault_barred("salt marsh", motorized = TRUE)
+#' anti_armor_barred(sides = "ridge")
+#' anti_armor_barred(sides = "ridge", route = "track")
+#' anti_armor_barred(sides = "down escarpment", route = "road")
 barrage_shift <- function(terrain = "clear", fortification = 0, target = "infantry") {
   min(terrain_shift(terrain, "barrage"), fort_shift(fortification, "barrage", terrain, target))
 }

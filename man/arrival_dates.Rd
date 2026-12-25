@@ -11,7 +11,8 @@ A tibble with \code{unit_id}, \code{name}, \code{nation}, \code{arrives_turn} an
 \code{arrives_stage}.
 }
 \description{
-The game-turn and stage in which each unit of \link{order_of_battle} arrives. Eight
+\code{arrival_dates()} gives the game-turn and stage in which each unit of
+\link{order_of_battle} arrives, as the reinforcement track shows it (20.11). Eight
 units have another date on the reinforcement schedule than on their unit sheet
 (ruling F90), and four are dated on their sheet but missing from the schedule
 (ruling F91).

@@ -64,9 +64,11 @@ roads only (23.13). \code{engineer_abilities()} lists what each kind may do (23.
 23.25, 24.31, 24.72 with errata, 24.82); nobody builds or destroys bridges or
 alters an escarpment (23.26). \code{engineer_strength()} applies 23.11 as corrected:
 engineers are no combat units and have no zone of control, their strength in
-parentheses counts only when no friendly combat unit is in the hex, and they
-enter an enemy-controlled hex only where friendly units are. Eliminated engineer
+parentheses counts only when no friendly combat unit is in the hex.
+\code{engineer_may_enter()} applies the other half of 23.11: engineers enter an
+enemy-controlled hex only where friendly units are. Eliminated engineer
 units may be rebuilt on the conversion chart 20.3 (23.12): \code{engineer_rebuild_ok()}.
+Known fault: \code{engineer_rebuild_ok()} returns \code{TRUE} whatever \code{eliminated} is.
 }
 \examples{
 engineer_kind(c("engineer", "construction", "headquarters"), c(1, 0, 3),
@@ -74,6 +76,7 @@ engineer_kind(c("engineer", "construction", "headquarters"), c(1, 0, 3),
 engineer_abilities("engineer company")
 engineer_strength(defence = 1, with_combat_unit = TRUE)
 engineer_may_enter(enemy_zoc = TRUE, friendly_units = FALSE)
+engineer_rebuild_ok(eliminated = TRUE)
 }
 \seealso{
 Other repair and construction: 

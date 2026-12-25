@@ -93,6 +93,7 @@ never in a barrage (26.26). The effects in play are in sections 6, 14 and 15
 \examples{
 minefield_entry_cp(motorized = TRUE, field = "enemy", cpa = 15)
 minefield_entry_cp(motorized = FALSE, field = "friendly")
+minefield_revealed(entered_by_enemy = TRUE)
 dummy_minefield_removed(entered_by_enemy = TRUE, segment_over = FALSE)
 minefield_cleared(engineer = TRUE, cp_spent = 0)
 minefield_combat_shift("close assault", attacker_in_field = TRUE)

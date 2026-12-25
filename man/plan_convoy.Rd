@@ -94,6 +94,17 @@ game <- game_new(turn = 40, logistics = TRUE, strict = FALSE) |>
   plan_replacements("German", "Infantry", 10)
 game$convoys
 game$pool
+
+# The tonnage of the next game-turn, rolled in the row of its month
+roll_convoy_tonnage(game, roll = 4) |> game_log(1)
+
+# In the game-turn the convoy sails it loses a fifth to bombing
+game$clock$turn <- 41
+sail_convoys(game, lane = 2, percent = 20)$convoys
+
+# The replacement points are due a game-turn later
+game$clock$turn <- 42
+arrivals(game)
 }
 \seealso{
 Other ports and convoys: 

@@ -121,6 +121,23 @@ game <- move_unit(game, "1 Tanks", "C2003")
 supply_units(game)
 game <- spend_abstract_ammunition(game, "1 Tanks", "assault")
 supply_in_range(game, "1 Tanks")
+
+# Passing the allowance costs the fuel again; then points go to a second supply unit
+game <- spend_abstract_fuel(game, "1 Tanks", exceeding = TRUE) |>
+  add_supply_unit("C2002", "commonwealth", ammunition = 10, fuel = 10, name = "S2") |>
+  rearrange_supply("commonwealth supply 1", "S2", ammunition = 20, fuel = 30)
+supply_units(game)
+
+# A unit in the hex tries to destroy both supply units: 1 to 3 succeeds
+game <- add_custom_unit(game, "Foot", "Commonwealth", "C2002",
+                        strength_of("m", 6, "Commonwealth"))
+destroy_supply_units(game, "C2002", "commonwealth", rolls = c(2, 5)) |> supply_units()
+
+# With the air game two bomber squadrons draw on a depot
+game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_supply_unit("C2204", "commonwealth", kind = "depot", name = "D1") |>
+  supply_squadron("C2204", "commonwealth", fighters = FALSE, squadrons = 2) |>
+  supply_units()
 }
 \seealso{
 Other abstract rules: 

@@ -37,8 +37,10 @@ with the Axis infantry at El Alamein. \code{alamein_upgrades()} gives what the
 Commonwealth (63.31) and the Axis (63.48) may change before play without
 spending replacement points: 6-pounder points for infantry battalions by their
 capability point allowance, the share of anti-tank units that may change guns,
-and the fixed strengths of the Axis units named. \code{upgrade_share()} counts the
-units of such a share, rounded up.
+and the fixed strengths of the Axis units named. \code{infantry_six_pounders()} gives
+the 6-pounder points an infantry battalion adds under 63.31: one for a battalion
+on foot, with an allowance of 10 or less, and two for a motorized one.
+\code{upgrade_share()} counts the units of such a share, rounded up.
 }
 \examples{
 reduced_toe(c(6, 7, 10))

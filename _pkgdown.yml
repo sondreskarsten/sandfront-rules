@@ -1,0 +1,49 @@
+template:
+  bootstrap: 5
+
+articles:
+  - title: Articles
+    navbar: ~
+    contents:
+      - unclear-rules
+
+reference:
+  - title: The rulebook
+    desc: The rulebook as tables, and the functions that look cases, charts and rulings up.
+    contents:
+      - has_concept("rulebook data")
+      - has_concept("rulebook")
+      - has_concept("dice and charts")
+  - title: Map
+    contents:
+      - has_concept("map")
+  - title: Game state and sequence of play
+    contents:
+      - has_concept("game state")
+      - has_concept("sequence of play")
+      - has_concept("scenarios")
+  - title: Units and organization
+    contents:
+      - has_concept("units")
+      - has_concept("organization")
+      - has_concept("capability points")
+      - has_concept("reinforcements")
+      - has_concept("replacements")
+  - title: Movement
+    contents:
+      - has_concept("movement")
+  - title: Combat
+    contents:
+      - has_concept("combat")
+      - has_concept("raiders and prisoners")
+  - title: Logistics
+    contents:
+      - has_concept("supply")
+      - has_concept("ports and convoys")
+      - has_concept("repair and construction")
+  - title: Air game
+    contents:
+      - has_concept("aircraft")
+  - title: Abstract games
+    contents:
+      - has_concept("abstract rules")

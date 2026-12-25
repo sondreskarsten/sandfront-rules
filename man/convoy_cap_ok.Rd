@@ -72,6 +72,7 @@ screen_sufficient(12, 50)
 escort_ok("Crete", "Africa")
 crete_bombing_ok(8)
 refit_groups(31)
+tripoli_target_ok(c("port", "air facility", "dump"))
 }
 \seealso{
 Other aircraft: 

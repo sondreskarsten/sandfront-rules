@@ -60,6 +60,8 @@ first shot misses the other plane fires. \code{screened_attackers()} counts figh
 free to attack screened planes (45.32).
 }
 \examples{
+formation_bonus(bombers = 18)
+formation_bonus(bombers = 18, night = TRUE)
 air_differential(6, 6, maneuver = 28, enemy_maneuver = 32)
 air_kill(2, roll = 22)
 screened_attackers(19, 5)

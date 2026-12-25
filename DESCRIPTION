@@ -7,6 +7,8 @@ Description: Functions, charts and a game state for the 1979 board game 'The
     rule cases of the land, air, logistics and abstract games. Points where the
     rulebook contradicts itself are settled from its text; a ruling changes one.
 License: file LICENSE
+URL: https://github.com/sondreskarsten/sandfront-rules
+BugReports: https://github.com/sondreskarsten/sandfront-rules/issues
 Encoding: UTF-8
 LazyData: true
 LazyDataCompression: xz
@@ -19,7 +21,10 @@ Imports:
     tibble,
     tidyr
 Suggests:
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0)
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.1

@@ -68,9 +68,13 @@ function names its case (\code{cited}, \code{open}) or why none needs to (\code{
 \code{reference}, \verb{not a rule}).
 \item \code{sentence_values}: the \code{values} of \code{sentences}, one row for each key.
 \item \code{examples}: the printed examples, with the number of \code{figures} each fixes.
-\item \code{rule_references}: one row for each reference from one case to another, with
-\code{status} telling whether it is printed, used by the package, or both. A
-reference used but not printed replaces a printed one that leads nowhere.
+\item \code{rule_references}: one row for each reference from one case to another.
+\code{status} compares two readings of the rulebook: \code{printed} is a reference that
+the sentence table records in \code{values} for a sentence of the case, \code{used} is
+one that \code{rules$refs} holds for the case. \code{"used only"} therefore does not
+say that the print lacks the reference: the sentence table records
+references for a part of its sentences only. \code{"printed only"} references are
+not followed by the package; some of them name a case that does not exist.
 \item \code{rule_coverage}: the functions that name each case.
 }
 }

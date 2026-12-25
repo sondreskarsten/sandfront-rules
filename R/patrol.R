@@ -37,6 +37,8 @@
 #' patrol(2, rolls = c(3, 4, 2))
 #' patrol_allowed(per_hex = c(2, 1), range = 4)
 #' patrol_supplies(3)
+#' patrol_eligible(c("recce", "tank", "tank"), model = c(NA, "Mark VI Light", "Matilda Mk.II"))
+#' patrol_eligible("infantry", motorized = c(TRUE, FALSE))
 patrol <- function(points = 2, recce = FALSE, combat_units = TRUE, rolls = roll_d6(3)) {
   survival <- if (!combat_units) 0 else rolls[1] - (if (recce) 1 else 0)
   killed <- min(points, as.numeric(survival >= 5))

@@ -55,6 +55,12 @@ shows only a teal dot for a village or bir; black dots on sheet E are kept in
 airfield and training signs are not in the data. The Malta inset of section A
 is left out. Sea and lake hexes are not listed.
 }
+\examples{
+dplyr::count(map_hexes, section, terrain)
+dplyr::count(map_sides, feature)
+dplyr::count(map_routes, type, state)
+map_hexes[map_hexes$doubt, c("hex", "terrain")]
+}
 \seealso{
 Other map: 
 \code{\link{campaign_map}()},

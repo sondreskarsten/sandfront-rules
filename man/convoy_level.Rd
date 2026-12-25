@@ -60,6 +60,7 @@ convoy_tonnage(convoy_level(55), roll = 4)
 convoy_lanes(10)
 convoy_losses(c(fuel = 805, stores = 90), percent = 20)
 convoy_reach(2, "Malta", range = 90)
+convoy_flak(tons = 3500)
 }
 \seealso{
 Other ports and convoys: 

@@ -91,7 +91,9 @@ raider_return_turn(55)
 raid_allowed("airfield", facility = "landing strip")
 raid_cp("airfield and planes")
 convoy_interceptable(3)
+intercept_costs()
 rommel_raids_allowed(made = 1, campaign = FALSE)
+spotting_allowed(tried = TRUE)
 }
 \seealso{
 Other raiders and prisoners: 
@@ -101,6 +103,7 @@ Other raiders and prisoners:
 \code{\link{raid}()},
 \code{\link{raider_limits}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{surrender_units}()},
 \code{\link{voluntary_surrender}()}
 }

@@ -61,6 +61,7 @@ Ethiopia opens in game-turn 35.
 facility_capacity("flying boat basin")
 facility_handles("airfield", level = 2, squadrons = 2)
 sgsu_room("airfield")
+facility_barrage_ok(c("airfield", "alighting area"))
 malta_plane_capacity(6)
 offmap_facility("Ethiopia", turn = 20)
 }

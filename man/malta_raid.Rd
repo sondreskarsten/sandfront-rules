@@ -85,6 +85,33 @@ and \code{bomb_convoy()} the attack on a convoy that was found (41.6, 41.64 to 4
 game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   malta_raid(3, c("S.M. 79 Sparviero" = 12), roll = 6)
 game_log(game)
+cancel_malta_raid(game) |>
+  game_log(1)
+# Fields and flak on Malta
+malta <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn")
+malta$works <- tibble::tibble(hex = c("Luqa", "Hal Far"), kind = "airfield", level = c(3, 1),
+  max_level = 6, side = "commonwealth")
+malta <- malta |>
+  rebuild_air_facility("Luqa", standard = 6, roll = 6) |>
+  move_on_malta("261 Sqn", "Hal Far") |>
+  send_malta_flak("Luqa", heavy = 1)
+game_log(malta)
+malta$works
+malta$planes[, c("squadron", "base", "count")]
+# A convoy in lane 2 is searched for, found and bombed
+sea <- game_new(example_map(), turn = 20, air = TRUE, strict = FALSE) |>
+  add_planes("167 Maryland", 4, "Luqa", squadron = "69 Sqn") |>
+  add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn")
+sea$convoys <- tibble::tibble(turn = 20, lane = 2, tons = 4000, ammunition = 100, fuel = 100,
+  stores = 100, spotted = FALSE, lost_percent = 0, arrived = FALSE)
+sea <- sea |>
+  fly_mission("69 Sqn", "lane 2", "convoy reconnaissance", distance = 50) |>
+  fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
+  reconnoitre_lane("69 Sqn", lane = 2, roll = 11) |>
+  bomb_convoy("37 Sqn", lane = 2, roll = 66)
+game_log(sea, 2)
+sea$convoys[, c("turn", "lane", "tons", "spotted", "lost_percent")]
 }
 \seealso{
 Other aircraft: 

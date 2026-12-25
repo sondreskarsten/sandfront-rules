@@ -56,6 +56,8 @@ points infantry loses after the first stage without water (52.53).
 water_use(infantry_units = 3, vehicles = 12, weather = "hot")
 draw_water("bir", roll = 5, check = 1)
 treat_well("sweeten", roll = 3)
+# Infantry points lost after one, two and three stages without water
+thirst_losses(stages = 1:3)
 }
 \seealso{
 Other supply: 

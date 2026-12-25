@@ -126,6 +126,28 @@ game <- game_new(example_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
 game$ports
 stock(game, "A4827", "axis")
 roll_bizerta(game, roll = 12) |> game_log(1)
+
+# Tobruk with the San Giorgio in the harbour: engineers block or clear a level
+harbour <- game_new(example_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
+  set_port("Tobruk", level = 2, blocked = 3) |>
+  add_custom_unit("RE", "Commonwealth", "C4807", strength_of("m", 3, "Commonwealth"),
+                  category = "engineer") |>
+  add_dump("C4807", "commonwealth", ammunition = 200, stores = 200)
+block_port(harbour, "RE", "Tobruk")$ports
+clear_port(harbour, "RE", "Tobruk")$ports
+
+# Two mines are laid and the engineers sweep one of them
+mine_port(harbour, "Tobruk", mines = 2) |>
+  sweep_mines("RE", "Tobruk", rolls = c(3, 4)) |>
+  game_log(2)
+
+# Cairo is opened and supplies are shipped from Alexandria to Tobruk
+shipped <- open_cairo(harbour) |>
+  add_dump("Alexandria", "commonwealth", fuel = 8000, stores = 5000) |>
+  ship_supplies("Alexandria", "Tobruk", fuel = 800, stores = 500)
+game_log(shipped, 2)[, c("case", "text")]
+stock(shipped, "E1730", "commonwealth")
+stock(shipped, "C4807", "commonwealth")
 }
 \seealso{
 Other ports and convoys: 

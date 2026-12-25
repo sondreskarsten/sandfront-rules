@@ -23,8 +23,9 @@ sea_transfer_allowed(
 A logical.
 }
 \description{
-Tests a transfer between two ports (30.5): both friendly, neither bombed out,
-within the smaller of the two capacities. Landing costs the whole allowance
+\code{sea_transfer_allowed()} tests a transfer of troops between two ports (30.5):
+both friendly, neither bombed out, within the smaller of the two capacities.
+Landing costs the whole allowance
 (30.55).
 }
 \examples{

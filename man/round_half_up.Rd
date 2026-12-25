@@ -13,7 +13,9 @@ round_half_up(x = 0.5)
 A numeric vector.
 }
 \description{
-The rounding of combat strengths in case 11.32.
+\code{round_half_up()} rounds to the nearest whole number, with halves going up. It is
+the rounding of actual combat points (11.32) and is used wherever the package
+rounds a share in that way.
 }
 \examples{
 round_half_up(c(10.8, 6.5, 6.4))

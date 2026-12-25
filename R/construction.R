@@ -46,6 +46,7 @@
 #' @family repair and construction
 #' @export
 #' @examples
+#' construction_projects()
 #' construction_plan("fortification")
 #' construction_site_ok("fortification", "clear")
 #' construction_site_ok("minefield", "clear", existing = "minefield")
@@ -361,6 +362,13 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 #'   begin_construction("minefield", "RE") |>
 #'   progress_construction()
 #' game$works
+#' stopped <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1),
+#'                   category = "engineer") |>
+#'   begin_construction("minefield", "RE") |>
+#'   stop_construction("RE")
+#' stopped$projects
+#' tail(game_log(stopped), 1)
 begin_construction <- function(state, project = "minefield", units, hexes = NULL) {
   local_rulings(state)
   require_step(state, "construction")

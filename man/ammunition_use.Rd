@@ -25,7 +25,8 @@ for each target group.}
 A number.
 }
 \description{
-Points spent by the strength points that fire, attack or defend (50.0, 50.1,
+\code{ammunition_use()} gives the points spent by the strength points that fire,
+attack or defend (50.0, 50.1,
 50.11, 50.13, 50.14 and chart 50.2 with its errata): each function of a weapon has
 its own rate, and a player saves ammunition by using fewer points. Ammunition
 is used from the hex, from first line trucks or from a dump, not from convoys

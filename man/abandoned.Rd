@@ -13,9 +13,9 @@ abandoned(enemy_within_3 = FALSE, friendly_within_3 = FALSE)
 A tibble with the fate of \code{infantry} and \code{guns}.
 }
 \description{
-What happens to vehicles abandoned in a salt marsh off a road or track (53.3, 53.31):
-with an enemy combat unit within three hexes and no friendly one, infantry
-surrenders and guns are captured.
+\code{abandoned()} gives what happens to the men and guns of vehicles abandoned in a
+salt marsh off a road or track (53.3, 53.31): with an enemy combat unit within
+three hexes and no friendly one, infantry surrenders and guns are captured.
 }
 \examples{
 abandoned(enemy_within_3 = TRUE)

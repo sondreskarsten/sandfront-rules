@@ -54,6 +54,13 @@ game <- game_new(example_map(), strict = FALSE) |>
   begin_construction("minefield", "RE") |>
   progress_construction()
 game$works
+stopped <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1),
+                  category = "engineer") |>
+  begin_construction("minefield", "RE") |>
+  stop_construction("RE")
+stopped$projects
+tail(game_log(stopped), 1)
 }
 \seealso{
 Other repair and construction: 

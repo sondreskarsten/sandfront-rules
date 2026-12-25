@@ -74,6 +74,7 @@ supply_unit_limits("depot")
 supply_stack_limit("major city")
 dummies_allowed(7)
 alexandria_share(6)
+supply_unit_reacts(mover_cpa = 35)
 abstract_unit_fuel(c("tank", "infantry"), stacking = c(1, 1), trucks = c(0, 6))
 motorization_order_ok(historic = c(TRUE, FALSE), motorized = c(FALSE, TRUE))
 }

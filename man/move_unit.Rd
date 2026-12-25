@@ -147,6 +147,31 @@ game <- game_new(example_map(), strict = FALSE) |>
 legal_moves(game, "1 Test", budget = 1)
 moved <- move_unit(game, "1 Test", c("C2003", "C2004"))
 game_log(moved)
+# A German brigade has moved next to a Commonwealth tank battalion
+contact <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Tanks", "Commonwealth", "C2305", strength_of("Matilda Mk.II", 4)) |>
+  add_custom_unit("Brigade", "German", "C2306", strength_of("Pz III H", 9), stacking = 2)
+react(contact, "Tanks", "C2304", approached_by = "Brigade") |>
+  game_log()
+gone <- retreat_before_assault(contact, "Tanks", "C2304")
+game_log(gone)
+gone$units[, c("name", "hex", "cp_spent", "retreated")]
+# 10.36: three hexes away, or surrender when no path is given
+fall_back(contact, "Tanks", c("C2304", "C2303", "C2302")) |>
+  game_log()
+fall_back(contact, "Tanks") |>
+  game_log()
+# Broken down vehicles are captured and placed at the instant of capture
+wrecks <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Panzer", "German", "C2308", strength_of("Pz III H", 9))
+wrecks$vehicles <- tibble::tibble(
+  hex = "C2305", nation = "Commonwealth", model = "Matilda Mk.II", status = "broken down",
+  toe = 3, towed_stage = FALSE, towed_phase = FALSE
+)
+taken <- move_unit(wrecks, "Panzer", c("C2307", "C2306"))
+towed <- tow_captured(taken, "Panzer", "C2305", "Matilda Mk.II", c("C2306", "C2307", "C2308"))
+towed$vehicles
+game_log(towed)
 }
 \seealso{
 Other movement: 

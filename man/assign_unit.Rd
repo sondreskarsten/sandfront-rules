@@ -49,6 +49,13 @@ game <- game_new(example_map(), strict = FALSE) |>
   attach_unit("1 Bn", "Bde HQ") |>
   assign_unit("1 Bn", "Bde HQ", limit = 3)
 game_log(game)
+group <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("I Pz", "German", "C2102", strength_of("Pz III H", 6)) |>
+  add_custom_unit("I Inf", "German", "C2102", strength_of("s", 6, "Italian"),
+                  category = "infantry") |>
+  form_battle_group(c("I Pz", "I Inf"), "KG Test")
+group$units[, c("name", "headquarters", "attached_to")]
+tail(game_log(group), 1)
 }
 \seealso{
 Other organization: 

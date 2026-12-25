@@ -75,6 +75,9 @@ bombard("port", 150, roll = 64)
 bomb_points(rep(8, 20), torpedo_share = 0.5)
 bombard("axis convoy", 90, roll = 60)
 mine_harbor(12, rolls = c(2, 5))
+bombing_allowed("units", city_level = 3)
+bombing_allowed("trucks", city_level = 1)
+bombing_allowed("port", city_level = 3)
 }
 \seealso{
 Other aircraft: 

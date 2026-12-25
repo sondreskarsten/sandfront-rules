@@ -1,0 +1,146 @@
+---
+title: "Unclear rules, rulings and coverage"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Unclear rules, rulings and coverage}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 100)
+```
+
+The rulebook contradicts itself in places, cites cases that do not exist and is silent on some
+questions that play raises. The package does not hide these points. Each one is a row of
+`open_points` with the reading the package follows, the passages that reading rests on and a
+grade for how well the documentation supports it. This vignette shows how to read that table,
+how to choose another reading, and how to see which parts of the rulebook the functions cover.
+
+```{r setup}
+library(sandfront)
+```
+
+## How a point is settled
+
+A point is settled from the documentation, in this order of authority:
+
+1. the errata of September 1979;
+2. chart values and chart keys;
+3. the text of the numbered cases;
+4. section summaries and sequence outlines;
+5. chart notes and labels;
+6. printed examples.
+
+Within a level the specific passage goes before the general one. No reading is taken from house
+rules or from how the game is usually played.
+
+## The table of open points
+
+```{r open-points}
+dplyr::count(open_points, status)
+```
+
+* `verified`: an erratum, a chart value or the wording of a case settles the point.
+* `inferred`: the order of authority above settles it.
+* `ruling needed`: the print was read and is silent or bears both readings.
+* `unverifiable`: the passage could not be read in the scan.
+* `NA`: a note on the data, with no readings to choose from.
+
+`rulings()` lists the points that have readings, with the choice in force.
+
+```{r rulings}
+rulings()[, c("flag", "question", "default", "status")]
+```
+
+One point in full:
+
+```{r one-point}
+point <- rulings()[rulings()$flag == "F13", ]
+point$note
+point[, c("a", "b", "c")] |> as.list()
+point$default
+point$basis
+```
+
+`resolutions` holds every point that was settled when the printed text was compared with the
+rules data, with the kind of gap and the grade of the evidence.
+
+```{r resolutions}
+dplyr::count(resolutions, evidence)
+```
+
+## Choosing another reading
+
+`ruling()` returns the choice in force for a point. `set_rulings()` records other choices in a
+game; the actions on that game then follow them.
+
+```{r set-rulings}
+ruling("F13")
+game <- set_rulings(game_new(), F13 = "A")
+rulings(game)$choice[rulings(game)$flag == "F13"]
+```
+
+Rule functions take no game. `local_rulings()` puts choices in force until the calling function
+ends, which is how such a function is tried with another reading. Point F108 is the direction of
+a subtraction in case 39.35:
+
+```{r local-rulings}
+rulings()[rulings()$flag == "F108", c("a", "b", "default")] |> as.list()
+
+may_abort(maneuver = 45, best_enemy = 30, enemy_fighters = 6)
+
+as_printed <- function() {
+  local_rulings(list(F108 = "A"))
+  may_abort(maneuver = 45, best_enemy = 30, enemy_fighters = 6)
+}
+as_printed()
+```
+
+## Points without a default
+
+Where the documentation supports none of the readings, the point has no default.
+`rulings(open = TRUE)` lists these points.
+
+```{r open}
+rulings(open = TRUE)[, c("flag", "question")]
+```
+
+A function that reaches such a point stops with a condition of class `ruling_needed`. The message
+gives the readings and the call that sets one.
+
+```{r ruling-needed}
+needed <- tryCatch(ruling("F112"), ruling_needed = function(cnd) cnd)
+cat(conditionMessage(needed))
+```
+
+## Coverage
+
+Functions name the cases they carry out in their documentation or in the code. `coverage()`
+computes from the sources which functions name each case.
+
+```{r coverage}
+coverage("15.21")$functions[[1]]
+cases <- coverage()
+mean(cases$n_functions > 0)
+```
+
+`coverage_ledger()` does the same for every printed sentence. `disposition` is `cited` when a
+function names the case of the sentence, `open` when none does, and otherwise the reason why no
+function needs to.
+
+```{r ledger}
+ledger <- coverage_ledger()
+dplyr::count(ledger, disposition)
+ledger[ledger$disposition == "open", ] |>
+  dplyr::count(section, sort = TRUE) |>
+  head(5)
+```
+
+`rule_references` holds the references from one case to another, with `status` telling whether a
+reference is printed, used by the package, or both.
+
+```{r references}
+dplyr::count(rule_references, status)
+```

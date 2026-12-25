@@ -52,6 +52,9 @@ a voluntary abort (39.3).
 \examples{
 scramble(4, roll = 5)
 may_abort(fighter = FALSE, maneuver = 20, best_enemy = 34, screen = 12, enemy_fighters = 40)
+air_zone(fighters = 3)
+air_zone(fighters = 3, night = TRUE)
+night_search(roll = 3, night_fighter = TRUE)
 }
 \seealso{
 Other aircraft: 

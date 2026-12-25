@@ -1,0 +1,177 @@
+---
+title: "Getting started with sandfront"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with sandfront}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 100)
+```
+
+sandfront holds the rules of the 1979 board game *The Campaign for North Africa* in three forms:
+tables that restate the rulebook, functions that each carry out one or more numbered cases, and a
+game state that actions take and return. This vignette goes through the three in that order.
+
+```{r setup}
+library(sandfront)
+```
+
+## The rulebook as tables
+
+`rules` has one row for each numbered case. The text is the package's own wording; the case
+numbers and the values are the printed ones. `rule()` looks cases up by number.
+
+```{r rules}
+nrow(rules)
+rule("15.21")[, c("id", "section", "text")]
+```
+
+`params` holds the values a case fixes, as a named list.
+
+```{r params}
+str(rule("2.4")$params[[1]])
+```
+
+A case that the errata of September 1979 change carries the change in `erratum`, and `errata`
+holds the errata themselves.
+
+```{r errata}
+errata[1:3, c("id", "kind", "effect")]
+```
+
+`sentences` goes one level below the cases: one row for each printed sentence, heading, chart note
+and footnote, with what it says and whether a function names its case.
+
+```{r sentences}
+dplyr::count(sentences, kind, sort = TRUE)
+```
+
+The charts are in `charts`, by printed number. `chart()` returns one of them, and
+`chart_column()` and `chart_result()` read the charts that are entered with a value and a roll.
+
+```{r charts}
+chart("12.6")$title
+chart_column("12.6", value = 12, shift = -2)
+chart_result("12.6", part = "infantry", column = 4, roll = 65)
+```
+
+The units, weapons, planes, reinforcements and scenarios are tables as well.
+
+```{r oob}
+order_of_battle[1:3, c("name", "nation", "arrives_turn")]
+scenario_list()[, c("name", "start_turn", "end_turn", "victory")]
+```
+
+The map of sections A to E is in `map_hexes`, `map_sides` and `map_routes`; `printed_map()` turns
+them into a map that a game can be played on. `?map_hexes` describes how the sheets were read and
+where the reading is uncertain.
+
+```{r map}
+printed_map()
+dplyr::count(map_hexes, terrain, sort = TRUE)
+```
+
+## Rule functions
+
+A rule function is pure: it takes the facts the case needs and returns what the case says. Dice
+are default arguments, so a call without them rolls and a call with them is reproducible.
+
+```{r dice}
+set.seed(1)
+roll_d6(3)
+roll_d66()
+```
+
+```{r rule-functions}
+exerts_zoc(stacking = 2, raw_defence = 24)
+must_attack("artillery")
+weather_roll(turn = 30, roll = 34, location = 2)
+anti_armor_fire(raw = 50, shift = 1, roll = 43)
+```
+
+The help page of a function names the cases it carries out, for example `?exerts_zoc` for section
+10 and `?anti_armor_fire` for section 14.
+
+## A game
+
+`game_new()` starts a game, a list of tibbles. Every action takes a game as its first argument
+and returns a game, so actions are chained with the pipe. `example_map()` is a small made-up map
+for trying things out.
+
+```{r game}
+game <- game_new(example_map(), turn = 30, strict = FALSE) |>
+  add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 8), basic_morale = 1) |>
+  add_custom_unit("Guns", "Commonwealth", "C2003", strength_of("25-pounder Gun", 6)) |>
+  add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian")) |>
+  add_custom_unit("Panzer", "German", "C2008", strength_of("Pz III H", 5))
+game
+game$units[, c("unit_id", "name", "side", "category", "hex", "stacking")]
+```
+
+`strict = FALSE` lets an action run outside its own segment of the sequence of play, which keeps
+the examples short. With the default, `advance()` and `advance_to()` move the game through the
+sequence and an action is allowed only in its segment.
+
+### Movement
+
+`legal_moves()` lists the hexes a unit can reach with the capability points each costs, and
+`move_unit()` moves it along a path.
+
+```{r move}
+legal_moves(game, "Panzer") |> head(5)
+moved <- move_unit(game, "Panzer", c("C2007", "C2006"))
+game_log(moved)
+```
+
+A move that a rule forbids stops with a condition of class `rule_violation`. The condition
+carries the case, so a caller can tell which rule was broken.
+
+```{r violation}
+broken <- tryCatch(
+  move_unit(game, "Panzer", "C2001"),
+  rule_violation = function(cnd) cnd
+)
+conditionMessage(broken)
+broken$case
+```
+
+### Combat
+
+A barrage and a close assault, with the dice given:
+
+```{r combat}
+fought <- game |>
+  fire_barrage("Guns", "Foot", roll = 65) |>
+  close_assault("Tanks", "C2004", attacker_roll = 44, defender_roll = 33, morale_rolls = c(33, 33))
+game_log(fought)[, c("case", "text")]
+```
+
+Every entry of the log names the case that produced it. The log of a game is therefore also a
+list of the rules that were applied, in order.
+
+### Scenarios
+
+`scenario_game()` sets up one of the printed scenarios, by default on `example_map()`; pass
+`map = printed_map()` for the game map.
+
+```{r scenario}
+crusader <- scenario_game("Operation Crusader")
+crusader
+victory_table("Operation Crusader")
+```
+
+`simulate_game()` plays a scenario with random moves and checks after every stage that the state
+keeps its invariants. It plays without the logistics and air rules and tests the engine, not the
+quality of play. See `?simulate_game`.
+
+## Where to go next
+
+* `vignette("unclear-rules")`: points the rulebook leaves open, how they are settled, and how to
+  choose another reading.
+* `?rules`, `?charts`, `?order_of_battle`, `?map_hexes`: the tables.
+* `?game_new`, `?move_unit`, `?set_position`, `?sequence_of_play`: the state and its main actions.
+* `coverage()`: which functions name which case.

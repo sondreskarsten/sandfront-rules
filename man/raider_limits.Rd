@@ -103,9 +103,12 @@ raids; the strength of the brigade does not matter (27.86).
 \examples{
 raider_limits("SAS")
 commando_landing_cp(75)
+raider_supply_ok(ammunition = 1, fuel = 1)
 layforce_may_land(turns_there = 0)
 commando_supplied(stages_since_landing = 3)
 commando_replacement_need(2)
+commando_may_reembark(ships_in_hex = FALSE)
+sas_cpa(with_lrdg = TRUE)
 sas_raid_allowed(stages_since_raid = 4)
 }
 \seealso{
@@ -116,6 +119,7 @@ Other raiders and prisoners:
 \code{\link{raid}()},
 \code{\link{raider_values}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{surrender_units}()},
 \code{\link{voluntary_surrender}()}
 }

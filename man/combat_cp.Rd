@@ -29,7 +29,8 @@ hex_combat_cp(costs = 0, phasing = TRUE)
 A number of capability points.
 }
 \description{
-What a unit spends in one combat segment (11.2), whichever actions it takes: a
+\code{combat_cp()} gives what a unit spends in one combat segment (11.2), whichever
+actions it takes: a
 phasing unit never more than five and a non-phasing unit never more than three
 (11.24). Defending against a full assault that ends at -4 or worse costs 1 (11.27)
 and against a probe worse than -3 nothing (15.96). A probing unit that barrages

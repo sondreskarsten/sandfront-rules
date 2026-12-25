@@ -56,6 +56,23 @@
 #' supply_units(game)
 #' game <- spend_abstract_ammunition(game, "1 Tanks", "assault")
 #' supply_in_range(game, "1 Tanks")
+#'
+#' # Passing the allowance costs the fuel again; then points go to a second supply unit
+#' game <- spend_abstract_fuel(game, "1 Tanks", exceeding = TRUE) |>
+#'   add_supply_unit("C2002", "commonwealth", ammunition = 10, fuel = 10, name = "S2") |>
+#'   rearrange_supply("commonwealth supply 1", "S2", ammunition = 20, fuel = 30)
+#' supply_units(game)
+#'
+#' # A unit in the hex tries to destroy both supply units: 1 to 3 succeeds
+#' game <- add_custom_unit(game, "Foot", "Commonwealth", "C2002",
+#'                         strength_of("m", 6, "Commonwealth"))
+#' destroy_supply_units(game, "C2002", "commonwealth", rolls = c(2, 5)) |> supply_units()
+#'
+#' # With the air game two bomber squadrons draw on a depot
+#' game_new(example_map(), air = TRUE, strict = FALSE) |>
+#'   add_supply_unit("C2204", "commonwealth", kind = "depot", name = "D1") |>
+#'   supply_squadron("C2204", "commonwealth", fighters = FALSE, squadrons = 2) |>
+#'   supply_units()
 add_supply_unit <- function(state, hex = "C2002", side = "commonwealth", kind = c("supply unit", "dummy supply unit", "depot"),
                             ammunition = NULL, fuel = NULL, motorization = 0, name = NULL) {
   local_rulings(state)
@@ -376,6 +393,21 @@ capture_in_hex <- function(state, ids, hex) {
 #'   move_supply_unit("S1", c("C2003", "C2004"))
 #' supply_units(game)
 #' rail_supply_units(game, "S1", "C2008") |> supply_units()
+#'
+#' # One supply unit gets motorization points and is flown to a division
+#' # headquarters, another goes by sea
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_supply_unit("C2001", "commonwealth", name = "S2") |>
+#'   add_supply_unit("Alexandria", "commonwealth", name = "S3") |>
+#'   add_custom_unit("Lorries", "Commonwealth", "C2001", category = "truck",
+#'                   trucks = c(0, 40, 0)) |>
+#'   add_custom_unit("7 Armd Div", "Commonwealth", "C2006", category = "headquarters",
+#'                   stacking = 5) |>
+#'   motorize_supply_unit("S2", "Lorries", points = 30) |>
+#'   fly_supply_unit("S2", "C2006") |>
+#'   ship_supply_unit("S3", "Alexandria", "Tobruk")
+#' game_log(game, 3)[, c("case", "text")]
+#' supply_units(game)
 motorize_supply_unit <- function(state, supply_unit, convoy, points = 30) {
   local_rulings(state)
   require_step(state, organization_steps)
@@ -636,6 +668,28 @@ fly_supply_unit <- function(state, supply_unit, to = "C2006", planes = 0) {
 #'   add_custom_unit("88", "German", "C2002", strength_of("Light (20mm and 37mm Flak)", 2)) |>
 #'   remove_anti_air() |>
 #'   game_log()
+#'
+#' # The Axis units planned above go into a lane a game-turn later, the convoy is
+#' # attacked as it sails, and the Commonwealth units arrive in Cairo
+#' game$clock$turn <- 41
+#' game <- plan_abstract_convoy(game, lane = 2, supply_units = 2, motorization = 20)
+#' game$clock$turn <- 42
+#' game <- attack_abstract_convoy(game, lane = 2, division_hex = "C2105", dice = 66)
+#' game$clock$turn <- 44
+#' game <- receive_supply_units(game, "commonwealth", "E1730")
+#' game_log(game)[, c("turn", "case", "text")]
+#'
+#' # A raid on the fleet in Alexandria
+#' game_new(example_map(), strict = FALSE) |>
+#'   add_ship("Warspite", "BB", gun = 6, aa = 12, hex = "Alexandria") |>
+#'   raid_alexandria(roll = 6, dice = 11, plan_roll = 2) |>
+#'   game_log()
+#'
+#' # Motorization points lost on map E in the first game-turn of November 1940
+#' game_new(example_map(), turn = date_turn(1940, 11, 1), strict = FALSE) |>
+#'   add_custom_unit("Rear", "Commonwealth", "E2002", category = "truck", trucks = c(0, 100, 0)) |>
+#'   monthly_truck_losses("commonwealth") |>
+#'   game_log(1)
 plan_supply_units <- function(state, side = "axis", roll = roll_d6()) {
   local_rulings(state)
   require_step(state, "convoy schedule")
@@ -865,7 +919,7 @@ monthly_truck_losses <- function(state, side = "axis") {
 #'
 #' @returns A tibble with `hex`, `side` (the captor), `points`, `guards` and
 #'   `escaping`, the points that would get away.
-#' @family prisoners
+#' @family raiders and prisoners
 #' @export
 #' @examples
 #' stranded_prisoners(game_new())

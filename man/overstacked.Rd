@@ -13,8 +13,9 @@ overstacked(state)
 A tibble with \code{hex}, \code{total} and \code{limit}, empty if all is well.
 }
 \description{
-Hexes over the terrain limit (9.14, 9.31) or over the limit of zero-point
-units (9.25), counted by \code{\link[=stack_points]{stack_points()}} and \code{\link[=stack_ok]{stack_ok()}}.
+\code{overstacked()} lists the hexes of a game that hold more stacking points than
+the terrain allows (9.14, 9.31) or more than five unattached units of no
+stacking points (9.25), counted by \code{\link[=stack_points]{stack_points()}} and \code{\link[=stack_ok]{stack_ok()}}.
 }
 \examples{
 overstacked(game_new())

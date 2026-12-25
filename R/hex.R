@@ -18,8 +18,12 @@
 #' @family map
 #' @export
 #' @examples
+#' hex_xy(c("C4807", "B4801"))
+#' hex_name(x = 73, y = 48)
 #' hex_distance("C4807", "C4321")
 #' hex_neighbours("C4807")
+#' hex_ring("C4807", radius = 1)
+#' hexes_adjacent("C4807", "C4808")
 #' hex_same("A4834", "B4801")
 hex_xy <- function(hex = "C4807") tibble::new_tibble(list(x = hex_column(hex), y = hex_row(hex)), nrow = length(hex))
 

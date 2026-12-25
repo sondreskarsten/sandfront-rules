@@ -7,6 +7,10 @@
 #' step. `choose_player_a()` is the initiative declaration (7.15).
 #' `repeat_movement()` starts another round of movement and combat (8.22).
 #'
+#' Known fault: a game made by [game_new()] and not by [scenario_game()] stops
+#' with an error when `advance()` enters a stage of game-turn 58, see
+#' [stage_events()].
+#'
 #' A game starts on its first step, so what that step does without a choice is
 #' done when the step is left: the initiative of the first game-turn is rolled
 #' if no scenario has set it (7.14, 7.15), also when the game starts in a later
@@ -76,6 +80,18 @@
 #'   advance_to("weather")
 #' game
 #' game_log(game)
+#' current_step(game)[, c("step", "key", "phase", "stage")]
+#' # The first step is left with the dice of the initiative given
+#' first <- advance(game_new(turn = 30), leaving = c(6, 1))
+#' game_log(first)
+#' # Player A is named in the declaration step. In the release step the phasing
+#' # player starts another round of movement and combat.
+#' game <- game_new(turn = 30) |>
+#'   advance_to("declaration") |>
+#'   choose_player_a("commonwealth") |>
+#'   advance_to("release")
+#' current_step(game)[, c("key", "player", "side")]
+#' current_step(repeat_movement(game))[, c("key", "player", "side")]
 sequence_of_play <- function(logistics = FALSE, air = FALSE) {
   key <- paste(logistics, air)
   if (is.null(sequence_cache[[key]])) sequence_cache[[key]] <- build_sequence(logistics, air)
@@ -445,8 +461,9 @@ end_stage <- function(state) {
 
 #' Stacking in a game
 #'
-#' Hexes over the terrain limit (9.14, 9.31) or over the limit of zero-point
-#' units (9.25), counted by [stack_points()] and [stack_ok()].
+#' `overstacked()` lists the hexes of a game that hold more stacking points than
+#' the terrain allows (9.14, 9.31) or more than five unattached units of no
+#' stacking points (9.25), counted by [stack_points()] and [stack_ok()].
 #'
 #' @param state A game.
 #'

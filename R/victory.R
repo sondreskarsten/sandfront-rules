@@ -51,6 +51,21 @@
 #' game <- scenario_game("The Italian Campaign")
 #' victory_points(game)
 #' victory(game)$winner
+#' holds(game, "Tobruk", "axis")
+#' holds(game, "Tobruk", "commonwealth")
+#' # The first leg of a line of supply, from a hex to a dump of the side
+#' small <- game_new(example_map(), strict = FALSE) |>
+#'   add_dump("C2004", "axis", stores = 10)
+#' supply_line(small, "C2002", "axis")
+#' supply_line(small, "C2002", "axis", max_mp = 0.5)
+#' # Every hex of Alexandria and Cairo held at the end of two game-turns
+#' cities <- unlist(locations$hex[locations$place %in% c("Alexandria", "Cairo")])
+#' taken <- game_new(example_map(), turn = 40, strict = FALSE)
+#' for (hex in cities) {
+#'   taken <- add_custom_unit(taken, paste("Bn", hex), "German", hex, strength_of("Pz III H", 5))
+#' }
+#' taken <- track_capitals(taken) |> track_capitals()
+#' game_log(taken)[, c("case", "text")]
 holds <- function(state, place = "Tobruk", side = "axis", all_hexes = FALSE) {
   local_rulings(state)
   garrisoned(state, place, side, all_hexes)
@@ -193,6 +208,8 @@ track_capitals <- function(state) {
 #' campaign_level(300, 150)
 #' replacement_victory_points(35, 18, "Crusader I", "commonwealth")
 #' withdrawal_victory_points(c(2, 10), returns = 1)
+#' may_withdraw_again(turn = 60, returned_turn = 36)
+#' may_withdraw_again(turn = 59, returned_turn = 36)
 crusader_level <- function(difference = 0) {
   gap <- abs(difference)
   case_when(gap >= 10 ~ "strategic", gap >= 6 ~ "decisive", gap >= 1 ~ "tactical", .default = "draw")

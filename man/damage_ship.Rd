@@ -66,6 +66,11 @@ extracted, so they are arguments here.
 damage_ship(gun = 4, aa = 8, damage = 2)
 ship_bombardment(6, "BB", distance = 1)
 chariot_raid(roll = 1, dice = c(3, 4, 5))
+coastal_battery(raw = 12, vulnerability = 6)
+coastal_battery(raw = 12, vulnerability = 4, emplaced = TRUE)
+# A ship below half of its gun rating stays in port
+ship_may_sail(gun = 6, current = 2)
+ship_may_sail(gun = 6, current = 4, stages_in_port = 4, stages_at_sea = 2)
 }
 \seealso{
 Other ports and convoys: 

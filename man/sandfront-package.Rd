@@ -8,6 +8,14 @@
 \description{
 Functions, charts and a game state for the 1979 board game 'The Campaign for North Africa'. Each function carries out one or more numbered rule cases of the land, air, logistics and abstract games. Points where the rulebook contradicts itself are settled from its text; a ruling changes one.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/sondreskarsten/sandfront-rules}
+  \item Report bugs at \url{https://github.com/sondreskarsten/sandfront-rules/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Sondre \email{maintainer@example.com}
 

@@ -90,6 +90,45 @@ game <- game_new(example_map(), strict = FALSE) |>
 game$vehicles <- tibble::tibble(hex = "C2003", nation = "Commonwealth", model = "Matilda Mk.II",
   status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
 repair_hex(game, "C2003", rolls = 1)$vehicles
+# A tank delivery squadron tows two of the four points (22.65)
+recovery <- game_new(example_map(), turn = 10, strict = FALSE) |>
+  add_custom_unit("1 TDS", "Commonwealth", "C2003", strength_of()[0, ], "tank recovery", 0)
+recovery$vehicles <- game$vehicles
+towed <- squadron_tow(recovery, "1 TDS", "Matilda Mk.II", c("C2004", "C2005"), toe = 2)
+towed$vehicles
+game_log(towed)
+# Alone in an enemy zone of control the squadron is removed for eight game-turns (22.63)
+caught <- recovery |>
+  add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 12), stacking = 2) |>
+  check_squadrons()
+game_log(caught)
+caught$clock$turn <- 18
+return_squadron(caught, "1 TDS", "C2002") |>
+  game_log(1)
+# A German tank company in a Commonwealth minefield (26.15, 26.25)
+mined <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5))
+mined$works <- tibble::tibble(hex = "C2004", kind = "minefield", level = 1, max_level = 1,
+  side = "commonwealth")
+enter_minefield(mined, "Panzer", rolls = 5) |>
+  game_log()
+# Engineers that spend the stage in the field remove it (26.13)
+mined |>
+  add_custom_unit("Pioniere", "German", "C2004", strength_of("Pz I", 1), category = "engineer") |>
+  clear_minefields() |>
+  game_log()
+# A dummy is built, shows itself to the enemy and goes when the movement segment ends
+dummy <- game_new(example_map(), strict = FALSE) |>
+  add_custom_unit("RE", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 1),
+                  category = "engineer") |>
+  begin_construction("dummy minefield", "RE") |>
+  progress_construction() |>
+  edit_unit("RE", hex = "C2003") |>
+  add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5))
+shown <- enter_minefield(dummy, "Panzer")
+gone <- remove_dummy_minefields(shown)
+game_log(gone, 2)
+nrow(gone$works)
 }
 \seealso{
 Other repair and construction: 

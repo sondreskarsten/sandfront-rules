@@ -69,6 +69,7 @@ prisoner_points(c("infantry", "tank"), c(6, 4))
 prisoner_limits()
 escapee_fate(6)
 escapee_losses(11)
+escapees_recaptured(enemy_enters = TRUE, alone = FALSE)
 }
 \seealso{
 Other raiders and prisoners: 
@@ -78,6 +79,7 @@ Other raiders and prisoners:
 \code{\link{raider_limits}()},
 \code{\link{raider_values}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{surrender_units}()},
 \code{\link{voluntary_surrender}()}
 }

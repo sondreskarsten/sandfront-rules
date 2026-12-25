@@ -71,6 +71,7 @@ raid("pipeline", roll = 3)
 raid("dump", roll = 2, guard = 6, guard_roll = 9)
 raid_rommel(12)
 raid_sas(5)
+raider_spotted(roll = 6)
 }
 \seealso{
 Other raiders and prisoners: 
@@ -80,6 +81,7 @@ Other raiders and prisoners:
 \code{\link{raider_limits}()},
 \code{\link{raider_values}()},
 \code{\link{send_patrol}()},
+\code{\link{stranded_prisoners}()},
 \code{\link{surrender_units}()},
 \code{\link{voluntary_surrender}()}
 }

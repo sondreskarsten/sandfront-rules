@@ -681,8 +681,10 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
 #' Commonwealth (63.31) and the Axis (63.48) may change before play without
 #' spending replacement points: 6-pounder points for infantry battalions by their
 #' capability point allowance, the share of anti-tank units that may change guns,
-#' and the fixed strengths of the Axis units named. `upgrade_share()` counts the
-#' units of such a share, rounded up.
+#' and the fixed strengths of the Axis units named. `infantry_six_pounders()` gives
+#' the 6-pounder points an infantry battalion adds under 63.31: one for a battalion
+#' on foot, with an allowance of 10 or less, and two for a motorized one.
+#' `upgrade_share()` counts the units of such a share, rounded up.
 #'
 #' @param toe Strength points.
 #' @param fraction Fraction kept.
@@ -1033,6 +1035,22 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
 #' stock(game, "C4510", "axis")
 #' setup_open_items(game)
+#' # An entry that the set-up leaves open is placed and its units are organized
+#' entry <- which(game$setup$unit == "4 NZ Bde")
+#' game$setup[entry, c("side", "unit", "at", "placed")]
+#' game <- place_setup(game, entry, "E3613") |>
+#'   setup_attach("18th NZ Bn", "4th New Zealand Bde HQ") |>
+#'   setup_trucks("1st CCNN Div HQ", "129th Infantry Bn", c(0, 5, 0)) |>
+#'   place_setup_trucks("axis", "trucks: Tripoli", "Tripoli", c(0, 10, 0), load = c(fuel = 100))
+#' game_log(game, 4)[, c("case", "text")]
+#' # Play cannot begin while a dump is still to be placed
+#' tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
+#' \donttest{
+#' # Works that a scenario grants; scenario_game() takes more than five seconds
+#' race <- scenario_game("The Race for Tobruk")
+#' race <- place_setup_work(race, "commonwealth", "fortifications", "C4806")
+#' race$works[race$works$hex == "C4806", ]
+#' }
 setup_pools <- function(state) {
   local_rulings(state)
   state$setup_pools
@@ -1356,6 +1374,13 @@ require_setup_complete <- function(state) {
 #' starting_supply_units(80, air_facility = TRUE)
 #' starting_supply_units(100)
 #' attached_point_load(4, "fuel")
+#' loaded_points_may_detach(loaded = TRUE, same_parent = FALSE)
+#' loaded_points_may_detach(loaded = TRUE, same_parent = TRUE)
+#' game <- game_new(example_map(), strict = FALSE) |>
+#'   add_custom_unit("Foot", "Italian", "C2002", strength_of("s", 6, "Italian"),
+#'     trucks = c(10, 25, 10)) |>
+#'   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
+#' setup_motorization(game)
 motorization_points <- function(light = 0, medium = 0, heavy = 0) medium + heavy + 0 * light
 
 #' @rdname motorization_points
@@ -1425,7 +1450,10 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' * `"raid on rommel"`: not at El Alamein (63.5); free in the campaign (64.51).
 #'
 #' `convoy_lanes_allowed()` gives the lanes the Italian player may plan at the
-#' start (60.37). `scenario_initiative()` gives the side that holds the initiative
+#' start (60.37). Known fault: it returns a result only for the scenarios of
+#' group 1 up to 4 September 1940 and for group 2 in game-turn 26; any other
+#' scenario and game-turn stops with an error (8 of the 888 combinations of
+#' scenario and game-turn work). `scenario_initiative()` gives the side that holds the initiative
 #' without a roll: the Italians in game-turn 1 (60.6), the Axis to the end of
 #' game-turn 27 (61.5), the Commonwealth in the first stage of Crusader (62.7) and
 #' the Axis in the first stage of El Alamein (63.6), unless the players choose to
@@ -1450,6 +1478,11 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' scenario_allows(game, "fleet")
 #' scenario_initiative(game)
 #' scenario_over(game)
+#' # The Commonwealth fleet stays in port in game-turn 1
+#' tryCatch(require_scenario(game, "fleet", "commonwealth"),
+#'   rule_violation = function(cnd) conditionMessage(cnd))
+#' convoy_lanes_allowed("Graziani's Offensive", turn = 1)
+#' game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
 scenario_rules <- function(name = "Graziani's Offensive") {
   listed <- scenario_list()
   row <- listed[match(name, listed$name), ]
@@ -1679,7 +1712,10 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' of all this. `release_from_base()` releases a unit, `held_in_base()` tells
 #' whether units are still held and `require_released()` stops a move of a unit
 #' that is. `stage_events()` does what a scenario fixes for the start of a stage:
-#' the tanks that join 42 RTR in game-turn 58 (62.32).
+#' the tanks that join 42 RTR in game-turn 58 (62.32). Known fault: in game-turn
+#' 58 it stops with an error on a game that [scenario_game()] did not start, and
+#' so do [advance()] and [advance_to()] when such a game enters a stage of that
+#' game-turn.
 #'
 #' @param state A game started with [scenario_game()].
 #' @param unit Unit number or name.
@@ -1691,6 +1727,22 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' @examples
 #' game <- scenario_game("The Race for Tobruk")
 #' sum(held_in_base(game, game$units$unit_id))
+#' # The Polish brigade sets up in Cairo and is held there
+#' game <- place_setup(game, which(game$setup$unit == "Polish Bde"), "E1829")
+#' tryCatch(require_released(game, "1st Polish Bn"),
+#'   rule_violation = function(cnd) conditionMessage(cnd))
+#' # From game-turn 27 one battalion is released in an operations stage
+#' game$clock$turn <- 27
+#' game <- release_from_base(game, "1st Polish Bn")
+#' polish <- game$units$unit_id[game$units$name %in% c("1st Polish Bn", "2nd Polish Bn")]
+#' held_in_base(game, polish)
+#' game_log(game, 1)[, c("case", "text")]
+#' \donttest{
+#' # 42 RTR takes on its tanks in game-turn 58; scenario_game() takes more than five seconds
+#' crusader <- scenario_game("Operation Crusader")
+#' crusader$clock$turn <- 58
+#' game_log(stage_events(crusader), 1)[, c("case", "text")]
+#' }
 release_from_base <- function(state, unit) {
   local_rulings(state)
   me <- unit_of(state, unit)

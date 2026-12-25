@@ -144,6 +144,10 @@ repair_groups(tibble::tibble(
 ), side = "axis")
 field_truck_repair(roll = 1, light = 1, medium = 0, heavy = 2)
 repair_attempts("tank", "destroyed", "major", toe = 5, stores = 6, fuel = 20)
+# 22.37: a temporary facility in an enemy zone works only in a major city
+facility_repair_ok("temporary", in_city = FALSE, enemy_zoc = TRUE)
+facility_repair_ok("major", enemy_zoc = TRUE, weather = "sandstorm")
+repaired_as(c("light truck", "Pz II"))
 }
 \seealso{
 Other repair and construction: 

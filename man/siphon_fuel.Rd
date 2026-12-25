@@ -100,8 +100,12 @@ points for the unit, none if an enemy combat unit is next to either hex.
 Commonwealth railway in the rail phase (54.3, 54.31, 54.33, 54.35, and the
 sequence of play of 48.0 against 54.43): 1,500 tons in a stage in each direction
 (54.32), not in the direction troops took that stage, and not again that stage
-once unloaded. \code{close_railway()} names the stage of the month in which the
-railway is not used (54.34). The Axis uses the line with rolling stock it bought
+once unloaded. The stage of the month in which the railway is not used (54.34)
+is named by \code{close_railway()}, which the package does not export, so at
+present a player cannot name it. \code{railway_closed()} tells whether the railway
+carries nothing in the current stage: the stage that was named or, if none
+was named, the last operations stage of the month (54.34). The Axis uses the
+line with rolling stock it bought
 with \code{buy_rolling_stock()}: 250 stores and 100 fuel at a rail hex for 300 tons a
 stage, on at least five connected hexes it controls, never on the Barce line
 and never with new track (54.4, 54.42, 54.43, 54.45, 54.46). \code{rail_load_ok()} is
@@ -123,6 +127,36 @@ stock(game, "C2008", "commonwealth")
 siphon_source_ok("destroyed")
 recovery_allowed(engineering = TRUE)
 rail_load_ok(c("fuel", "stores"))
+
+# A tank unit drains the trucks in its hex, which holds no other fuel
+game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+  add_custom_unit("Convoy", "German", "C1903", category = "truck", trucks = c(0, 10, 0)) |>
+  add_custom_unit("Pz", "German", "C1903", strength_of("Pz III H", 5)) |>
+  add_dump("C1903", "axis", fuel = 60) |>
+  load_supplies("Convoy", fuel = 60) |>
+  siphon_fuel("Convoy", "Pz", fuel = 50)
+game_log(game, 1)[, c("case", "text")]
+
+# Engineers next to the salt marsh take over trucks abandoned in it
+game <- add_custom_unit(game, "Pioniere", "German", "C1904", strength_of("m", 3, "German"),
+                        category = "engineer")
+game$vehicles <- tibble::tibble(hex = "C1905", nation = "German", model = "medium truck",
+                                status = "abandoned", toe = 3, towed_stage = FALSE,
+                                towed_phase = FALSE)
+recover_vehicles(game, "Pioniere", "C1905", "medium truck") |> game_log(1)
+
+# The Axis buys rolling stock and runs a train
+game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+  add_dump("C2002", "axis", fuel = 5000, stores = 500) |>
+  buy_rolling_stock("C2002", sets = 2, hexes = 9) |>
+  rail_supplies("C2002", "C2008", "fuel", 4800, side = "axis") |>
+  game_log(2)
+
+# Open now; closed in the last stage of January 1941, as no other stage was named
+railway_closed(game)
+last_stage <- game_new(example_map(), turn = date_turn(1941, 1, 4), stage = 3,
+                       logistics = TRUE, strict = FALSE)
+railway_closed(last_stage)
 }
 \seealso{
 Other supply: 

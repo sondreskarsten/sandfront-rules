@@ -13,6 +13,26 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5).
 
+## Documentation
+
+* `README.Rmd` is the source of `README.md`; its examples are run when it is knit.
+* New vignettes: `vignette("sandfront")` on the rulebook tables, rule functions and state actions, and
+  `vignette("unclear-rules")` on open points, rulings and coverage.
+* `_pkgdown.yml` groups the reference pages by subject.
+* Every exported function is called in the examples of its help page (197 were not), and functions that
+  share a page are named in its text with the case they carry out.
+* `?rules` says what `status` in `rule_references` measures.
+* Help pages state the known faults of `convoy_lanes_allowed()`, `stage_events()`, `advance()` and
+  `engineer_rebuild_ok()`.
+* `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
+
+## Speed
+
+* What follows from a game state (formation membership, capability point allowance, mover, formation
+  size, zones of control) is worked out for the whole table at once. A stage of `simulate_game()` takes
+  about a fifth to a third of the time; seeded games give the same result as 0.3.1. The game state,
+  the exported functions and their arguments are unchanged.
+
 # sandfront 0.3.1
 
 Review against the play-through video "The 1,500 Hour Board Game" (603 claims, three council rounds),

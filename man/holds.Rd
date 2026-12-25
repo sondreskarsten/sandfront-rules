@@ -90,6 +90,21 @@ victory_table("Operation Crusader")
 game <- scenario_game("The Italian Campaign")
 victory_points(game)
 victory(game)$winner
+holds(game, "Tobruk", "axis")
+holds(game, "Tobruk", "commonwealth")
+# The first leg of a line of supply, from a hex to a dump of the side
+small <- game_new(example_map(), strict = FALSE) |>
+  add_dump("C2004", "axis", stores = 10)
+supply_line(small, "C2002", "axis")
+supply_line(small, "C2002", "axis", max_mp = 0.5)
+# Every hex of Alexandria and Cairo held at the end of two game-turns
+cities <- unlist(locations$hex[locations$place \%in\% c("Alexandria", "Cairo")])
+taken <- game_new(example_map(), turn = 40, strict = FALSE)
+for (hex in cities) {
+  taken <- add_custom_unit(taken, paste("Bn", hex), "German", hex, strength_of("Pz III H", 5))
+}
+taken <- track_capitals(taken) |> track_capitals()
+game_log(taken)[, c("case", "text")]
 }
 \seealso{
 Other game state: 

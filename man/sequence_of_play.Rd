@@ -60,6 +60,10 @@ step. \code{choose_player_a()} is the initiative declaration (7.15).
 \code{repeat_movement()} starts another round of movement and combat (8.22).
 }
 \details{
+Known fault: a game made by \code{\link[=game_new]{game_new()}} and not by \code{\link[=scenario_game]{scenario_game()}} stops
+with an error when \code{advance()} enters a stage of game-turn 58, see
+\code{\link[=stage_events]{stage_events()}}.
+
 A game starts on its first step, so what that step does without a choice is
 done when the step is left: the initiative of the first game-turn is rolled
 if no scenario has set it (7.14, 7.15), also when the game starts in a later
@@ -108,6 +112,18 @@ game <- game_new(turn = 30) |>
   advance_to("weather")
 game
 game_log(game)
+current_step(game)[, c("step", "key", "phase", "stage")]
+# The first step is left with the dice of the initiative given
+first <- advance(game_new(turn = 30), leaving = c(6, 1))
+game_log(first)
+# Player A is named in the declaration step. In the release step the phasing
+# player starts another round of movement and combat.
+game <- game_new(turn = 30) |>
+  advance_to("declaration") |>
+  choose_player_a("commonwealth") |>
+  advance_to("release")
+current_step(game)[, c("key", "player", "side")]
+current_step(repeat_movement(game))[, c("key", "player", "side")]
 }
 \seealso{
 Other sequence of play: 

@@ -73,6 +73,8 @@ tells which strength points may be detached as patrol points (16.11 with errata,
 patrol(2, rolls = c(3, 4, 2))
 patrol_allowed(per_hex = c(2, 1), range = 4)
 patrol_supplies(3)
+patrol_eligible(c("recce", "tank", "tank"), model = c(NA, "Mark VI Light", "Matilda Mk.II"))
+patrol_eligible("infantry", motorized = c(TRUE, FALSE))
 }
 \seealso{
 Other combat: 
