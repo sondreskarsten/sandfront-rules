@@ -395,6 +395,8 @@ build_dump <- function(state, unit, kind = "dump") {
   me <- unit_of(state, unit)
   require_step(state, "construction", NULL)
   require_rule(!me$hex %in% enemy_controlled(state, me$side), "24.9", "A dump may not be built in an enemy zone of control.")
+  weather <- weather_over(state, me$hex)
+  require_rule(weather_effects(weather)$construction, if (weather == "sandstorm") "29.42" else "29.54", paste("There is no construction in a", weather))
   plan <- construction_plan(if (kind == "dump") "dump" else "dummy dump")
   if (state$options$logistics && plan$stores > 0) state <- take_supplies(state, me$hex, me$side, stores = plan$stores, holder = me$unit_id, case = "24.13")
   state |>

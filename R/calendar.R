@@ -143,7 +143,7 @@ weather_roll <- function(turn = 1, roll = roll_d66(), location = roll_d6()) {
 #' @export
 weather_at <- function(weather = weather_roll(), hex = "C4807", terrain = "clear") {
   known <- str_detect(hex, "^[A-E]\\d{4}$")
-  section <- if_else(hex %in% "Deversoir", "E", str_sub(hex, 1, 1))
+  section <- if_else(hex %in% off_map_fields, "E", str_sub(hex, 1, 1))
   inside <- section %in% weather$sections
   spared <- weather$kind == "sandstorm" & (terrain %in% c("delta", "sea") | inside & is_sea(hex))
   if_else((known | section == "E") & inside & !spared, weather$kind, "normal")
