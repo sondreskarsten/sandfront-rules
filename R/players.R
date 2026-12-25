@@ -1444,14 +1444,22 @@ random_orders <- list(
     units <- units[map_dbl(units$unit_id, \(id) sum(strength_in(state, id)$toe)) < units$max_toe, ]
     wanted <- map(seq_len(nrow(spare)), \(i) if (trained[i]) unique(units$hex[units$nation == spare$nation[i] & replacement_fits(lots$class[i], units$category)]) else
       if (crowded[i] && side == "commonwealth") hexes_of("Helwan"))
-    going <- which(lengths(wanted) > 0 & !map2_lgl(spare$hex, wanted, \(hex, goals) hex %in% goals))
+    # 9.14, 20.46, 20.76: arrivals take room in Cairo and Alexandria, and points leave in the truck convoy phase only.
+    cities <- if (side == "commonwealth") c(hexes_of("Cairo"), hexes_of("Alexandria"))
+    blocking <- crowded & spare$hex %in% cities
+    going <- which(blocking | lengths(wanted) > 0 & !map2_lgl(spare$hex, wanted, \(hex, goals) hex %in% goals))
     held <- unique(state$units$hex[state$units$active & on_map(state$units$hex)])
     orders <- list()
-    for (i in head(going[order(!crowded[going], stats::runif(length(going)))], 6)) {
+    going <- going[order(!crowded[going], stats::runif(length(going)))]
+    for (i in c(going[blocking[going]], head(going[!blocking[going]], 6))) {
+      if (blocking[i] && stack_ok(state, spare$hex[i], 2)) next
       points <- unit_cpa(state, spare$unit_id[i])
       reach <- legal_moves(state, spare$unit_id[i], points)
       reach <- reach[!reach$hex %in% held | map_lgl(reach$hex, \(hex) !hex %in% held || stack_ok(state, hex, ceiling(lots$toe[i] / 5))), ]
-      way <- way_to(state, spare$unit_id[i], wanted[[i]], points, reach)
+      way <- if (length(wanted[[i]]) > 0) way_to(state, spare$unit_id[i], wanted[[i]], points, reach)
+      if (blocking[i] && (is.null(way) || tail(way$path, 1) %in% cities)) {
+        way <- way_out(state, spare$unit_id[i], cities)
+      }
       if (is.null(way)) next
       order <- order_of("move_unit", spare$unit_id[i], way$path, off_road = way$off_road)
       done <- carry_out(state, order)
@@ -1842,10 +1850,10 @@ keeps_stacks <- function(state, orders) {
 }
 
 # 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
-way_out <- function(state, id) {
+way_out <- function(state, id, closed = NULL) {
   points <- detect(seq(floor(unit_cpa(state, id)), 0), \(cp) can_run(state, id, cp))
   if (is.null(points)) return(NULL)
-  reach <- legal_moves(state, id, points)
+  reach <- filter(legal_moves(state, id, points), !.data$hex %in% closed)
   weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
   room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
   for (hex in unique(c(pick_some(room, 5), head(room, 40)))) {
