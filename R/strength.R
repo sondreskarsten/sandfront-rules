@@ -240,20 +240,17 @@ target_class <- function(strength = strength_of(), category = "tank") {
 #' stacking_limit("mountain")
 #' stacking_total(c(2, 1, 1), replacement_points = 6)
 unit_size <- function(stacking = 1) {
-  case_when(stacking >= 5 ~ "division", stacking >= 3 ~ "large brigade", stacking >= 2 ~ "brigade",
-            stacking >= 1 ~ "battalion", .default = "company")
+  rank <- findInterval(stacking, c(1, 2, 3, 5))
+  rank[is.na(rank)] <- 0
+  c("company", "battalion", "brigade", "large brigade", "division")[rank + 1]
 }
 
 #' @rdname unit_size
 #' @export
 is_shell <- function(size = "battalion", share = 1, category = "infantry") {
-  case_when(
-    size == "division" ~ share <= 0.5,
-    size %in% c("large brigade", "brigade") ~ share < 2 / 3 - 1e-9,
-    size == "battalion" & category == "artillery" ~ share < 0.25,
-    size == "battalion" ~ share < 0.5,
-    .default = FALSE
-  )
+  guns <- category %in% "artillery"
+  size %in% "division" & share <= 0.5 | size %in% c("large brigade", "brigade") & share < 2 / 3 - 1e-9 |
+    size %in% "battalion" & (guns & share < 0.25 | !guns & share < 0.5)
 }
 
 #' @rdname unit_size

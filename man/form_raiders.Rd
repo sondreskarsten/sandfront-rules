@@ -52,7 +52,14 @@ intercept_convoy(
 
 raid_on_rommel(state, unit, roll = roll_2d6(), kin = FALSE)
 
-land_commandos(state, unit, hex, sea_hexes = 50, by = c("sea", "air"))
+land_commandos(
+  state,
+  unit,
+  hex,
+  sea_hexes = 50,
+  by = c("sea", "air"),
+  feature_distance = 1
+)
 
 commando_in_supply(state, unit)
 
@@ -99,6 +106,8 @@ sas_raid(state, unit, roll = roll_d6())
 \item{sea_hexes}{Sea hexes the ships moved.}
 
 \item{by}{\code{"sea"} or \code{"air"}.}
+
+\item{feature_distance}{Hexes from the target to the nearest recognizable land feature (42.44).}
 }
 \value{
 A game; \code{commando_in_supply()} a logical.
@@ -176,11 +185,9 @@ commandos <- game_new(example_map(), turn = 20, strict = FALSE) |>
   add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
     strength_of("m", 4, "Commonwealth"))
 commando_in_supply(commandos, layforce)
-ashore <- land_commandos(commandos, layforce, "C2305", sea_hexes = 60)
+ashore <- add_ship(commandos, "Ajax", "CA", 4, 8, hex = "C2305") |>
+  land_commandos(layforce, "C2305", sea_hexes = 60)
 commando_in_supply(ashore, layforce)
-ashore$ships <- dplyr::bind_rows(ashore$ships, data.frame(ship = "Glengyle",
-  type = "transport", gun = 0, aa = 1, current = 1, hex = "C2305", at_sea = 0, in_port = 0,
-  fired = FALSE))
 home <- reembark_commandos(ashore, layforce)
 game_log(home)[, c("case", "text")]
 # The SAS raids the planes on an Axis airfield
