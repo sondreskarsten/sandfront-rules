@@ -12,7 +12,7 @@ engineer_kind(
   category = "engineer",
   stacking = 1,
   headquarters = FALSE,
-  engineering = TRUE,
+  engineering = category == "engineer",
   name = ""
 )
 
