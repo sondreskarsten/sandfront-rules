@@ -288,7 +288,7 @@ unused_points <- function(state, side) {
   lines <- map(nations, \(nation) {
     lines <- if (nation == "Commonwealth") charts[["20.78"]]$C_equipment else charts[["20.66"]][[str_to_lower(nation)]]
     items <- map_chr(lines, "item")
-    listed <- map_dbl(lines, \(line) as.numeric(last(keep(map(line$periods, "number"), is.numeric))))
+    listed <- map_dbl(lines, \(line) sum(as.numeric(keep(map(line$periods, "number"), is.numeric))))
     booked <- filter(state$pool, .data$nation == .env$nation, !(state$pool[["lane"]] %||% rep(NA, nrow(state$pool))) %in% 0)
     tibble(item = items, available = map2_dbl(items, listed, \(item, total) pool_total(state, nation, item, total)),
            used = map_dbl(items, \(item) sum(booked$points[booked$item == item])))

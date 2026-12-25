@@ -4,6 +4,10 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Where the Axis replacement pool gives an item two numbers, the total is their sum (20.61, 20.66). `replacement_limits()`,
+  `plan_replacements()` and the unused points of `victory()` (64.74) counted only the last number, 169 points too few.
+* In the Short campaign half of the early Italian points, rounded up, are gone (64.53); `short_campaign_pool()` rounded up
+  the half that remains.
 * Anti-armor fire is simultaneous: `fire_anti_armor()` notes the losses, and the new `resolve_anti_armor()` takes them off
   when all fire is done (14.0). `close_assault()`, `assault_hex()`, `end_combat()` and `advance()` call it.
 * Units in reserve neither barrage, fire anti-armor nor assault (18.0), and a unit in Reserve II neither reacts nor
