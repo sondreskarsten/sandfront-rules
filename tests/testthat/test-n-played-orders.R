@@ -187,6 +187,8 @@ positions <- list(
     game$ports <- tibble::tibble(port = "Tobruk", level = 3, blocked = 2)
     game
   },
+  reconnoitre_lane = \() air(turn = 20) |> add_planes("167 Maryland", 12, "Luqa", squadron = "69 Sqn") |> convoy(spotted = FALSE) |>
+    fly_mission("69 Sqn", "lane 2", "convoy reconnaissance"),
   guard_lanes = \() air(turn = 20) |> add_planes("Bf. 110", 12, "Sicily", "German", "ZG 26") |> convoy(),
   bomb_lanes = \() air(turn = 20) |> add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |> convoy(),
   deliver_by_air = \() air() |> add_planes("Bombay Mk. I", 6, "C2002", squadron = "216 Sqn") |> field("C2002", "commonwealth") |> field("C2008", "commonwealth") |>
