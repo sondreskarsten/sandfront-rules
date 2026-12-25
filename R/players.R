@@ -5,6 +5,7 @@ step_plan <- tribble(
   "air planning", "commonwealth", "send_malta_flak",
   "air planning", "commonwealth", "rebuild_air_facility",
   "air planning", "commonwealth", "raid_on_rommel",
+  "air planning", "both", "designate_strategic",
   "air planning", "axis", "malta_raid",
   "air planning", "commonwealth", "fly_over_malta",
   "malta raid", "axis", "cancel_malta_raid",
@@ -401,16 +402,20 @@ random_orders <- list(
     open <- get_mark(state, "Malta", "raid level") > 0 && get_mark(state, "Malta", "raid cancelled") == 0
     if (open && sample(20, 1) == 1) list(order_of("cancel_malta_raid")) else list()
   },
+  designate_strategic = function(state, side) {
+    if (side == "axis" && get_mark(state, "Malta", "raid level") > 0) return(list())
+    planes <- filter(ready_squadrons(state, side), .data$role == 0)
+    home <- filter(planes, base_region(.data$base) %in% if (side == "axis") c("Sicily", "Italy") else "Malta")
+    scouts <- if (side == "commonwealth") capable(planes, "convoy reconnaissance")
+    aside <- unique(c(home$squadron, pick_some(scouts$squadron, 2)))
+    if (length(aside) == 0) list() else list(order_of("designate_strategic", aside))
+  },
   malta_raid = function(state, side) {
-    chart <- c("Graziani's Offensive (60.0)", "Race for Tobruk (61.0)", "Crusader (62.0)", "Last Chance (63.0; no Malta)", "Campaign Game (64.0, either)")
-    scenario <- chart[state$options$group]
-    if (is.na(scenario) || str_detect(scenario, "no Malta")) return(list())
-    left <- map_dbl(1:4, \(level) malta_commitment(scenario, level) - get_mark(state, "Malta", paste("level", level, "used")))
+    left <- map_dbl(1:4, \(level) malta_commitment(commitment_row(state), level) - get_mark(state, "Malta", paste("level", level, "used")))
     levels <- which(left > 0)
-    planes <- capable(filter(ready_squadrons(state, side), .data$base %in% c("Sicily", "Italy"), .data$role %in% c(0, 2)), "bomb")
-    based <- summarise(planes, count = sum(.data$count), .by = "plane")
-    if (length(levels) == 0 || nrow(based) == 0) return(list())
-    list(order_of("malta_raid", pick_some(levels), set_names(based$count, based$plane), scenario = scenario))
+    planes <- filter(state$planes, .data$side == .env$side, .data$base %in% c("Sicily", "Italy"), .data$count > 0)
+    if (length(levels) == 0 || nrow(planes) == 0) return(list())
+    list(order_of("malta_raid", pick_some(levels)))
   },
   fly_over_malta = function(state, side) {
     planes <- filter(ready_squadrons(state, side), base_region(.data$base) == "Malta")
@@ -861,7 +866,7 @@ random_orders <- list(
     foes <- unique(foes[on_map(foes)])
     coast <- state$map$hexes$hex[state$map$hexes$coastal %in% TRUE & hex_xy(state$map$hexes$hex)$x >= hex_xy("B0129")$x]
     near <- setdiff(coast[coast %in% unlist(map(foes, hex_neighbours))], foes)
-    if (length(near) == 0 || ship$hex == "Valletta" || !ship_may_sail(ship$gun, ship$current, ship$in_port, ship$at_sea, ship$hex)) return(list())
+    if (length(near) == 0 || ship$hex == "Valletta" || !ship_may_sail(ship$gun, ship$current, ship$in_port, ship$at_sea, ship$hex, get_mark(state, ship$ship, "below half") > 0)) return(list())
     list(order_of("sail", ship$ship, pick_some(near), sea_hexes = 60))
   },
   transfer_planes = function(state, side) {

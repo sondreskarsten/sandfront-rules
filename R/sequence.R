@@ -157,6 +157,8 @@ advance_to <- function(state, key = "movement", side = NULL) {
 choose_player_a <- function(state, player_a = "commonwealth") {
   local_rulings(state)
   require_step(state, "declaration")
+  require_rule(player_a %in% c("axis", "commonwealth"), "7.16", paste(player_a, "is no side."))
+  require_rule(is.na(state$clock$player_a), "7.11", "The order of the stage is chosen already.")
   state$clock$player_a <- player_a
   note(state, "7.15", player_a, " is player A")
 }

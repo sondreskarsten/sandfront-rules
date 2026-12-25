@@ -12,11 +12,16 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   fight would take past its limit.
 * Each vehicle unit burns fuel for the distance it moved itself, not for that of its parent. Motorcycles use
   none, and neither do headquarters whose strength is printed in parentheses (49.14).
+* `designate_strategic()` sets squadrons aside for strategic missions before the Axis rolls for Malta (33.0, 41.0,
+  39.16); a strict game asks for it. `malta_raid()` reads the scenario and the planes in Italy and Sicily from the
+  game (44.23, 44.25, 44.41), bombers in Crete stay out of the raid (44.21), and a storm of the last operations
+  stage no longer grounds the strategic missions of the next game-turn (29.0).
+* `choose_player_a()` takes one of the two sides, once a stage (7.11, 7.16).
 * Bombers and fighters fly to a convoy lane only after the search has located a convoy there, and all bombers
   of a lane attack together, once a game-turn (41.65, 41.66). `fly_mission()` took them before the search.
 * `sail()`: ships reach Valletta only from Alexandria and return only there, the stage of the trip is neither
-  port nor sea time (30.18), a ship below half its guns stays in port (30.36) and the San Giorgio never moves
-  (30.17).
+  port nor sea time and no second trip fits in it (30.18), a ship that fell below half its guns stays in port
+  until it has more than half again (30.36) and the San Giorgio never moves (30.17).
 * El Alamein: units change their guns before play without replacement points (63.31, 63.48;
   `upgrade_at_start()`, open point F208). In The Long Retreat Axis replacement points stay in Tripoli until a
   share is released, and the cut to 5% covers infantry and trucks too (63.47).

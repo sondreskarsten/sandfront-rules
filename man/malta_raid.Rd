@@ -2,6 +2,7 @@
 % Please edit documentation in R/e-extra.R
 \name{malta_raid}
 \alias{malta_raid}
+\alias{designate_strategic}
 \alias{cancel_malta_raid}
 \alias{rebuild_air_facility}
 \alias{move_on_malta}
@@ -10,13 +11,9 @@
 \alias{bomb_convoy}
 \title{Malta and the convoy lanes in a game}
 \usage{
-malta_raid(
-  state,
-  level = 1,
-  based = c(`Ju. 88D` = 0),
-  roll = roll_2d6(),
-  scenario = "Campaign Game (64.0, either)"
-)
+malta_raid(state, level = 1, based = NULL, roll = roll_2d6(), scenario = NULL)
+
+designate_strategic(state, squadron)
 
 cancel_malta_raid(state)
 
@@ -35,18 +32,20 @@ bomb_convoy(state, squadron, lane = 2, roll = roll_d66(), with = NULL)
 
 \item{level}{Availability level 1 to 4.}
 
-\item{based}{Named numbers of Axis planes in Italy and Sicily by type.}
+\item{based}{Named numbers of Axis planes in Italy and Sicily by type; those of
+the game when left out.}
 
 \item{roll}{Dice: the sum of two for the Malta table, one die for building, two
 dice (11 to 66) for the lanes.}
 
-\item{scenario}{Name of the scenario on chart 44.41.}
+\item{scenario}{Name of the scenario on chart 44.41; that of the game when left
+out.}
+
+\item{squadron, with}{Squadrons.}
 
 \item{facility}{Name of the field.}
 
 \item{standard}{Standard level of the field.}
-
-\item{squadron, with}{Squadrons.}
 
 \item{to}{Field on Malta.}
 
@@ -66,10 +65,13 @@ raid (44.25). The planes the table gives are recorded for each type: the share
 of the planes in play that may fly, and the planes from outside the game, which
 stand ready in Sicily as squadron \code{"Malta table <plane>"} for this raid only
 and never take losses (44.22, 44.28). Planes from Africa join only up to those
-numbers (44.26, 44.27), see \code{\link[=malta_from_africa]{malta_from_africa()}}; \code{\link[=fly_mission]{fly_mission()}} holds every
+numbers (44.26, 44.27) and planes based in Crete not at all (44.21), see \code{\link[=malta_from_africa]{malta_from_africa()}}; \code{\link[=fly_mission]{fly_mission()}} holds every
 Axis flight of the raid to the table. \code{cancel_malta_raid()} calls the raid off after the roll;
 the level stays used and no map planes may fly (44.29). Malta is never invaded
-(44.0, 44.3). \code{rebuild_air_facility()} rolls on chart 44.5 once a game-turn for
+(44.0, 44.3). \code{designate_strategic()} sets squadrons aside for strategic missions
+before the roll, for the whole game-turn (33.0, 41.0, 39.16): Malta, its defence
+and the convoy lanes. A strict game asks for it, and a squadron set aside flies
+no land support even if it never took off. \code{rebuild_air_facility()} rolls on chart 44.5 once a game-turn for
 a field on Malta, up to its standard level and without supplies (44.12, 44.13);
 with \code{facility = "off-map"} the one roll for all Commonwealth off-map fields
 is recorded (36.5). \code{move_on_malta()} shifts planes between the fields of Malta
@@ -89,6 +91,12 @@ game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
 game_log(game)
 cancel_malta_raid(game) |>
   game_log(1)
+# Two squadrons are kept for Malta and the lanes
+game_new(example_map(), air = TRUE, strict = FALSE) |>
+  add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |>
+  designate_strategic("KG 30") |>
+  malta_raid(2, roll = 7) |>
+  game_log(2)
 # Fields and flak on Malta
 malta <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn")
