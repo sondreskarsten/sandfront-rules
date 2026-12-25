@@ -4,6 +4,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `game_invariants()` knows that commandos taken aboard wait in Alexandria (27.77). It reported them as units off the map.
 * `plan_replacements()` and `roll_production()` plan before play what the scenario asks for: the Axis points of November
   1941 in Crusader (62.47) and the Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). During play
   points are planned in the convoy schedule phase only (20.63).
