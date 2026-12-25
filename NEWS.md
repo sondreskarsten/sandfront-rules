@@ -10,6 +10,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   fight would take past its limit.
 * Each vehicle unit burns fuel for the distance it moved itself, not for that of its parent. Motorcycles use
   none, and neither do headquarters whose strength is printed in parentheses (49.14).
+* Bombers and fighters fly to a convoy lane only after the search has located a convoy there, and all bombers
+  of a lane attack together, once a game-turn (41.65, 41.66). `fly_mission()` took them before the search.
 * `sail()`: ships reach Valletta only from Alexandria and return only there, the stage of the trip is neither
   port nor sea time (30.18), a ship below half its guns stays in port (30.36) and the San Giorgio never moves
   (30.17).

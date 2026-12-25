@@ -450,6 +450,10 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   if (lane) {
     number <- as.numeric(str_extract(hex, "\\d+"))
     require_rule(number %in% convoy_lanes(state$clock$turn)$lane, "56.14", paste(hex, "is not in use in this game-turn."))
+    if (mission != "convoy reconnaissance") {
+      sighted <- state$convoys$spotted[state$convoys$turn == state$clock$turn & state$convoys$lane == number]
+      require_rule(any(sighted), "41.65", paste("No convoy was located in", hex, "yet; planes are assigned to a lane after the search."))
+    }
     from <- base_region(mine$base)
     charted <- if (on_map(mine$base)) lane_distance(number, "Africa", rally_legs(mine$base)) else if (from %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(number, from) else NA
     if (!is.na(charted)) {
