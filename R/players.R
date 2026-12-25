@@ -576,7 +576,7 @@ random_orders <- list(
     guns <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("gun"))
     guns <- guns[map_lgl(guns$unit_id, \(id) any(strength_in(state, id)$class == "anti-tank" & strength_in(state, id)$toe > 0)), ]
     if (nrow(guns) == 0) return(list())
-    units <- filter(active_units(state, side), if (side == "axis") .data$headquarters & .data$stacking < 5 else .data$category == "infantry" & .env$state$clock$turn >= 75)
+    units <- filter(active_units(state, side), if (.env$side == "axis") .data$headquarters & .data$stacking < 5 else .data$category == "infantry" & .env$state$clock$turn >= 75)
     pair <- pick_row(inner_join(select(units, "unit_id", "hex", "nation"), select(guns, from = "unit_id", "hex", "nation"), by = c("hex", "nation"), relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("augment_anti_tank", pair$unit_id, pair$from, if (side == "axis") 3 else 1))
   },
@@ -663,7 +663,7 @@ random_orders <- list(
   },
   form_raiders = function(state, side) {
     kind <- if (side == "axis") "Almasy" else "LRDG"
-    units <- filter(free_units(state, side), .data$category == "recce", .data$morale >= .data$basic_morale, side == "commonwealth" | .data$nation == "German")
+    units <- filter(free_units(state, side), .data$category == "recce", .data$morale >= .data$basic_morale, .env$side == "commonwealth" | .data$nation == "German")
     if (sum(str_starts(state$units$name, kind)) >= raider_limits(kind)$max_units) return(list())
     map(pick_some(units$unit_id), \(id) order_of("form_raiders", id, kind))
   },

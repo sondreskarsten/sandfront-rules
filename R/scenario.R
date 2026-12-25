@@ -1550,7 +1550,7 @@ place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", h
     require_rule(company || dump || town || box, "59.44", "Supply trucks start with a friendly combat unit, at a dump, in a city, village or oasis, or for the Axis off the map.")
   }
   if (spec$case == "62.34" && on_map(hex) && hex_distance(hex, "C4807") <= 5) {
-    near <- filter(state$units, .data$side == side, .data$category == "truck", on_map(.data$hex))
+    near <- filter(state$units, .data$side == .env$side, .data$category == "truck", on_map(.data$hex))
     near <- near[map_dbl(near$hex, \(h) hex_distance(h, "C4807")) <= 5, ]
     total <- c(sum(near$light), sum(near$medium), sum(near$heavy)) + points
     require_rule(all(total <= c(10, 20, 10)), "62.34", "At most 10 light, 20 medium and 10 heavy truck points start within five hexes of Tobruk.")

@@ -246,6 +246,8 @@ test_that("62.34: few trucks start within five hexes of Tobruk", {
   game$setup_pools <- sandfront:::setup_pool_table(scenarios[[3]], TRUE, TRUE)
   expect_equal(tail(place_setup_trucks(game, "commonwealth", "trucks: maps C to E", "C4807", c(10, 20, 10))$units$heavy, 1), 10)
   expect_error(place_setup_trucks(game, "commonwealth", "trucks: maps C to E", "C4807", c(0, 21, 0)), class = "rule_violation")
+  axis <- add_custom_unit(game, "Axis trucks", "German", "C4807", trucks = c(10, 20, 10))
+  expect_equal(tail(place_setup_trucks(axis, "commonwealth", "trucks: maps C to E", "C4807", c(10, 20, 10))$units$heavy, 1), 10)
 })
 
 test_that("63.76, 63.77: minefields are real or dummy within their numbers", {
