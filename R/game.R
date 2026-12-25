@@ -349,10 +349,10 @@ check_eliminated <- function(state, id) {
   for (one in id) {
     table <- strength_in(state, one)
     if (nrow(table) > 0 && sum(table$toe) <= 0 && unit_of(state, one)$active) {
-      if (unit_of(state, one)$headquarters && all(table$class %in% gun_classes)) {
+      if (unit_of(state, one)$headquarters && all(table$class %in% c(gun_classes, "tank", "recce"))) {
         if (get_mark(state, one, "non-combat headquarters") == 0) {
           state <- set_mark(state, one, "non-combat headquarters", 1, "game") |>
-            note("3.34", unit_of(state, one)$name, " has lost its last gun point and stays as a non-combat headquarters")
+            note("3.34", unit_of(state, one)$name, " has lost its last point and stays as a non-combat headquarters")
         }
         next
       }

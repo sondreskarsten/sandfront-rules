@@ -1130,6 +1130,11 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   state
 }
 
+planes_out <- function(state, key) {
+  out <- which(!is.na(state$planes$mission))
+  length(out) > 0 && (key == "strategic maintenance" || any(get_mark(state, state$planes$squadron[out], "role") != 2))
+}
+
 #' @rdname add_planes
 #' @export
 return_planes <- function(state, rolls = NULL) {

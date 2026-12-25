@@ -30,6 +30,13 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   read, so only facilities built in play repaired anything, and Benghazi was no major facility in Crusader.
 * `send_patrol()` counts the light tanks of a mixed unit or headquarters and takes the losses of the patrol from them
   (16.11, 16.12). It read the first model of the unit only.
+* Patrols, second round. Only the phasing side sends one, with whole points and no unit named twice (16.12). An infantry
+  point lost on patrol takes the truck that carried it (16.33). `patrol_report()` measures against the strength the
+  units had when the patrol came (16.51). A hex counts as barraged by its mark, not by a name found in the log (16.21).
+* A headquarters that loses its last tank or armored car stays in play as a non-combat headquarters, as one that loses its
+  last gun does (3.34, 3.35).
+* `place_dummy_tanks()` is refused where an Italian combat unit or headquarters stands (16.43).
+* `leave_step()` lands the planes that are still out on strategic missions when the maintenance step ends (38.32).
 * `send_patrol(victim = )`: the owner of the hex names the combat unit that takes the objective loss. Without combat
   units a truck point in the hex goes first (16.34).
 * Units that enter the map at A2802 go on along the road when the hex has five units without stacking points (8.85, 9.25);

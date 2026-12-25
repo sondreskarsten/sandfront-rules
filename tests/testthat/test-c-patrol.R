@@ -187,3 +187,41 @@ test_that("16.45, 16.51: a unit with the name of the dummy still reports within 
     place_dummy_tanks("C2003")
   expect_error(patrol_report(game, "C2003", dummy_name = "Tanks", reported_toe = c(Tanks = 9)), class = "rule_violation")
 })
+
+test_that("3.34, 3.35: a headquarters that loses its last tank stays without combat strength", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Regt HQ", "Italian", "C2003", strength_of("CV 33 (L3/35)", 1, "Italian"), category = "headquarters") |>
+    add_custom_unit("Foot", "Commonwealth", "C2004", strength_of("m", 6, "Commonwealth"))
+  game <- set_units(game, unit_of(game, "Regt HQ")$unit_id, headquarters = TRUE)
+  after <- send_patrol(game, "Regt HQ", "C2004", rolls = c(5, 1, 1))
+  expect_true(unit_of(after, "Regt HQ")$active)
+  expect_equal(get_mark(after, unit_of(after, "Regt HQ")$unit_id, "non-combat headquarters"), 1)
+})
+
+test_that("16.12, 16.21: whole points of different units, and a barrage on a unit with a longer name bars nothing", {
+  expect_error(send_patrol(patrol_game(), "Cars", "C2004", points = 1.5), class = "rule_violation")
+  expect_error(send_patrol(patrol_game(), c("Cars", "Cars"), "C2004"), class = "rule_violation")
+  game <- patrol_game() |> note("12.6", "10 points on 2nd Foot, roll 11: pinned, 0 points lost")
+  expect_no_error(send_patrol(game, "Cars", "C2004", rolls = c(1, 1, 1)))
+})
+
+test_that("16.34, 16.51: the report speaks of the strength before the objective loss", {
+  after <- send_patrol(patrol_game(), "Cars", "C2004", rolls = c(1, 4, 6))
+  expect_equal(patrol_report(after, "C2004", reported_toe = c(Foot = 8))$toe, 8)
+  expect_error(patrol_report(after, "C2004", reported_toe = c(Foot = 3)), class = "rule_violation")
+})
+
+test_that("16.33: the trucks of motorised infantry lost on patrol go with it", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Lorried", "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
+  game <- set_units(game, unit_of(game, "Lorried")$unit_id, medium = 6)
+  expect_equal(unit_of(send_patrol(game, "Lorried", "C2004", rolls = c(5, 1, 1)), "Lorried")$medium, 5)
+})
+
+test_that("16.43: no dummy tanks beside an Italian unit", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 6, "German"), category = "tank") |>
+    add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
+  expect_error(place_dummy_tanks(game, "C2004", nation = "German"), class = "rule_violation")
+})
