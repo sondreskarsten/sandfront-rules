@@ -604,6 +604,7 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
       }
       state <- add_custom_unit(state, label, nation, hex, table, "replacement", 0)
       state <- set_units(state, tail(state$units$unit_id, 1), training = 99)
+      state <- set_mark(state, tail(state$units$unit_id, 1), "repaired", repair_stage_index(state), until = "game")
     }
     state <- note(state, "22.5", repaired[i], " ", groups$model[i], " return as ", repaired_as(groups$model[i]))
   }

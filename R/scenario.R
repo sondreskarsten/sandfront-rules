@@ -2760,6 +2760,10 @@ game_invariants <- function(state, since = NULL) {
   carriers <- setdiff(unique(cargo$holder[cargo$kind == "cargo"]), gone)
   heavy <- carriers[map_dbl(as.integer(carriers), \(id) truck_use(state, id)) > 1 + 1e-9]
   planes <- state$planes[pmax(state$planes$refitted, state$planes$fuelled, state$planes$armed) > state$planes$count, ]
+  # 9.14, 9.31: stacking counts at the end of a movement segment, so points repaired after it wait for the next one.
+  waiting <- state$units$unit_id[state$units$category == "replacement"]
+  waiting <- waiting[get_mark(state, waiting, "repaired") == repair_stage_index(state)]
+  crowded <- crowded_hexes(set_units(state, waiting, active = FALSE))
   known <- state$log$case %in% c(rules$id, names(charts), sentences$rule_id) | str_remove(state$log$case, "\\.0$") %in% sections
   tribble(
     ~check, ~ok, ~detail,
@@ -2768,7 +2772,7 @@ game_invariants <- function(state, since = NULL) {
     "no supplies below zero", all(stock >= 0), paste(state$supplies$hex[rowSums(state$supplies[c("ammunition", "fuel", "stores", "water")] < 0) > 0], collapse = ", "),
     "units on the map or in a box", all(placed), paste(head(unique(state$units$hex[!placed]), 10), collapse = ", "),
     "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
-    "stacking limits hold", length(crowded_hexes(state)) == 0, paste(crowded_hexes(state), collapse = ", "),
+    "stacking limits hold", length(crowded) == 0, paste(crowded, collapse = ", "),
     "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
     "cargo fits its trucks", length(heavy) == 0, paste(heavy, collapse = ", "),
     "no supplies with a unit out of play", length(gone) == 0, paste(gone, collapse = ", "),
