@@ -247,14 +247,16 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' `move_raider()` moves a raider as a recce vehicle unit out of
 #' sight (27.3, 27.32, 27.33), never above 50 capability points (27.37), never
 #' into an enemy-occupied hex except to raid (27.42) and, in the logistics game,
-#' only after its weekly draw (27.35); each enemy-controlled hex entered asks for
+#' unless it ended the last game-turn without its weekly draw (27.35); each enemy-controlled hex entered asks for
 #' a spotting roll and a 6 eliminates the raider (27.34, 27.41, 27.43).
 #' `supply_raider()` makes the weekly draw in a friendly dump, oasis or bir and
 #' `check_raider_supply()` removes raiders without water at the end of the
 #' game-turn (27.35). `spot_raider()` lets an enemy unit in the hex of a raider
 #' pay one capability point to try, once in a stage (27.44). `raid_hex()` carries
 #' out a raid with the limits of [raid_allowed()] and applies its result (27.5,
-#' 27.52 to 27.58). `intercept_convoy()` stops an enemy truck convoy that passes
+#' 27.52 to 27.58); from a hex beside the target the raider first enters it, for the
+#' points of the terrain and at the risk of being spotted (27.41, 27.42).
+#' `intercept_convoy()` stops an enemy truck convoy that passes
 #' within four capability points and raids it (27.59). `raid_on_rommel()` is the
 #' raid of 27.6. `land_commandos()` puts Layforce or the SAS ashore or drops the
 #' SAS from the air (27.72, 27.73, 27.75, 27.81, 27.83), `commando_in_supply()`
@@ -278,6 +280,8 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param cargo Supply the truck point destroyed in a raid carries: `"ammunition"`,
 #'   `"fuel"`, `"stores"` or `"water"`; the largest load if `NULL`.
 #' @param convoy The truck convoy; for `raid_hex()` the first one in the hex if `NULL`.
+#' @param plane Type of plane that a raid on planes hits first (27.54).
+#' @param spot_roll Die for spotting the raider as it enters an enemy-controlled hex to raid (27.41, 27.43).
 #' @param exit_path Hexes by which the raider leaves after an interception.
 #' @param kin See [raid_rommel()].
 #' @param sea_hexes Sea hexes the ships moved.
@@ -404,9 +408,7 @@ move_raider <- function(state, unit, path, rolls = NULL, with = NULL) {
     require_rule(commando_kind(sas$name) %in% "SAS" && raider_kind(me$name) %in% "LRDG" && sas$hex == me$hex, "27.88", "Only the SAS Brigade travels with an LRDG unit, from the hex they share.")
     require_rule(sas$cp_spent + sum(cost$cp) <= sas_cpa(with_lrdg = TRUE), "27.88", paste("With an LRDG unit", sas$name, "has", sas_cpa(with_lrdg = TRUE), "capability points."))
   }
-  if (state$options$logistics) {
-    require_rule(get_mark(state, me$unit_id, "raider fuel") == 1, "27.35", paste(me$name, "has not drawn its fuel this game-turn."))
-  }
+  require_raider_fuel(state, me)
   watched <- intersect(path[-1], enemy_controlled(state, me$side))
   dice <- rolls %||% roll_d6(length(watched))
   require_rule(length(dice) >= length(watched), "27.43", paste("A spotting die is needed for each of", length(watched), "hexes."))
@@ -440,13 +442,13 @@ supply_raider <- function(state, unit) {
   dump <- any(state$supplies$hex == me$hex & state$supplies$side == me$side & state$supplies$kind == "dump")
   enemy <- any(state$units$active & state$units$side != me$side & state$units$hex == me$hex)
   require_rule((dump || well) && !enemy, "27.35", paste(me$name, "draws supplies in a friendly dump, oasis or bir."))
-  if (get_mark(state, me$unit_id, "raider fuel") == 0) {
+  stocked <- !state$options$logistics || (dump && raider_supply_ok(usable_stock(state, me$hex, me$side)$ammunition, usable_stock(state, me$hex, me$side)$fuel))
+  if (get_mark(state, me$unit_id, "raider fuel") == 0 && (stocked || !well)) {
     if (state$options$logistics) {
-      have <- usable_stock(state, me$hex, me$side)
-      require_rule(raider_supply_ok(have$ammunition, have$fuel), "27.35", paste(me$name, "must wait until one ammunition and two fuel points are there."))
+      require_rule(stocked, "27.35", paste(me$name, "must wait until one ammunition and two fuel points are there."))
       state <- take_supplies(state, me$hex, me$side, ammunition = 1, fuel = 2, case = "27.35")
     }
-    state <- set_mark(state, me$unit_id, "raider fuel", 1, until = "turn")
+    state <- set_mark(state, me$unit_id, "raider fuel", 1, until = "turn") |> set_mark(me$unit_id, "raider waits", 0, until = "game")
   }
   wet <- well || (dump && (!state$options$logistics || stock(state, me$hex, me$side)$water >= 1))
   if (wet) state <- set_mark(state, me$unit_id, "raider water", 1, until = "turn")
@@ -463,7 +465,14 @@ check_raider_supply <- function(state) {
   for (id in teams$unit_id[get_mark(state, teams$unit_id, "raider water") == 0]) {
     state <- eliminate_raider(state, id, "27.35", "no water this game-turn")
   }
-  state
+  unfed <- teams$unit_id[get_mark(state, teams$unit_id, "raider fuel") == 0]
+  set_mark(state, unfed, "raider waits", 1, until = "game")
+}
+
+# 27.35: one draw in each game-turn, at any stage of it, so that five stages may
+# pass between two. A raider that ended a game-turn without its draw waits for it.
+require_raider_fuel <- function(state, me) {
+  require_rule(!state$options$logistics || get_mark(state, me$unit_id, "raider waits") == 0, "27.35", paste(me$name, "waits for its fuel."))
 }
 
 #' @rdname form_raiders
@@ -484,12 +493,38 @@ spot_raider <- function(state, unit, raider, roll = roll_d6()) {
 #' @rdname form_raiders
 #' @export
 raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard = NULL, guard_roll = roll_2d6(), replacements = NULL,
-                     second_roll = roll_d6(), cargo = NULL, convoy = NULL) {
+                     second_roll = roll_d6(), cargo = NULL, convoy = NULL, plane = NULL, spot_roll = roll_d6()) {
   local_rulings(state)
   me <- unit_of(state, unit)
   hex <- hex_id(hex)
   foe <- other_side(me$side)
   require_rule(me$category == "raider" && me$active, "27.5", paste(me$name, "is no raider."))
+  require_step(state, "movement", me$side)
+  raid_target(state, me, hex, target, roll, guard, guard_roll, replacements, second_roll, cargo, convoy, plane, spot_roll)
+}
+
+# 27.42, 27.62: a raider beside its target enters the hex as in any move, for the
+# points of the terrain and at the risk of 27.41 where the enemy controls it.
+enter_to_raid <- function(state, me, hex, cost, spot_roll) {
+  allowance <- raider_values()$cpa
+  entry <- if (me$hex == hex) 0 else {
+    step <- path_cost(state$map, c(me$hex, hex), raider_values()$moves_as, state$weather, minefields_for(state, me$side), FALSE, allowance)
+    require_rule(all(step$allowed), "27.32", paste(me$name, "cannot enter", hex))
+    require_raider_fuel(state, me)
+    sum(step$cp)
+  }
+  require_rule(me$cp_spent + entry + cost <= allowance, "27.37", paste(me$name, "has too few points left."))
+  if (me$hex == hex) return(state)
+  watched <- hex %in% c(enemy_controlled(state, me$side), combat_units(state, other_side(me$side), hex)$hex)
+  state <- spend_cp(state, me$unit_id, entry, allowance) |>
+    set_units(me$unit_id, hex = hex, cp_moved = me$cp_moved + entry, moved_now = TRUE)
+  if (!watched) return(state)
+  if (raider_spotted(spot_roll)) return(eliminate_raider(state, me$unit_id, "27.43", paste("spotted in", hex)))
+  note(state, "27.43", me$name, " is not spotted, roll ", spot_roll)
+}
+
+raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replacements, second_roll, cargo, convoy, plane = NULL, spot_roll = NULL) {
+  foe <- other_side(me$side)
   require_rule(me$hex == hex || hexes_adjacent(me$hex, hex), "27.42", paste(me$name, "is not next to", hex))
   cases <- c(pipeline = "27.52", airfield = "27.53", planes = "27.54", dump = "27.55", convoy = "27.57")
   require_rule(target %in% names(cases), "27.51", paste(target, "is no target of a raid."))
@@ -504,19 +539,21 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy")]
   trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck"]
   if (!is.null(convoy)) trucks <- intersect(trucks, unit_of(state, convoy)$unit_id)
+  prey <- if (target == "convoy") paste(me$unit_id, "convoy", trucks[1])
+  require_rule(is.null(prey) || get_mark(state, prey, "raided") == 0, "27.57", paste(me$name, "has raided this convoy this stage."))
   parked <- which(state$planes$base == hex & state$planes$side == foe & is.na(state$planes$mission))
   there <- switch(target, dump = length(dumps) > 0, convoy = length(trucks) > 0, planes = length(parked) > 0, TRUE)
   require_rule(there, cases[[target]], paste("There is no", target, "to raid in", hex))
   cost <- raid_cp(target)
-  require_rule(me$cp_spent + cost <= raider_values()$cpa, "27.37", paste(me$name, "has too few points left."))
+  state <- enter_to_raid(state, me, hex, cost, spot_roll)
+  if (!unit_of(state, me$unit_id)$active) return(state)
   if (target == "dump" && is.null(guard) && nrow(guards) > 0) guard <- raw_points(strength_in(state, guards$unit_id), "close_assault_defense", alone = TRUE)
   dummy <- target == "dump" && !"dump" %in% dumps
   replacements <- replacements %||% if (target == "convoy") men_aboard(state, trucks[1]) else "none"
   done <- raid(target, roll, guard, guard_roll, replacements, second_roll, dummy)
   state <- spend_cp(state, me$unit_id, cost, raider_values()$cpa)
-  state <- set_units(state, me$unit_id, hex = hex)
   state <- set_mark(state, me$unit_id, "on map", 1, until = "game")
-  state <- set_mark(state, paste(me$unit_id, target, hex), "raided", 1, until = "stage")
+  state <- set_mark(state, c(paste(me$unit_id, target, hex), prey), "raided", 1, until = "stage")
   if (target == "pipeline") state <- set_mark(state, me$unit_id, "pipeline raid", 1, until = "stage")
   if (target == "airfield") state <- set_mark(state, hex, "airfield raid", 1, until = "turn")
   state <- note(state, cases[[target]], me$name, " raids ", target, " in ", hex, ", roll ", roll, ": ", done$effect)
@@ -529,8 +566,8 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
       target,
       dump = hit_target(state, hex, "dump", 10, foe),
       planes = {
-        state$planes$count[parked] <- state$planes$count[parked] - ceiling_safe(state$planes$count[parked] / 10)
-        ready_at_most(state, parked)
+        first <- parked[order(!state$planes$plane[parked] %in% plane)]
+        lose_parked(state, first, ceiling_safe(sum(state$planes$count[parked]) / 10))
       },
       airfield = {
         rows <- which(state$works$hex == hex & state$works$kind == "airfield")
@@ -548,6 +585,12 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   state
 }
 
+lose_parked <- function(state, rows, points) {
+  here <- state$planes$count[rows]
+  state$planes$count[rows] <- here - pmin(here, pmax(0, points - (cumsum(here) - here)))
+  ready_at_most(state, rows)
+}
+
 men_aboard <- function(state, id) {
   men <- sum(strength_in(state, passengers(state, id))$toe)
   if (men == 0) return("none")
@@ -562,7 +605,8 @@ raider_pick <- function(state, id, cargo = NULL) {
 
 #' @rdname form_raiders
 #' @export
-intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements = NULL, second_roll = roll_d6(), exit_path = NULL, cargo = NULL) {
+intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements = NULL, second_roll = roll_d6(), exit_path = NULL, cargo = NULL,
+                             spot_roll = roll_d6()) {
   local_rulings(state)
   me <- unit_of(state, unit)
   trucks <- unit_of(state, convoy)
@@ -572,11 +616,16 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
   way <- if (me$hex == trucks$hex) me$hex else cheapest_path(state$map, me$hex, trucks$hex, budget = costs$range_cp, mover = "recce", weather = state$weather)
   require_rule(!is.null(way) && convoy_interceptable(sum(path_cost(state$map, way, "recce", state$weather)$cp)), "27.59",
                paste(trucks$name, "does not pass within four capability points of", me$name))
+  require_raider_fuel(state, me)
+  if (me$hex != trucks$hex && trucks$hex %in% enemy_controlled(state, me$side)) {
+    if (raider_spotted(spot_roll)) return(eliminate_raider(state, me$unit_id, "27.43", paste("spotted in", trucks$hex)))
+    state <- note(state, "27.43", me$name, " is not spotted, roll ", spot_roll)
+  }
   allowance <- unit_cpa(state, trucks$unit_id)
   state <- set_units(state, trucks$unit_id, cp_spent = min(trucks$cp_spent + costs$convoy_cp, max(allowance, trucks$cp_spent)), halted = TRUE)
   state <- set_units(state, me$unit_id, hex = trucks$hex)
   state <- note(state, "27.59", me$name, " intercepts ", trucks$name, " in ", trucks$hex)
-  state <- raid_hex(state, me$unit_id, trucks$hex, "convoy", roll, replacements = replacements, second_roll = second_roll, cargo = cargo, convoy = trucks$unit_id)
+  state <- raid_target(state, unit_of(state, me$unit_id), trucks$hex, "convoy", roll, NULL, NULL, replacements, second_roll, cargo, trucks$unit_id)
   if (is.null(exit_path) || !unit_of(state, me$unit_id)$active) return(state)
   exit <- full_path(unit_of(state, me$unit_id), exit_path)
   cost <- path_cost(state$map, exit, "recce", state$weather)
@@ -589,7 +638,7 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
 
 #' @rdname form_raiders
 #' @export
-raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
+raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE, spot_roll = roll_d6()) {
   local_rulings(state)
   require_scenario(state, "raid on rommel", "commonwealth")
   me <- unit_of(state, unit)
@@ -602,12 +651,13 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
   require_rule(rommel_raids_allowed(made, campaign), "27.64", "No more raids on Rommel are allowed.")
   cost <- raid_cp("Rommel")
   allowance <- raider_values()$cpa
-  require_rule(me$cp_spent + cost <= allowance, "27.37", paste(me$name, "has too few points left."))
+  state <- enter_to_raid(state, me, rommel$hex, cost, spot_roll)
+  me <- unit_of(state, me$unit_id)
+  if (!me$active) return(state)
   company <- filter(state$units, .data$active, .data$hex == rommel$hex, .data$side == "axis", .data$name != "Rommel",
                     !.data$category %in% setdiff(non_combat, "headquarters"))
   result <- raid_rommel(roll, nrow(company) > 0, kin, allowance - me$cp_spent - cost)
   state <- spend_cp(state, me$unit_id, cost, allowance) |>
-    set_units(me$unit_id, hex = rommel$hex) |>
     set_mark("commonwealth", "rommel raids", made + 1, until = "game") |>
     set_mark(me$unit_id, "on map", 1, until = "game") |>
     note("27.63", me$name, " raids Rommel in ", rommel$hex, ", roll ", result$roll)
@@ -715,14 +765,14 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
   require_rule(facility, "27.85", paste("There is no Axis air facility in", me$hex))
   require_rule(sas_raid_allowed(FALSE, TRUE, since, this_month), "27.87", "The SAS raids once a month, with six stages between raids.")
   share <- raid_sas(roll)
-  parked <- which(state$planes$base == me$hex & state$planes$side == "axis")
-  gone <- ceiling_safe(state$planes$count[parked] * share)
-  state$planes$count[parked] <- state$planes$count[parked] - gone
-  ready_at_most(state, parked) |>
+  parked <- which(state$planes$base == me$hex & state$planes$side == "axis" & is.na(state$planes$mission))
+  before <- sum(state$planes$count)
+  for (rows in split(parked, state$planes$plane[parked])) state <- lose_parked(state, rows, ceiling_safe(sum(state$planes$count[rows]) * share))
+  state |>
     spend_cp(me$unit_id, raid_cp("SAS")) |>
     set_mark(me$unit_id, "sas raid stage", repair_stage_index(state), until = "game") |>
     set_mark(me$unit_id, "sas raid month", month, until = "game") |>
-    note("27.86", me$name, " raids ", me$hex, ", roll ", roll, ": ", sum(gone), " planes destroyed")
+    note("27.86", me$name, " raids ", me$hex, ", roll ", roll, ": ", before - sum(state$planes$count), " planes destroyed")
 }
 
 #' Prisoners in a game

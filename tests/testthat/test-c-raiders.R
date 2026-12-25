@@ -105,7 +105,16 @@ test_that("27.35: the weekly draw of a raider", {
   expect_true(raider_supply_ok(1, 2))
   expect_false(raider_supply_ok(1, 1))
   game <- raider_game(logistics = TRUE)
-  expect_error(move_raider(game, "LRDG 1", "C2004"), class = "rule_violation")
+  expect_equal(unit_of(move_raider(game, "LRDG 1", "C2004"), "LRDG 1")$hex, "C2004")
+  waits <- set_mark(game, unit_of(game, "LRDG 1")$unit_id, "raider waits", 1, until = "game")
+  expect_error(move_raider(waits, "LRDG 1", "C2004"), class = "rule_violation")
+  spring <- waits
+  spring$map$hexes$place[spring$map$hexes$hex == "C2003"] <- "bir"
+  drunk <- supply_raider(spring, "LRDG 1")
+  id <- unit_of(game, "LRDG 1")$unit_id
+  expect_equal(c(get_mark(drunk, id, "raider water"), get_mark(drunk, id, "raider waits")), c(1, 1))
+  fed <- add_dump(waits, "C2003", "commonwealth", ammunition = 3, fuel = 5) |> supply_raider("LRDG 1")
+  expect_equal(unit_of(move_raider(fed, "LRDG 1", "C2004"), "LRDG 1")$hex, "C2004")
   expect_error(supply_raider(game, "LRDG 1"), class = "rule_violation")
   short <- add_dump(game, "C2003", "commonwealth", ammunition = 1, fuel = 1)
   expect_error(supply_raider(short, "LRDG 1"), class = "rule_violation")
@@ -126,6 +135,10 @@ test_that("27.35: a raider without water at the end of the game-turn is eliminat
   after <- supply_raider(game, "LRDG 2") |> advance_to("turn end")
   expect_false(unit_of(after, "LRDG 1")$active)
   expect_true(unit_of(after, "LRDG 2")$active)
+  second <- unit_of(after, "LRDG 2")$unit_id
+  expect_equal(get_mark(after, second, "raider waits"), 0)
+  spring <- set_mark(game, second, "raider water", 1, until = "turn") |> advance_to("turn end")
+  expect_equal(get_mark(spring, second, "raider waits"), 1)
 })
 
 test_that("27.52: a pipeline goes on 1 to 4, once in a stage", {
@@ -134,7 +147,7 @@ test_that("27.52: a pipeline goes on 1 to 4, once in a stage", {
   game <- raider_game()
   blown <- raid_hex(game, "LRDG 1", "C2004", "pipeline", roll = 4)
   expect_true("destroyed pipeline" %in% blown$works$kind)
-  expect_equal(unit_of(blown, "LRDG 1")$cp_spent, 5)
+  expect_equal(unit_of(blown, "LRDG 1")$cp_spent, 5.5)
   expect_true("27.52" %in% blown$log$case)
   expect_error(raid_hex(blown, "LRDG 1", "C2005", "pipeline", roll = 1), class = "rule_violation")
   guarded <- game |> add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
@@ -169,7 +182,7 @@ test_that("27.54: planes on the ground lose 10% on 1 or 2 and a 6 costs the raid
   hit <- raid_hex(game, "LRDG 1", "C2004", "planes", roll = 1)
   expect_equal(hit$planes$count, 10)
   both <- raid_hex(hit, "LRDG 1", "C2004", "airfield", roll = 1)
-  expect_equal(unit_of(both, "LRDG 1")$cp_spent, 10)
+  expect_equal(unit_of(both, "LRDG 1")$cp_spent, 10.5)
   expect_equal(raid_cp("airfield and planes"), 10)
   lost <- raid_hex(game, "LRDG 1", "C2004", "planes", roll = 6)
   expect_false(unit_of(lost, "LRDG 1")$active)
@@ -187,12 +200,12 @@ test_that("27.55: a dump loses 10% on 1 or 2; guards are met with two dice", {
   expect_equal(stock(raid_hex(game, "LRDG 1", "C2004", "dump", roll = 3), "C2004", "axis")$fuel, 100)
   expect_error(raid_hex(game, "LRDG 1", "C2005", "dump", roll = 1), class = "rule_violation")
   guarded <- game |> add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian"))
-  through <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 2, guard_roll = 10)
+  through <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 2, guard_roll = 10, spot_roll = 1)
   expect_equal(stock(through, "C2004", "axis")$fuel, 90)
-  stopped <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 2, guard_roll = 8)
+  stopped <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 2, guard_roll = 8, spot_roll = 1)
   expect_false(unit_of(stopped, "LRDG 1")$active)
   expect_equal(stock(stopped, "C2004", "axis")$fuel, 100)
-  six <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 6, guard_roll = 12)
+  six <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 6, guard_roll = 12, spot_roll = 1)
   expect_false(unit_of(six, "LRDG 1")$active)
   expect_true(raid("dump", 2, guard = 9, guard_roll = 9)$success)
   with_a <- function() {
@@ -256,24 +269,24 @@ rommel_game <- function(...) {
 
 test_that("27.61 to 27.64: the raid on Rommel", {
   game <- rommel_game()
-  removed <- raid_on_rommel(game, "LRDG 1", roll = 12)
+  removed <- raid_on_rommel(game, "LRDG 1", roll = 12, spot_roll = 1)
   expect_false(unit_of(removed, "Rommel")$active)
-  expect_equal(unit_of(removed, "LRDG 1")$cp_spent, 10)
+  expect_equal(unit_of(removed, "LRDG 1")$cp_spent, 10.5)
   expect_true("27.63" %in% removed$log$case)
-  lost <- raid_on_rommel(game, "LRDG 1", roll = 9)
+  lost <- raid_on_rommel(game, "LRDG 1", roll = 9, spot_roll = 1)
   expect_false(unit_of(lost, "LRDG 1")$active)
-  slow <- raid_on_rommel(game, "LRDG 1", roll = 2)
+  slow <- raid_on_rommel(game, "LRDG 1", roll = 2, spot_roll = 1)
   expect_equal(get_mark(slow, "axis", "initiative 3 until"), slow$clock$turn + 2)
-  broke <- raid_on_rommel(edit_unit(game, "LRDG 1", cp_spent = 40), "LRDG 1", roll = 7)
+  broke <- raid_on_rommel(edit_unit(game, "LRDG 1", cp_spent = 39.5), "LRDG 1", roll = 7, spot_roll = 1)
   expect_false(unit_of(broke, "LRDG 1")$active)
-  expect_error(raid_on_rommel(edit_unit(game, "LRDG 1", cp_spent = 41), "LRDG 1", roll = 7), class = "rule_violation")
+  expect_error(raid_on_rommel(edit_unit(game, "LRDG 1", cp_spent = 41), "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
   far <- edit_unit(game, "LRDG 1", hex = "C2008")
-  expect_error(raid_on_rommel(far, "LRDG 1", roll = 7), class = "rule_violation")
+  expect_error(raid_on_rommel(far, "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
   tries <- set_mark(game, "commonwealth", "rommel raids", 4, until = "game")
-  expect_error(raid_on_rommel(tries, "LRDG 1", roll = 7), class = "rule_violation")
-  scenario <- raid_on_rommel(game, "LRDG 1", roll = 7)
+  expect_error(raid_on_rommel(tries, "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
+  scenario <- raid_on_rommel(game, "LRDG 1", roll = 7, spot_roll = 1)
   scenario$options$scenario <- "Operation Crusader"
-  expect_error(raid_on_rommel(scenario, "LRDG 1", roll = 7), class = "rule_violation")
+  expect_error(raid_on_rommel(scenario, "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
   expect_true(rommel_raids_allowed(3, campaign = TRUE))
   expect_false(rommel_raids_allowed(1, campaign = FALSE))
 })
@@ -418,4 +431,39 @@ test_that("27.82, 27.85, 27.86, 27.87: the SAS raids planes on the ground", {
   guarded <- game |> add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
   expect_error(sas_raid(guarded, "Special Air Service Bde", roll = 6), class = "rule_violation")
   expect_error(sas_raid(edit_unit(game, "Special Air Service Bde", hex = "C2008"), "Special Air Service Bde", roll = 6), class = "rule_violation")
+})
+
+test_that("27.41, 27.42: a raider that enters the hex of its target may be spotted first", {
+  dump <- raider_game() |>
+    add_dump("C2004", "axis", fuel = 100) |>
+    add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian"))
+  seen <- raid_hex(dump, "LRDG 1", "C2004", "dump", roll = 1, guard_roll = 12, spot_roll = 6)
+  expect_false(unit_of(seen, "LRDG 1")$active)
+  expect_equal(stock(seen, "C2004", "axis")$fuel, 100)
+  expect_true("27.43" %in% seen$log$case)
+  expect_false(unit_of(raid_on_rommel(rommel_game(), "LRDG 1", roll = 12, spot_roll = 6), "LRDG 1")$active)
+  open <- raider_game() |> add_dump("C2004", "axis", fuel = 100)
+  expect_true(unit_of(raid_hex(open, "LRDG 1", "C2004", "dump", roll = 1, spot_roll = 6), "LRDG 1")$active)
+})
+
+test_that("27.52, 27.57: a raid belongs to the raider's movement segment and meets a convoy once a stage", {
+  game <- convoy_game()
+  game$options$strict <- TRUE
+  expect_error(raid_hex(advance_to(game, "movement", "axis"), "LRDG 1", "C2004", "convoy", roll = 1), class = "rule_violation")
+  hit <- raid_hex(advance_to(game, "movement", "commonwealth"), "LRDG 1", "C2004", "convoy", roll = 1)
+  expect_equal(unit_of(hit, "Column")$medium, 3)
+  hit <- set_units(hit, unit_of(hit, "Column")$unit_id, hex = "C2005")
+  hit$options$strict <- FALSE
+  expect_error(intercept_convoy(hit, "LRDG 1", "Column", roll = 1), class = "rule_violation")
+})
+
+test_that("27.54, 27.86: planes are counted over all squadrons of the hex, and those in the air are spared", {
+  game <- raider_game()
+  game$works <- tibble::tibble(hex = "C2004", kind = "airfield", level = 3, max_level = 6, side = "axis")
+  wing <- function(count, plane, mission = NA) tibble::tibble(plane = plane, side = "axis", nation = "German", base = "C2004", count = count, refitted = count, fuelled = count, mission = mission)
+  game$planes <- dplyr::bind_rows(game$planes, wing(4, "Bf 109"), wing(4, "Bf 109"), wing(4, "Ju 87"), wing(8, "Ju 87", "strategic"))
+  hit <- raid_hex(game, "LRDG 1", "C2004", "planes", roll = 1, plane = "Ju 87")
+  expect_equal(hit$planes$count, c(4, 4, 2, 8))
+  sas <- add_custom_unit(game, "Special Air Service Bde", "Commonwealth", "C2004", strength_of("m", 4, "Commonwealth")) |> sas_raid("Special Air Service Bde", roll = 2)
+  expect_equal(sas$planes$count, c(3, 4, 3, 8))
 })

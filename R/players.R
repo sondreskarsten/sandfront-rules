@@ -1225,8 +1225,8 @@ random_orders <- list(
     dumps <- dumps_of(state, side)$hex
     if (state$options$logistics) {
       stocked <- map_lgl(raiders$hex, \(hex) hex %in% dumps && raider_supply_ok(usable_stock(state, hex, side)$ammunition, usable_stock(state, hex, side)$fuel))
-      fuelled <- get_mark(state, raiders$unit_id, "raider fuel") == 1
-      raiders <- raiders[stocked | fuelled & raiders$hex %in% wells, ]
+      dry <- get_mark(state, raiders$unit_id, "raider water") == 0
+      raiders <- raiders[stocked & get_mark(state, raiders$unit_id, "raider fuel") == 0 | dry & raiders$hex %in% wells, ]
     } else {
       raiders <- raiders[raiders$hex %in% c(wells, dumps), ]
     }
@@ -1234,12 +1234,15 @@ random_orders <- list(
   },
   move_raider = function(state, side) {
     raiders <- filter(active_units(state, side), .data$category == "raider", on_map(.data$hex), .data$cp_spent < raider_values()$cpa / 2)
-    if (state$options$logistics) raiders <- raiders[get_mark(state, raiders$unit_id, "raider fuel") == 1, ]
+    if (state$options$logistics) raiders <- raiders[get_mark(state, raiders$unit_id, "raider waits") == 0, ]
     me <- pick_row(raiders)
     if (nrow(me) == 0) return(list())
     foes <- unique(active_units(state, other_side(side))$hex)
     prey <- setdiff(c(dumps_of(state, other_side(side))$hex, convoy_units(state, other_side(side))$hex), combat_units(state, other_side(side))$hex)
     prey <- prey[on_map(prey)]
+    if (state$options$logistics && state$clock$stage >= 2 && get_mark(state, me$unit_id, "raider water") == 0) {
+      prey <- setdiff(c(dumps_of(state, side)$hex, state$map$hexes$hex[state$map$hexes$place %in% c("oasis", "bir")]), foes)
+    }
     found <- reachable_hexes(state$map, me$hex, raider_values()$cpa / 2, foes, character(), raider_values()$moves_as, state$weather, cpa = raider_values()$cpa)
     found <- found[found$hex != me$hex, ]
     if (nrow(found) == 0) return(list())
@@ -1250,6 +1253,7 @@ random_orders <- list(
   },
   raid_hex = function(state, side) {
     raiders <- filter(active_units(state, side), .data$category == "raider", on_map(.data$hex))
+    if (state$options$logistics) raiders <- raiders[get_mark(state, raiders$unit_id, "raider waits") == 0, ]
     guarded <- combat_units(state, other_side(side))$hex
     places <- bind_rows(tibble(hex = setdiff(dumps_of(state, other_side(side))$hex, guarded), target = "dump"),
                         tibble(hex = setdiff(convoy_units(state, other_side(side))$hex, guarded), target = "convoy"),
@@ -1621,6 +1625,7 @@ random_orders <- list(
   },
   intercept_convoy = function(state, side) {
     raiders <- filter(active_units(state, side), .data$category == "raider", on_map(.data$hex))
+    raiders <- raiders[get_mark(state, raiders$unit_id, "raider waits") == 0, ]
     prey <- filter(convoy_units(state, other_side(side)), on_map(.data$hex), !.data$hex %in% combat_units(state, other_side(.env$side))$hex)
     pairs <- list_rbind(map(seq_len(nrow(raiders)), \(i) tibble(unit_id = raiders$unit_id[i], prey = prey$unit_id[hex_distance(rep(raiders$hex[i], nrow(prey)), prey$hex) <= 2])))
     pair <- pick_row(pairs)
