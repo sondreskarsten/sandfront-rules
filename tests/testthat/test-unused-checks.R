@@ -252,3 +252,13 @@ test_that("21.41: half of the breakdowns stay where the unit began to move near 
   far$units$bp[1] <- 40
   expect_equal(unique(check_breakdowns(far, "Panzer", rolls = 66)$vehicles$hex), "C2104")
 })
+
+test_that("20.82, 64.75: withdraw_unit() tests a headquarters together with the units attached to it", {
+  whole <- brigade()
+  whole$units$attached_to[whole$units$unit_id %in% 15:16] <- 14
+  expect_match(tail(game_log(withdraw_unit(whole, "1st Armored Bde HQ"))$text, 1), "is withdrawn")
+  weak <- whole
+  weak$strength$toe[weak$strength$unit_id %in% 15:16] <- 1
+  expect_match(tail(game_log(withdraw_unit(weak, "1st Armored Bde HQ"))$text, 1), "is eliminated")
+  expect_equal(case_of(withdraw_unit(weak, "1st Armored Bde HQ", voluntary = TRUE)), "64.75")
+})

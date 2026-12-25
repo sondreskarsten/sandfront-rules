@@ -60,6 +60,9 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 14.34: fire at assaulting armor is barred by the direction of the assault, not by that of the fire, and
   minefields shift the fire of the phasing player only (chart 8.37, note 13). New open point F204: the
   hexside does not shift the fire of the non-phasing player.
+* 20.82, 64.75: `withdraw_unit()` tests the strength of a headquarters together with the units attached to
+  it. It tested the headquarters alone, so a division of empty battalions could leave. A battalion below
+  75% that leaves with its headquarters earns no points.
 * 20.8, 20.76: formations that the schedule withdraws and returns do so. New `withdrawals_listed()`,
   `withdraw_formations()`, which `advance()` calls at the end of a stage, and `return_formations()`, which
   `arrive()` calls. New dataset `formation_moves`. Before, no function read these lines of the schedule.
