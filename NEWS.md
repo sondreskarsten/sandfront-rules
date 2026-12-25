@@ -17,7 +17,6 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   notes of the unit sheet and are disbanded by `detach_unit()`.
 * 19.8, 19.9: new `augment_anti_tank()` gives anti-tank points to Axis infantry headquarters and
   Commonwealth infantry battalions. Before, only the checks existed.
-* New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5).
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says
   where the game holds each field.
 
