@@ -77,6 +77,7 @@ Other aircraft:
 \code{\link{convoy_cap_ok}()},
 \code{\link{facility_capacity}()},
 \code{\link{flak_group}()},
+\code{\link{flight_distance}()},
 \code{\link{formation_bonus}()},
 \code{\link{malta_planes}()},
 \code{\link{malta_raid}()},

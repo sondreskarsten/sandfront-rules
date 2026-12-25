@@ -91,7 +91,7 @@ test_that("20.11: reinforcements arrive in a simulated game", {
 
 test_that("9.33: random moves of a simulated game leave a full road instead of stopping", {
   skip_on_cran()
-  run <- simulate_game("Operation Crusader", stages = 1, seed = 1, moves = 40, budget = 8)
+  run <- simulate_game("Operation Crusader", stages = 1, seed = 1, moves = 40, budget = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_true(run$ok)
 })
 
@@ -103,7 +103,7 @@ test_that("64.72: an Axis unit in Tripoli stands on its own line of supply", {
 
 test_that("8.85: units landed in Tripoli march onto the map in a simulated game", {
   game <- game_new(printed_map(), turn = 30, strict = FALSE) |> add_custom_unit("Landed", "German", "Tripoli", strength_of("Pz III H", 6))
-  expect_match(sandfront:::random_marches(game, 1)$units$hex, "^in transit|^A28")
+  expect_match(sandfront:::carry_out(game, sandfront:::random_orders$move_to_map(game, "axis")[[1]])$state$units$hex, "^in transit|^A28")
 })
 
 test_that("a unit without strength points of its own joins the game without a warning", {

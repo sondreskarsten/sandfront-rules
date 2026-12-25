@@ -71,7 +71,7 @@ test_that("the printed map is a map the engine reads", {
 
 test_that("59.11: a scenario plays an operations stage on the printed map", {
   skip_on_cran()
-  run <- simulate_game("Operation Crusader", stages = 1, seed = 2, map = printed_map(), moves = 2, budget = 3, max_units = 10)
+  run <- simulate_game("Operation Crusader", stages = 1, seed = 2, map = printed_map(), moves = 2, budget = 3, max_units = 10, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(run$stages, 1)
   expect_true(run$ok, info = paste(run$invariants$check[!run$invariants$ok], run$invariants$detail[!run$invariants$ok], collapse = "; "))
   expect_gt(sum(run$units$on_map), 0)
@@ -79,7 +79,7 @@ test_that("59.11: a scenario plays an operations stage on the printed map", {
 
 test_that("59.11, 64.0: a scenario plays to its last stage and gets a result", {
   skip_on_cran()
-  run <- simulate_game("The Last Chance", stages = Inf, seed = 1, max_units = 12, combat = TRUE)
+  run <- simulate_game("The Last Chance", stages = Inf, seed = 1, max_units = 12, combat = TRUE, logistics = FALSE, air = FALSE)
   expect_true(run$finished)
   expect_equal(run$stages, 3)
   expect_true(run$ok, info = paste(run$invariants$check[!run$invariants$ok], run$invariants$detail[!run$invariants$ok], collapse = "; "))

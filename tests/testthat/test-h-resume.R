@@ -1,18 +1,18 @@
 test_that("59.11: a new run carries its settings and stops at the end of a stage", {
   skip_on_cran()
-  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8)
+  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(run$stages, 1)
   expect_false(run$finished)
   expect_null(run$result)
-  expect_equal(run$settings[names(run$settings) != "share"], list(seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE))
+  expect_equal(run$settings[names(run$settings) != "share"], list(seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE))
   expect_equal(sandfront:::current_step(run$game)$key, "stage end")
   expect_length(run$rng, 626)
 })
 
 test_that("59.11: a game played in two or three pieces equals the game played in one go", {
   skip_on_cran()
-  whole <- simulate_game("The Last Chance", stages = Inf, seed = 5, max_units = 8, combat = TRUE)
-  first <- simulate_game("The Last Chance", stages = 1, seed = 5, max_units = 8, combat = TRUE)
+  whole <- simulate_game("The Last Chance", stages = Inf, seed = 5, max_units = 8, combat = TRUE, logistics = FALSE, air = FALSE)
+  first <- simulate_game("The Last Chance", stages = 1, seed = 5, max_units = 8, combat = TRUE, logistics = FALSE, air = FALSE)
   expect_equal(first$stages, 1)
   two <- simulate_game(resume = first, stages = Inf)
   expect_equal(two, whole)
@@ -20,7 +20,7 @@ test_that("59.11: a game played in two or three pieces equals the game played in
   expect_identical(two$game$log, whole$game$log)
   expect_identical(two$result, whole$result)
   kept <- tempfile(fileext = ".rds")
-  saved <- simulate_game("The Last Chance", stages = 1, seed = 5, max_units = 8, combat = TRUE, file = kept)
+  saved <- simulate_game("The Last Chance", stages = 1, seed = 5, max_units = 8, combat = TRUE, file = kept, logistics = FALSE, air = FALSE)
   expect_equal(readRDS(kept), saved)
   middle <- simulate_game(resume = kept, stages = 1, file = kept)
   expect_equal(middle$stages, 2)
@@ -36,7 +36,7 @@ test_that("59.11: a game played in two or three pieces equals the game played in
 
 test_that("59.11: resuming leaves the caller's random numbers alone and ignores new settings", {
   skip_on_cran()
-  first <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8)
+  first <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   set.seed(42)
   before <- .Random.seed
   one <- simulate_game(resume = first, stages = 1)
@@ -46,6 +46,6 @@ test_that("59.11: resuming leaves the caller's random numbers alone and ignores 
   expect_equal(two, one)
   expect_equal(two$scenario, "The Race for Tobruk")
   expect_equal(two$stages, 2)
-  straight <- simulate_game("The Race for Tobruk", stages = 2, seed = 3, moves = 2, budget = 3, max_units = 8)
+  straight <- simulate_game("The Race for Tobruk", stages = 2, seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(one, straight)
 })

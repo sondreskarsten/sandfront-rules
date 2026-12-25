@@ -55,11 +55,14 @@ game <- scenario_game("Operation Crusader") |>
 game
 #> Game-turn 57, operations stage 3
 #> Now: movement and combat, movement (commonwealth)
-#> Units: 127 Commonwealth, 112 Axis
+#> Units: 126 Commonwealth, 113 Axis
 ```
 
-`simulate_game()` plays a scenario with random moves and checks the
-invariants of the state after every stage.
+`simulate_game()` plays a scenario with orders drawn at random, in every
+step of the sequence of play and with the logistics and air rules, and
+checks the invariants of the state after every stage. `run$orders`
+counts the orders tried and played; `game_actions()` lists what a player
+may order.
 
 ``` r
 run <- simulate_game("Graziani's Offensive", stages = 1, seed = 1, max_units = 12)
@@ -87,12 +90,12 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9241706
+#> [1] 0.9300948
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        107
+#> 1 inferred        109
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9
@@ -129,9 +132,13 @@ defensible the choice is a ruling: `rulings()` lists them,
   `map_hexes$doubt`, and `audit/` holds the reading notes of each sheet.
   See `?map_hexes`. `example_map()` and `open_map()` are made-up maps
   for tests.
-- `simulate_game()` plays scenarios with random moves, combat and
-  reinforcements, without the logistics and air rules. It checks that
-  the engine keeps its invariants, not that play is sensible.
+- `simulate_game()` gives orders at random. It checks that the engine
+  plays and keeps its invariants, not that play is sensible.
+- Without the logistics rules a scenario starts with its supply units as
+  one stock in each hex, and units pay no fuel or ammunition (32.0).
+- A function that names a case does not have to be reached by a played
+  game: `coverage()` counts names. Some exported rule functions are for
+  players to look up and are called by no other function.
 - 3 points could not be settled from the scan and are marked
   `unverifiable` in `open_points`; a point without a status is a note,
   not a choice. Chart 20.67 is missing from the scan.

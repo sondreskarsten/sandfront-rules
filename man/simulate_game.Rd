@@ -12,12 +12,15 @@ simulate_game(
   seed = 1,
   map = printed_map(),
   moves = 3,
-  budget = 4,
+  budget = Inf,
   max_units = Inf,
-  combat = FALSE,
+  combat = TRUE,
   resume = NULL,
   file = NULL,
-  place_free = TRUE
+  place_free = TRUE,
+  logistics = TRUE,
+  air = TRUE,
+  player = random_player
 )
 
 game_invariants(state, since = NULL)
@@ -35,9 +38,11 @@ of the scenario.}
 
 \item{map}{A map such as \code{\link[=printed_map]{printed_map()}}, or \code{NULL} for \code{open_map()}.}
 
-\item{moves}{Units moved in each movement segment.}
+\item{moves}{How often a player may give the orders that repeat within a step,
+such as a move, a barrage or a flight.}
 
-\item{budget}{Capability points a moving unit may spend at most.}
+\item{budget}{Capability points a moving unit may spend at most; the random
+player stops at half of the allowance of the unit in any case.}
 
 \item{max_units}{Units played, half for each side, chosen at random from the
 unattached units of the side that stand on the map or in an off-map box such
@@ -45,9 +50,7 @@ as Tripoli; units attached to a chosen unit stay with it and the rest are
 left out and counted in \code{not_played}. The sequence of play takes longer with
 more units.}
 
-\item{combat}{Whether each side also tries one barrage and one close assault
-in its half of a stage, chosen at random; a choice the rules refuse is
-dropped.}
+\item{combat}{Whether barrages, anti-armor fire and close assaults are played.}
 
 \item{resume}{An earlier result of \code{simulate_game()}, or the path of a file
 one was saved to, to play on from; \code{NULL} starts a new game.}
@@ -58,6 +61,12 @@ operations stage, or \code{NULL} to save nothing.}
 \item{place_free}{Whether the set-up entries without a printed hex are
 placed at random before play; \code{FALSE} leaves them off the map.}
 
+\item{logistics, air}{Whether the rules of the logistics and air games are in
+force. Without logistics the abstract supply rules of section 32 are.}
+
+\item{player}{A function of a game, the name of an action and a side that
+returns a list of orders, see \code{\link[=play_step]{play_step()}}.}
+
 \item{state}{A game.}
 
 \item{since}{An earlier state of the same game, to check the clock against.}
@@ -67,7 +76,9 @@ placed at random before play; \code{FALSE} leaves them off the map.}
 \value{
 \code{simulate_game()} a list with \code{game}, \code{invariants} (one row for each
 check and stage), \code{units} (how many units of each side stand on the map, in a
-box, were set aside, left out or wait for free placement), \code{moves},
+box, were set aside, left out or wait for free placement), \code{orders} (orders
+tried and played for each step and action, with the case that refused the
+others), \code{moves},
 \code{combats} played and \code{refused} by the rules, units \code{arrived}, \code{stages} (played so far, over all pieces), \code{finished}, \code{result}
 (the outcome of \code{\link[=victory]{victory()}} once the last stage is played), \code{ok}, \code{settings},
 \code{rng} (the random number generator's state at the end of the last stage) and
@@ -77,10 +88,11 @@ whether they start attached; otherwise \code{NULL});
 \code{game_invariants()} a tibble; \code{open_map()} a map.
 }
 \description{
-\code{simulate_game()} sets up a scenario, plays a number of operations stages
-through the whole sequence of play and moves randomly chosen units of the
-phasing side to randomly chosen hexes that \code{\link[=legal_moves]{legal_moves()}} allows. Barrages and
-close assaults are played with \code{combat = TRUE}. After every stage and at the end it checks the invariants of
+\code{simulate_game()} sets up a scenario and plays a number of operations stages
+through the whole sequence of play, with the logistics and air rules. In every
+step \code{\link[=play_step]{play_step()}} asks a player for the orders of each side and carries them
+out; the default \code{\link[=random_player]{random_player()}} draws them at random. The result counts the
+orders tried and played for each step and action. After every stage and at the end it checks the invariants of
 \code{game_invariants()}: unit numbers are unique, no strength below zero, no
 supplies below zero, every unit in a hex of the map or in a named box, no hex
 with units of both sides, the clock ahead of where it was, no more cargo than
@@ -113,14 +125,12 @@ from every hex of another, and only if that fails with their headquarters
 alone that far apart, which is all \code{\link[=place_setup]{place_setup()}} asks. The set-up rules name
 no terrain a unit may not start in, no distance from the enemy and no rule on
 who places first; the simulation asks only for a hex of the map without an
-enemy unit. Supplies, trucks, dumps and works that are placed freely are not
-placed.
+enemy unit. \code{\link[=setup_player]{setup_player()}} then places the supplies, trucks, dumps, works and
+planes that the scenario leaves to the players.
 
 Units due by the reinforcement track arrive in their stage (20.11): the
-Commonwealth in Cairo, the Axis in Tripoli, from where up to \code{moves} units a
-stage march for the map (8.84, 8.85). When \code{max_units} leaves units out, the
-same share of the reinforcements is played. Supplies and air are not played:
-the game is set up without the logistics and air rules. The campaigns stop at
+Commonwealth in Cairo, the Axis in Tripoli. When \code{max_units} leaves units out,
+the same share of the reinforcements is played. The campaigns stop at
 once when 64.71 or 64.72 is met.
 
 A long game can be played in pieces. A run stops at the end of an operations
@@ -144,16 +154,19 @@ open_map(game, radius = 1)
 run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 run$ok
 run$units
+run$orders
 more <- simulate_game(resume = run, stages = 1)
 more$stages
 }
 }
 \seealso{
 Other scenarios: 
+\code{\link{game_actions}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},
 \code{\link{scenario_conditions}()},
+\code{\link{scenario_planes}()},
 \code{\link{scenario_replacement_points}()},
 \code{\link{scenario_rules}()},
 \code{\link{setup_area}()},

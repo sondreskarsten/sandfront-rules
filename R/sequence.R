@@ -7,10 +7,6 @@
 #' step. `choose_player_a()` is the initiative declaration (7.15).
 #' `repeat_movement()` starts another round of movement and combat (8.22).
 #'
-#' Known fault: a game made by [game_new()] and not by [scenario_game()] stops
-#' with an error when `advance()` enters a stage of game-turn 58, see
-#' [stage_events()].
-#'
 #' A game starts on its first step, so what that step does without a choice is
 #' done when the step is left: the initiative of the first game-turn is rolled
 #' if no scenario has set it (7.14, 7.15), also when the game starts in a later
@@ -180,8 +176,10 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
   now <- current_step(state)
   state <- start_game(state)
   if (now$key == "initiative") state <- rommel_recall(state, recall)
+  if (now$key == "air planning") require_withdrawals(state)
   if (now$key %in% c("initiative", "declaration") && is.na(state$clock$initiative)) state <- start_initiative(state, rolls, recall)
   if (now$key == "declaration" && is.na(state$clock$player_a)) state <- choose_player_a(state, state$clock$initiative %|NA|% "commonwealth")
+  if (now$key == "water") state <- spend_water(state)
   if (now$key == "breakdown") state <- run_breakdowns(state, rolls)
   if (now$key == "movement") {
     state <- lapsed_setup_stacks(state)
@@ -223,15 +221,17 @@ start_game <- function(state) {
   if (get_mark(state, "game", "started") > 0) return(state)
   scenario <- get_mark(state, "game", "setup open") > 0 && !is.null(state$setup)
   if (scenario) require_setup_complete(state)
+  if (scenario && state$options$air) require_rule(axis_basing_ok(state), if (state$options$setup_group == 4) "63.46" else "43.1", "The Axis planes are not divided between Africa and the Mediterranean as required.")
   state <- set_mark(state, "game", "started", 1, "game") |>
     mark_rommel_stack()
-  if (scenario) mark_setup_stacks(state) else state
+  if (scenario) mark_setup_stacks(start_tanks(state)) else state
 }
 
 setup_stack <- "set-up stack"
 
-mark_setup_stacks <- function(state) {
+mark_setup_stacks <- function(state, hexes = NULL) {
   over <- overstacked(state)
+  if (!is.null(hexes)) over <- over[over$hex %in% hexes, ]
   for (i in seq_len(nrow(over))) {
     here <- state$units$unit_id[state$units$active & state$units$hex == over$hex[i]]
     state <- set_mark(state, here, setup_stack, match(over$hex[i], state$map$hexes$hex), "game") |>
@@ -246,13 +246,18 @@ setup_stack_stands <- function(state, hex) {
   rows <- filter(state$marks, .data$mark == .env$setup_stack, !on_map(.data$subject), .data$value == match(.env$hex, state$map$hexes$hex))
   first <- filter(state$units, .data$active, as.character(.data$unit_id) %in% rows$subject)
   here <- filter(state$units, .data$active, .data$hex == .env$hex)
-  all(first$hex == hex) && all(here$unit_id %in% first$unit_id) && stack_points(state, hex) <= points
+  all(here$unit_id %in% first$unit_id) && stack_points(state, hex) <= points
 }
 
-# A set-up stack that a unit has joined or left is a stack like any other from then on.
+# A set-up stack that a unit has joined is a stack like any other from then on; a unit that has left it joins it when it comes back.
+# A stack that grows because the headquarters it was attached to is lost has not stopped either, see leave_play().
 lapsed_setup_stacks <- function(state) {
   hexes <- filter(state$marks, .data$mark == .env$setup_stack, on_map(.data$subject))$subject
   gone <- hexes[!map_lgl(hexes, \(hex) setup_stack_stands(state, hex))]
+  first <- filter(state$marks, .data$mark == .env$setup_stack, !on_map(.data$subject))
+  left <- first$subject[!state$units$hex[match(first$subject, state$units$unit_id)] %in% state$map$hexes$hex[first$value]]
+  for (hex in setdiff(hexes, gone)) state <- set_mark(state, hex, setup_stack, stack_points(state, hex), "game")
+  state$marks <- filter(state$marks, !(.data$mark == .env$setup_stack & .data$subject %in% left))
   if (length(gone) == 0) return(state)
   state$marks <- filter(state$marks, !(.data$mark == .env$setup_stack &
                                          (.data$subject %in% gone | (!on_map(.data$subject) & .data$value %in% match(gone, state$map$hexes$hex)))))
@@ -361,7 +366,6 @@ enter_step <- function(state, rolls, recall = NULL) {
     },
     weather = start_weather(state, rolls),
     stores = spend_stores(state),
-    water = spend_water(state),
     arrival = announce_arrivals(land_convoys(state)),
     reserve = set_units(state, state$units$unit_id[state$units$side %in% now$side], near_enemy = TRUE),
     maintenance = {

@@ -50,7 +50,7 @@ test_that("59.2: a scenario game places what the set-up fixes and lists the rest
   expect_true(all(race$setup$placed[race$setup$area %in% c("hex", "box") & lengths(race$setup$units) > 0]))
   expect_true(any(!race$setup$placed))
   expect_true("C4807" %in% race$units$hex)
-  expect_equal(race$log$case[1], "61.2")
+  expect_true("61.2" %in% race$log$case)
   expect_true(all(c("Tripoli") %in% race$units$hex))
 })
 

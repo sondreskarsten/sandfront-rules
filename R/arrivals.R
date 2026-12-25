@@ -6,7 +6,14 @@
 #' hex can be given. With the air game the rated pilots of the month arrive with the
 #' first operations stage, two dice for each nationality on its pilot table
 #' (34.83, charts 34.88, 34.89), and wait in the pool of their nation for
-#' [assign_pilot()]. `withdraw_unit()` takes a unit off the map in Cairo or Alexandria
+#' [assign_pilot()]; the planes of the week arrive with them (34.84, charts 34.86,
+#' 34.87), the Commonwealth ones at a field off the map or in Cairo, the Axis ones in
+#' the Tripoli box and the German bombers of 43.11 in the Mediterranean (34.81).
+#' `planes` divides them otherwise; at most a tenth of a month's planes go to Malta.
+#' The warships of chart 30.6 join the fleet at Alexandria. `withdrawals_due()` lists
+#' the squadrons the Commonwealth gives up at the start of the month (34.85), which
+#' [withdraw_squadron()] takes off; [advance()] does not leave the step while a due
+#' squadron with twelve planes for the mission is left. `withdraw_unit()` takes a unit off the map in Cairo or Alexandria
 #' (20.8, 20.9). `train_replacements()` counts one stage of training for replacement
 #' points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
 #' places of 17.32 for the Commonwealth, and with an instructing battalion of
@@ -19,6 +26,8 @@
 #' @param units Which of the units due to bring on, by number; `NULL` for all.
 #' @param pilot_rolls Sums of two dice for the pilots, named `Commonwealth`,
 #'   `German` and `Italian` (34.83); rolled if left out.
+#' @param planes Tibble of `plane`, `base` and `count` for the planes that go
+#'   elsewhere than the default base (34.81).
 #' @param unit Unit number or name.
 #' @param voluntary Whether the withdrawal is made for victory points.
 #'
@@ -38,16 +47,20 @@
 #' gone <- withdraw_unit(game, "42nd Royal Tank Regt")
 #' gone$units[, c("name", "active")]
 #' tail(game_log(gone), 1)
-arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL) {
+#' withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
+arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL, planes = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
   turn <- state$clock$turn
   stage <- current_step(state)$stage
   state <- land_pilots(state, turn, stage, pilot_rolls)
+  state <- land_planes(state, turn, stage, planes)
+  state <- land_ships(state, turn, stage)
   due <- filter(arrival_dates(), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (nrow(due) > 0) {
     state <- add_units(state, due$unit_id, if_else(due$nation == "Commonwealth", hex_id(commonwealth), hex_id(axis))) |>
+      arrive_attached(due$unit_id) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
@@ -82,8 +95,10 @@ announce_arrivals <- function(state) {
   nations <- c("Commonwealth", "German", "Italian")
   pilots <- isTRUE(state$options$air) && stage %in% 1 && get_mark(state, "pilots", paste("arrived", turn)) == 0 &&
     any(map_lgl(nations, \(n) any(map_dbl(2:12, \(roll) sum(pilots_arriving(n, turn, roll))) > 0)))
-  if (units == 0 && points == 0 && !pilots) return(state)
-  waiting <- c(if (units > 0) paste(units, "units"), if (points > 0) paste(points, "lots of replacement points"), if (pilots) "the pilots of the month")
+  planes <- if (planes_wait(state, turn, stage)) sum(map_dbl(nations, \(n) sum(planes_arriving(turn, n)$this_turn))) else 0
+  ships <- nrow(ships_due(state, turn, stage))
+  if (units == 0 && points == 0 && !pilots && planes == 0 && ships == 0) return(state)
+  waiting <- c(if (units > 0) paste(units, "units"), if (planes > 0) paste(planes, "planes"), if (ships > 0) paste(ships, "warships"), if (points > 0) paste(points, "lots of replacement points"), if (pilots) "the pilots of the month")
   note(state, "20.12", paste(waiting, collapse = ", "), " are due in this phase and land with arrive(), which takes the place of arrival (20.14, 20.15)",
        if (pilots) " and the pilot dice (34.83)" else "")
 }
@@ -110,6 +125,10 @@ land_pilots <- function(state, turn, stage, rolls = NULL) {
                   paste0(pilots[pilots > 0], " rated ", names(pilots)[pilots > 0], collapse = ", "))
   }
   set_mark(state, "pilots", paste("arrived", turn), 1, "turn")
+}
+
+arrive_attached <- function(state, ids) {
+  attach_at_start(state, intersect(ids, detail_row(order_of_battle$unit_id[order_of_battle$details_on_other_sheet])))
 }
 
 add_replacements <- function(state, nation, item, points, hex) {
@@ -195,7 +214,7 @@ arrival_dates <- function() {
   )
   unlisted <- c("146th Field Artillery Regt", "27th Light AA Regt", "14th Bde Anti-tank Coy", "16th Bde Anti-tank Coy")
   dates <- order_of_battle |>
-    filter(!is.na(.data$arrives_turn)) |>
+    filter(!is.na(.data$arrives_turn), !.data$details_on_other_sheet) |>
     select("unit_id", "name", "nation", "arrives_turn", "arrives_stage")
   if (ruling("F90") == "A") {
     row <- match(dates$name, schedule$name)
@@ -203,4 +222,116 @@ arrival_dates <- function() {
   }
   if (ruling("F91") == "B") dates <- filter(dates, !.data$name %in% unlisted)
   dates
+}
+
+planes_wait <- function(state, turn, stage) isTRUE(state$options$air) && stage %in% 1 && get_mark(state, "planes", paste("arrived", turn)) == 0
+
+ships_due <- function(state, turn, stage) {
+  filter(ship_arrivals(), .data$turn == .env$turn, .data$stage %in% .env$stage, !.data$ship %in% state$ships$ship)
+}
+
+land_ships <- function(state, turn, stage) {
+  due <- ships_due(state, turn, stage)
+  for (i in seq_len(nrow(due))) state <- add_ship(state, due$ship[i], due$type[i], due$gun[i], due$aa[i], "Alexandria")
+  if (nrow(due) == 0) state else note(state, "30.6", "ships join the fleet at Alexandria: ", paste(due$ship, collapse = ", "))
+}
+
+land_planes <- function(state, turn, stage, planes = NULL) {
+  if (!planes_wait(state, turn, stage) || !scenario_allows(state, "reinforcements")) return(state)
+  state <- set_mark(state, "planes", paste("arrived", turn), 1, "turn")
+  based <- axis_basing_ok(state)
+  for (nation in c("Commonwealth", "German", "Italian")) {
+    due <- planes_arriving(turn, nation)
+    due$model <- map_chr(due$plane, plane_model)
+    due <- filter(due, !is.na(.data$model), .data$this_turn > 0)
+    if (nrow(due) == 0) next
+    side <- if (nation == "Commonwealth") "commonwealth" else "axis"
+    sent <- filter(planes %||% tibble(plane = character(), base = character(), count = numeric()), .data$plane %in% due$model)
+    to_malta <- sum(sent$count[base_region(sent$base) == "Malta"])
+    if (to_malta > 0) {
+      month <- paste("planes to Malta", turn_date(turn)$year, turn_date(turn)$month)
+      state <- add_count(state, "Malta", month, to_malta, "game")
+      require_rule(get_mark(state, "Malta", month) <= malta_arrival_limit(sum(due$month)), "34.81", "At most a tenth of the planes of a month arrive on Malta.")
+    }
+    for (i in seq_len(nrow(due))) {
+      mine <- filter(sent, .data$plane == due$model[i])
+      require_rule(sum(mine$count) <= due$this_turn[i], "34.84", paste("Only", due$this_turn[i], due$model[i], "arrive this week."))
+      rest <- due$this_turn[i] - sum(mine$count)
+      for (j in seq_len(nrow(mine))) state <- station_planes(state, side, nation, due$model[i], mine$base[j], mine$count[j])
+      if (rest > 0) state <- station_planes(state, side, nation, due$model[i], arrival_base(state, nation, due$model[i]), rest)
+    }
+    state <- note(state, "34.84", nation, " planes arrive: ", paste(due$this_turn, due$model, collapse = ", "))
+  }
+  require_rule(!based || axis_basing_ok(state), "43.1", "Too few German bombers are based in Italy, Sicily and Crete.")
+  state
+}
+
+arrival_base <- function(state, nation, plane) {
+  if (nation != "Commonwealth") {
+    if (!plane %in% c("He. 111", "Ju. 88D", "Fw. 200 C")) return("Tripoli")
+    return(if (state$clock$turn < 35) "Sicily" else "Crete")
+  }
+  if (plane %in% flying_boats) return("Port Said")
+  detect(setdiff(off_map_fields, "Port Said"), \(b) base_room(state, b, "commonwealth") > 0) %||% hexes_of("Cairo")[1]
+}
+
+station_planes <- function(state, side, nation, plane, base, count) {
+  region <- base_region(base)
+  allowed <- if (side == "axis") region %in% c("Tripoli", "Italy", "Sicily", "Crete") else region == "Malta" || base %in% c(off_map_fields, hexes_of("Cairo"), hexes_of("Alexandria"))
+  require_rule(allowed, "34.81", paste(nation, "planes do not arrive at", base))
+  size <- sum(squadron_capacity(nation, state$clock$turn))
+  while (count > 0) {
+    held <- summarise(filter(state$planes, .data$nation == .env$nation, .data$base == .env$base, .data$count > 0),
+                      total = sum(.data$count), same = all(.data$plane == .env$plane), .by = "squadron")
+    held <- filter(held, .data$same, .data$total < size, !table_squadron(.data$squadron))
+    if (nrow(held) > 0) {
+      squadron <- held$squadron[1]
+      now <- min(count, size - held$total[1])
+    } else {
+      require_rule(side == "axis" || base_room(state, base, side) > 0, "34.81", paste("There is no room for another squadron at", base))
+      taken <- unique(c(state$planes$squadron, state$units$name[state$units$category == "sgsu"]))
+      squadron <- detect(paste(plane, seq_len(1 + length(taken))), \(s) !s %in% taken)
+      now <- min(count, size)
+    }
+    row <- which(state$planes$squadron == squadron & state$planes$plane == plane & state$planes$base == base & is.na(state$planes$mission))
+    if (length(row) > 0) {
+      for (field in c("count", "refitted", "fuelled")) state$planes[[field]][row[1]] <- state$planes[[field]][row[1]] + now
+    } else {
+      state <- add_planes(state, plane, now, base, nation, squadron)
+    }
+    count <- count - now
+  }
+  state
+}
+
+#' @rdname arrive
+#' @export
+withdrawals_due <- function(state) {
+  local_rulings(state)
+  turn <- state$clock$turn
+  row <- detect(charts[["34.86"]]$arrivals, \(r) r$turns[[1]] == turn)
+  none <- tibble(type = character(), due = numeric(), condition = character())
+  if (!isTRUE(state$options$air) || is.null(row) || is.null(row$withdraw_squadrons)) return(none)
+  map(row$withdraw_squadrons, \(w) tibble(type = w$type, due = w$number, condition = w$condition %||% NA_character_)) |>
+    list_rbind() |>
+    mutate(due = .data$due - map_dbl(.data$type, \(t) get_mark(state, "withdrawn", t)))
+}
+
+withdrawal_candidates <- function(state, type = "bombing") {
+  able <- function(plane) {
+    spec <- filter(aircraft, .data$plane == .env$plane)
+    any(!is.na(spec[[c(`combat air patrol` = "cap", bombing = "bomb", reconnaissance = "reconnaissance")[[type]]]]))
+  }
+  state$planes |>
+    filter(.data$side == "commonwealth", .data$count > 0, base_region(.data$base) == "Malta" | str_starts(.data$base, "E") | !on_map(.data$base)) |>
+    filter(map_lgl(.data$plane, able)) |>
+    summarise(count = sum(.data$count), .by = "squadron") |>
+    filter(.data$count >= 12)
+}
+
+require_withdrawals <- function(state) {
+  due <- filter(withdrawals_due(state), .data$due > 0)
+  open <- map_lgl(due$type, \(t) nrow(withdrawal_candidates(state, t)) > 0)
+  require_rule(!any(open), "34.85", paste("The Commonwealth still withdraws:", paste(due$due[open], due$type[open], "squadron", collapse = ", ")))
+  invisible(state)
 }

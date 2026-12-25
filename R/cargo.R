@@ -155,7 +155,18 @@ surrender_cargo <- function(state, id, captor, share = 1) {
 
 leave_play <- function(state, ids) {
   state$supplies <- filter(state$supplies, !(.data$holder %in% as.character(ids) & .data$kind %in% c("cargo", "load")))
-  set_units(state, ids, active = FALSE)
+  set_units(state, ids, active = FALSE) |> release_attached(ids)
+}
+
+# 19.46: what was attached to a unit that is lost stays with the formation that unit was attached to, or stands by itself.
+release_attached <- function(state, ids) {
+  orphans <- which(state$units$active & state$units$attached_to %in% ids)
+  if (length(orphans) == 0) return(state)
+  host <- state$units$attached_to
+  while (any(host[orphans] %in% ids)) host[orphans] <- host[match(host[orphans], state$units$unit_id)]
+  state$units$attached_to[orphans] <- host[orphans]
+  loose <- orphans[is.na(host[orphans])]
+  mark_setup_stacks(state, unique(state$units$hex[loose]))
 }
 
 pass_on_trucks <- function(state, id) {

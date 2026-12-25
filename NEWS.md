@@ -5,6 +5,26 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Rommel is in play. He was listed under the sheet name of his counter, so none of the rules in 31.0
   ever applied. He arrives at 20/2 and starts with any German unit in Operation Crusader and the Alamein
   scenarios, whose set-ups do not name him (open point F200).
+* `simulate_game()` plays every step of the sequence of play, with the logistics and air rules
+  (`logistics`, `air`, both `TRUE`). It played neither before, and moved, fired and assaulted only.
+  A player gives the orders: `random_player()` or a function of your own (`player`). New `game_actions()`,
+  `play_step()` and `setup_player()`; the result has `orders`, which counts what was tried, played and
+  refused and by which case.
+* Scenarios set up planes, pilots, Malta, the fleet and coastal ships (59.3, 59.54): `setup_planes()`,
+  `place_setup_planes()`, `assign_setup_pilots()`, `place_setup_ship()`, `scenario_planes()`,
+  `scenario_ships()`. Planes, ships, pilots and points arrive with `arrive()`, and squadrons that must
+  leave are asked for (`withdrawals_due()`). Open point F201.
+* 4.25, 59.2: units of a set-up start assigned and attached to the formation that the entry names, and
+  brigades with a list of their own in brackets get that list. The hexes of Graziani's Offensive are no
+  longer over the stacking limit. About 20 names that the set-up did not match are matched, among them
+  the I(M), II(M), IX(L), LXII(L) and LXIII(L) tank battalions.
+* 49.14 to 49.16: units carry fuel in their own tanks (`fuel_load()`, `fill_tanks()`). Open point F202.
+* 53.11, 59.45: first line trucks can start loaded (`setup_load()`); loaded trucks carry fewer men.
+* 19.46, 19.62: units attached to a headquarters that is lost go to the formation above it or stand
+  alone. They stayed attached to the lost unit and could not move.
+* 8.85: units that arrive from Tripolitania stop on the road hexes from A2802.
+* `convoy_lanes_allowed()` works for every scenario and game-turn, `stage_events()` for a game made with
+  `game_new()`, and `close_railway()` is exported.
 * 15.82: hexes retreated count from the hex left and from the attackers, whichever is less. A retreat
   that slides around the enemy no longer counts in full.
 * 54.17: modified rolls of -1 and 7 destroy 0% and 100%. Open point F77 is settled by the errata.

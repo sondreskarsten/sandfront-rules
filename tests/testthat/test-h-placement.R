@@ -15,18 +15,19 @@ inside <- function(game, entry) {
   all(setup_hex_ok(game$setup$at[entry], hex_of(game, ids), game$map))
 }
 
-test_that("59.2: units may start attached to a unit of their hex, which keeps a division inside the stacking limit", {
+test_that("59.2, 4.25: the units of a division start attached to it, its battalions to their regiments", {
   race <- ground(scenario_game("The Race for Tobruk"))
   entry <- which(race$setup$unit == "Ariete Div")
   ids <- race$setup$units[[entry]]
   staff <- race$setup$unit_id[entry]
-  expect_error(place_setup(race, entry, "A1715"), class = "rule_violation")
-  first <- place_setup(race, entry, "A1715", staff)
-  whole <- place_setup(first, entry, "A1715", setdiff(ids, staff), parent = staff)
+  whole <- place_setup(race, entry, "A1715")
+  parent_of <- function(name) unit_of(whole, whole$units$attached_to[whole$units$name == name])$name
   expect_true(whole$setup$placed[entry])
-  expect_true(all(whole$units$attached_to[match(setdiff(ids, staff), whole$units$unit_id)] == staff))
+  expect_equal(sum(is.na(whole$units$attached_to[whole$units$unit_id %in% ids])), 1)
+  expect_equal(parent_of("VII(M) Tank Bn"), "132 Regt Corazzata HQ")
+  expect_equal(parent_of("I(L) Tank Bn"), "Ariete (132nd) Div HQ")
   expect_equal(stack_points(whole, "A1715"), 5)
-  expect_equal(nrow(overstacked(whole)), 0)
+  expect_false("A1715" %in% overstacked(whole)$hex)
   far <- place_setup(race, entry, "A1616", staff)
   expect_error(place_setup(far, entry, "A1715", setdiff(ids, staff)[1], parent = staff), class = "rule_violation")
 })
@@ -88,7 +89,8 @@ test_that("59.2, 61.41, 61.38: every free entry of the Desert Fox set-up is plac
   expect_true(all(apart[upper.tri(apart)] > 2))
   cairo <- which(game$setup$unit == "Polish Bde")
   expect_true(all(held_in_base(game, game$setup$units[[cairo]])))
-  expect_true(all(game_invariants(game)$ok))
+  wrong <- dplyr::filter(game_invariants(game), !.data$ok)
+  expect_equal(wrong$detail, "C4807") # the printed garrison of Tobruk is one point over the limit (F160)
   expect_setequal(made$placement$entry, open)
 })
 
@@ -123,10 +125,10 @@ test_that("62.41: Trieste is dealt out about equally and the two tank battalions
 
 test_that("59.11: free placement is on by default and leaves no entry waiting", {
   skip_on_cran()
-  plain <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, place_free = FALSE)
+  plain <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, place_free = FALSE, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_null(plain$placement)
   expect_gt(sum(plain$units$entries_free), 0)
-  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8)
+  run <- simulate_game("The Race for Tobruk", stages = 1, seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(sum(run$units$entries_free), 0)
   expect_gt(sum(run$units$on_map), sum(plain$units$on_map))
   expect_equal(sum(run$placement$units), sum(run$units$on_map) - sum(plain$units$on_map))

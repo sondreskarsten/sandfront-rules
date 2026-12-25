@@ -96,8 +96,9 @@
 #'   `"mine"`, `"reconnaissance"`, `"convoy reconnaissance"`, `"flak suppression"`,
 #'   `"transport"`, `"airdrop"` or `"transfer"`.
 #' @param configuration Configuration of the plane, see [plane_spec()].
-#' @param distance Distance to an off-map base, in hexes; measured on the map if left
-#'   out.
+#' @param distance Distance flown, in hexes; that of [flight_distance()] if left out.
+#' @param type Which of the withdrawals due the squadron counts for; the first it
+#'   fits if `NULL`.
 #' @param aim Kind of target the planes are sent against (40.52, 41.12, 30.33).
 #' @param attacker,defender Squadrons.
 #' @param pairing For each attacking plane the number of the defending plane it
@@ -461,8 +462,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
     require_rule(squadron %in% busy || facility_handles(place$kind, place$level, length(busy)), "37.24",
                  paste("The", place$kind, "in", mine$base, "handles", place$level, "squadrons a stage."))
   }
-  boxes <- all(base_region(c(mine$base, hex)) %in% c("Crete", "Sicily", "Italy"))
-  range <- distance %||% (if (on_map(hex) && on_map(mine$base)) hex_distance(mine$base, hex) else if (transfer && boxes) 0 else abort("Give the distance of an off-map flight."))
+  range <- distance %||% flight_distance(mine$base, hex)
   storms <- map_chr(keep(c(mine$base, hex), on_map), \(h) weather_at(state$weather, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   one_way <- transfer || identical(aim, "stay")
@@ -610,6 +610,7 @@ resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, 
     r <- rows[k]
     lost <- shared$lost[k]
     state$planes$count[r] <- state$planes$count[r] - lost
+    state <- ready_at_most(state, r)
     if (plane_spec(state$planes$plane[r], 1)$class == "fighter") state <- add_count(state, state$planes$squadron[r], "shot down", lost)
     state <- pilots_down(state, head(seats$pilot_id[seats$row == r & downs], lost))
   }
@@ -709,6 +710,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     shared <- malta_loss_share(state, rows, shot, state$planes$count[rows])
     state <- shared$state
     state$planes$count[rows] <- state$planes$count[rows] + shot - shared$lost
+    state <- ready_at_most(state, rows)
     for (k in seq_along(rows)) {
       if (plane_spec(state$planes$plane[rows[k]], 1)$class != "fighter") next
       state <- add_count(state, state$planes$squadron[rows[k]], "shot down", shared$lost[k])
@@ -1201,7 +1203,7 @@ supply_sgsus <- function(state, side = NULL) {
   need <- sgsu_upkeep(as.numeric(current_step(state)$stage) <= 1)
   for (i in seq_len(nrow(crews))) {
     crew <- crews[i, ]
-    have <- stock(state, crew$hex, crew$side)
+    have <- usable_stock(state, crew$hex, crew$side, crew$unit_id)
     if (have$fuel >= need$fuel && have$water >= need$water && have$stores >= need$stores) {
       state <- take_supplies(state, crew$hex, crew$side, fuel = need$fuel, stores = need$stores, water = need$water, holder = crew$unit_id, case = "35.14")
     } else {
@@ -1266,13 +1268,16 @@ reassign_planes <- function(state, from, to, count = 1) {
 
 #' @rdname add_sgsu
 #' @export
-withdraw_squadron <- function(state, squadron) {
+withdraw_squadron <- function(state, squadron, type = NULL) {
   local_rulings(state)
   rows <- which(state$planes$squadron == squadron)
   require_rule(length(rows) > 0 && all(state$planes$side[rows] == "commonwealth"), "34.85", "Only Commonwealth squadrons are withdrawn.")
   bases <- state$planes$base[rows]
   require_rule(all(base_region(bases) == "Malta" | str_starts(bases, "E") | !on_map(bases)), "34.85", "Squadrons are withdrawn from Malta or map section E.")
   gone <- sum(state$planes$count[rows])
+  due <- filter(withdrawals_due(state), .data$due > 0)
+  open <- keep(type %||% due$type, \(t) squadron %in% withdrawal_candidates(state, t)$squadron)
+  if (length(open) > 0) state <- add_count(state, "withdrawn", open[1], 1, "turn")
   state$planes <- state$planes[-rows, ]
   if (!is.null(state$pilots)) state$pilots <- filter(state$pilots, .data$squadron != .env$squadron)
   note(state, "34.85", squadron, " is withdrawn with ", gone, " planes and its pilots")
@@ -1425,7 +1430,7 @@ emergency_flight_from <- function(state, squadron, to, rolls = NULL, distance = 
   mine <- state$planes[row, ]
   require_rule(enemy_next_to(state, mine$base, mine$side), "37.31", paste("No enemy combat unit is next to", mine$base))
   require_rule(mine$fuelled > 0, "37.32", paste(squadron, "has no fuelled planes."))
-  range <- distance %||% (if (on_map(to) && on_map(mine$base)) hex_distance(mine$base, to) else abort("Give the distance of an off-map flight."))
+  range <- distance %||% flight_distance(mine$base, to)
   require_rule(range <= 2 * plane_spec(mine$plane, 1)$range, "37.34", paste(to, "is out of range."))
   storms <- map_chr(keep(c(mine$base, to), on_map), \(h) weather_at(state$weather, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
@@ -1503,7 +1508,7 @@ recover_planes <- function(state, squadron, rolls = NULL) {
   rolls <- rolls %||% roll_d6(strafed + shot)
   charge <- state$options$logistics && on_map(mine$base)
   mend <- function(state) {
-    have <- stock(state, mine$base, mine$side)
+    have <- usable_stock(state, mine$base, mine$side)
     if (!charge) return(list(state = state, ok = TRUE))
     if (have$stores < 1 || have$fuel < 1) return(list(state = state, ok = FALSE))
     list(state = take_supplies(state, mine$base, mine$side, fuel = 1, stores = 1, case = "45.62"), ok = TRUE)

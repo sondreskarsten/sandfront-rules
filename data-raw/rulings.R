@@ -37,6 +37,8 @@ options <- tribble(
   "F90", "Which arrival date counts where schedule and unit sheet differ?", "the reinforcement schedule", "the unit sheet", NA, NA,
   "F91", "Do units arrive that are missing from the schedule but dated on the sheet?", "yes", "no", NA, NA,
   "F94", "Which gun is the '15cm Med Gun'?", "15cm (sFH18) Medium Field Howitzer", "15cm (sIG33) Medium Infantry Gun", "15cm (K18) Gun", NA,
+  "F201", "Which ratings do planes have that the scenarios name and the aircraft chart lacks?", "those of the nearest charted model of the same plane (Hurricane IID, Wellington I and IV, Baltimore I)", "they are left out", NA, NA,
+  "F202", "Do units start a scenario with fuel in their own tanks?", "no: only the listed dumps and loaded trucks hold supplies", "yes, their full capacity (49.14)", NA, NA,
   "F102", "Does a road carry vehicles across an escarpment hexside?", "yes, a road cancels the hexside (8.37, note 6)", "no, vehicles cross only downwards and by track (8.33, 8.42)", NA, NA,
   "F103", "How far does a level 2 fortification shift close assault?", "three columns (chart 8.37)", "two columns (example in 15.35)", NA, "A",
   "F104", "Which anti-armor column applies when terrain shifts the column below 1?", "column 0 (14.35)", "column 1 unless the raw points were 1 to 4 (note to chart 14.6)", NA, "A",
@@ -96,7 +98,7 @@ options <- tribble(
   "F157", "Does the dump capacity of chart 54.12 limit a dump that a scenario sets up?", "no: the dump is set up with the listed supplies in any hex the scenario allows (60.34#2, #3)", "yes: what exceeds the capacity of the hex is not placed", "the dump must be set up in a hex whose capacity holds it, a village for Dump 1", NA,
   "F158", "How does the printed set-up of the 4th CCNN Division in hex C4507 go with the stacking limit of that hex?", "the terrain of C4507 in map_hexes is wrong: the hex is not mountain", "the set-up stands: a stack over the limit is legal at the start and is tested when a movement segment ends (9.14#1)", "the set-up hex is a misprint and the division starts elsewhere", NA,
   "F159", "Does the land game played alone have a convoy resolution step and a supply distribution step?", "no: 5.2 prints neither", "yes, as 33.0 and 48.0 print them", NA, NA,
-  "F160", "Is a hex that the printed set-up fills over its stacking limit a breach at the end of the owner's movement segment?", "no: the stack stands until a unit joins or leaves it or its points grow (9.31#1, 9.32#1)", "yes: every hex of the phasing side is tested when its movement segment ends (9.14#1, 9.3#2)", NA, NA,
+  "F160", "Is a hex that the printed set-up fills over its stacking limit a breach at the end of the owner's movement segment?", "no: the stack stands until a unit joins it or its points grow; units that stay when others leave have not stopped there (9.31#1, 9.32#1)", "yes: every hex of the phasing side is tested when its movement segment ends (9.14#1, 9.3#2)", NA, NA,
   "F161", "What does an interrupted training stage cost (17.33#2)?", "that stage does not count (17.33#1)", "the count of training stages starts again", NA, NA,
   "F162", "Does a ground support unit owe fuel and water at the strategic maintenance of stage 4 before it refits?", "no: once per operations stage, at the air maintenance of that stage (35.14#3)", "yes: at every maintenance step", NA, NA,
   "F105", "When do Commonwealth squadrons grow to 18 ready and 6 reserve planes?", "July 1941 (35.23)", "January 1942 (chart 35.23)", NA, NA
@@ -203,6 +205,8 @@ resolved <- tribble(
   "F162", "A", "inferred", "35.14#3 charges the upkeep per operations stage; nothing names the strategic maintenance step.",
   "F163", "A", "inferred", "29.56 gives roads the cost of tracks and closes none; swamp has no track cost of its own because no track crosses it.",
   "F203", "A", "inferred", "19.62 removes the unit and names no exception for what belongs to it; 53.11 makes first line trucks part of the unit. Found by keyword search of the sentence map, not in a full reading.",
+  "F201", "A", "inferred", "The set-ups 62.33, 63.33 and 63.37 count these planes in the force; leaving them out would drop listed strength. No source gives their ratings.",
+  "F202", "A", "inferred", "59.51 says each scenario lists where and how much supply a player starts with, and no list names fuel in tanks. 59.45 adds supplies only on trucks.",
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )

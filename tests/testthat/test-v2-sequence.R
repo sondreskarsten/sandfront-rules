@@ -295,12 +295,11 @@ test_that("9.31, 9.32 (R2-A-03): a stack of the printed set-up stands over the l
   expect_equal(v2_case(advance(literal)), "9.31")
 })
 
-test_that("9.31, 60.22 (R2-A-03): a strict Graziani's Offensive on the printed map leaves its first movement segment", {
-  game <- scenario_game("Graziani's Offensive", printed_map(), strict = TRUE)
+test_that("9.31, 61.2 (R2-A-03): a strict Race for Tobruk with a printed stack over the limit leaves its movement segments", {
+  game <- scenario_game("The Race for Tobruk", printed_map(), strict = TRUE)
   expect_gt(nrow(overstacked(game)), 0)
-  moved <- advance_to(game, "breakdown")
+  moved <- advance_to(game, "breakdown", side = "commonwealth")
   expect_equal(current_step(moved)$key, "breakdown")
-  expect_equal(current_step(moved)$side, "axis")
 })
 
 test_that("5.2: a quiet operations stage of a small scenario runs from the first step to the end of the stage", {

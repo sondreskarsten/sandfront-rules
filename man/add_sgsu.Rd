@@ -35,7 +35,7 @@ overrun_sgsu(state, sgsu, destroy = FALSE)
 
 reassign_planes(state, from, to, count = 1)
 
-withdraw_squadron(state, squadron)
+withdraw_squadron(state, squadron, type = NULL)
 
 abort_mission(state, squadron, count = NULL)
 
@@ -296,6 +296,7 @@ Other aircraft:
 \code{\link{facility_capacity}()},
 \code{\link{flak}()},
 \code{\link{flak_group}()},
+\code{\link{flight_distance}()},
 \code{\link{formation_bonus}()},
 \code{\link{malta_planes}()},
 \code{\link{malta_raid}()},

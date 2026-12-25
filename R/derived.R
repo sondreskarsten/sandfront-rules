@@ -24,12 +24,33 @@ set_cells <- function(table, column, rows, value) {
 
 derived_cache <- new.env(parent = emptyenv())
 
+# 53.11: first line trucks carry the men of their unit or its supplies. What the cargo fills is not there for the men.
+first_line_cargo <- function(state) {
+  rows <- which(state$supplies$kind == "cargo")
+  rows <- rows[state$units$category[match(state$supplies$holder[rows], state$units$unit_id)] != "truck"]
+  held <- unclass(state$supplies)[c("holder", "ammunition", "fuel", "stores", "water")] |> map(\(x) x[rows])
+  some <- held$ammunition + held$fuel + held$stores + held$water > 0
+  map(held, \(x) x[some])
+}
+
+spare_trucks <- function(units, cargo) {
+  for (i in seq_along(cargo$holder)) {
+    row <- match(cargo$holder[i], units$unit_id)
+    trucks <- c(units$light[row], units$medium[row], units$heavy[row])
+    left <- max(0, 1 - cargo_share(trucks, cargo$ammunition[i], cargo$fuel[i], cargo$stores[i], cargo$water[i]))
+    units$light[row] <- trucks[1] * left
+    units$medium[row] <- trucks[2] * left
+    units$heavy[row] <- trucks[3] * left
+  }
+  units
+}
+
 unit_facts <- function(state) {
   units <- unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "attached_to", "light", "medium", "heavy", "active")]
   strength <- unclass(state$strength)[c("unit_id", "class", "toe", "cpa")]
   marks <- state$marks
   led <- marks$subject[marks$mark == "began stage with Rommel" & coalesce(marks$value, 0) != 0]
-  seen <- list(units = units, strength = strength, led = led)
+  seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state))
   kept <- derived_cache$kept
   for (i in seq_along(kept)) {
     if (identical(kept[[i]]$seen, seen)) {
@@ -37,7 +58,7 @@ unit_facts <- function(state) {
       return(kept[[i]]$facts)
     }
   }
-  facts <- derive_units(units, strength, led)
+  facts <- derive_units(spare_trucks(units, seen$cargo), strength, led)
   derived_cache$kept <- head(c(list(list(seen = seen, facts = facts)), kept), 6)
   facts
 }
