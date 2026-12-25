@@ -90,6 +90,7 @@ scenario allows (60.35, 62.46, 63.45).
 \examples{
 scenario_planes("Operation Crusader")
 scenario_ships("Graziani's Offensive")
+\donttest{
 game <- scenario_game("Graziani's Offensive", air = TRUE)
 setup_planes(game)
 game <- place_setup_planes(game, "axis", "C.R. 42 Falco", "C4507") |>
@@ -98,6 +99,7 @@ game <- place_setup_planes(game, "axis", "C.R. 42 Falco", "C4507") |>
 game$planes[game$planes$side == "axis", c("squadron", "base", "count", "refitted")]
 axis_basing_ok(game)
 ship_arrivals()
+}
 }
 \seealso{
 Other scenarios: 

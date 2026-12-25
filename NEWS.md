@@ -1,5 +1,7 @@
 # sandfront (development version)
 
+## Rule corrections and new rule functions
+
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
 * Capability limits count per unit and for the whole stage. A Reserve I unit moves one hex in a segment, not
@@ -10,6 +12,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   fight would take past its limit.
 * Each vehicle unit burns fuel for the distance it moved itself, not for that of its parent. Motorcycles use
   none, and neither do headquarters whose strength is printed in parentheses (49.14).
+* Bombers and fighters fly to a convoy lane only after the search has located a convoy there, and all bombers
+  of a lane attack together, once a game-turn (41.65, 41.66). `fly_mission()` took them before the search.
 * `sail()`: ships reach Valletta only from Alexandria and return only there, the stage of the trip is neither
   port nor sea time (30.18), a ship below half its guns stays in port (30.36) and the San Giorgio never moves
   (30.17).
@@ -184,8 +188,12 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Every exported function is called in the examples of its help page (197 were not), and functions that
   share a page are named in its text with the case they carry out.
 * `?rules` says what `status` in `rule_references` measures.
-* Help pages state the known faults of `convoy_lanes_allowed()`, `stage_events()`, `advance()` and
-  `engineer_rebuild_ok()`.
+* `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
+  `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* A check with `--as-cran` is clean of documentation findings: `type` of `withdraw_squadron()` is on its
+  own help page, `by_plane` of `ready_planes()` is documented, no example line is wider than 100
+  characters, `codetools`, which a test uses, is in Suggests, and the map datasets that functions
+  read are declared with `utils::globalVariables()`.
 * `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
 
 ## Speed

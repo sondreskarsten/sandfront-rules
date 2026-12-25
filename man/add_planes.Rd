@@ -116,6 +116,10 @@ each plane that must crash land.}
 
 \item{refuel, refit, arm}{Which parts of the maintenance are done.}
 
+\item{by_plane}{Whether each waiting plane is refitted on its own roll of two dice
+(\code{\link[=refit_plane]{refit_plane()}}) and not the squadron on one die (\code{\link[=refit_squadron]{refit_squadron()}}); \code{roll} then
+holds one roll for each waiting plane, or the dice are rolled.}
+
 \item{mission}{\code{"CAP-O"}, \code{"CAP-D"}, \code{"bomb"}, \code{"strafe"}, \code{"strafe and bomb"},
 \code{"mine"}, \code{"reconnaissance"}, \code{"convoy reconnaissance"}, \code{"flak suppression"},
 \code{"transport"}, \code{"airdrop"} or \code{"transfer"}.}
@@ -164,9 +168,6 @@ strafers (40.66).}
 
 \item{torpedo_roll}{Two dice for the planes that carry torpedoes against the
 fleet (41.72).}
-
-\item{type}{Which of the withdrawals due the squadron counts for; the first it
-fits if \code{NULL}.}
 }
 \value{
 A game.

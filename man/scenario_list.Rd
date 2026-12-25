@@ -56,8 +56,10 @@ section 61 from game-turn 26.
 \examples{
 scenario_list()
 scenario_setup("Graziani's Offensive", "commonwealth")
+\donttest{
 game <- scenario_game("Graziani's Offensive")
 table(game$setup$placed)
+}
 }
 \seealso{
 Other game state: 

@@ -131,6 +131,7 @@ and \code{require_setup_complete()} stops play until all dumps are placed (61.36
 All of them stop with a rule violation once play has begun (59.2).
 }
 \examples{
+\donttest{
 game <- scenario_game("Graziani's Offensive", logistics = TRUE)
 setup_pools(game)[, c("side", "pool", "kind", "area", "real", "dummy")]
 game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
@@ -151,7 +152,6 @@ scenario_game("Graziani's Offensive") |>
   supply_units("axis", "C4510")
 # Play cannot begin while a dump is still to be placed
 tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
-\donttest{
 # Works that a scenario grants; scenario_game() takes more than five seconds
 race <- scenario_game("The Race for Tobruk")
 race <- place_setup_work(race, "commonwealth", "fortifications", "C4806")

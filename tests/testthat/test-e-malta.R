@@ -75,9 +75,8 @@ test_that("42.53 and 41.64: a convoy is bombed only after it is found", {
     add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn")
   game$convoys <- dplyr::bind_rows(game$convoys, tibble::tibble(turn = 20, lane = 2, tons = 4000, ammunition = 100, fuel = 100, stores = 100,
                                                                spotted = FALSE, lost_percent = 0, arrived = FALSE))
-  game <- fly_mission(game, "69 Sqn", "lane 2", "convoy reconnaissance", distance = 50) |>
-    fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50)
-  expect_error(bomb_convoy(game, "37 Sqn", 2, roll = 66), class = "rule_violation")
+  game <- fly_mission(game, "69 Sqn", "lane 2", "convoy reconnaissance", distance = 50)
+  expect_error(fly_mission(game, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50), "41.65", fixed = TRUE, class = "rule_violation")
   missed <- reconnoitre_lane(game, "69 Sqn", 2, roll = 66)
   expect_false(missed$convoys$spotted)
   needed <- charts[["42.53"]]$success[[4]]
@@ -85,9 +84,12 @@ test_that("42.53 and 41.64: a convoy is bombed only after it is found", {
   expect_true(game$convoys$spotted)
   expect_equal(last_case(game), "42.53")
   expect_equal(convoy_size_answers(4000), c("small", "medium"))
+  expect_error(fly_mission(missed, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50), "41.65", fixed = TRUE, class = "rule_violation")
+  game <- fly_mission(game, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50)
   game <- bomb_convoy(game, "37 Sqn", 2, roll = 66)
   expect_equal(last_case(game), "41.66")
   expect_equal(game$convoys$lost_percent, bombard("axis convoy", 12 * 23, roll = 66))
+  expect_error(bomb_convoy(game, "37 Sqn", 2, roll = 66), "41.66", fixed = TRUE, class = "rule_violation")
 })
 
 test_that("42.54: planes that search for convoys are no target of flak", {
@@ -95,7 +97,7 @@ test_that("42.54: planes that search for convoys are no target of flak", {
 })
 
 test_that("40.24: Axis fighters in Africa fly no patrol over convoys", {
-  game <- air_game() |> add_planes("Bf. 109E", 6, "C2009", "German", "JG 27") |> add_planes("G. 50 Freccia", 6, "Sicily", "Italian", "150a")
+  game <- air_game() |> add_planes("Bf. 109E", 6, "C2009", "German", "JG 27") |> add_planes("G. 50 Freccia", 6, "Sicily", "Italian", "150a") |> located(2)
   expect_error(fly_mission(game, "JG 27", "lane 2", "CAP-D", distance = 30), class = "rule_violation")
   expect_no_error(fly_mission(game, "150a", "lane 2", "CAP-D", distance = 30))
 })

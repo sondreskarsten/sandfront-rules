@@ -89,7 +89,8 @@ supplies, see \code{\link[=rail_supplies]{rail_supplies()}}).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
-  add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+  add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),
+    category = "recce") |>
   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian")) |>
   send_patrol("Cars", "C2004", points = 2, rolls = c(3, 4, 5))
 game_log(game)
