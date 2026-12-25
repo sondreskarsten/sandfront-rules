@@ -4,6 +4,9 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The squadrons that the withdrawal schedule names, with 12 Beaufighters or with 12 bombers of 9 bomb points, have to be
+  among those withdrawn (34.86), as long as the Commonwealth has one. A squadron with planes at other bases is no
+  candidate (34.85); a game stopped when the simulated player chose one.
 * The simulated player looks for another way when the road is full and the terrain beside it closed (9.33); units had
   no way out of Cairo over the Nile bridges.
 * The simulated player moves surplus replacement points out of a full Cairo or Alexandria in the truck convoy phase

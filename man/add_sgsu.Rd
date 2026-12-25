@@ -152,7 +152,8 @@ has reached while no friendly combat unit stood with it (35.12); its planes on
 the ground are captured and fly for the captor a game-turn later, or are
 destroyed (35.27). \code{reassign_planes()} moves planes between squadrons at one
 base in the organization phase (35.22, 35.25). \code{withdraw_squadron()} takes a
-Commonwealth squadron out of play from Malta or map section E (34.85).
+Commonwealth squadron with all its planes out of play from Malta or map section E
+(34.85); the special squadrons that the schedule names are among them (34.86).
 }
 \details{
 \code{abort_mission()} sends planes home before they have acted (39.31, 39.32,
