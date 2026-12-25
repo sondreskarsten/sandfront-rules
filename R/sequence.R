@@ -229,8 +229,9 @@ start_game <- function(state) {
 
 setup_stack <- "set-up stack"
 
-mark_setup_stacks <- function(state) {
+mark_setup_stacks <- function(state, hexes = NULL) {
   over <- overstacked(state)
+  if (!is.null(hexes)) over <- over[over$hex %in% hexes, ]
   for (i in seq_len(nrow(over))) {
     here <- state$units$unit_id[state$units$active & state$units$hex == over$hex[i]]
     state <- set_mark(state, here, setup_stack, match(over$hex[i], state$map$hexes$hex), "game") |>
@@ -248,10 +249,15 @@ setup_stack_stands <- function(state, hex) {
   all(here$unit_id %in% first$unit_id) && stack_points(state, hex) <= points
 }
 
-# A set-up stack that a unit has joined or left is a stack like any other from then on.
+# A set-up stack that a unit has joined is a stack like any other from then on; a unit that has left it joins it when it comes back.
+# A stack that grows because the headquarters it was attached to is lost has not stopped either, see leave_play().
 lapsed_setup_stacks <- function(state) {
   hexes <- filter(state$marks, .data$mark == .env$setup_stack, on_map(.data$subject))$subject
   gone <- hexes[!map_lgl(hexes, \(hex) setup_stack_stands(state, hex))]
+  first <- filter(state$marks, .data$mark == .env$setup_stack, !on_map(.data$subject))
+  left <- first$subject[!state$units$hex[match(first$subject, state$units$unit_id)] %in% state$map$hexes$hex[first$value]]
+  for (hex in setdiff(hexes, gone)) state <- set_mark(state, hex, setup_stack, stack_points(state, hex), "game")
+  state$marks <- filter(state$marks, !(.data$mark == .env$setup_stack & .data$subject %in% left))
   if (length(gone) == 0) return(state)
   state$marks <- filter(state$marks, !(.data$mark == .env$setup_stack &
                                          (.data$subject %in% gone | (!on_map(.data$subject) & .data$value %in% match(gone, state$map$hexes$hex)))))

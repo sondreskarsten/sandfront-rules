@@ -2383,7 +2383,7 @@ game_invariants <- function(state, since = NULL) {
     "no supplies below zero", all(stock >= 0), paste(state$supplies$hex[rowSums(state$supplies[c("ammunition", "fuel", "stores", "water")] < 0) > 0], collapse = ", "),
     "units on the map or in a box", all(placed), paste(head(unique(state$units$hex[!placed]), 10), collapse = ", "),
     "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
-    "stacking limits hold", nrow(overstacked(state)) == 0, paste(overstacked(state)$hex, collapse = ", "),
+    "stacking limits hold", length(crowded_hexes(state)) == 0, paste(crowded_hexes(state), collapse = ", "),
     "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
     "cargo fits its trucks", length(heavy) == 0, paste(heavy, collapse = ", "),
     "no supplies with a unit out of play", length(gone) == 0, paste(gone, collapse = ", "),

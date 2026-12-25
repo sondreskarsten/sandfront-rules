@@ -187,7 +187,7 @@ capable <- function(planes, mission) {
   if (nrow(planes) == 0) return(planes)
   kinds <- unique(planes$plane)
   able <- map_lgl(kinds, \(plane) mission_capable(plane, mission))
-  planes[planes$plane %in% kinds[able] & (planes$armed | !mission %in% c("bomb", "strafe", "strafe and bomb", "mine")), ]
+  planes[planes$plane %in% kinds[able] & (planes$armed > 0 | !mission %in% c("bomb", "strafe", "strafe and bomb", "mine")), ]
 }
 
 sortie <- function(state, side, mission, hexes, aim = NULL, planes = ready_squadrons(state, side), role = 1) {
@@ -770,7 +770,7 @@ random_orders <- list(
   },
   jettison = function(state, side) {
     foes <- filter(busy_planes(state), .data$side != .env$side)
-    mine <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed, .data$target %in% foes$target)
+    mine <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, .data$target %in% foes$target)
     if (stats::runif(1) > 0.3) return(list())
     map(pick_some(mine$squadron), \(squadron) order_of("jettison", squadron, "bombs"))
   },
@@ -795,7 +795,7 @@ random_orders <- list(
     map(unique(flown$target), \(hex) order_of("fire_flak", hex, side))
   },
   drop_bombs = function(state, side) {
-    raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed, !str_starts(.data$target, "lane "))
+    raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, !str_starts(.data$target, "lane "))
     raid <- pick_row(raid)
     if (nrow(raid) == 0) return(list())
     hex <- raid$target
@@ -854,7 +854,7 @@ random_orders <- list(
   ready_planes = function(state, side) {
     now <- current_step(state)$key
     home <- filter(state$planes, .data$side == .env$side, is.na(.data$mission), .data$count > 0, !table_squadron(.data$squadron))
-    home <- home[home$refitted < home$count | home$fuelled < home$count | !home$armed, ]
+    home <- home[home$refitted < home$count | home$fuelled < home$count | home$armed < home$count, ]
     role <- get_mark(state, home$squadron, "role")
     home <- home[if (now == "strategic maintenance") role == 2 else role != 2, ]
     crews <- filter(active_units(state, side), .data$category == "sgsu")
@@ -1386,7 +1386,9 @@ setup_orders <- list(
 #' of play. `game_actions()` lists the actions of the package that a player may
 #' order, the step each belongs to, which side gives it (`"phasing"`, `"other"`,
 #' `"both"` or one side), and whether the order may be given more than once in
-#' the step. `play_step()` plays the current step: for each action of the step it
+#' the step. An action is the name of the function that carries it out, but for a
+#' few that stand for a choice between others, such as `"haul_supplies"`, which a
+#' player answers with orders to load, move and unload. `play_step()` plays the current step: for each action of the step it
 #' asks the player, carries the orders out and counts them. An order that a rule
 #' refuses leaves the game as it was and is counted with the case that refused it.
 #' `play_step()` does not go on to the next step, [advance()] does.

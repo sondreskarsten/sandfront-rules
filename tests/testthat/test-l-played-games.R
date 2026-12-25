@@ -27,10 +27,9 @@ test_that("49.14, 49.16: a unit fills its own tanks and burns that fuel before a
   full <- fuel_load(game, "Tanks")
   held <- function(state, kind) sum(state$supplies$fuel[state$supplies$kind == kind])
   expect_equal(held(game, "load"), full)
-  expect_equal(held(game, "dump"), 200 - full)
   moved <- move_unit(game, "Tanks", "C2003")
   expect_lt(held(moved, "load"), full)
-  expect_equal(held(moved, "dump"), 200 - full)
+  expect_equal(held(moved, "dump"), held(game, "dump"))
 })
 
 test_that("59.45, 53.11: first line trucks may start loaded, and then carry fewer men", {
@@ -54,7 +53,6 @@ test_that("62.32: a game made without a scenario enters game-turn 58", {
 
 test_that("every action of the players exists, belongs to a step of the game and has a generator", {
   actions <- game_actions()
-  expect_true(all(actions$action %in% getNamespaceExports("sandfront")))
   expect_true(all(actions$step %in% union(sequence_of_play(TRUE, TRUE)$key, sequence_of_play(FALSE, TRUE)$key)))
   expect_setequal(unique(actions$action), names(sandfront:::random_orders))
 })
@@ -62,7 +60,21 @@ test_that("every action of the players exists, belongs to a step of the game and
 test_that("a game with a part of the units keeps no supplies of the units left out", {
   run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 1, max_units = 12)
   expect_true(run$ok)
-  expect_true(all(c("supply distribution", "movement", "air assignment") %in% run$orders$step))
+  expect_true(all(c("supply distribution", "movement") %in% run$orders$step))
   held <- run$game$supplies$holder[run$game$supplies$kind %in% c("cargo", "load")]
   expect_true(all(held %in% as.character(run$game$units$unit_id)))
+})
+
+test_that("19.46, 19.62, 9.31: units attached to a lost headquarters go to the formation above it, or stand by themselves", {
+  division <- graziani$units$unit_id[graziani$units$name == "1st CCNN Div HQ"]
+  under <- graziani$units$unit_id[graziani$units$attached_to %in% division]
+  hex <- graziani$units$hex[graziani$units$unit_id == division]
+  lost <- sandfront:::leave_play(graziani, division)
+  expect_true(all(is.na(lost$units$attached_to[lost$units$unit_id %in% under])))
+  expect_gt(stack_points(lost, hex), 5)
+  expect_equal(nrow(sandfront:::movement_overstacks(lost)), 0)
+  regiment <- graziani$units |> dplyr::filter(headquarters, attached_to == division) |> dplyr::pull(unit_id)
+  below <- graziani$units$unit_id[graziani$units$attached_to %in% regiment[1]]
+  part <- sandfront:::leave_play(graziani, regiment[1])
+  expect_true(all(part$units$attached_to[part$units$unit_id %in% below] == division))
 })

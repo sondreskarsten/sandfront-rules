@@ -136,7 +136,8 @@ test_that("8.82: no Commonwealth land unit enters the boxes", {
 
 test_that("8.85: units leave the map from A2802 and enter there, five stacking points to a hex", {
   hexes <- tibble::tibble(hex = sprintf("A28%02d", 2:6), terrain = "clear")
-  game <- game_new(campaign_map(hexes), strict = FALSE) |>
+  road <- tibble::tibble(from = c("A2802", "A2803"), to = c("A2803", "A2804"), type = "road")
+  game <- game_new(campaign_map(hexes, routes = road), strict = FALSE) |>
     add_custom_unit("Leaver", "German", "A2803", tanks(5)) |>
     add_custom_unit("Comer", "German", "Tripolitania", tanks(5)) |>
     add_custom_unit("Division", "German", "A2802", tanks(5), stacking = 5)
