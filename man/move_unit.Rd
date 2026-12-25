@@ -20,7 +20,14 @@ move_unit(
 
 tow_captured(state, unit, hex, model, path)
 
-react(state, unit, path, approached_by, close_assault_declared = FALSE)
+react(
+  state,
+  unit,
+  path,
+  approached_by,
+  close_assault_declared = FALSE,
+  rolls = NULL
+)
 
 retreat_before_assault(state, unit, path)
 
@@ -39,7 +46,8 @@ legal_moves(state, unit, budget = NULL)
 
 \item{off_road}{Hexes of the path entered without the use of a road or track.}
 
-\item{rolls}{One die for each unit at risk in an enemy minefield the path enters (26.25); rolled if left out.}
+\item{rolls}{One die for each unit at risk in an enemy minefield the path enters (26.25), or for each hex in which a
+reacting raider may be spotted (27.41); rolled if left out.}
 
 \item{hex, model}{Hex and model of captured vehicles.}
 
@@ -117,7 +125,9 @@ point for detachment and reacts with what is attached to it, but not if that
 turns its parent into a shell that is then held (8.56, 19.43).
 \code{retreat_before_assault()} is the movement of section 13. A unit of a
 formation in which a battalion is pinned by a barrage retreats as ruling F113
-says (12.44, 13.1, 19.43). The Rommel counter reacts to any unit but the Long
+says (12.44, 13.1, 19.43). A raider that an enemy in its hex failed to spot
+may react too; it goes as in any move of its own, by \code{\link[=move_raider]{move_raider()}}, at the
+risk of being spotted on the way (27.36, 27.41). The Rommel counter reacts to any unit but the Long
 Range Desert Group and retreats before assault through enemy zones of control
 (31.0).
 

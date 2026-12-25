@@ -205,7 +205,9 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' turns its parent into a shell that is then held (8.56, 19.43).
 #' `retreat_before_assault()` is the movement of section 13. A unit of a
 #' formation in which a battalion is pinned by a barrage retreats as ruling F113
-#' says (12.44, 13.1, 19.43). The Rommel counter reacts to any unit but the Long
+#' says (12.44, 13.1, 19.43). A raider that an enemy in its hex failed to spot
+#' may react too; it goes as in any move of its own, by [move_raider()], at the
+#' risk of being spotted on the way (27.36, 27.41). The Rommel counter reacts to any unit but the Long
 #' Range Desert Group and retreats before assault through enemy zones of control
 #' (31.0).
 #'
@@ -234,7 +236,8 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' @param path Hex names; the first may be left out if it is the unit's hex.
 #' @param engineers Whether engineers go along through minefields.
 #' @param off_road Hexes of the path entered without the use of a road or track.
-#' @param rolls One die for each unit at risk in an enemy minefield the path enters (26.25); rolled if left out.
+#' @param rolls One die for each unit at risk in an enemy minefield the path enters (26.25), or for each hex in which a
+#'   reacting raider may be spotted (27.41); rolled if left out.
 #' @param approached_by Unit that moved adjacent.
 #' @param close_assault_declared Whether its owner announces a close assault (8.53).
 #' @param budget Capability points; the rest of the allowance if left out.
@@ -681,11 +684,15 @@ pins <- function(state, foe, me, declared) {
 
 #' @rdname move_unit
 #' @export
-react <- function(state, unit, path, approached_by, close_assault_declared = FALSE) {
+react <- function(state, unit, path, approached_by, close_assault_declared = FALSE, rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
   foe <- unit_of(state, approached_by)
   require_rule(!me$side %in% phasing_side(state) && foe$side != me$side, "8.51", "Only non-phasing units react.")
+  # 27.36: a raider that an enemy in its hex tried to spot goes as in any move of its own, at the risk of 27.41.
+  if (me$category == "raider" && foe$hex == me$hex && get_mark(state, me$unit_id, "may react") == 1) {
+    return(walk_raider(set_mark(state, me$unit_id, "may react", 0, until = "segment"), me, path, rolls))
+  }
   near <- on_map(me$hex) && on_map(foe$hex) && hex_distance(me$hex, foe$hex) == 1
   rommel <- is_rommel(state, me)
   require_rule(!rommel || !(foe$category == "raider" && str_detect(foe$name, "LRDG")), "31.0", "Rommel does not react to the Long Range Desert Group.")

@@ -87,6 +87,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
     site <- case_when(alexandria ~ port, due$nation == "Commonwealth" ~ hex_id(commonwealth), .default = hex_id(axis))
     state <- add_units(state, due$unit_id, site) |>
       arrive_attached(due$unit_id) |>
+      berth_commandos() |>
       settle_homes() |>
       join_panzer_division(due$name) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))

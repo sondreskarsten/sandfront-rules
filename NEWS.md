@@ -37,6 +37,14 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   spotted there before the raid, where the enemy controls the hex (27.41, 27.42, 27.62). So does an interception. A raid is
   made in the movement segment of the raider's side (27.52). The same raider meets a convoy once in a stage, wherever the
   convoy is (27.57).
+* A raider that an enemy in its hex failed to spot may leave by `react()` (27.36); the package only wrote so in the log. An
+  eliminated raider comes back four game-turns and a stage later, as the example in 27.16 has it. Rommel is raided once in a
+  stage in the same hex (27.91), and once in The Italian Campaign, which is a shorter scenario (27.64). A raid never destroys an
+  airfield (24.18) and needs an enemy one, or an enemy pipeline (27.52, 27.53). `raid_hex()` and `strafe_target()` cut the
+  pipeline they hit; the water ran on before (52.25). A cut in the railroad, or an enemy on it, stops the water beyond it, and
+  the Axis draws water by rail from Tobruk in the El Alamein scenarios (52.22, 63.73).
+* Layforce waits a full game-turn of three stages in Alexandria before each landing, also when it has just arrived or come back
+  (27.73), and six whole stages lie between two raids of the SAS (27.87).
 * A raider may travel before it draws its weekly fuel, so that up to five stages pass between two draws, as the example in
   27.35 has it. Only one that ended a game-turn without a draw waits. It could not move in a new game-turn until it had drawn.
 * A raid on planes takes a tenth of all planes in the hex, the type named in `raid_hex(plane = )` first (27.54), and the SAS

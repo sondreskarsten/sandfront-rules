@@ -71,7 +71,7 @@ sas_raid_allowed(
 
 \item{air_facility}{Whether the hex holds an Axis air facility.}
 
-\item{stages_since_raid}{Stages since the last raid.}
+\item{stages_since_raid}{Whole stages that have passed between the last raid and this one.}
 
 \item{raids_this_month}{Raids made this month.}
 }

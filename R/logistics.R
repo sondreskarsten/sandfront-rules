@@ -499,8 +499,38 @@ torn_rails <- function(state) state$works$hex[state$works$kind == "destroyed rai
 barce_line <- function(from, to) str_sub(from, 1, 1) %in% c("A", "B") & str_sub(to, 1, 1) %in% c("A", "B")
 
 pipeline_sources <- function(state, side) {
-  cities <- state$map$hexes$hex[state$map$hexes$place %in% "major city"]
-  if (side == "commonwealth") union(cities, rail_hexes(state)) else cities
+  union(state$map$hexes$hex[state$map$hexes$place %in% "major city"], rail_water(state, side))
+}
+
+# 52.22, 63.73: the railway carries water for the Commonwealth, and from Tobruk for the Axis at El Alamein. Once the line is
+# cut, by its destruction, by a raid on its pipeline (27.52 with its addendum) or by the enemy on it, the water runs only as
+# far as the line is whole (52.25).
+rail_water <- function(state, side) {
+  axis <- side == "axis"
+  if (axis && !isTRUE(state$options$setup_group == 4)) return(character())
+  lines <- working_rails(state)
+  wells <- if (axis) hexes_of("Tobruk") else state$map$hexes$hex[state$map$hexes$place %in% "major city"]
+  enemy <- unique(state$units$hex[state$units$active & state$units$side != side])
+  cuts <- union(state$works$hex[state$works$kind == "destroyed pipeline"], enemy)
+  all <- unique(c(lines$from, lines$to))
+  if (!axis && length(torn_rails(state)) == 0 && !any(all %in% cuts)) return(all)
+  lines <- filter(lines, !.data$from %in% cuts, !.data$to %in% cuts)
+  seen <- intersect(all, setdiff(wells, cuts))
+  repeat {
+    more <- setdiff(c(lines$to[lines$from %in% seen], lines$from[lines$to %in% seen]), seen)
+    if (length(more) == 0) return(seen)
+    seen <- c(seen, more)
+  }
+}
+
+cut_pipeline <- function(state, hex, side) {
+  rows <- which(state$works$hex == hex & state$works$kind == "pipeline" & state$works$side %in% side)
+  if (length(rows) == 0) {
+    state$works <- bind_rows(state$works, tibble(hex = hex, kind = "destroyed pipeline", level = 0, max_level = 1, side = side))
+  } else {
+    state$works$kind[rows] <- "destroyed pipeline"
+  }
+  state
 }
 
 pipeline_connected <- function(state, hex, side, sources = pipeline_sources(state, side)) {

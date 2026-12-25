@@ -1083,6 +1083,10 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   classes <- map(ids, \(id) target_class(strength_in(state, id), unit_of(state, id)$category))
   if (target == "infantry") require_rule(all(map_lgl(classes, \(k) "infantry" %in% k)), "40.54", "Only infantry-type units are strafed as infantry.")
   if (target == "armor") require_rule(all(map_lgl(classes, \(k) "armor" %in% k)), "40.65", "Only units with an armor protection rating are strafed as armor.")
+  if (target == "pipeline") {
+    pipes <- state$works$hex[state$works$kind == "pipeline" & state$works$side %in% side]
+    require_rule(hex %in% pipes, "40.67", paste("There is no enemy pipeline in", hex))
+  }
   fort <- if (fort_level(state, hex) > 0 || any(state$works$hex == hex & state$works$kind == "fortification")) fort_level(state, hex)
   result <- strafe(power, target, fort, city, state$planes$plane[rows], roll, dice)
   state <- one_target(state, rows[state$planes$mission[rows] == "strafe and bomb"], target, ids)
@@ -1106,8 +1110,7 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
     return(note(state, "40.64", result, "% of the dump in ", hex, " is destroyed"))
   }
   if (target == "pipeline") {
-    state$works <- bind_rows(state$works, tibble(hex = hex, kind = "destroyed pipeline", level = 0, max_level = 1, side = side))
-    return(note(state, "40.67", "the pipeline in ", hex, " is destroyed"))
+    return(cut_pipeline(state, hex, side) |> note("40.67", "the pipeline in ", hex, " is destroyed"))
   }
   if (target == "planes") {
     parked <- which(state$planes$base == hex & is.na(state$planes$mission) & state$planes$side == side)
