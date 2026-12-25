@@ -35,9 +35,9 @@
 #' flight_allowed("Ju. 87B", distance = 30)
 #' sgsu_limit("Commonwealth", 438)
 plane_spec <- function(plane = "Hurricane Mk. I", configuration = NULL) {
-  spec <- filter(aircraft, .data$plane == .env$plane)
+  spec <- pick_rows(aircraft, which(aircraft$plane == plane))
   if (nrow(spec) == 0) abort(paste0("Unknown plane: ", plane, "."))
-  if (is.null(configuration)) spec else filter(spec, .data$configuration == .env$configuration)
+  if (is.null(configuration)) spec else pick_rows(spec, which(spec$configuration == configuration))
 }
 
 #' @rdname plane_spec

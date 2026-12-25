@@ -276,8 +276,8 @@ planes_of <- function(state, squadron, flying = FALSE) {
 air_facilities <- c("airfield", "landing strip", "flying boat basin", "alighting area")
 
 facility_at <- function(state, hex) {
-  rows <- filter(state$works, .data$hex == .env$hex, .data$kind %in% air_facilities)
-  if (nrow(rows) == 0) NULL else rows[1, ]
+  rows <- which(state$works$hex == hex & state$works$kind %in% air_facilities)
+  if (length(rows) == 0) NULL else pick_rows(state$works, rows[1])
 }
 
 sgsu_at <- function(state, hex, side) filter(state$units, .data$active, .data$category == "sgsu", .data$hex == .env$hex, .data$side == .env$side)

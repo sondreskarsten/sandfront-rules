@@ -92,21 +92,19 @@ add_dump <- function(state, hex, side = "commonwealth", ammunition = 0, fuel = 0
 put_supplies <- function(state, hex, side, kind, holder, ammunition = 0, fuel = 0, stores = 0, water = 0) {
   row <- which(state$supplies$hex == hex & state$supplies$side == side & state$supplies$kind == kind & state$supplies$holder %in% holder)
   if (length(row) == 0) {
-    state$supplies <- bind_rows(state$supplies, tibble(hex = hex, side = side, kind = kind, holder = as.character(holder),
-                                                       ammunition = ammunition, fuel = fuel, stores = stores, water = water))
+    state$supplies <- add_rows(state$supplies, list(hex = hex, side = side, kind = kind, holder = as.character(holder),
+                                                    ammunition = ammunition, fuel = fuel, stores = stores, water = water))
     return(state)
   }
-  state$supplies$ammunition[row] <- state$supplies$ammunition[row] + ammunition
-  state$supplies$fuel[row] <- state$supplies$fuel[row] + fuel
-  state$supplies$stores[row] <- state$supplies$stores[row] + stores
-  state$supplies$water[row] <- state$supplies$water[row] + water
+  amounts <- list(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
+  for (column in names(amounts)) state$supplies <- set_cells(state$supplies, column, row, state$supplies[[column]][row] + amounts[[column]])
   state
 }
 
 usable_supplies <- function(state, hex, side, holder = NULL) {
+  shared <- which(state$supplies$hex == hex & state$supplies$side == side)
   convoys <- state$units$unit_id[state$units$category == "truck"]
-  shared <- which(state$supplies$hex == hex & state$supplies$side == side & !state$supplies$holder %in% as.character(convoys) &
-                    !state$supplies$kind %in% c(supply_kinds, "ship", "dummy", "load", "wreck"))
+  shared <- shared[!state$supplies$holder[shared] %in% as.character(convoys) & !state$supplies$kind[shared] %in% c(supply_kinds, "ship", "dummy", "load", "wreck")]
   c(own_loads(state, holder), shared)
 }
 
@@ -118,7 +116,8 @@ usable_stock <- function(state, hex, side, holder = NULL) {
 # 50.0, 50.17: the load a unit carries by itself is its own and goes where the unit is.
 own_loads <- function(state, id) {
   if (is.null(id)) return(integer())
-  which(state$supplies$kind == "load" & state$supplies$holder %in% as.character(id))
+  loads <- which(state$supplies$kind == "load")
+  loads[state$supplies$holder[loads] %in% as.character(id)]
 }
 
 loads_in <- function(state, hex, side) {
@@ -130,8 +129,12 @@ loads_in <- function(state, hex, side) {
 #' @export
 stock <- function(state, hex, side = "commonwealth") {
   local_rulings(state)
-  rows <- state$supplies[c(usable_supplies(state, hex_id(hex), side), loads_in(state, hex_id(hex), side)), ]
-  tibble(ammunition = sum(rows$ammunition), fuel = sum(rows$fuel), stores = sum(rows$stores), water = sum(rows$water))
+  as_tibble(map(c(ammunition = "ammunition", fuel = "fuel", stores = "stores", water = "water"), \(kind) held_in(state, hex, side, kind)))
+}
+
+held_in <- function(state, hex, side, kind) {
+  hex <- hex_id(hex)
+  sum(state$supplies[[kind]][c(usable_supplies(state, hex, side), loads_in(state, hex, side))])
 }
 
 take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0, water = 0, holder = NA, case = "49.15", partial = FALSE) {
@@ -139,14 +142,16 @@ take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0
   rows <- rows[order(!state$supplies$holder[rows] %in% as.character(holder))]
   wanted <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
   for (kind in names(wanted)[wanted > 0]) {
-    have <- sum(state$supplies[[kind]][rows])
+    held <- state$supplies[[kind]]
+    have <- sum(held[rows])
     require_rule(partial || have >= wanted[[kind]], case, paste0("There are ", have, " points of ", kind, " in ", hex, "; ", wanted[[kind]], " are needed."))
     left <- min(wanted[[kind]], have)
     for (row in rows) {
-      part <- min(left, state$supplies[[kind]][row])
-      if (is.finite(state$supplies[[kind]][row])) state$supplies[[kind]][row] <- state$supplies[[kind]][row] - part
+      part <- min(left, held[row])
+      if (is.finite(held[row])) held[row] <- held[row] - part
       left <- left - part
     }
+    state$supplies <- set_cells(state$supplies, kind, seq_along(held), held)
   }
   state
 }
@@ -186,11 +191,13 @@ burn_fuel <- function(state, me, ids, moving) {
 #' @export
 ammunition_load <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  if (me$category %in% c("truck", "sgsu", "replacement", "raider")) return(0)
-  table <- filter(strength_in(state, me$unit_id), .data$toe > 0)
-  if (nrow(table) == 0) return(0)
-  heavy <- heavy_infantry(state, me$unit_id)
+  ammunition_loads(state, unit_of(state, unit)$unit_id)
+}
+
+ammunition_loads <- function(state, ids) {
+  units <- state$units[match(ids, state$units$unit_id), ]
+  table <- state$strength[which(state$strength$unit_id %in% ids & state$strength$toe > 0), ]
+  heavy <- heavy_infantry(state, ids)[match(table$unit_id, ids)]
   can <- function(rating) coalesce(table[[rating]], 0) > 0
   rate <- pmax(
     if_else(can("barrage"), ammunition_use(1, "barrage"), 0),
@@ -198,7 +205,8 @@ ammunition_load <- function(state, unit) {
     if_else(can("anti_air"), ammunition_use(1, "anti-air"), 0),
     if_else(can("close_assault_attack") | can("close_assault_defense"), ammunition_use(1, "assault", table$class, heavy), 0)
   )
-  sum(rate * table$toe)
+  need <- sum_by(rate * table$toe, match(table$unit_id, ids), length(ids))
+  if_else(units$category %in% c("truck", "sgsu", "replacement", "raider"), 0, need)
 }
 
 #' @rdname add_dump
@@ -209,17 +217,21 @@ issue_ammunition <- function(state, units = NULL) {
   if (!is.null(units)) require_step(state, "supply distribution")
   ids <- if (!is.null(units)) find_unit(state, units) else filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu", "replacement", "raider"))$unit_id
   issued <- 0
-  for (id in ids) {
-    me <- unit_of(state, id)
+  full <- ammunition_loads(state, ids)
+  at <- match(ids, state$units$unit_id)
+  for (i in seq_along(ids)) {
+    id <- ids[i]
+    hex <- state$units$hex[at[i]]
+    side <- state$units$side[at[i]]
     mine <- own_loads(state, id)
-    state$supplies$hex[mine] <- me$hex
-    wanted <- ammunition_load(state, id) - sum(state$supplies$ammunition[mine])
+    if (length(mine) > 0) state$supplies <- set_cells(state$supplies, "hex", mine, hex)
+    wanted <- full[i] - sum(state$supplies$ammunition[mine])
     if (wanted <= 0) next
-    shared <- usable_supplies(state, me$hex, me$side)
+    shared <- usable_supplies(state, hex, side)
     part <- min(wanted, sum(state$supplies$ammunition[shared]))
     if (part <= 0) next
-    state <- take_supplies(state, me$hex, me$side, ammunition = part, case = "50.17") |>
-      put_supplies(me$hex, me$side, "load", as.character(id), ammunition = part)
+    state <- take_supplies(state, hex, side, ammunition = part, case = "50.17") |>
+      put_supplies(hex, side, "load", as.character(id), ammunition = part)
     issued <- issued + part
   }
   if (issued > 0) state <- note(state, "50.17", "units take ", issued, " ammunition as their own load")
@@ -439,6 +451,17 @@ water_source <- function(state, hex, side) {
   if (place %in% c("village", "bir")) "well" else NA_character_
 }
 
+water_flows <- function(state, hex, side) {
+  free <- !on_map(hex) | place_of(state, hex) %in% c("major city", "oasis")
+  for (one in unique(side[!free])) {
+    here <- which(!free & side == one)
+    near <- unique(hex[here])
+    sources <- pipeline_sources(state, one)
+    free[here] <- hex[here] %in% near[map_lgl(near, \(h) pipeline_connected(state, h, one, sources))]
+  }
+  free
+}
+
 rail_hexes <- function(state) {
   lines <- filter(state$map$routes, .data$type == "railroad", .data$state == "open", !barce_line(.data$from, .data$to))
   setdiff(unique(c(lines$from, lines$to)), torn_rails(state))
@@ -458,8 +481,7 @@ pipeline_sources <- function(state, side) {
   if (side == "commonwealth") union(cities, rail_hexes(state)) else cities
 }
 
-pipeline_connected <- function(state, hex, side) {
-  sources <- pipeline_sources(state, side)
+pipeline_connected <- function(state, hex, side, sources = pipeline_sources(state, side)) {
   if (hex %in% sources) return(TRUE)
   pipes <- state$works$hex[state$works$kind == "pipeline"]
   if (!hex %in% pipes) return(FALSE)
@@ -574,7 +596,7 @@ set_half_rations <- function(state, unit) {
 pasta_cohesion <- function(cohesion = 0, fed = TRUE) if_else(!fed & cohesion <= -10, pmin(cohesion, -26), cohesion)
 
 stores_need <- function(state, unit, half = FALSE) {
-  toe <- sum(strength_in(state, unit$unit_id)$toe)
+  toe <- sum(state$strength$toe[state$strength$unit_id %in% unit$unit_id])
   kind <- if (unit$category == "engineer") "engineer" else if (unit$headquarters) "headquarters" else "unit"
   stores_use(toe, kind, half)
 }
@@ -587,18 +609,19 @@ spend_stores <- function(state) {
   guarded <- filter(camps(state$prisoners), .data$guards > 0)
   for (i in seq_len(nrow(guarded))) state <- feed_captives(state, guarded$hex[i], guarded$side[i], stores_use(guarded$guards[i], "guard"), "51.17")
   units <- filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu"))
+  oasis <- place_of(state, units$hex) %in% "oasis"
+  half <- get_mark(state, units$unit_id, "half rations") > 0
   for (i in seq_len(nrow(units))) {
-    unit <- units[i, ]
+    unit <- pick_rows(units, i)
     row <- match(unit$unit_id, state$units$unit_id)
-    if (place_of(state, unit$hex) %in% "oasis") {
-      state$units$no_stores[row] <- 0
+    if (oasis[i]) {
+      state$units <- set_cells(state$units, "no_stores", row, 0)
       next
     }
-    half <- get_mark(state, unit$unit_id, "half rations") > 0
-    need <- stores_need(state, unit, half)
-    if (stock(state, unit$hex, unit$side)$stores >= need) {
+    need <- stores_need(state, unit, half[i])
+    if (held_in(state, unit$hex, unit$side, "stores") >= need) {
       state <- take_supplies(state, unit$hex, unit$side, stores = need, holder = unit$unit_id, case = "51.1")
-      state$units$no_stores[row] <- 0
+      state$units <- set_cells(state$units, "no_stores", row, 0)
     } else {
       state$units$no_stores[row] <- unit$no_stores + 1
       state$units$cohesion[row] <- change_cohesion(unit$cohesion, 1)
@@ -609,13 +632,14 @@ spend_stores <- function(state) {
   }
   italians <- filter(state$units, .data$active, .data$nation == "Italian", unit_size(.data$stacking) == "battalion", !.data$headquarters,
                      !.data$category %in% c("truck", "sgsu"), on_map(.data$hex))
+  flows <- water_flows(state, italians$hex, italians$side)
   for (i in seq_len(nrow(italians))) {
-    unit <- italians[i, ]
+    unit <- pick_rows(italians, i)
     row <- match(unit$unit_id, state$units$unit_id)
     before <- get_mark(state, unit$unit_id, "cohesion before pasta", missing = NA)
-    fed <- water_source(state, unit$hex, unit$side) %in% "unlimited" || stock(state, unit$hex, unit$side)$water >= 1
+    fed <- flows[i] || held_in(state, unit$hex, unit$side, "water") >= 1
     if (fed) {
-      if (!water_source(state, unit$hex, unit$side) %in% "unlimited") state <- take_supplies(state, unit$hex, unit$side, water = 1, holder = unit$unit_id, case = "52.6")
+      if (!flows[i]) state <- take_supplies(state, unit$hex, unit$side, water = 1, holder = unit$unit_id, case = "52.6")
       if (!is.na(before)) {
         state$units$cohesion[row] <- before
         state$marks <- filter(state$marks, !(.data$subject == as.character(unit$unit_id) & .data$mark == "cohesion before pasta"))
@@ -657,6 +681,9 @@ check_pasta <- function(state, ids) {
   state
 }
 
+no_shortage <- tibble(lacks = NA_character_, case = NA_character_, may_move = TRUE, may_assault = TRUE, may_exceed_cpa = TRUE, may_enter_zoc = TRUE,
+                      defence_multiplier = 1)
+
 #' What a unit may not do for lack of supplies
 #'
 #' `supply_limits()` reads what the stores and water segments recorded for a unit
@@ -683,15 +710,12 @@ check_pasta <- function(state, ids) {
 supply_limits <- function(state, unit) {
   local_rulings(state)
   me <- unit_of(state, unit)
-  foot <- unit_mover(state, me$unit_id) == "foot"
   found <- list()
+  foot <- me$no_water > 0 && unit_mover(state, me$unit_id) == "foot"
   if (me$no_water > 0) found <- c(found, list(mutate(shortage("water", if (foot) "infantry" else "tank"), case = if (foot) "52.52" else "52.51")))
   if (get_mark(state, me$unit_id, "no pasta") > 0) found <- c(found, list(mutate(shortage("pasta"), case = "52.6")))
   if (get_mark(state, me$unit_id, "half rations") > 0) found <- c(found, list(mutate(shortage("half rations"), case = "51.23")))
-  if (length(found) == 0) {
-    return(tibble(lacks = NA_character_, case = NA_character_, may_move = TRUE, may_assault = TRUE, may_exceed_cpa = TRUE, may_enter_zoc = TRUE,
-                  defence_multiplier = 1))
-  }
+  if (length(found) == 0) return(no_shortage)
   all <- list_rbind(found)
   first <- function(ok) which(!ok)[1] %|NA|% 1
   tibble(lacks = paste(all$lacks, collapse = ", "), case = all$case[first(all$may_exceed_cpa)], may_move = all(all$may_move),
@@ -716,26 +740,27 @@ spend_water <- function(state) {
   for (i in seq_len(nrow(held))) state <- feed_captives(state, held$hex[i], held$side[i], prisoner_care(held$points[i])$stores, "51.12")
   units <- filter(state$units, .data$active, on_map(.data$hex))
   promised <- numeric()
+  weather <- weather_at(state$weather, units$hex)
+  rate <- map_dbl(unique(weather), \(kind) water_use(1, 0, kind, 0))[match(weather, unique(weather))]
+  flows <- water_flows(state, units$hex, units$side)
   for (i in seq_len(nrow(units))) {
-    unit <- units[i, ]
-    table <- strength_in(state, unit$unit_id)
+    unit <- pick_rows(units, i)
     foot <- unit$category %in% c("infantry", "engineer")
-    vehicles <- unit$light + unit$medium + unit$heavy + if (foot) 0 else sum(table$toe)
-    weather <- weather_at(state$weather, unit$hex)
-    need <- water_use(as.numeric(foot), 0, weather, 0)
-    later <- water_use(0, vehicles, weather, 0)
+    vehicles <- unit$light + unit$medium + unit$heavy + if (foot) 0 else sum(state$strength$toe[state$strength$unit_id %in% unit$unit_id])
+    need <- as.numeric(foot) * rate[i]
+    later <- vehicles * rate[i]
     key <- paste(unit$hex, unit$side)
     kept <- coalesce(promised[key], 0)
     row <- match(unit$unit_id, state$units$unit_id)
-    if (water_source(state, unit$hex, unit$side) %in% "unlimited") {
-      state$units$no_water[row] <- 0
-    } else if (stock(state, unit$hex, unit$side)$water - kept >= need + later) {
+    if (flows[i]) {
+      state$units <- set_cells(state$units, "no_water", row, 0)
+    } else if (held_in(state, unit$hex, unit$side, "water") - kept >= need + later) {
       state <- take_supplies(state, unit$hex, unit$side, water = need, holder = unit$unit_id, case = "52.4")
       if (later > 0) {
         state <- set_mark(state, unit$unit_id, "water due", later, "stage")
         promised[key] <- kept + later
       }
-      state$units$no_water[row] <- 0
+      state$units <- set_cells(state$units, "no_water", row, 0)
     } else {
       state$units$no_water[row] <- unit$no_water + 1
       state <- note(state, "52.5", unit$name, " goes without water")

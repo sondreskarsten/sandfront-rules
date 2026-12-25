@@ -78,7 +78,7 @@ require_rule <- function(ok, case, message) {
 #' chart_column("12.6", 12, shift = -2)
 #' chart_result("12.6", "infantry", 4, 65)
 chart_column <- function(chart = "12.6", value = 1, shift = 0, clamp = FALSE) {
-  columns <- filter(chart_columns, .data$chart == .env$chart)
+  columns <- pick_rows(chart_columns, which(chart_columns$chart == chart))
   base <- map_int(value, \(v) {
     hit <- columns$column[columns$from <= v & columns$to >= v]
     if (length(hit) == 0) 0L else hit[[1]]
@@ -91,7 +91,7 @@ chart_column <- function(chart = "12.6", value = 1, shift = 0, clamp = FALSE) {
 #' @rdname chart_column
 #' @export
 chart_result <- function(chart = "12.6", part = "infantry", column = 1, roll = roll_d66(), check = FALSE) {
-  cells <- filter(chart_results, .data$chart == .env$chart, .data$part == .env$part)
+  cells <- pick_rows(chart_results, which(chart_results$chart == chart & chart_results$part == part))
   ends <- c(cells$low, cells$high)
   ends <- ends[is.finite(ends)]
   if (check && length(ends) > 0 && all(is_d66(ends)) && !all(is_d66(roll) | is.na(roll))) {
@@ -189,7 +189,9 @@ ruling <- function(flag = "F9") {
 #' @export
 local_rulings <- function(choices = list(), frame = parent.frame()) {
   if (inherits(choices, "sandfront_game")) choices <- as.list(choices$rulings)
-  rlang::local_options(sandfront.rulings = utils::modifyList(active_rulings(), as.list(choices)), .frame = frame)
+  active <- active_rulings()
+  if (length(choices) == 0 || identical(active[names(choices)], as.list(choices))) return(invisible(active))
+  rlang::local_options(sandfront.rulings = utils::modifyList(active, as.list(choices)), .frame = frame)
 }
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
