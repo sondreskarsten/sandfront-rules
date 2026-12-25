@@ -1688,7 +1688,9 @@ random_orders <- list(
     map(pick_some(around), \(hex) order_of("squadron_tow", pair$unit_id, pair$model, c(pair$hex, hex)))
   },
   repair_hex = function(state, side) {
-    broken <- unique(state$vehicles$hex[state$vehicles$status %in% c("broken down", "captured", "destroyed") & on_map(state$vehicles$hex)])
+    waiting <- state$vehicles$status %in% c("broken down", "captured", "destroyed") & on_map(state$vehicles$hex)
+    waiting[waiting] <- !repair_rolled(state, state$vehicles$hex[waiting], state$vehicles[waiting, ], side, "field")
+    broken <- unique(state$vehicles$hex[waiting])
     held <- setdiff(intersect(broken, active_units(state, side)$hex), controlled_hexes(state, other_side(side)))
     held <- held[map_lgl(held, \(hex) weather_effects(weather_over(state, hex))$field_repair)]
     held <- keep(held, \(hex) repairs_fit(state, hex, filter(state$vehicles, .data$hex == .env$hex, held_by(state$vehicles) == .env$side)))
@@ -1696,7 +1698,7 @@ random_orders <- list(
   },
   repair_vehicles = function(state, side) {
     broken <- filter(state$vehicles, .data$status == "broken down", !.data$towed_phase, !.data$towed_stage, .data$hex %in% active_units(state, .env$side)$hex)
-    broken <- broken[!broken$hex %in% controlled_hexes(state, other_side(side)), ]
+    broken <- broken[!broken$hex %in% controlled_hexes(state, other_side(side)) & !repair_rolled(state, broken$hex, broken, side, "field"), ]
     broken <- broken[map_lgl(broken$hex, \(hex) weather_effects(weather_over(state, hex))$field_repair), ]
     one <- pick_row(broken[map_lgl(seq_len(nrow(broken)), \(i) repairs_fit(state, broken$hex[i], pick_rows(broken, i))), ])
     map(seq_len(nrow(one)), \(i) order_of("repair_vehicles", one$hex, one$model, side = side))

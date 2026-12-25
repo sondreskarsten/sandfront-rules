@@ -374,6 +374,11 @@ require_no_reserve <- function(state, units) {
   require_rule(!any(resting), "18.0", paste(paste(units$name[resting], collapse = ", "), "in reserve, which starts no fight."))
 }
 
+require_organized <- function(units) {
+  broken <- units$cohesion <= -26
+  require_rule(!any(broken), "6.26", paste(paste(units$name[broken], collapse = ", "), "at cohesion -26 or worse, which neither attacks nor defends."))
+}
+
 #' @rdname set_position
 #' @export
 fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), truck_roll = roll_d66(), target_hex = NULL) {
@@ -385,6 +390,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
     require_rule(all(get_mark(state, guns$unit_id, "fired at ships") == 0), "30.35", "Guns that fired at ships do not barrage this stage.")
     require_no_air_pin(state, guns)
     require_no_reserve(state, guns)
+    require_organized(guns)
     return(shell_dummy(state, guns, target, blind$dummy, toe, roll))
   }
   mark <- unit_of(state, blind %||% target)
@@ -394,6 +400,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   require_rule(all(get_mark(state, guns$unit_id, "fired at ships") == 0), "30.35", "Guns that fired at ships do not barrage this stage.")
   require_no_air_pin(state, guns)
   require_no_reserve(state, guns)
+  require_organized(guns)
   require_rule(barrage_target(state, mark), "12.22", paste(mark$name, "is no target for a barrage."))
   shots <- paste("barrage", guns$hex, mark$unit_id)
   require_rule(!any(shots %in% state$done), "12.32", paste(mark$name, "has been barraged from that hex."))
@@ -522,6 +529,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   require_rule(!any(guns$pinned), "12.44", "Pinned units do not fire.")
   require_no_air_pin(state, guns)
   require_no_reserve(state, guns)
+  require_organized(guns)
   require_rule(!any(guns$retreated), "14.12", "Units that retreated before assault into the hex do not fire.")
   require_rule(!any(is_withheld(state, guns$unit_id)), "14.11", "Units withheld from combat do not fire.")
   shot <- paste("anti-armor", side, hex)
@@ -559,7 +567,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
       set_mark(guns$unit_id[i], "combat anti-armor toe", spent[i] + points, "segment")
   }
   state <- join_combat(state, guns$unit_id, phasing, assault = TRUE)
-  if (phasing) state <- join_combat(state, foes$unit_id, FALSE, barraged = TRUE)
+  if (phasing) state <- join_combat(state, foes$unit_id, FALSE, assault = TRUE)
   state <- note(state, "14.6", raw, " raw points on ", hex, ", roll ", roll, ": ", damage, " damage")
   if (!armor_present) state <- note(state, "14.23", hex, " holds no armor; half of the points that fired may assault")
   open <- foes[!(is_withheld(state, foes$unit_id) | foes$pinned | is_back(foes)), ]
@@ -629,6 +637,50 @@ unit_morale <- function(state, id) {
   row <- match(find_unit(state, id), units$unit_id)
   parent <- which(units$active & units$unit_id %in% units$attached_to[row] & units$unit_id %in% units$assigned_to[row])
   if (length(parent) == 1 && units$stacking[row] < 5) units$morale[parent] else units$morale[row]
+}
+
+# 15.53 with its chart note: the largest unit that fights. A formation counts by
+# what it commits, and one unit of a formation that fights alone as itself.
+fighting_size <- function(state, ids, table) {
+  used <- map_dbl(ids, \(id) sum(table$toe[table$unit_id == id]))
+  fighters <- ids[used > 0]
+  if (length(fighters) == 0) return(group_size(state, ids)$size)
+  units <- state$units
+  over <- \(id) {
+    up <- units$attached_to[match(id, units$unit_id)]
+    if (up %in% units$unit_id && units$hex[match(up, units$unit_id)] %in% units$hex[match(id, units$unit_id)]) up else NA_integer_
+  }
+  staff <- fighters
+  up <- fighters
+  while (length(up) > 0) {
+    up <- setdiff(unlist(map(up, over)), c(staff, NA))
+    staff <- c(staff, up)
+  }
+  for (i in seq_along(fighters)) {
+    rows <- which(state$strength$unit_id == fighters[i])
+    state$strength$toe[rows] <- if_else(seq_along(rows) == 1, used[used > 0][i], 0)
+  }
+  same <- units$hex %in% units$hex[units$unit_id %in% fighters]
+  led <- table(factor(units$attached_to[units$unit_id %in% staff], levels = staff))
+  alone <- setdiff(staff[led == 1], fighters)
+  state$units$attached_to[same & (!units$unit_id %in% staff | units$attached_to %in% alone)] <- NA
+  group_size(state, staff[staff %in% fighters | staff %in% state$units$attached_to[state$units$unit_id %in% staff]])$size
+}
+
+# 6.22: the capability points of the fight, and the cohesion they cost, count
+# for the morale of that fight. The points are paid at the end of the segment.
+after_fight <- function(state, attackers, defenders, probe) {
+  state <- join_combat(state, attackers, TRUE, assault = !probe, probe = probe) |>
+    join_combat(defenders, FALSE, assault = !probe, probe = probe)
+  for (i in which(state$combat$unit_id %in% c(attackers, defenders))) {
+    cost <- fight_cost(state$combat[i, ])
+    if (cost > 0) state <- spend_cp(state, state$combat$unit_id[i], cost)
+  }
+  state
+}
+
+fight_cost <- function(row) {
+  hex_combat_cp(combat_cp(row$phasing, row$assault, row$probe, row$barrages, row$barraged, row$differential), row$phasing)
 }
 
 group_morale <- function(state, ids, roll, role, own, enemy, own_defence = own, enemy_attack = enemy) {
@@ -715,6 +767,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   require_rule(!any(units$pinned), "12.44", "Pinned units do not assault.")
   require_no_air_pin(state, units)
   require_rule(all(units$reserve < 1), "18.0", "Units in reserve do not assault.")
+  require_organized(units)
   for (i in seq_len(nrow(units))) {
     require_rule(reserve_assault_ok(state, units$unit_id[i]), if (get_mark(state, units$unit_id[i], "released from") == 2) "18.24" else "18.23",
                  paste(units$name[i], "makes one close assault in the stage of its release."))
@@ -827,9 +880,10 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     state <- spend_ammunition(state, unit_of(state, id), sum(ammunition_use(own$toe, "assault", own$class, heavy_infantry(state, id))))
   }
 
-  morale_a <- group_morale(state, units$unit_id, morale_rolls[1], "attacker", raw_a, raw_d,
+  tired <- after_fight(state, units$unit_id, fighting$unit_id, probe)
+  morale_a <- group_morale(tired, units$unit_id, morale_rolls[1], "attacker", raw_a, raw_d,
                           raw_points(mine, "close_assault_defense"), raw_points(everyone, "close_assault_attack"))
-  morale_d <- group_morale(state, fighting$unit_id, morale_rolls[2], "defender", raw_d, raw_a)
+  morale_d <- group_morale(tired, fighting$unit_id, morale_rolls[2], "defender", raw_d, raw_a)
   if (morale_a$surrender && morale_d$surrender) {
     state$done <- c(state$done, paste("assault", hex), paste("duty", hex))
     state <- join_combat(state, units$unit_id, TRUE, assault = !probe, probe = probe) |>
@@ -851,7 +905,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   steps <- assault_differential(
     raw_a, raw_d, map_dbl(per_hex, 1), map_dbl(per_hex, 2), sum(defence$toe[is_tank(defence$class)]), sum(defence$toe[support(defence)]),
     terrain = close_assault_shift(ground, fort, sides, mine_shift_at(state, hex, from, other_side(side))),
-    attacker_size = group_size(state, units$unit_id)$size, defender_size = group_size(state, fighting$unit_id)$size,
+    attacker_size = fighting_size(state, units$unit_id, attack), defender_size = fighting_size(state, fighting$unit_id, defence),
     morale = morale_shift(morale_a$morale, morale_d$morale),
     engineers = fort > 0 && !state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city" &&
       any(filter(state$units, .data$active, .data$hex %in% from, .data$side == .env$side, !.data$pinned, !.data$air_pinned)$engineering),
@@ -1204,7 +1258,7 @@ end_combat <- function(state) {
   for (i in seq_len(nrow(rows))) {
     row <- rows[i, ]
     if (!state$units$active[match(row$unit_id, state$units$unit_id)]) next
-    cost <- hex_combat_cp(combat_cp(row$phasing, row$assault, row$probe, row$barrages, row$barraged, row$differential), row$phasing)
+    cost <- fight_cost(row)
     if (cost > 0) {
       state <- spend_cp(state, row$unit_id, cost) |> check_pasta(row$unit_id)
       # 52.42: capability points spent in combat make the water of vehicles and trucks due as movement does.

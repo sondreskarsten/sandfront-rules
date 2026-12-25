@@ -92,6 +92,7 @@ test_that("60.45, 60.47, 63.5: the scenario holds actions back", {
 test_that("22.13: recce vehicles known by the code of their unit are repaired", {
   game <- game_new(example_map(), strict = FALSE)
   game$vehicles <- tibble::tibble(hex = "C2002", nation = "Commonwealth", model = "ll", status = "broken down", toe = 2, towed_stage = FALSE, towed_phase = FALSE)
+  game <- add_work(game, "C2002", "major repair facility", 2, "commonwealth")
   mended <- repair_vehicles(game, "C2002", "ll", place = "major", roll = 6)
   expect_equal(mended$strength$class, "recce")
 })

@@ -209,7 +209,7 @@ test_that("60.7, 61.6, 62.5, 63.74: ports and works stand as the scenario says",
   alamein <- scenario_conditions("The Long Retreat")
   expect_equal(alamein$value[alamein$what == "port level" & alamein$where == "Benghazi"], 1)
   expect_equal(alamein$value[alamein$what == "port level" & alamein$where == "Tobruk"], 5)
-  expect_true(any(race$works$kind == "repair facility" & race$works$level == 2))
+  expect_true(any(race$works$kind == "major repair facility"))
 })
 
 test_that("60.34: Dumps 1 and 2 go on map C in Libya away from the Commonwealth", {
