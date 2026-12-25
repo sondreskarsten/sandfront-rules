@@ -24,6 +24,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `deliver_by_air()` goes by the unit sheets and the counters: the battalions of the Folgore division and of the
   Ramcke brigade may be dropped, the Libyan parachute regiment may not (42.41), and motorcycle units may
   be flown (42.37). It looked for words in the names of the units and got all of these wrong.
+* `move_by_sea()`: several units share the one transfer of a port, up to the smaller of the two capacities
+  (30.52, 30.54). A small port takes one unit without stacking points; a whole battalion could land before (55.3).
 * `lay_mines()`: mines laid from the air close the port as the case says. They were logged and did nothing.
 * `random_player()` gives twelve more orders, among them supplies for raiders, supply units by air, towing of
   captured vehicles, guards that go home and anti-tank batteries.
