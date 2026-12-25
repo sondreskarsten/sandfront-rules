@@ -1144,7 +1144,9 @@ random_orders <- list(
       here <- filter(free_units(state, side), .data$hex == .env$hex)
       for (id in here$unit_id[order(-here$stacking)]) {
         if (stack_ok(state, hex)) break
-        if (stack_points(state, hex, units = with_attached(state, id)) == 0) next
+        # 9.25: where the points fit, the hex has too many units without points.
+        points <- stack_points(state, hex, units = with_attached(state, id))
+        if ((points > 0) == stack_fits(state, hex)) next
         way <- way_out(state, id)
         if (is.null(way)) next
         order <- order_of("move_unit", id, way$path, off_road = way$off_road)
@@ -1159,11 +1161,15 @@ random_orders <- list(
     units <- movers(state, side)
     if (state$options$logistics) units <- units[units$no_water == 0, ]
     budget <- \(id) min(state$options$play$budget, max(4, floor(unit_cpa(state, id) / 2)))
-    id <- detect(pick_some(units$unit_id, nrow(units)), \(id) can_run(state, id, min(budget(id), unit_cpa(state, id) - units$cp_spent[units$unit_id == id])))
-    if (is.null(id)) return(list())
+    # 8.23: after the first segment only units within two hexes of an enemy, released or in reserve move.
+    if (nrow(units) > 0 && movement_segment(state, units[1, ])$later) units <- units[units$near_enemy | units$released | units$reserve == 1, ]
     foes <- combat_units(state, other_side(side))$hex
-    way <- way_to(state, id, if (stats::runif(1) < 0.6) foes, budget(id))
-    if (is.null(way)) list() else list(order_of("move_unit", id, way$path, off_road = way$off_road))
+    for (id in pick_some(units$unit_id, 10)) {
+      if (!can_run(state, id, min(budget(id), unit_cpa(state, id) - units$cp_spent[units$unit_id == id]))) next
+      way <- way_to(state, id, if (stats::runif(1) < 0.6) foes, budget(id))
+      if (!is.null(way)) return(list(order_of("move_unit", id, way$path, off_road = way$off_road)))
+    }
+    list()
   },
   react = function(state, side) {
     near <- contacts(state, filter(free_units(state, side), !.data$engaged, !.data$category %in% c("truck", "sgsu", "raider", "replacement")), side)
@@ -1978,6 +1984,8 @@ keeps_stacks <- function(state, orders) {
   all(crowded_hexes(after) %in% crowded_hexes(state))
 }
 
+stack_fits <- function(state, hex) stack_points(state, hex) <= stacking_limit(hex_terrain(state$map, hex))
+
 # 9.31: a unit that has to leave its hex takes a hex in reach at random, and the nearest ones with room if that fails.
 way_out <- function(state, id, closed = NULL) {
   points <- detect(seq(floor(unit_cpa(state, id)), 0), \(cp) can_run(state, id, cp))
@@ -1985,6 +1993,7 @@ way_out <- function(state, id, closed = NULL) {
   reach <- filter(legal_moves(state, id, points), !.data$hex %in% closed)
   weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
   room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
+  if (weight == 0) room <- keep(room, \(hex) !hex %in% state$units$hex || stack_ok(set_units(state, id, hex = hex), hex))
   for (hex in unique(c(pick_some(room, 5), head(room, 40)))) {
     way <- way_to(state, id, hex, points, reach)
     if (!is.null(way)) return(way)

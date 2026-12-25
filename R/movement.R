@@ -698,6 +698,7 @@ react <- function(state, unit, path, approached_by, close_assault_declared = FAL
   require_rule(rommel || !pins(state, foe, me, close_assault_declared), "8.53", paste(me$name, "is pinned by a faster enemy that announces a close assault."))
   require_rule(!me$engaged, "8.53", paste(me$name, "is engaged."))
   require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
+  require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II and never moves."))
   require_unpinned_attached(state, me)
   if (me$air_pinned) require_air_pin_allows(state, me)
   require_not_training(state, me)
@@ -738,6 +739,7 @@ retreat_before_assault <- function(state, unit, path) {
   require_step(state, "retreat")
   require_rule(!me$side %in% phasing_side(state), "13.1", "Only non-phasing units retreat before assault.")
   require_rule(!me$pinned, "13.1", paste(me$name, "is pinned."))
+  require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II and never moves."))
   state <- part_from_pinned(state, me)
   me <- unit_of(state, me$unit_id)
   if (me$air_pinned) require_air_pin_allows(state, me)
@@ -857,11 +859,12 @@ crowded_roads <- function(state, unit, hexes) {
 
 #' Breakdown, reserve and organization in a game
 #'
-#' `check_breakdowns()` rolls for the vehicles of a unit and of all that is
-#' attached to it when it has stopped (21.2, 21.23, 21.24): tanks, self-propelled
-#' guns, armored cars and truck points, each type with its own dice and its own
-#' rating, and units in different columns apart (21.0, 21.11, 21.12, 21.13,
-#' 21.14, 21.28, 21.29, 21.34, 21.36). The points of headquarters never break
+#' `check_breakdowns()` rolls for the vehicles of a unit or a stack and of all that is
+#' attached to it when it has stopped (21.2, 21.23, 21.24): tanks and self-propelled
+#' guns, armored cars, and truck points. The vehicles of a stack with one type and
+#' rating take one roll together, apart by column, and the loss, rounded up once, is
+#' spread evenly over them (21.0, 21.11, 21.12, 21.13, 21.14, 21.28, 21.29, 21.34,
+#' 21.36). The points of headquarters never break
 #' down (addenda to 21.11). Breakdown points come from all movement, also
 #' reaction and retreat, and build up over the stage (21.22, 21.25); a unit that
 #' was checked rolls again only in a higher column (21.26). Nothing is rolled in
@@ -909,10 +912,11 @@ crowded_roads <- function(state, unit, hexes) {
 #' (20.44) and take room from the supplies.
 #'
 #' @param state A game.
-#' @param unit,parent,convoy Unit numbers or names.
+#' @param unit,parent,convoy Unit numbers or names; for `check_breakdowns()` also several
+#'   units that stopped in one hex.
 #' @param units Unit numbers or names; the others end up attached to the first.
 #' @param halts Which of the two stops when a detachment is made during movement (19.44).
-#' @param rolls Two dice (11 to 66) for each vehicle type of each unit, trucks last.
+#' @param rolls Two dice (11 to 66) for each vehicle type, rating and column of the stack.
 #' @param replacement Unit number or name of the replacement points.
 #' @param guns Unit number or name of the gun points that heavy weapons units need
 #'   beside the infantry points (20.3).
@@ -977,45 +981,64 @@ crowded_roads <- function(state, unit, hexes) {
 check_breakdowns <- function(state, unit, rolls = NULL) {
   local_rulings(state)
   require_step(state, "breakdown")
-  top <- unit_of(state, unit)
-  if (!on_map(top$hex)) return(state)
-  used <- 0
-  die <- function(k) if (is.null(rolls)) roll_d66() else rolls[(k - 1) %% length(rolls) + 1]
-  for (id in with_attached(state, top$unit_id)) {
+  ids <- map(units_of(state, unit)$unit_id, \(id) with_attached(state, id)) |> unlist() |> unique()
+  stack <- map(ids, \(id) stopped_vehicles(state, unit_of(state, id))) |> list_rbind()
+  rows <- match(ids, state$units$unit_id)
+  rows <- rows[on_map(state$units$hex[rows]) & needs_breakdown_check(state$units$bp[rows], state$units$bp_checked[rows])]
+  state$units$bp_checked[rows] <- state$units$bp[rows]
+  if (nrow(stack) == 0) return(state)
+  # 21.28, 21.29, 21.36: one roll for the vehicles of a stack with one type, rating and column; the loss
+  # is rounded up once and spread over them.
+  groups <- paste(stack$hex, stack$side, stack$type, stack$column, stack$shift)
+  groups <- match(groups, unique(groups))
+  stack$down <- 0
+  for (k in unique(groups)) {
+    rows <- which(groups == k)
+    die <- if (is.null(rolls)) roll_d66() else rolls[(k - 1) %% length(rolls) + 1]
+    down <- breakdown_check(stack$points[rows[1]], stack$shift[rows[1]], sum(stack$toe[rows]), die)$lost
+    stack$down[rows] <- split_losses(down, stack$toe[rows])
+  }
+  for (id in unique(stack$unit_id)) {
     me <- unit_of(state, id)
-    if (!needs_breakdown_check(me$bp, me$bp_checked)) next
-    kind <- weather_over(state, me$hex)
-    rows <- if (me$headquarters) integer() else which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$toe > 0)
-    lorries <- c(0, 0)
-    trucks <- c("light", "medium", "heavy")[c(me$light, me$medium, me$heavy) > 0]
-    storm_cp <- if (get_mark(state, id, "phase cp") > 0) get_mark(state, id, "storm cp") / get_mark(state, id, "phase cp") else as.numeric(kind == "sandstorm")
-    storm_bp <- if (me$bp > 0) get_mark(state, id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
     began <- get_mark(state, id, "began to move")
-    stormy <- if (storm_cp >= 0.5 || storm_bp >= 0.5) "sandstorm" else kind
-    for (i in seq_along(rows)) {
-      row <- state$strength[rows[i], ]
-      used <- used + 1
-      down <- breakdown_check(me$bp, breakdown_shift(row$bar, stormy, storm_cp, storm_bp), row$toe, die(used))$lost
-      if (down == 0) next
-      state$strength$toe[rows[i]] <- row$toe - down
-      state <- drop_broken(state, me, row$model, down, began)
-      state <- note(state, "21.3", me$name, " loses ", down, " ", row$model, " to breakdown")
+    lorries <- c(0, 0)
+    for (i in which(stack$unit_id == id & stack$down > 0)) {
+      down <- stack$down[i]
+      if (stack$type[i] == "truck") {
+        state$units[[stack$model[i]]][match(id, state$units$unit_id)] <- stack$toe[i] - down
+        lorries <- lorries + c(if (began > 0) vehicle_side(down, enemy_near = TRUE) else 0, down)
+        state <- drop_broken(state, me, paste(stack$model[i], "truck"), down, began) |>
+          note("21.3", me$name, " loses ", down, " ", stack$model[i], " truck points to breakdown")
+      } else {
+        state$strength$toe[stack$row[i]] <- stack$toe[i] - down
+        state <- drop_broken(state, me, stack$model[i], down, began) |>
+          note("21.3", me$name, " loses ", down, " ", stack$model[i], " to breakdown")
+      }
     }
-    for (i in seq_along(trucks)) {
-      held <- me[[trucks[i]]]
-      used <- used + 1
-      points <- me$bp + if (trucks[i] == "light") get_mark(state, id, "light bp") else 0
-      down <- breakdown_check(points, breakdown_shift(-2, stormy, storm_cp, storm_bp), held, die(used))$lost
-      if (down == 0) next
-      state$units[[trucks[i]]][match(me$unit_id, state$units$unit_id)] <- held - down
-      behind <- if (began > 0) vehicle_side(down, enemy_near = TRUE) else 0
-      lorries <- lorries + c(behind, down)
-      state <- drop_broken(state, me, paste(trucks[i], "truck"), down, began)
-      state <- note(state, "21.3", me$name, " loses ", down, " ", trucks[i], " truck points to breakdown")
-    }
-    state <- strand_cargo(state, id, if (began > 0) state$map$hexes$hex[began], if (lorries[2] > 0) lorries[1] / lorries[2] else 0) |> set_units(me$unit_id, bp_checked = me$bp)
+    state <- strand_cargo(state, id, if (began > 0) state$map$hexes$hex[began], if (lorries[2] > 0) lorries[1] / lorries[2] else 0)
   }
   state
+}
+
+# The vehicles of a unit that has stopped and must check: their type, points, column and shift.
+stopped_vehicles <- function(state, me) {
+  if (!on_map(me$hex) || !needs_breakdown_check(me$bp, me$bp_checked)) return(NULL)
+  kind <- weather_over(state, me$hex)
+  storm_cp <- if (get_mark(state, me$unit_id, "phase cp") > 0) get_mark(state, me$unit_id, "storm cp") / get_mark(state, me$unit_id, "phase cp") else as.numeric(kind == "sandstorm")
+  storm_bp <- if (me$bp > 0) get_mark(state, me$unit_id, "storm bp") / me$bp else as.numeric(kind == "sandstorm")
+  stormy <- if (storm_cp >= 0.5 || storm_bp >= 0.5) "sandstorm" else kind
+  rows <- if (me$headquarters) integer() else which(state$strength$unit_id == me$unit_id & !is.na(state$strength$bar) & state$strength$toe > 0)
+  own <- state$strength[rows, ]
+  held <- unlist(me[truck_types])
+  held <- held[held > 0]
+  tibble(
+    unit_id = me$unit_id, hex = me$hex, side = me$side,
+    type = c(if_else(str_detect(own$class, "recce|armou?red car"), "recce", "tank"), rep("truck", length(held))),
+    model = c(own$model, names(held)), row = c(rows, rep(NA_integer_, length(held))), toe = c(own$toe, unname(held)),
+    points = c(rep(me$bp, length(rows)), me$bp + if_else(names(held) == "light", get_mark(state, me$unit_id, "light bp"), 0)),
+    shift = map_dbl(c(own$bar, rep(-2, length(held))), \(bar) breakdown_shift(bar, stormy, storm_cp, storm_bp)),
+    column = chart_column("21.38", ceiling_safe(.data$points))
+  )
 }
 
 drop_broken <- function(state, me, model, down, began) {
@@ -1408,7 +1431,8 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
     own <- stack_points(state, me$hex, units = ids)
     road <- road_from(state$map, "A2802", 100)
     held <- road %in% state$units$hex[state$units$active & state$units$side != me$side]
-    place <- detect(road[cumsum(held) == 0], \(h) stack_points(state, h, side = "axis") + own <= 5)
+    # 8.85, 9.25: five stacking points and five units without points to a hex of the road.
+    place <- detect(road[cumsum(held) == 0], \(h) stack_points(state, h, side = "axis") + own <= 5 && stack_ok(set_units(state, ids, hex = h), h))
     require_rule(!is.null(place), "8.85", paste("The road from A2802 has no room for", me$name))
   }
   state$units$hex[rows] <- place

@@ -205,6 +205,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
   }
   if (now$key == "movement") state <- remove_dummy_minefields(state) |> settle_marsh()
   if (now$key == "barrage") state <- resolve_barrages(state)
+  if (now$key == "anti-armor") state <- resolve_anti_armor(state)
   if (now$key == "air combat") state <- meet_patrols(state)
   if (now$key == "assault") {
     # 10.31, 10.36: before end_combat(), which empties the record of what was attacked.
@@ -425,7 +426,8 @@ run_breakdowns <- function(state, rolls = NULL) {
   due <- units$unit_id[units$active & on_map(units$hex) & needs_breakdown_check(units$bp, units$bp_checked)]
   if (length(due) == 0) return(clear_starts(state))
   state <- note(state, "21.24", length(due), " units that stopped are checked for breakdown")
-  for (id in due) state <- check_breakdowns(state, id, rolls)
+  places <- units$hex[match(due, units$unit_id)]
+  for (hex in unique(places)) state <- check_breakdowns(state, due[places == hex], rolls)
   clear_starts(state)
 }
 
