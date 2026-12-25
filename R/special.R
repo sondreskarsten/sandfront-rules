@@ -215,7 +215,10 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' one Almasy unit from German points for the Axis (27.2), from a unit at the
 #' highest morale that training gives (27.12), at no cost in capability points
 #' (27.15) and, for a counter that was eliminated, not before four game-turns have
-#' passed (27.16). `move_raider()` moves a raider as a recce vehicle unit out of
+#' passed (27.16). The SAS Brigade may travel with an LRDG unit it is stacked with:
+#' it then has 30 capability points and comes back on the map where the move ends
+#' (27.88). If the raider is spotted on the way, the brigade stands in that hex.
+#' `move_raider()` moves a raider as a recce vehicle unit out of
 #' sight (27.3, 27.32, 27.33), never above 50 capability points (27.37), never
 #' into an enemy-occupied hex except to raid (27.42) and, in the logistics game,
 #' only after its weekly draw (27.35); each enemy-controlled hex entered asks for
@@ -238,6 +241,7 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param kind `"LRDG"` or `"Almasy"`.
 #' @param path Hexes.
 #' @param rolls One die for each enemy-controlled hex entered.
+#' @param with The SAS Brigade, if it travels with the LRDG unit.
 #' @param raider The raider unit.
 #' @param hex Hex.
 #' @param target Target, see [raid()].
@@ -358,9 +362,10 @@ eliminate_raider <- function(state, id, case, why) {
 
 #' @rdname form_raiders
 #' @export
-move_raider <- function(state, unit, path, rolls = NULL) {
+move_raider <- function(state, unit, path, rolls = NULL, with = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
+  sas <- if (!is.null(with)) unit_of(state, with)
   require_rule(me$category == "raider", "27.32", paste(me$name, "is no raider."))
   require_step(state, "movement", me$side)
   path <- full_path(me, path)
@@ -370,6 +375,10 @@ move_raider <- function(state, unit, path, rolls = NULL) {
   cost <- path_cost(state$map, path, values$moves_as, state$weather, minefields_for(state, me$side), FALSE, values$cpa)
   require_rule(all(cost$allowed), "27.32", paste(me$name, "cannot take this path."))
   require_rule(me$cp_spent + sum(cost$cp) <= values$cpa, "27.37", paste(me$name, "may never exceed", values$cpa, "capability points."))
+  if (!is.null(sas)) {
+    require_rule(commando_kind(sas$name) %in% "SAS" && raider_kind(me$name) %in% "LRDG" && sas$hex == me$hex, "27.88", "Only the SAS Brigade travels with an LRDG unit, from the hex they share.")
+    require_rule(sas$cp_spent + sum(cost$cp) <= sas_cpa(with_lrdg = TRUE), "27.88", paste("With an LRDG unit", sas$name, "has", sas_cpa(with_lrdg = TRUE), "capability points."))
+  }
   if (state$options$logistics) {
     require_rule(get_mark(state, me$unit_id, "raider fuel") == 1, "27.35", paste(me$name, "has not drawn its fuel this game-turn."))
   }
@@ -380,9 +389,14 @@ move_raider <- function(state, unit, path, rolls = NULL) {
   state <- set_units(state, me$unit_id, hex = tail(path, 1), cp_moved = me$cp_moved + sum(cost$cp), moved_now = TRUE)
   state <- set_mark(state, me$unit_id, "on map", 0, until = "game")
   state <- note(state, "27.32", me$name, " moves out of sight for ", sum(cost$cp), " points")
+  if (!is.null(sas)) {
+    state <- spend_cp(state, sas$unit_id, sum(cost$cp), sas_cpa(with_lrdg = TRUE)) |>
+      set_units(sas$unit_id, hex = tail(path, 1), cp_moved = sas$cp_moved + sum(cost$cp), moved_now = TRUE) |>
+      note("27.88", sas$name, " travels with ", me$name, " and comes back on the map in ", tail(path, 1))
+  }
   for (i in seq_along(watched)) {
     if (raider_spotted(dice[i])) {
-      state <- set_units(state, me$unit_id, hex = watched[i])
+      state <- set_units(state, c(me$unit_id, sas$unit_id), hex = watched[i])
       return(eliminate_raider(state, me$unit_id, "27.43", paste("spotted in", watched[i])))
     }
     state <- note(state, "27.43", me$name, " is not spotted, roll ", dice[i])
@@ -555,6 +569,7 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
   require_scenario(state, "raid on rommel", "commonwealth")
   me <- unit_of(state, unit)
   require_rule(me$category == "raider" && raider_kind(me$name) %in% "LRDG" && me$active, "27.61", "Only the Long Range Desert Group raids Rommel.")
+  require_step(state, "movement", me$side)
   rommel <- filter(state$units, .data$name == "Rommel", .data$active)
   require_rule(nrow(rommel) == 1 && (me$hex == rommel$hex || isTRUE(hexes_adjacent(me$hex, rommel$hex))), "27.62", paste(me$name, "cannot enter the hex of Rommel."))
   made <- get_mark(state, "commonwealth", "rommel raids")

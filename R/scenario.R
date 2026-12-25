@@ -778,7 +778,7 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
     setup$placed[i] <- TRUE
   }
   state$setup <- setup
-  state <- start_raiders(state) |> start_strengths(group)
+  state <- start_raiders(state) |> start_squadrons() |> start_strengths(group)
   state <- start_supplies(state, group)
   state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()
@@ -799,6 +799,17 @@ start_raiders <- function(state) {
     state$setup$placed[i] <- TRUE
     state$setup$unresolved[i] <- ""
   }
+  state
+}
+
+# Errata sheet 1979 to 61.41, 62.31, 62.41, 63.31 and 63.41: where the delivery and recovery squadrons start.
+start_squadrons <- function(state) {
+  set <- as.character(state$options$setup_group)
+  german <- c(`2` = "Tripoli", `3` = hexes_of("Benghazi")[1], `4` = hexes_of("Benghazi")[1])[set]
+  british <- c(`3` = hexes_of("Cairo")[1], `4` = hexes_of("Cairo")[1])[set]
+  squads <- split(delivery_squadrons, delivery_squadrons$nation)
+  if (!is.na(german)) state <- add_squadrons(state, squads$German, unname(german))
+  if (!is.na(british)) state <- add_squadrons(state, squads$Commonwealth, unname(british))
   state
 }
 
@@ -1552,7 +1563,7 @@ place_setup_trucks <- function(state, side = "axis", pool = "trucks: Tripoli", h
     require_rule(company || dump || town || box, "59.44", "Supply trucks start with a friendly combat unit, at a dump, in a city, village or oasis, or for the Axis off the map.")
   }
   if (spec$case == "62.34" && on_map(hex) && hex_distance(hex, "C4807") <= 5) {
-    near <- filter(state$units, .data$side == side, .data$category == "truck", on_map(.data$hex))
+    near <- filter(state$units, .data$side == .env$side, .data$category == "truck", on_map(.data$hex))
     near <- near[map_dbl(near$hex, \(h) hex_distance(h, "C4807")) <= 5, ]
     total <- c(sum(near$light), sum(near$medium), sum(near$heavy)) + points
     require_rule(all(total <= c(10, 20, 10)), "62.34", "At most 10 light, 20 medium and 10 heavy truck points start within five hexes of Tobruk.")

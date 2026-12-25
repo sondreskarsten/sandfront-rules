@@ -2242,7 +2242,7 @@
 "20-24","20.53","2","rule","German units upgrade by adding Pz II TOE points.","","yes",""
 "20-24","20.53","3","rule","Italian units upgrade with M11 or L6/40 tank points, or armored recce or armored car replacement points.","","yes",""
 "20-24","20.54","1","rule","An upgraded point has anti-armor 1, not 0, and offensive close assault 3, not 2.","anti_armor=1; offensive_close_assault=3","yes",""
-"20-24","20.55","1","rule","No unit may be upgraded before a stated earliest date, which is garbled in print.","printed=untill/39","yes","Date unreadable in the OCR (""untill/39""); extraction flags it as a misprint (F26)."
+"20-24","20.55","1","rule","No unit may be upgraded before stage 1 of game-turn 39 (July 1941).","turn=39; stage=1","yes","Printed until1/39 with the space lost; 34.82 and 43.13 write dates as stage/game-turn in the same way (F26)."
 "20-24","20.6","0","heading","Subsection title: Axis planned replacements.","","yes",""
 "20-24","20.6","1","rule","Italian and German replacement points enter from the Axis Replacement Pool (20.66) by direct Axis planning.","ref=20.66","yes",""
 "20-24","20.61","1","rule","The pool shows the maximum points of each type for the whole campaign game.","","yes",""

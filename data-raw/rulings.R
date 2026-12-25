@@ -50,6 +50,7 @@ options <- tribble(
   "F206", "When does the Axis run trains on the captured railway?", "in its truck convoy movement phase of each operations stage", "in the naval convoy stage, once a game-turn", NA, NA,
   "F207", "Which rail hexes does the Axis hold when a scenario begins?", "those where its combat units stand", "all west of its most easterly unit", NA, NA,
   "F208", "Which units change 18-pounders and 18/25-pounders for 25-pounders before El Alamein (63.31)?", "every unit with such guns, anti-tank regiments too", "artillery units only", NA, NA,
+  "F209", "How much fuel can be taken from abandoned or broken down enemy vehicles (49.17)?", "the fuel their trucks carried as cargo", "that and the fuel in their own tanks", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -118,7 +119,7 @@ resolved <- tribble(
   "F20", "A", "inferred", "6.26 states the cohesion level; 17.5 repeats it loosely.",
   "F22", "A", "inferred", "The 5% band starts at 41, so the band before it ends at 36: the 10% band is 24 to 36.",
   "F23", "A", "inferred", "The -3 band starts at 61, so the band before it ends at 56: the -2 band is 42 to 56.",
-  "F26", "39", "inferred", "The unit sheets write dates as stage/game-turn, so the printed 1/39 is stage 1 of game-turn 39, July 1941.",
+  "F26", "39", "inferred", "34.82 and 43.13 write dates as stage/game-turn beside the month, as the unit sheets do, so the printed 1/39 is stage 1 of game-turn 39, July 1941.",
   "F32", "A", "inferred", "Rule text against a chart note. The 1979 errata side with the text against chart notes (22.8, 46.4, 29.61).",
   "F34", "C", "inferred", "Both cases stand: 22.13 covers every repair, 22.32 adds the stricter limit for facilities.",
   "F35", "A", "inferred", "22.37 is the case written for temporary facilities in an enemy zone of control.",
@@ -216,6 +217,7 @@ resolved <- tribble(
   "F206", "A", "inferred", "54.43 counts the load for each operations stage and 54.46 applies the Commonwealth rail rules, which act in each operations stage. The naval convoy stage comes once a game-turn.",
   "F207", "A", "inferred", "54.41 names the last passage of a land combat unit; the scenarios record no earlier passage.",
   "F208", "A", "inferred", "The case names 18-pounders, and in its set-up only anti-tank regiments have them; read as artillery units alone, those words would change nothing.",
+  "F209", "A", "inferred", "21.43 leaves a broken down truck its cargo; no case leaves a vehicle the fuel of its unit.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

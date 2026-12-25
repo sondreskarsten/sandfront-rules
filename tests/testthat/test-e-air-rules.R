@@ -208,6 +208,7 @@ test_that("42.37 and 34.52: what transports carry", {
   expect_true(air_cargo_ok("recce", motorcycle = TRUE))
   expect_equal(transport_planes(toe = 5, plane = "Ju. 52/3m"), 5)
   expect_equal(transport_planes(tons = 2.5, plane = "Ju. 52/3m"), 1)
+  expect_equal(transport_planes(tons = 11, plane = "Bombay Mk. I"), 2)
 })
 
 test_that("42.46 and 42.48: drops", {
