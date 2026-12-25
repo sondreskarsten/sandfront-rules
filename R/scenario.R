@@ -75,6 +75,13 @@ unit_key <- function(x, listed = FALSE) {
     str_replace_all("ggff", "giovani fascisti") |>
     str_replace_all("frontier force rfl", "ffr") |>
     str_replace_all("sp arty", "articelere") |>
+    str_replace_all("kings own rifles", "kings own royal") |>
+    str_replace_all("^15/200 krad", "15 krad") |>
+    str_replace_all("^2 bn 104 inf regt", "ii/104 schutzen bn") |>
+    str_replace_all("^(2/[12]) a field", "\\1 aus field") |>
+    str_replace_all("^106 at regt", "106 royal horse arty") |>
+    str_replace_all("^190 at$", "190 pzjg") |>
+    str_replace_all("^(104|155|200) regts?$", "\\1 schutzen") |>
     str_replace_all("(?<=[a-z])/(?=[a-z])", " ") |>
     str_replace_all("[,.;:]", " ") |>
     str_squish()
@@ -84,8 +91,9 @@ unit_key <- function(x, listed = FALSE) {
              australian = "aus", inf = "infantry", lt = "light", machinegun = "mg", cp = "corps", lib = "libyan", aufklarungs = "recce",
              panzerjager = "pzjg", panzerjaeger = "pzjg", rifle = "schutzen", motor = "mtr", marines = "marine", french = "fr",
              company = "coy", coys = "coy", koy = "coy", detachment = "det", raggruppamento = "rgpp", rgppmnto = "rgpp", genova = "genoa",
-             trivoli = "trivioli", yeomanry = "yeoman", foresters = "forresters", engineers = "engineer", scots = "scots", cav = "cavalry",
+             trivoli = "trivioli", yeomanry = "yeoman", foresters = "forresters", engineers = "engineer", cav = "cavalry",
              machinegewehr = "mg", fusilier = "fusiliers", middelandse = "middellandse", derby = "derbyshire", rajp = "rajputana",
+             rajput = "rajputana", rajputanis = "rajputana", scotts = "scots",
              baluchis = "baluch", sikh = "sikhs", bdes = "bde")
   map_chr(str_split(x, " "), \(parts) {
     swapped <- if_else(parts %in% names(words), unname(words[parts]), parts)
@@ -108,7 +116,7 @@ match_unit <- function(name, side, code = NA_character_, used = integer(), keys 
   key <- unit_key(name, listed = TRUE)
   extra <- c(Ar = "arty", AT = "at", AA = "aa")[code]
   if (!is.na(extra) && !str_detect(key, paste0("\\b", extra, "\\b"))) key <- paste(key, extra)
-  open <- order_of_battle$side == side & !order_of_battle$unit_id %in% used & !order_of_battle$heading_only %in% TRUE
+  open <- order_of_battle$side == side & !order_of_battle$unit_id %in% used & !order_of_battle$heading_only %in% TRUE & !order_of_battle$details_on_other_sheet
   pick <- function(found) if (length(found) == 0) NA_integer_ else order_of_battle$unit_id[found[1]]
   exact <- which(open & keys == key)
   if (length(exact) > 0) return(pick(exact))
@@ -202,12 +210,59 @@ type_code <- function(unit) {
   if_else(inside %in% c("I", "R", "T", "Ar", "AT", "AA", "HQ"), inside, NA_character_)
 }
 
+# A unit attached to a division of another sheet has a line without figures on the sheet of that division. The unit is
+# the line with the figures; the other line names the formation it starts or arrives attached to.
+detail_row <- function(id) {
+  rows <- match(id, order_of_battle$unit_id)
+  figures <- which(!order_of_battle$details_on_other_sheet)
+  key <- paste(order_of_battle$side, order_of_battle$name)
+  if_else(order_of_battle$details_on_other_sheet[rows], order_of_battle$unit_id[figures[match(key[rows], key[figures])]], as.integer(id))
+}
+
+parent_row <- function(id) {
+  rows <- match(id, order_of_battle$unit_id)
+  detail_row(order_of_battle$unit_id[match(paste(order_of_battle$side, order_of_battle$parent)[rows], paste(order_of_battle$side, order_of_battle$name))])
+}
+
+starting_home <- function(id) {
+  copies <- order_of_battle$unit_id[order_of_battle$details_on_other_sheet]
+  coalesce(parent_row(copies[match(id, detail_row(copies))]), parent_row(id))
+}
+
+attach_at_start <- function(state, ids, apart = integer()) {
+  homes <- starting_home(ids)
+  at <- match(homes, state$units$unit_id)
+  rows <- match(ids, state$units$unit_id)
+  joins <- !is.na(at) & !is.na(rows) & !ids %in% apart
+  joins[joins] <- is.na(state$units$attached_to[rows[joins]]) & state$units$hex[at[joins]] == state$units$hex[rows[joins]]
+  state$units$attached_to[rows[joins]] <- homes[joins]
+  state
+}
+
+# 59.2, 4.25: the units an entry adds to a formation are assigned to it, and all units of the entry in its hex start attached.
+join_entry <- function(state, entry) {
+  main <- entry$unit_id
+  row <- match(main, state$units$unit_id)
+  if (is.na(row) || entry$whole || !state$units$headquarters[row]) return(state)
+  loose <- setdiff(entry$units[[1]], c(main, entry$apart[[1]]))
+  homes <- filter(entry$homes[[1]], .data$unit %in% loose, .data$home %in% state$units$unit_id)
+  at <- match(homes$unit, state$units$unit_id)
+  homes <- homes[!is.na(at), ]
+  at <- at[!is.na(at)]
+  state$units$assigned_to[at[homes$assigned]] <- homes$home[homes$assigned]
+  beside <- state$units$hex[at] == state$units$hex[match(homes$home, state$units$unit_id)]
+  state$units$attached_to[at[beside]] <- homes$home[beside]
+  rest <- state$units$unit_id %in% loose & is.na(state$units$attached_to) & state$units$hex == state$units$hex[row]
+  state$units$attached_to[rest] <- main
+  state
+}
+
 descendants <- function(id) {
   repeat {
     more <- order_of_battle$unit_id[order_of_battle$parent %in% order_of_battle$name[match(id, order_of_battle$unit_id)] &
                                       order_of_battle$side %in% order_of_battle$side[match(id, order_of_battle$unit_id)]]
     all <- union(id, more)
-    if (length(all) == length(id)) return(id)
+    if (length(all) == length(id)) return(unique(detail_row(id)))
     id <- all
   }
 }
@@ -364,6 +419,7 @@ entry_units <- function(unit, side, at, turn, stage, used, keys) {
   if (str_detect(bare, "^\\d+ CCNN Div$")) {
     ids <- order_of_battle$unit_id[order_of_battle$side == side & !order_of_battle$heading_only %in% TRUE &
                                      str_detect(order_of_battle$sheet, paste0("^", str_extract(bare, "^\\d+"), "(st|nd|rd|th) CCNN"))]
+    ids <- unique(detail_row(ids))
     if (length(setdiff(ids, used)) > 0) return(list(ids = setdiff(ids, used), missing = character(), whole = TRUE))
   }
   if (str_detect(unit, "Oasis")) {
@@ -419,6 +475,33 @@ item_units <- function(items, side, used, keys) {
   list(ids = found, missing = missing)
 }
 
+# The units of a list in a set-up entry with those below them. A formation in the list may carry a list of its own in brackets.
+roster_units <- function(items, over, assigned, side, used, keys) {
+  out <- list(ids = integer(), units = integer(), missing = character(), homes = tibble(unit = integer(), home = integer(), assigned = logical()))
+  for (item in items) {
+    found <- item_units(item, side, c(used, out$ids), keys)
+    out$ids <- c(out$ids, found$ids)
+    out$missing <- c(out$missing, found$missing)
+    out$homes <- bind_rows(out$homes, tibble(unit = found$ids, home = rep(over, length(found$ids)), assigned = rep(assigned, length(found$ids))))
+    below <- descendants(found$ids)
+    inner <- str_match(item, "\\[(.*)\\]$")[, 2]
+    if (length(found$ids) == 1 && length(below) > 1 && !is.na(inner)) {
+      notation <- setup_notation(paste0(found$ids, " (", inner, ")"))
+      parts <- split_top(inner, ";")
+      lists <- map(parts[!str_detect(parts, "^(det|less|assg|att|consists of)\\b")], split_top, sep = ",")
+      own <- roster_units(unlist(lists[lengths(lists) > 1]), found$ids, TRUE, side, found$ids, keys)
+      more <- roster_units(notation$assg, found$ids, TRUE, side, found$ids, keys)
+      with <- roster_units(notation$att, found$ids, FALSE, side, found$ids, keys)
+      gone <- item_units(c(notation$less, notation$det), side, integer(), keys)
+      below <- c(found$ids, setdiff(if (length(own$ids) > 0) own$units else below, c(found$ids, descendants(gone$ids))), more$units, with$units)
+      out$homes <- bind_rows(out$homes, own$homes, more$homes, with$homes)
+      out$missing <- c(out$missing, own$missing, more$missing, with$missing, gone$missing)
+    }
+    out$units <- unique(c(out$units, below))
+  }
+  out
+}
+
 #' @rdname scenario_list
 #' @export
 scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
@@ -460,33 +543,41 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   inside <- vector("list", n)
   added <- vector("list", n)
   attached <- vector("list", n)
+  apart <- vector("list", n)
+  homes <- map(seq_len(n), \(i) tibble(unit = integer(), home = integer(), assigned = logical()))
   qualified <- logical(n)
   for (i in seq_len(n)) {
     inside[[i]] <- integer()
     added[[i]] <- integer()
     attached[[i]] <- integer()
+    apart[[i]] <- integer()
     if (length(main[[i]]) == 0 || whole[i]) next
     notation <- setup_notation(lines$unit[i])
     qualified[i] <- length(c(notation$det, notation$less, notation$assg, notation$att, notation$consists)) > 0
     own <- setdiff(descendants(main[[i]]), main[[i]])
     own <- own[arrived_by(own, start$start_turn, start$start_stage)]
+    all <- own
     gone <- item_units(c(notation$det, notation$less), lines$side[i], integer(), keys)
     except <- stringr::str_subset(notation$det, "^all except ")
     if (length(except) > 0) {
       kept <- item_units(str_remove(except, "^all except "), lines$side[i], integer(), keys)
-      own <- intersect(own, descendants(kept$ids))
-      gone$missing <- c(gone$missing, kept$missing)
+      named <- own[str_extract(keys[match(own, order_of_battle$unit_id)], "^[^ (]+") %in% str_to_lower(kept$missing)]
+      own <- intersect(own, descendants(c(kept$ids, named)))
+      if (length(named) == 0) gone$missing <- c(gone$missing, kept$missing)
     }
+    roster <- roster_units(notation$consists, main[[i]][1], TRUE, lines$side[i], main[[i]], keys)
     if (length(notation$consists) > 0) {
-      roster <- item_units(notation$consists, lines$side[i], main[[i]], keys)
-      own <- setdiff(descendants(roster$ids), main[[i]])
+      own <- setdiff(roster$units, main[[i]])
       gone$missing <- c(gone$missing, roster$missing)
     }
     own <- setdiff(own, descendants(gone$ids))
-    more <- item_units(notation$assg, lines$side[i], main[[i]], keys)
-    with <- item_units(notation$att, lines$side[i], c(main[[i]], more$ids), keys)
+    more <- roster_units(notation$assg, main[[i]][1], TRUE, lines$side[i], main[[i]], keys)
+    with <- roster_units(notation$att, main[[i]][1], FALSE, lines$side[i], c(main[[i]], more$ids), keys)
+    homes[[i]] <- bind_rows(roster$homes, more$homes, with$homes)
     inside[[i]] <- own
-    added[[i]] <- setdiff(c(descendants(more$ids), descendants(with$ids)), mains)
+    loose <- item_units(stringr::str_subset(notation$assg, "starts detached"), lines$side[i], main[[i]], keys)
+    apart[[i]] <- c(setdiff(all, own), loose$ids)
+    added[[i]] <- setdiff(c(more$units, with$units, intersect(own, roster$homes$unit)), mains)
     attached[[i]] <- setdiff(with$ids, mains)
     missing[[i]] <- c(missing[[i]], gone$missing, more$missing, with$missing)
   }
@@ -501,7 +592,8 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
     taken <- c(taken, units[[i]])
   }
   out <- lines |>
-    mutate(unit_id = map_int(main, \(m) if (length(m) == 0) NA_integer_ else m[1]), units = units, attached = attached,
+    mutate(unit_id = map_int(main, \(m) if (length(m) == 0) NA_integer_ else m[1]), units = units, attached = attached, apart = apart,
+           homes = homes, whole = whole,
            qualified = qualified, garrison = garrison, unresolved = map_chr(missing, \(m) paste(m, collapse = "; ")), .after = "unit") |>
     dplyr::relocate("light", "medium", "heavy", .after = dplyr::last_col())
   if (is.null(side)) out else filter(out, .data$side %in% .env$side)
@@ -546,6 +638,9 @@ put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
   if (main %in% ids) state <- set_units(state, main, light = entry$light, medium = entry$medium, heavy = entry$heavy)
   joined <- intersect(entry$attached[[1]], ids)
   if (length(joined) > 0 && main %in% state$units$unit_id) state <- set_units(state, joined, attached_to = main)
+  here <- state$units$unit_id[state$units$active & state$units$hex == hex_id(hex) & state$units$side == entry$side]
+  state <- attach_at_start(state, here, unlist(state$setup$apart)) |>
+    join_entry(entry)
   if (entry$garrison) state <- set_units(state, ids, garrison = hex_id(hex))
   if (state$options$setup_group %in% 2 && entry$side == "commonwealth" && str_detect(entry$at, "Alexandria|Cairo")) {
     state <- set_mark(state, ids, "held in base", 1, "game")
@@ -669,8 +764,10 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- start_strengths(state, group)
   state <- start_supplies(state, group)
   state <- start_works(state, group)
+  state <- start_fleet(state) |> start_coastal_ships()
   state$setup_pools <- setup_pool_table(group, logistics, air)
   state <- set_mark(state, "game", "setup open", 1, "segment")
+  state <- start_air(state, group)
   state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
   apply_scenario_initiative(state)
 }
@@ -864,8 +961,8 @@ start_works <- function(state, group) {
   }
   fields <- air_facility_list(group)
   fields <- filter(fields, !is.na(.data$hex), !.data$off_map, !is.na(.data$side))
-  top <- c(airfield = 6, `landing strip` = 1, `flying boat basin` = 3, `alighting area` = 1)
-  for (i in seq_len(nrow(fields))) state <- add_work(state, fields$hex[i], fields$kind[i], 1, fields$side[i], top[[fields$kind[i]]])
+  top <- facility_capacity(fields$kind)
+  for (i in seq_len(nrow(fields))) state <- add_work(state, fields$hex[i], fields$kind[i], top[i], fields$side[i])
   state
 }
 
@@ -952,24 +1049,24 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
   if (number == 2) {
     add("commonwealth", "fortifications", "fortification", "61.6", "within two hexes of Tobruk C4807", real = 4, level = 1)
     add("commonwealth", "landing strips", "landing strip", "61.33", "anywhere on maps A to E", real = 3, level = 1)
-    add("axis", "airfield", "airfield", "61.42", "anywhere on map A", real = 1, level = 1, special = "west of A1816")
+    add("axis", "airfield", "airfield", "61.42", "anywhere on map A", real = 1, level = 6, special = "west of A1816")
     add("axis", "landing strip", "landing strip", "61.42", "anywhere on map A", real = 1, level = 1, special = "west of A1816")
   }
   if (number == 3) {
-    add("commonwealth", "flying boat basin", "flying boat basin", "62.33", "anywhere on map D or E", real = 1, level = 1)
+    add("commonwealth", "flying boat basin", "flying boat basin", "62.33", "anywhere on map D or E", real = 1, level = 3)
     add("commonwealth", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
     add("axis", "landing strips", "landing strip", "62.43", "anywhere on maps A to C", real = 3, level = 1)
-    add("axis", "flying boat basin", "flying boat basin", "62.43", "anywhere on map A or B", real = 1, level = 1)
+    add("axis", "flying boat basin", "flying boat basin", "62.43", "anywhere on map A or B", real = 1, level = 3)
     add("axis", "repair facility", "repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
   }
   if (number == 4) {
-    add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
+    add("commonwealth", "airfield", "airfield", "63.33", "anywhere on map E", real = 1, level = 6, away = 6)
     add("commonwealth", "landing strips", "landing strip", "63.33", "anywhere on map E", real = 3, level = 1, away = 6)
-    add("commonwealth", "flying boat basin", "flying boat basin", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
+    add("commonwealth", "flying boat basin", "flying boat basin", "63.33", "anywhere on map E", real = 1, level = 3, away = 6)
     add("commonwealth", "alighting area", "alighting area", "63.33", "anywhere on map E", real = 1, level = 1, away = 6)
-    add("axis", "airfields", "airfield", "63.43", "anywhere on maps A to D", real = 9, level = 1)
+    add("axis", "airfields", "airfield", "63.43", "anywhere on maps A to D", real = 9, level = 6)
     add("axis", "landing strips", "landing strip", "63.43", "anywhere on maps A to D", real = 8, level = 1)
-    add("axis", "flying boat basin", "flying boat basin", "63.43", "anywhere on maps A to D", real = 1, level = 1)
+    add("axis", "flying boat basin", "flying boat basin", "63.43", "anywhere on maps A to D", real = 1, level = 3)
     add("axis", "alighting area", "alighting area", "63.43", "anywhere on maps A to D", real = 1, level = 1)
     add("axis", "fortifications", "fortification", "63.75", "within one hex of Bardia C4321", real = 3, level = 1)
     mines <- group$minefields
@@ -992,7 +1089,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' hex (62.41). With `parent` the units start attached to a unit of their side
 #' that already stands in the hex, before the stacking limit is checked (59.2).
 #' `setup_attach()` attaches or detaches units of one hex without cost (59.2). `setup_trucks()` moves first line trucks between units of one hex,
-#' or hands out a pool of them (59.42, 61.43); the set-up keeps first line trucks
+#' or hands out a pool of them (59.42, 61.43), `setup_load()` puts supplies on those that carry no men (53.11, 59.45); the set-up keeps first line trucks
 #' apart from the second and third line trucks for supplies and for the air
 #' facilities (59.41). `place_setup_trucks()` places a
 #' convoy of second and third line trucks: on an air facility if they are listed
@@ -1147,6 +1244,21 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
   require_rule(!on_map(hex) || !hex %in% state$map$hexes$hex || stack_ok(state, hex), "59.2", paste("Units are divided among their hexes within the stacking limit;", hex, "would be over it."))
   if (all(line$units[[1]] %in% state$units$unit_id)) state$setup$placed[entry] <- TRUE
   note(state, "59.2", line$unit, " sets up in ", hex)
+}
+
+#' @rdname setup_pools
+#' @export
+setup_load <- function(state, unit, load = c(ammunition = 0, fuel = 0, stores = 0, water = 0)) {
+  local_rulings(state)
+  require_rule(setup_is_open(state), "59.45", "First line trucks are loaded without cost before play begins.")
+  me <- unit_of(state, unit)
+  load <- utils::modifyList(list(ammunition = 0, fuel = 0, stores = 0, water = 0), as.list(load))
+  held <- filter(state$supplies, .data$kind == "cargo", .data$holder %in% as.character(me$unit_id))
+  trucks <- c(me$light, me$medium, me$heavy)
+  share <- cargo_share(trucks, sum(held$ammunition) + load$ammunition, sum(held$fuel) + load$fuel, sum(held$stores) + load$stores, sum(held$water) + load$water)
+  require_rule(share <= 1 + 1e-9, "59.45", paste0("The load is ", round(100 * share), "% of what the trucks of ", me$name, " carry."))
+  put_supplies(state, me$hex, me$side, "cargo", as.character(me$unit_id), load$ammunition, load$fuel, load$stores, load$water) |>
+    note("59.45", me$name, " starts with ", paste(unlist(load), names(load), collapse = ", "), " on its trucks")
 }
 
 #' @rdname setup_pools
@@ -1551,7 +1663,7 @@ convoy_lanes_allowed <- function(name = "Graziani's Offensive", turn = 1) {
   group <- scenario_group(name)$group
   if (group == 1 && turn <= date_turn(1940, 9, 4)) return(c(2, 3, 6))
   if (group == 2 && turn == 26) return(numeric())
-  as.numeric(convoy_lanes(turn))
+  convoy_lanes(turn)$lane
 }
 
 #' @rdname scenario_rules
@@ -2070,28 +2182,49 @@ place_free_setup <- function(state) {
 #' more <- simulate_game(resume = run, stages = 1)
 #' more$stages
 #' }
-simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = 4, max_units = Inf, combat = FALSE,
-                          resume = NULL, file = NULL, place_free = TRUE) {
+simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = Inf, max_units = Inf, combat = TRUE,
+                          resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player) {
   dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
   run <- if (is.character(resume)) readRDS(resume) else resume
   if (is.null(run)) {
-    set.seed(seed)
-    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free)
+    set.seed(seed, "Mersenne-Twister", "Inversion", "Rejection")
+    choices <- choice_stream()
+    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices)
   } else {
     assign(".Random.seed", run$rng, envir = globalenv())
+    choices <- choice_stream(run$choices)
   }
-  simulation_play(run, stages, file)
+  simulation_play(run, stages, file, player, choices)
 }
 
-simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free = FALSE) {
-  state <- scenario_game(name, map %||% example_map(), strict = TRUE)
+choice_stream <- function(seed = NULL) {
+  stream <- new.env(parent = emptyenv())
+  if (is.null(seed)) {
+    first <- sample.int(.Machine$integer.max, 1)
+    dice <- get(".Random.seed", envir = globalenv())
+    set.seed(first)
+    seed <- get(".Random.seed", envir = globalenv())
+    assign(".Random.seed", dice, envir = globalenv())
+  }
+  stream$seed <- seed
+  stream
+}
+
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices) {
+  state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air)
   placement <- NULL
+  tally <- NULL
   if (place_free) {
     if (is.null(map)) state$map <- open_ground(map_hexes$hex)
     free <- place_free_setup(state)
     state <- free$state
     placement <- free$placement
+    if (logistics || air) {
+      ready <- setup_player(state, choices)
+      state <- ready$state
+      tally <- count_orders(ready$tally)
+    }
   }
   if (is.null(map)) state$map <- open_map(state)
   local_rulings(state)
@@ -2119,48 +2252,43 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   state$strength <- filter(state$strength, !.data$unit_id %in% gone)
   state <- thin_stacks(state)
   state <- apply_scenario_initiative(state)
+  state$options$play <- list(budget = budget, combat = combat, tries = moves)
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
-  list(scenario = name, game = state, invariants = checks, units = units, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
-       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, share = share),
-       rng = get(".Random.seed", envir = globalenv()), placement = placement)
+  list(scenario = name, game = state, invariants = checks, units = units, orders = tally, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
+       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share),
+       rng = get(".Random.seed", envir = globalenv()), choices = choices$seed, placement = placement)
 }
 
-simulation_play <- function(run, stages = 1, file = NULL) {
+count_orders <- function(made) summarise(made, tried = n(), played = sum(is.na(.data$case)), .by = c("step", "action", "case"))
+
+simulation_play <- function(run, stages = 1, file = NULL, player = random_player, choices = choice_stream(run$choices)) {
   if (run$finished) return(run)
   state <- run$game
   local_rulings(state)
   steps <- sequence_of_play(state$options$logistics, state$options$air)
   key <- function(game) steps$key[game$clock$step]
-  phasing <- function(game) {
-    player <- steps$player[game$clock$step]
-    first <- game$clock$player_a
-    if (is.na(player) || is.na(first)) NA_character_ else if (player == "A") first else other_side(first)
-  }
   stamp <- function(found, game) mutate(found, turn = game$clock$turn, stage = game$clock$stage, .before = 1)
   last <- state$options$end
   over <- function(game) game$clock$turn == last[1] && game$clock$stage == last[2]
   target <- run$stages + stages
   resting <- run$stages > 0
+  tally <- list()
   repeat {
     if (!resting) {
-      if (key(state) == "movement" && !is.na(phasing(state))) {
-        before <- nrow(state$log)
-        if (phasing(state) == "axis") state <- random_marches(state, run$settings$moves)
-        state <- random_moves(state, phasing(state), run$settings$moves, run$settings$budget)
-        run$moves <- run$moves + nrow(state$log) - before
-      }
-      if (run$settings$combat && key(state) %in% c("barrage", "assault") && !is.na(phasing(state))) {
-        fought <- random_combat(state, phasing(state), key(state))
-        state <- fought$state
-        run$combats <- run$combats + (fought$outcome == "played")
-        run$refused <- run$refused + (fought$outcome == "refused")
-      }
+      at <- state$clock$step
+      played <- play_step(state, player, run$settings$moves, choices)
+      state <- played$state
+      tally[[length(tally) + 1]] <- played$tally
+      if (state$clock$step != at) next
       if (key(state) == "stage end") {
         run$stages <- run$stages + 1
         run$game <- state
         run$finished <- over(state) || (state$options$group == 5 && victory(state)$level %in% c("outright", "automatic"))
         run$ok <- all(run$invariants$ok)
         run$rng <- get(".Random.seed", envir = globalenv())
+        run$choices <- choices$seed
+        run <- add_orders(run, tally)
+        tally <- list()
         if (run$finished) run$result <- victory(state)
         if (!is.null(file)) saveRDS(run, file)
         if (run$stages >= target || run$finished) break
@@ -2185,40 +2313,24 @@ simulation_play <- function(run, stages = 1, file = NULL) {
   run
 }
 
-random_combat <- function(state, side, key) {
-  mine <- filter(combat_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$reserve == 0)
-  if (key == "barrage") {
-    guns <- filter(state$strength, .data$toe > 0, .data$barrage > 0)$unit_id
-    mine <- filter(mine, .data$unit_id %in% guns)
-  }
-  foes <- filter(state$units, .data$active, .data$side != .env$side, on_map(.data$hex))
-  none <- list(state = state, outcome = "none")
-  if (nrow(mine) == 0 || nrow(foes) == 0) return(none)
-  pairs <- map(seq_len(nrow(mine)), \(i) tibble(unit = mine$unit_id[i], target = foes$unit_id[foes$hex %in% hex_neighbours(mine$hex[i])])) |>
-    list_rbind()
-  if (nrow(pairs) == 0) return(none)
-  pick <- pairs[sample.int(nrow(pairs), 1), ]
-  hex <- foes$hex[match(pick$target, foes$unit_id)]
-  tryCatch(
-    list(state = if (key == "barrage") fire_barrage(state, pick$unit, pick$target) else close_assault(state, pick$unit, hex), outcome = "played"),
-    rule_violation = function(refused) list(state = state, outcome = "refused")
-  )
+# The orders of a stage join those of the stages before: tried and played for each step, action and case that refused it.
+add_orders <- function(run, tally) {
+  made <- bind_rows(tally)
+  if (nrow(made) == 0) return(run)
+  now <- count_orders(made)
+  before <- if (is.null(run$orders)) now[0, ] else run$orders
+  run$orders <- bind_rows(before, now) |> summarise(tried = sum(.data$tried), played = sum(.data$played), .by = c("step", "action", "case"))
+  run$moves <- run$moves + sum(now$played[now$action %in% c("move_unit", "move_raider", "move_supply_unit", "off_map_move")])
+  run$combats <- run$combats + sum(now$played[now$action %in% combat_actions])
+  run$refused <- run$refused + sum(now$tried - now$played)
+  run
 }
 
 random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
   due <- filter(arrival_dates(), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
   side <- if_else(due$nation == "Commonwealth", "commonwealth", "axis")
   chosen <- due$unit_id[stats::runif(nrow(due)) < share[side]]
-  if (length(chosen) == 0) return(state)
   thin_stacks(arrive(state, units = chosen), "20.12", " lands beside ")
-}
-
-random_marches <- function(state, moves) {
-  if (!"A2802" %in% state$map$hexes$hex) return(state)
-  waiting <- filter(state$units, .data$active, .data$side == "axis", !on_map(.data$hex), is.na(.data$attached_to), .data$cp_spent == 0,
-                    !.data$category %in% non_combat, collapsed_may("move", .data$cohesion))
-  for (id in waiting$unit_id[sample.int(nrow(waiting), min(moves, nrow(waiting)))]) state <- off_map_move(state, id, "Nofilia")
-  state
 }
 
 clock_ahead <- function(state, since) {
@@ -2244,46 +2356,6 @@ thin_stacks <- function(state, case = "59.2", words = " sets up beside ") {
   state
 }
 
-random_moves <- function(state, side, moves, budget) {
-  held <- held_in_base(state, state$units$unit_id)
-  ready <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% state$map$hexes$hex, is.na(.data$attached_to), !.data$pinned,
-                  !.data$air_pinned, .data$reserve == 0, !.data$halted, !.data$moved_now, .data$cohesion > -26, !.env$held,
-                  !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
-  if (nrow(ready) == 0) return(state)
-  chosen <- ready$unit_id[sample.int(nrow(ready), min(moves, nrow(ready)))]
-  west <- hex_xy("A2109")$x
-  for (id in chosen) {
-    me <- unit_of(state, id)
-    if (any(held_in_base(state, with_attached(state, id)))) next
-    cpa <- unit_cpa(state, id)
-    points <- min(budget, cpa - me$cp_spent)
-    if (points <= 0) next
-    foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
-    foes_near <- foes[on_map(foes)]
-    near <- length(foes_near) > 0 && min(map_dbl(foes_near, \(f) hex_distance(me$hex, f))) <= points + 2
-    zones <- if (near) controlled_hexes(state, other_side(me$side)) else character()
-    hostile <- setdiff(zones, unique(combat_units(state, me$side)$hex))
-    reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% foes)
-    if (me$side == "commonwealth") reach <- reach[hex_xy(reach$hex)$x >= west, ]
-    if (nrow(reach) == 0) next
-    target <- reach$hex[sample.int(nrow(reach), 1)]
-    avoid <- if (me$category %in% non_combat) c(foes, hostile) else foes
-    path <- cheapest_path(state$map, me$hex, target, points, avoid, hostile, unit_mover(state, id), state$weather, minefields_for(state, me$side), cpa = cpa)
-    if (is.null(path) || length(path) < 2) next
-    if (me$hex %in% zones && path[2] %in% hostile) next
-    if (me$side == "commonwealth" && any(hex_xy(path)$x < west)) next
-    aside <- if (unit_mover(state, id) == "foot") character() else crowded_roads(state, id, path[-1])
-    if (length(aside) > 0) {
-      around <- path_cost(state$map, path, unit_mover(state, id), state$weather, minefields_for(state, me$side), cpa = cpa, off_road = aside)
-      if (!all(around$allowed) || sum(around$cp) > points) next
-    }
-    after <- move_unit(state, id, path, off_road = aside)
-    if (!stack_ok(after, tail(path, 1))) next
-    state <- after
-  }
-  state
-}
-
 #' @rdname simulate_game
 #' @export
 game_invariants <- function(state, since = NULL) {
@@ -2292,7 +2364,7 @@ game_invariants <- function(state, since = NULL) {
     filter(.data$active, on_map(.data$hex)) |>
     summarise(sides = dplyr::n_distinct(.data$side), .by = "hex") |>
     filter(.data$sides > 1)
-  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% boxes | str_starts(state$units$hex, "in transit")
+  placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% c(boxes, "Germany") | str_starts(state$units$hex, "in transit")
   stock <- unlist(state$supplies[c("ammunition", "fuel", "stores", "water")])
   sections <- as.character(unique(rules$section))
   cargo <- state$supplies[state$supplies$kind %in% c("cargo", "load") & rowSums(state$supplies[supply_goods]) > 0, ]

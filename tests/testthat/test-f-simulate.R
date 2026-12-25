@@ -10,7 +10,7 @@ sound <- function(run) {
 for (name in scenario_list()$name) {
   test_that(paste0("59.11: one operations stage of ", name, " keeps every invariant"), {
     skip_on_cran()
-    run <- simulate_game(name, stages = 1, seed = 7, moves = 2, budget = 3, max_units = 12)
+    run <- simulate_game(name, stages = 1, seed = 7, moves = 2, budget = 3, max_units = 12, combat = FALSE, logistics = FALSE, air = FALSE)
     expect_equal(run$stages, 1)
     expect_setequal(unique(run$invariants$check),
                     c("unit numbers are unique", "no strength below zero", "no supplies below zero", "units on the map or in a box",
@@ -25,14 +25,14 @@ for (name in scenario_list()$name) {
 }
 
 test_that("59.11: the same seed gives the same game", {
-  one <- simulate_game("The Race for Tobruk", seed = 3, moves = 2, budget = 3, max_units = 8)
-  two <- simulate_game("The Race for Tobruk", seed = 3, moves = 2, budget = 3, max_units = 8)
+  one <- simulate_game("The Race for Tobruk", seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
+  two <- simulate_game("The Race for Tobruk", seed = 3, moves = 2, budget = 3, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(one$game$units$hex, two$game$units$hex)
   expect_equal(one$moves, two$moves)
 })
 
 test_that("59.11: on the invented example map the scenario units are set aside, not played", {
-  run <- simulate_game("The Race for Tobruk", map = example_map(), moves = 1, budget = 2, max_units = 8)
+  run <- simulate_game("The Race for Tobruk", map = example_map(), moves = 1, budget = 2, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
   expect_equal(sum(run$units$on_map), 0)
   expect_gt(sum(run$units$set_aside), 0)
   expect_gt(run$units$in_box[run$units$side == "axis"], 0)

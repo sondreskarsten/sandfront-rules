@@ -24,7 +24,9 @@
 #' game does this when the supply distribution and tactical shipping segments
 #' are over. A unit spends its own load before any other ammunition, no other
 #' unit can use it, it goes where the unit goes, and `stock()` counts the loads
-#' of the units in the hex. An
+#' of the units in the hex. `fill_tanks()` does the same with fuel, at no cost in
+#' points, up to `fuel_load()`: what a unit burns when it moves its whole allowance
+#' (49.14, 49.16). It then runs on its own tanks, away from any dump (49.15). An
 #' enemy combat unit that enters a hex captures its dump with a third of the
 #' ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 #' destroys a pipeline (52.25).
@@ -101,6 +103,11 @@ usable_supplies <- function(state, hex, side, holder = NULL) {
   c(own_loads(state, holder), shared)
 }
 
+usable_stock <- function(state, hex, side, holder = NULL) {
+  rows <- state$supplies[usable_supplies(state, hex, side, holder), ]
+  tibble(ammunition = sum(rows$ammunition), fuel = sum(rows$fuel), stores = sum(rows$stores), water = sum(rows$water))
+}
+
 # 50.0, 50.17: the load a unit carries by itself is its own and goes where the unit is.
 own_loads <- function(state, id) {
   if (is.null(id)) return(integer())
@@ -150,19 +157,22 @@ burn_fuel <- function(state, me, ids, moving) {
     }
     state <- charge_vehicle_water(state, ids)
   }
-  rows <- filter(state$units, .data$unit_id %in% ids)
-  trucks <- sum(rows$light + rows$medium + rows$heavy)
-  table <- strength_in(state, ids)
-  before <- fuel_use(table, me$cp_moved, trucks)
-  after <- fuel_use(table, me$cp_moved + moving, trucks)
-  if (me$category == "truck") {
-    own <- which(state$supplies$holder %in% as.character(me$unit_id))
-    if (sum(state$supplies$fuel[own]) >= after - before && length(own) > 0) {
-      state$supplies$fuel[own[1]] <- state$supplies$fuel[own[1]] - (after - before)
-      return(state)
-    }
+  steps <- function(id, cp) {
+    row <- match(id, state$units$unit_id)
+    fuel_use(strength_in(state, id), cp, state$units$light[row] + state$units$medium[row] + state$units$heavy[row])
   }
-  take_supplies(state, me$hex, me$side, fuel = after - before, holder = me$unit_id, case = "49.16")
+  for (id in ids) {
+    needed <- steps(id, me$cp_moved + moving) - steps(id, me$cp_moved)
+    if (me$category == "truck") {
+      own <- which(state$supplies$holder %in% as.character(id))
+      if (sum(state$supplies$fuel[own]) >= needed && length(own) > 0) {
+        state <- take_from_rows(state, own, "fuel", needed)
+        next
+      }
+    }
+    state <- take_supplies(state, me$hex, me$side, fuel = needed, holder = id, case = "49.16")
+  }
+  state
 }
 
 #' @rdname add_dump
@@ -206,6 +216,41 @@ issue_ammunition <- function(state, units = NULL) {
     issued <- issued + part
   }
   if (issued > 0) state <- note(state, "50.17", "units take ", issued, " ammunition as their own load")
+  state
+}
+
+#' @rdname add_dump
+#' @export
+fuel_load <- function(state, unit) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  if (me$category == "sgsu") return(0)
+  fuel_use(strength_in(state, me$unit_id), unit_cpa(state, me$unit_id), me$light + me$medium + me$heavy)
+}
+
+#' @rdname add_dump
+#' @export
+fill_tanks <- function(state, units) {
+  local_rulings(state)
+  require_step(state, c("supply distribution", "movement", "truck convoy"))
+  for (id in find_unit(state, units)) {
+    me <- unit_of(state, id)
+    wanted <- fuel_load(state, id) - sum(state$supplies$fuel[own_loads(state, id)])
+    part <- min(wanted, sum(state$supplies$fuel[usable_supplies(state, me$hex, me$side)]))
+    if (part <= 0) next
+    state <- take_supplies(state, me$hex, me$side, fuel = part, case = "49.16") |>
+      put_supplies(me$hex, me$side, "load", as.character(id), fuel = part) |>
+      note("49.16", me$name, " fills up with ", part, " fuel")
+  }
+  state
+}
+
+start_tanks <- function(state) {
+  if (!state$options$logistics || ruling("F202") != "B") return(state)
+  for (id in filter(state$units, .data$active, on_map(.data$hex))$unit_id) {
+    me <- unit_of(state, id)
+    state <- put_supplies(state, me$hex, me$side, "load", as.character(id), fuel = fuel_load(state, id))
+  }
   state
 }
 
@@ -1275,11 +1320,11 @@ siphon_fuel <- function(state, from, to, fuel = 1) {
   source <- which(state$supplies$holder %in% as.character(giver$unit_id))
   held <- sum(state$supplies$fuel[state$supplies$holder %in% as.character(taker$unit_id)])
   require_rule(sum(state$supplies$fuel[source]) >= fuel, "49.17", paste(giver$name, "does not carry that much fuel."))
-  capacity <- fuel_capacity(strength_in(state, taker$unit_id))
+  capacity <- fuel_load(state, taker$unit_id)
   require_rule(held + fuel <= capacity, "49.17", paste0(taker$name, " holds at most ", capacity, " fuel."))
   state <- take_from_rows(state, source, "fuel", fuel)
   state |>
-    put_supplies(taker$hex, taker$side, "cargo", as.character(taker$unit_id), fuel = fuel) |>
+    put_supplies(taker$hex, taker$side, "load", as.character(taker$unit_id), fuel = fuel) |>
     spend_cp(c(giver$unit_id, taker$unit_id), 3) |>
     note("49.17", taker$name, " siphons ", fuel, " fuel from ", giver$name)
 }

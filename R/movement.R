@@ -1163,6 +1163,16 @@ rail_move <- function(state, units, path) {
     note("8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
 }
 
+road_from <- function(map, hex, n) {
+  roads <- filter(map$routes, .data$type == "road")
+  along <- hex
+  for (i in seq_len(n)) {
+    ahead <- c(roads$to[roads$from %in% along], roads$from[roads$to %in% along])
+    along <- head(unique(c(along, ahead)), n)
+  }
+  along
+}
+
 off_map_places <- c("Tunis", "Gabes", "Tripoli", "Tripolitania", "Nofilia")
 
 transit_of <- function(hex) {
@@ -1198,7 +1208,7 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
   place <- if (done >= needed) goal else if (done <= 0) from else paste("in transit from", from, "to", goal)
   if (place == "Nofilia") {
     own <- stack_points(state, me$hex, units = ids)
-    road <- hex_name(hex_xy("A2802")$x + 0:9, 28)
+    road <- road_from(state$map, "A2802", 10)
     place <- detect(road, \(h) stack_points(state, h, side = "axis") + own <= 5) %||% road[1]
   }
   state$units$hex[rows] <- place

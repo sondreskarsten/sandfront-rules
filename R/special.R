@@ -401,7 +401,7 @@ supply_raider <- function(state, unit) {
   require_rule((dump || well) && !enemy, "27.35", paste(me$name, "draws supplies in a friendly dump, oasis or bir."))
   if (get_mark(state, me$unit_id, "raider fuel") == 0) {
     if (state$options$logistics) {
-      have <- stock(state, me$hex, me$side)
+      have <- usable_stock(state, me$hex, me$side)
       require_rule(raider_supply_ok(have$ammunition, have$fuel), "27.35", paste(me$name, "must wait until one ammunition and two fuel points are there."))
       state <- take_supplies(state, me$hex, me$side, ammunition = 1, fuel = 2, case = "27.35")
     }

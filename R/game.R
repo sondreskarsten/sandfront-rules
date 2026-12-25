@@ -110,7 +110,7 @@ add_units <- function(state, unit_id = 1, hex = "C2002") {
     unit <- known[i, ]
     type <- unit_types[unit_types$nation == unit$nation & unit_types$id_code %in% unit$id_code, ]
     category <- if (nrow(type) == 0) "headquarters" else unit_category(type$type)
-    parent <- order_of_battle$unit_id[match(unit$parent, order_of_battle$name)]
+    parent <- parent_row(unit$unit_id)
     unit_row(unit_id = unit$unit_id, name = unit$name, nation = unit$nation, category = category, id_code = unit$id_code,
              hex = at, stacking = coalesce(unit$stacking_points, 0), basic_morale = coalesce(unit$basic_morale, 0),
              max_toe = sum(table$toe[table$unit_id == unit$unit_id]), assigned_to = parent,
