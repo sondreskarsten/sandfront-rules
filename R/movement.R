@@ -943,11 +943,16 @@ attach_unit <- function(state, unit, parent) {
     key <- formation_key(over)
     room <- attachment_room(key$side, key$formation, state$clock$turn)
     others <- filter(state$units, .data$active, .data$attached_to %in% over$unit_id, !.data$assigned_to %in% over$unit_id)
+    if (is_battle_group(state, over$unit_id)) {
+      require_rule(battle_group_fits(state, bind_rows(others, me), over$nation, over$unit_id), if (over$nation == "German") "19.72" else "19.73",
+                   "The units exceed the limits of a battle group.")
+      room <- Inf
+    }
     missing <- sum(state$units$assigned_to %in% over$unit_id & !state$units$active)
     weight <- function(stacking) if_else(key$side == "german" & over$stacking >= 5 & stacking >= 2, 3, 1)
     fits <- sum(weight(others$stacking)) + weight(me$stacking) <= room + missing && (over$headquarters || me$stacking < 1)
     require_rule(fits, "19.42", paste(over$name, "may have", room, "units attached that are not assigned to it (chart 19.5)."))
-    kind_ok <- missing > 0 || attachment_kind_ok(me$category, others$category, key$side, key$formation, state$clock$turn)
+    kind_ok <- missing > 0 || is.infinite(room) || attachment_kind_ok(me$category, others$category, key$side, key$formation, state$clock$turn)
     require_rule(kind_ok, "19.42", paste(over$name, "may not have another", me$category, "unit attached (chart 19.5)."))
   }
   cost <- if (assigned) 1 else 2
@@ -970,7 +975,8 @@ detach_unit <- function(state, unit, halts = c("unit", "parent")) {
     spend_cp(c(me$unit_id, over$unit_id), 1) |>
     set_units(me$unit_id, attached_to = NA_integer_) |>
     set_mark(me$unit_id, "detached from", over$unit_id, "segment") |>
-    note("19.43", me$name, " is detached from ", over$name)
+    note("19.43", me$name, " is detached from ", over$name) |>
+    disband_battle_group(over$unit_id)
   if (current_step(state)$key != "movement") return(state)
   stops <- if (halts == "unit") me else over
   state |>
@@ -1006,7 +1012,8 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
   require_rule(replacement_fits(source$class[1], me$category), "19.64", paste(me$name, "cannot use", source$class[1], "points."))
   need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
   require_rule(from$training >= need, "20.43", paste("The points need", need, "stages of training."))
-  have <- sum(strength_in(state, me$unit_id)$toe)
+  own <- strength_in(state, me$unit_id)
+  have <- sum(own$toe[!(me$category == "infantry" & me$nation == "Commonwealth" & own$class == "anti-tank")])
   require_rule(have + points <= me$max_toe, "19.61", paste(me$name, "has room for", me$max_toe - have, "points."))
   require_rule(points <= source$toe[1], "20.41", "There are not that many points.")
   row <- which(state$strength$unit_id == me$unit_id & state$strength$model == source$model[1])
