@@ -58,7 +58,8 @@ A game.
 (24.1). \code{work_projects()} counts the stage for every project whose crew stayed in
 the hex and spent no points, and finishes those that are ready.
 \code{repair_vehicles()} tries to repair marked vehicles in a hex (22.0) and
-\code{tow_vehicles()} moves them (21.6).
+\code{tow_vehicles()} moves them (21.6). Cargo left with broken down trucks moves and
+comes back with them.
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>

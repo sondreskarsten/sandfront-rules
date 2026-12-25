@@ -318,7 +318,7 @@ test_that("54.14: a non-gun unit blows a dump for a third of its allowance, neve
     add_custom_unit("Guns", "German", "C1903", strength_of("Heavy (88mm Flak)", 2)) |>
     add_dump("C1903", "axis", fuel = 1000)
   blown <- demolish_dump(game, "Pz", roll = 4)
-  percent <- blow_dump(roll = 4, stacking = 2, points = 1000)
+  percent <- blow_dump(roll = 4, stacking = 2, points = 1000, enemy_cp = 20)
   expect_equal(stock(blown, "C1903", "axis")$fuel, 1000 - ceiling(1000 * percent / 100))
   expect_equal(blown$units$cp_spent[1], ceiling(unit_cpa(game, "Pz") / 3))
   expect_equal(tail(blown$log$case, 1), "54.17")

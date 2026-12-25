@@ -67,20 +67,21 @@ game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE
       strength = mutate(strength_of()[0, ], unit_id = integer(), .before = 1),
       supplies = tibble(hex = character(), side = character(), kind = character(), holder = character(), ammunition = numeric(),
                         fuel = numeric(), stores = numeric(), water = numeric()),
-      vehicles = tibble(hex = character(), nation = character(), model = character(), status = character(), toe = numeric(),
+      vehicles = tibble(hex = character(), nation = character(), holder = character(), model = character(), status = character(), toe = numeric(),
                         towed_stage = logical(), towed_phase = logical()),
       works = tibble(hex = character(), kind = character(), level = numeric(), max_level = numeric(), side = character()),
       projects = tibble(project = character(), hex = character(), side = character(), units = list(), done = numeric(), needed = numeric()),
       planes = tibble(plane = character(), side = character(), nation = character(), squadron = character(), base = character(),
-                      count = numeric(), refitted = numeric(), fuelled = numeric(), armed = logical(), mission = character(), target = character(),
+                      count = numeric(), refitted = numeric(), fuelled = numeric(), armed = numeric(), mission = character(), target = character(),
                       configuration = numeric(), pilot = numeric()),
       ports = tibble(port = character(), level = numeric(), blocked = numeric(), bombed = logical()),
       convoys = tibble(turn = numeric(), lane = numeric(), tons = numeric(), ammunition = numeric(), fuel = numeric(), stores = numeric(),
                        spotted = logical(), lost_percent = numeric(), arrived = logical()),
       ships = tibble(ship = character(), type = character(), gun = numeric(), aa = numeric(), current = numeric(), hex = character(),
                      at_sea = numeric(), in_port = numeric(), fired = logical()),
-      pool = tibble(nation = character(), item = character(), points = numeric(), arrives_turn = numeric(), arrived = logical()),
-      prisoners = tibble(hex = character(), side = character(), points = numeric(), guards = numeric()),
+      pool = tibble(nation = character(), item = character(), points = numeric(), arrives_turn = numeric(), arrived = logical(),
+                    lane = numeric(), lost = numeric()),
+      prisoners = tibble(hex = character(), side = character(), nation = character(), points = numeric(), guards = numeric()),
       combat = new_combat(), done = character(),
       marks = tibble(subject = character(), mark = character(), value = numeric(), until = character()),
       log = tibble(turn = numeric(), stage = numeric(), step = character(), case = character(), text = character())
@@ -352,8 +353,7 @@ check_eliminated <- function(state, id) {
         }
         next
       }
-      state <- set_units(state, one, active = FALSE)
-      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated")
+      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated") |> pass_on_trucks(one)
     }
   }
   state

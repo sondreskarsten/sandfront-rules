@@ -20,7 +20,7 @@ stocked_state <- function(seed) {
   rows <- 40
   game$supplies <- tibble::tibble(
     hex = sample(spots, rows, TRUE), side = sample(c("axis", "commonwealth"), rows, TRUE),
-    kind = sample(c("dump", "cargo", "load", "load", "dummy", "ship", sandfront:::supply_kinds[1]), rows, TRUE),
+    kind = sample(c("dump", "cargo", "load", "load", "dummy", "ship", "wreck", sandfront:::supply_kinds[1]), rows, TRUE),
     holder = as.character(sample(holders, rows, TRUE)), ammunition = sample(c(0, 3, 20, Inf), rows, TRUE),
     fuel = sample(0:9, rows, TRUE) + 0, stores = sample(0:9, rows, TRUE) + 0, water = sample(0:9, rows, TRUE) + 0
   )
@@ -31,7 +31,7 @@ stocked_state <- function(seed) {
 row_usable <- function(state, hex, side) {
   convoys <- as.character(state$units$unit_id[state$units$category == "truck"])
   which(state$supplies$hex == hex & state$supplies$side == side & !state$supplies$holder %in% convoys &
-          !state$supplies$kind %in% c(sandfront:::supply_kinds, "ship", "dummy", "load"))
+          !state$supplies$kind %in% c(sandfront:::supply_kinds, "ship", "dummy", "load", "wreck"))
 }
 
 row_stock <- function(state, hex, side) {

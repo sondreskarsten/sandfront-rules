@@ -13,11 +13,13 @@ title in the list on the cover), \code{case}, \code{user} (the group of 4.52 to 
 \code{part} (0 for the heading), \code{kind}, \code{section}, \code{line} (the row of boxes or the
 block a field is in), \code{group} (a heading over several fields), \code{field} (the label
 as printed), \code{type}, \code{symbol} (of a unit box), \code{rows} (rows to write in), \code{copies}
-(times the column is printed), \code{lines} (writing lines in a row), \code{note} and
+(times the column is printed), \code{lines} (writing lines in a row), \code{note},
+\code{held_in} (missing for blank cells, the number of a dump, which has no effect
+(4.55), and the requisition form, a message between players of one side) and
 \code{doubt}. A missing \code{field} or \code{symbol} is blank in print. \code{doubt} says what the
 print leaves unclear; \code{one_per}, \code{type} and \code{note} are this package's words.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 280 rows and 14 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 280 rows and 15 columns.
 }
 \source{
 The log sheets of the 1979 game, read from scans; \code{data-raw/log-sheets.R}.
@@ -31,7 +33,8 @@ log_sheet_fields
 The 13 printed forms on which players keep their records (4.5), as data:
 \code{log_sheets} has the forms, \code{log_sheet_fields} everything printed on them. The
 cover of the sheets calls the forms suggestions. The state of a game holds
-the values itself; no function fills in a form.
+the values itself; no function fills in a form. \code{held_in} names the column of a
+game (\code{table$column}) or the function that gives the value.
 }
 \details{
 The truck capacities printed on the form \code{"trucks"} equal those of chart 54.2

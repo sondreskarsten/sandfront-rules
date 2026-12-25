@@ -108,6 +108,12 @@ sentences <- sentences |>
     .default = "open"
   ))
 
+test_titles <- list.files("tests/testthat", "^test-.*\\.R$", full.names = TRUE) |>
+  map(\(file) str_match(readLines(file), "test_that\\(\"(.*)\",")[, 2]) |>
+  unlist()
+tested_ids <- unlist(str_extract_all(test_titles[!is.na(test_titles)], "\\d+\\.\\d+#\\d+"))
+sentences <- mutate(sentences, tested = sentence_id %in% tested_ids)
+
 chart_aliases <- tibble(alias = c("54.13", "58.5", "32.59"), chart = c("54.12", "58.44", "58.44")) |>
   filter(chart %in% names(charts))
 

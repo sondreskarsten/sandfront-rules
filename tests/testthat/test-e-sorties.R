@@ -16,7 +16,7 @@ test_that("37.13: a bombing mission flies, bombs and returns", {
   game <- return_planes(game)
   expect_equal(game$planes$count, 12)
   expect_equal(game$planes$refitted, 0)
-  expect_false(game$planes$armed)
+  expect_equal(game$planes$armed, 0)
   expect_equal(last_case(game), "37.23")
 })
 
@@ -271,7 +271,7 @@ test_that("39.31 to 39.37: aborts", {
   free <- abort_mission(game, "StG", count = 3)
   expect_equal(last_case(free), "39.32")
   expect_equal(sort(free$planes$count[free$planes$squadron == "StG"]), c(3, 6))
-  expect_false(free$planes$armed[free$planes$mission %in% "aborted"])
+  expect_equal(free$planes$armed[free$planes$mission %in% "aborted"], 0)
   met <- fly_mission(game, "33 Sqn", "C2005", "CAP-O")
   expect_error(abort_mission(met, "StG"), class = "rule_violation")
   expect_error(abort_mission(fly_mission(game, "33 Sqn", "C2005", "CAP-D"), "33 Sqn", count = 13), class = "rule_violation")

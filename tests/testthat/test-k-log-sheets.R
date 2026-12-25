@@ -20,3 +20,14 @@ test_that("4.5: only unit boxes and blank cells have no printed label", {
   blank <- log_sheet_fields[is.na(log_sheet_fields$field), ]
   expect_setequal(blank$kind, c("unit_boxes", "blank_cells"))
 })
+
+test_that("4.51: every printed field has its place in the game", {
+  game <- game_new(example_map(), strict = FALSE, logistics = TRUE)
+  tables <- purrr::keep(unclass(game), is.data.frame)
+  columns <- unlist(purrr::imap(tables, \(table, name) paste0(name, "$", names(table))), use.names = FALSE)
+  places <- unique(unlist(strsplit(log_sheet_fields$held_in[!is.na(log_sheet_fields$held_in)], ", ")))
+  functions <- paste0(getNamespaceExports("sandfront"), "()")
+  expect_equal(setdiff(places, c(columns, functions)), character())
+  without <- log_sheet_fields[is.na(log_sheet_fields$held_in), ]
+  expect_true(all(without$form == "supply_requisition" | without$kind == "blank_cells" | without$field %in% "Supply Dump Nr."))
+})

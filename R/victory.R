@@ -31,8 +31,9 @@
 #' @param all_hexes Whether every hex of the place must be held.
 #' @param name Name of a scenario.
 #' @param in_supply Named logical vector by place; places left out count as supplied.
-#' @param unused_replacements,withdrawal_points Points of 64.74 and 64.75 for the
-#'   Axis and the Commonwealth.
+#' @param unused_replacements Points of 64.74 for the Axis and the Commonwealth.
+#' @param withdrawal_points Points of 64.75 for the Commonwealth; `NULL` counts them from
+#'   the battalions that [withdraw_unit()] took out by choice.
 #' @param axis_supply_line Whether any Axis combat unit can trace a line of supply
 #'   (60.82, 64.72). `NULL` works it out as far as the game holds it: no Axis
 #'   combat unit on the map or in Tripoli is no line, and in a campaign with the
@@ -246,8 +247,10 @@ may_withdraw_again <- function(turn = 60, returned_turn = 30) turn - returned_tu
 
 #' @rdname holds
 #' @export
-victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = 0, axis_supply_line = NULL) {
+victory <- function(state, in_supply = NULL, unused_replacements = c(axis = 0, commonwealth = 0), withdrawal_points = NULL, axis_supply_line = NULL) {
   local_rulings(state)
+  away <- filter(state$marks, .data$mark == "withdrawn in game-turn")
+  withdrawal_points <- withdrawal_points %||% withdrawal_victory_points(state$clock$turn - away$value)
   axis_supply_line <- axis_supply_line %||% axis_in_supply(state)
   scenario <- state$options$scenario
   case <- scenario_list()$victory[match(scenario, scenario_list()$name)]

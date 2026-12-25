@@ -59,7 +59,7 @@ non_combat <- c("truck", "sgsu", "engineer", "construction", "headquarters", "re
 
 combat_units <- function(state, side = NULL, hex = NULL) {
   units <- state$units
-  found <- units$active & (!units$category %in% non_combat | unit_facts(state)$size > 1)
+  found <- units$active & (!units$category %in% non_combat | (unit_facts(state)$size > 1 & units$category != "truck"))
   if (!is.null(side)) found <- found & units$side == side
   if (!is.null(hex)) found <- found & units$hex %in% hex
   units[which(found), ]
@@ -331,7 +331,7 @@ armed_hexes <- function(state, hexes, side) {
   units <- state$units
   supplies <- state$supplies
   convoys <- units$unit_id[units$category == "truck"]
-  shared <- which(supplies$side == side & !supplies$holder %in% as.character(convoys) & !supplies$kind %in% c(supply_kinds, "ship", "dummy", "load"))
+  shared <- which(supplies$side == side & !supplies$holder %in% as.character(convoys) & !supplies$kind %in% c(supply_kinds, "ship", "dummy", "load", "wreck"))
   loads <- which(supplies$kind == "load")
   carrier <- match(supplies$holder[loads], as.character(units$unit_id))
   carrier[!(units$active & units$side == side)[carrier]] <- NA
@@ -522,8 +522,10 @@ capture_helpless <- function(state, me, to) {
 
 nation_side <- function(nation) if_else(nation == "Commonwealth", "commonwealth", "axis")
 
+held_by <- function(vehicles) coalesce(vehicles[["holder"]] %||% rep(NA_character_, nrow(vehicles)), nation_side(vehicles$nation))
+
 capture_broken_down <- function(state, me, to, mover) {
-  rows <- which(state$vehicles$status == "broken down" & nation_side(state$vehicles$nation) != me$side &
+  rows <- which(state$vehicles$status %in% c("broken down", "captured") & held_by(state$vehicles) != me$side &
                   state$vehicles$hex %in% hex_neighbours(to))
   if (length(rows) == 0) return(state)
   owner <- other_side(me$side)
@@ -535,7 +537,9 @@ capture_broken_down <- function(state, me, to, mover) {
     reachable <- path_cost(state$map, c(to, hex), mover, state$weather)$allowed
     if (!reachable || !may_capture_vehicles(size, nrow(guards) > 0, hex %in% theirs)) next
     here <- rows[state$vehicles$hex[rows] == hex]
-    state$vehicles$nation[here] <- me$nation
+    state$vehicles$holder <- replace(held_by(state$vehicles), here, me$side)
+    state$vehicles$status[here] <- if_else(nation_side(state$vehicles$nation[here]) == me$side, "broken down", "captured")
+    if (any(str_detect(state$vehicles$model[here], " truck$"))) state <- move_wreck(state, hex, hex, owner, new_side = me$side)
     state <- set_mark(state, paste("vehicles", hex), "captured", me$unit_id, "segment") |>
       note("21.52", me$name, " captures ", sum(state$vehicles$toe[here]), " broken down points in ", hex)
   }
@@ -551,14 +555,15 @@ tow_captured <- function(state, unit, hex, model, path) {
   path <- hex_id(path)
   if (path[1] != hex) path <- c(hex, path)
   require_rule(get_mark(state, paste("vehicles", hex), "captured") == me$unit_id, "21.55", "Vehicles are placed only at the instant of their capture.")
-  rows <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == "broken down" &
-                  nation_side(state$vehicles$nation) == me$side)
+  rows <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status %in% c("broken down", "captured") &
+                  held_by(state$vehicles) == me$side)
   require_rule(length(rows) > 0, "21.55", paste("There is no captured", model, "in", hex))
   require_rule(length(path) <= 4, "21.55", "Captured vehicles are placed at most three hexes away.")
   foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
   cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, me$side))
   free <- all(cost$allowed) && !any(path[-1] %in% c(foes, enemy_controlled(state, me$side)))
   require_rule(free, "21.55", "The path may not cross enemy units, enemy zones of control or terrain closed to vehicles.")
+  state <- tow_wreck(state, rows, tail(path, 1))
   state$vehicles$hex[rows] <- tail(path, 1)
   state <- set_mark(state, paste("vehicles", tail(path, 1)), "captured", me$unit_id, "segment")
   note(state, "21.55", me$name, " places captured ", model, " in ", tail(path, 1))
@@ -767,6 +772,9 @@ crowded_roads <- function(state, unit, hexes) {
 #' the boxes off the map (8.83, 21.15). Hot weather and a sandstorm that covered
 #' half of the movement shift a column (21.37). Vehicles that break down stay in
 #' the hex as broken down vehicles without an allowance (21.41, 21.42, 21.44).
+#' Cargo that the trucks still running have no room for stays with the broken
+#' ones (21.43, 21.45): rows of kind `"wreck"` in `supplies`, which nobody can use
+#' before they are loaded or the trucks run again.
 #'
 #' `set_reserve()` puts a unit of the phasing player into Reserve I in the
 #' reserve designation phase, and at no other time (18.1, 18.11, 18.12, 18.15,
@@ -797,6 +805,9 @@ crowded_roads <- function(state, unit, hexes) {
 #' eliminated (19.62). `split_trucks()` attaches trucks of a convoy to a unit, or
 #' takes them off, in the organization phase; between a parent and a unit it has
 #' just detached it also works during movement and combat (8.96, 8.97, 8.56).
+#' Trucks that change hands take their share of the load along, or what `cargo`
+#' names. Trained infantry points attached to a truck unit ride on its trucks
+#' (20.44) and take room from the supplies.
 #'
 #' @param state A game.
 #' @param unit,parent,convoy Unit numbers or names.
@@ -806,6 +817,8 @@ crowded_roads <- function(state, unit, hexes) {
 #' @param replacement Unit number or name of the replacement points.
 #' @param points Points to absorb; or light, medium and heavy truck points, negative
 #'   to take them off the unit.
+#' @param cargo Named amounts of ammunition, fuel, stores and water that go with the
+#'   trucks; the same share of everything if `NULL`.
 #' @param reserve Reserve status: 1 or 2.
 #' @param released Whether the unit has been released.
 #'
@@ -854,6 +867,12 @@ crowded_roads <- function(state, unit, hexes) {
 #' lorried <- split_trucks(depot, "Foot", "Convoy", points = c(0, 6, 0))
 #' lorried$units[, c("name", "light", "medium", "heavy")]
 #' unit_cpa(lorried, "Foot")
+#' # The load goes with its trucks, here in the amounts the owner names
+#' laden <- depot |>
+#'   add_dump("C2102", "commonwealth", fuel = 600) |>
+#'   load_supplies("Convoy", fuel = 600) |>
+#'   split_trucks("Foot", "Convoy", points = c(0, 6, 0), cargo = c(fuel = 500))
+#' laden$supplies[, c("kind", "holder", "fuel")]
 check_breakdowns <- function(state, unit, rolls = NULL) {
   local_rulings(state)
   require_step(state, "breakdown")
@@ -889,16 +908,18 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
       state <- drop_vehicles(state, me$hex, me$nation, paste(trucks[i], "truck"), "broken down", down)
       state <- note(state, "21.3", me$name, " loses ", down, " ", trucks[i], " truck points to breakdown")
     }
-    state <- set_units(state, me$unit_id, bp_checked = me$bp)
+    state <- strand_cargo(state, id) |> set_units(me$unit_id, bp_checked = me$bp)
   }
   state
 }
 
-drop_vehicles <- function(state, hex, nation, model, status, toe) {
+drop_vehicles <- function(state, hex, nation, model, status, toe, holder = nation_side(nation)) {
   if (toe > 0) {
-    state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = nation, model = model, status = status, toe = toe, towed_stage = FALSE, towed_phase = FALSE)) |>
-      summarise(toe = sum(.data$toe), .by = c("hex", "nation", "model", "status", "towed_stage", "towed_phase")) |>
-      select(all_of(names(state$vehicles)))
+    state$vehicles$holder <- held_by(state$vehicles)
+    state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = nation, holder = holder, model = model, status = status, toe = toe,
+                                                       towed_stage = FALSE, towed_phase = FALSE)) |>
+      summarise(toe = sum(.data$toe), .by = c("hex", "nation", "holder", "model", "status", "towed_stage", "towed_phase")) |>
+      select(all_of(union(names(state$vehicles), "holder")))
   }
   state
 }
@@ -965,6 +986,7 @@ attach_unit <- function(state, unit, parent) {
   require_rule(is.na(me$attached_to), "19.13", paste(me$name, "is attached already."))
   require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
   require_rule(!over$unit_id %in% with_attached(state, me$unit_id), "19.14", paste(over$name, "is attached to", me$name))
+  if (me$category == "replacement" && over$category == "truck") return(board_trucks(state, me, over))
   assigned <- me$assigned_to %in% over$unit_id
   if (!assigned) {
     require_step(state, "reorganization")
@@ -985,6 +1007,19 @@ attach_unit <- function(state, unit, parent) {
     note(if (assigned) "19.41" else "19.42", me$name, " is attached to ", over$name)
 }
 
+board_trucks <- function(state, me, over) {
+  table <- strength_in(state, me$unit_id)
+  require_rule(all(table$class == "infantry"), "20.44", "Only infantry points ride on trucks; tank, gun and recce points move by themselves.")
+  room <- truck_room(trucks_of(state, over$unit_id), "infantry") * (1 - truck_use(state, over$unit_id))
+  require_rule(sum(table$toe) <= room + 1e-9, "8.95", paste("The trucks of", over$name, "have room for", floor_safe(room), "infantry points."))
+  cost <- if (current_step(state)$key == "supply distribution") 0 else action_cost("load or unload trucks")
+  require_rule(over$cp_spent + cost <= unit_cpa(state, over$unit_id), "53.24", paste(over$name, "has no points left to load or unload."))
+  state |>
+    set_units(me$unit_id, attached_to = over$unit_id) |>
+    spend_cp(over$unit_id, cost) |>
+    note("20.44", me$name, " rides on the trucks of ", over$name)
+}
+
 #' @rdname check_breakdowns
 #' @export
 detach_unit <- function(state, unit, halts = c("unit", "parent")) {
@@ -993,6 +1028,11 @@ detach_unit <- function(state, unit, halts = c("unit", "parent")) {
   me <- unit_of(state, unit)
   require_rule(!is.na(me$attached_to), "19.43", paste(me$name, "is not attached."))
   over <- unit_of(state, me$attached_to)
+  if (me$category == "replacement" && over$category == "truck") {
+    cost <- if (current_step(state)$key == "supply distribution") 0 else action_cost("load or unload trucks")
+    require_rule(over$cp_spent + cost <= unit_cpa(state, over$unit_id), "53.24", paste(over$name, "has no points left to load or unload."))
+    return(set_units(state, me$unit_id, attached_to = NA_integer_) |> spend_cp(over$unit_id, cost) |> note("20.44", me$name, " gets off the trucks of ", over$name))
+  }
   if (!me$assigned_to %in% over$unit_id) require_step(state, c("reorganization", "movement"))
   state <- state |>
     spend_cp(c(me$unit_id, over$unit_id), 1) |>
@@ -1054,7 +1094,7 @@ absorb_replacements <- function(state, unit, replacement, points = 1) {
 
 #' @rdname check_breakdowns
 #' @export
-split_trucks <- function(state, unit, convoy, points = c(0, 1, 0)) {
+split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
   from <- unit_of(state, convoy)
@@ -1067,9 +1107,12 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0)) {
   held <- unlist(from[types]) - points
   own <- unlist(me[types]) + points
   require_rule(all(held >= 0) && all(own >= 0), "8.95", "There are not that many truck points.")
+  loaned <- if (any(points < 0)) me$unit_id else from$unit_id
+  before <- trucks_of(state, loaned)
   for (i in 1:3) {
     state$units[[types[i]]][match(c(me$unit_id, from$unit_id), state$units$unit_id)] <- c(own[i], held[i])
   }
+  state <- hand_over_cargo(state, loaned, setdiff(c(me$unit_id, from$unit_id), loaned), before, cargo)
   note(state, "8.97", me$name, " has ", paste(own, types, collapse = ", "), " truck points")
 }
 

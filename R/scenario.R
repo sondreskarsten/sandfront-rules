@@ -1188,8 +1188,9 @@ setup_trucks <- function(state, from = "pool", to, points = c(0, 1, 0)) {
     state <- set_units(state, giver$unit_id, light = left[[1]], medium = left[[2]], heavy = left[[3]])
   }
   have <- unlist(taker[types]) + points
+  state <- set_units(state, taker$unit_id, light = have[[1]], medium = have[[2]], heavy = have[[3]])
+  if (!identical(from, "pool")) state <- hand_over_cargo(state, giver$unit_id, taker$unit_id, unlist(giver[types]))
   state |>
-    set_units(taker$unit_id, light = have[[1]], medium = have[[2]], heavy = have[[3]]) |>
     note(if (identical(from, "pool")) "61.43" else "59.42", taker$name, " starts with ", paste(have, types, collapse = ", "), " truck points")
 }
 
@@ -1968,8 +1969,9 @@ place_free_setup <- function(state) {
 #' close assaults are played with `combat = TRUE`. After every stage and at the end it checks the invariants of
 #' `game_invariants()`: unit numbers are unique, no strength below zero, no
 #' supplies below zero, every unit in a hex of the map or in a named box, no hex
-#' with units of both sides, the clock ahead of where it was, and every case in
-#' the log known to [rules] or a section number.
+#' with units of both sides, the clock ahead of where it was, no more cargo than
+#' the trucks have room for, no supplies with a unit out of play, no more planes
+#' ready, fuelled or armed than a squadron has, and every case in the log known to [rules] or a section number.
 #'
 #' The game is played on [printed_map()], the terrain read from the map sheets.
 #' `map = NULL` plays on `open_map()` instead: clear terrain around the starting
@@ -2293,6 +2295,12 @@ game_invariants <- function(state, since = NULL) {
   placed <- state$units$hex %in% state$map$hexes$hex | state$units$hex %in% boxes | str_starts(state$units$hex, "in transit")
   stock <- unlist(state$supplies[c("ammunition", "fuel", "stores", "water")])
   sections <- as.character(unique(rules$section))
+  cargo <- state$supplies[state$supplies$kind %in% c("cargo", "load") & rowSums(state$supplies[supply_goods]) > 0, ]
+  holders <- match(cargo$holder, state$units$unit_id)
+  gone <- cargo$holder[!state$units$active[holders] %in% TRUE]
+  carriers <- setdiff(unique(cargo$holder[cargo$kind == "cargo"]), gone)
+  heavy <- carriers[map_dbl(as.integer(carriers), \(id) truck_use(state, id)) > 1 + 1e-9]
+  planes <- state$planes[pmax(state$planes$refitted, state$planes$fuelled, state$planes$armed) > state$planes$count, ]
   known <- state$log$case %in% c(rules$id, names(charts), sentences$rule_id) | str_remove(state$log$case, "\\.0$") %in% sections
   tribble(
     ~check, ~ok, ~detail,
@@ -2303,6 +2311,9 @@ game_invariants <- function(state, since = NULL) {
     "one side in a hex", nrow(both) == 0, paste(both$hex, collapse = ", "),
     "stacking limits hold", nrow(overstacked(state)) == 0, paste(overstacked(state)$hex, collapse = ", "),
     "clock moves forward", is.null(since) || clock_ahead(state, since), paste("game-turn", state$clock$turn, "step", state$clock$step),
+    "cargo fits its trucks", length(heavy) == 0, paste(heavy, collapse = ", "),
+    "no supplies with a unit out of play", length(gone) == 0, paste(gone, collapse = ", "),
+    "no more planes ready than there are", nrow(planes) == 0, paste(planes$squadron, collapse = ", "),
     "logged cases are known", all(known), paste(unique(state$log$case[!known]), collapse = ", ")
   )
 }
