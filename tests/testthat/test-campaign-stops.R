@@ -158,10 +158,10 @@ test_that("9.14, 49.13: a unit without fuel for its whole allowance still leaves
 test_that("9.4, 9.28, 19.41: a shell stacks at the value of the next lower size", {
   tobruk <- simulate_game("Short campaign", 0, 7)$game
   division <- tobruk$units$unit_id[tobruk$units$name == "9th Australian Div HQ"]
-  expect_equal(tobruk$units$hex[tobruk$units$unit_id == division], "C4807")
+  where <- tobruk$units$hex[tobruk$units$unit_id == division]
   expect_true(unit_is_shell(tobruk, division))
-  expect_equal(stack_points(tobruk, "C4807", units = division), 3)
-  expect_true(stack_ok(tobruk, "C4807"))
+  expect_equal(stack_points(tobruk, where, units = division), 3)
+  expect_true(stack_ok(tobruk, where))
   weak <- game_new(example_map(), strict = FALSE) |>
     add_custom_unit("Whole", "Commonwealth", "C1907", strength_of("m", 6, "Commonwealth")) |>
     add_custom_unit("Shell", "Commonwealth", "C1907", strength_of("m", 6, "Commonwealth"))
@@ -362,4 +362,32 @@ test_that("52.42, 52.45, 52.51: a convoy takes water for its trucks from its own
   expect_equal(sandfront:::cargo_of(sandfront:::charge_vehicle_water(wet, convoy), convoy)[["water"]], 20)
   little <- sandfront:::take_from_rows(dry, sandfront:::cargo_rows(dry, convoy), "water", 25)
   expect_equal(sandfront:::spend_water(little)$units$no_water, 4)
+})
+
+test_that("8.84, 8.85, 8.88: an empty Axis convoy fetches supplies in Tripoli and brings them to the map", {
+  game <- at_convoys(game_new(printed_map(), logistics = TRUE, strict = FALSE)) |>
+    add_custom_unit("Foot", "Italian", "A2704", strength_of("s", 6, "Italian")) |>
+    add_custom_unit("Convoy", "Italian", "A2802", category = "truck", trucks = c(0, 20, 0)) |>
+    add_dump("Tripoli", "axis", ammunition = 5000, stores = 5000, fuel = 50000)
+  game$clock$player_a <- "axis"
+  game <- add_dump(game, "A2802", "axis", water = 20, fuel = 400) |> load_supplies("Convoy", water = 20, fuel = 400)
+  next_stage <- function(state) {
+    state$units$cp_spent <- 0
+    state$units$cp_moved <- 0
+    state$units$moved_now <- FALSE
+    sandfront:::clear_marks(state, "stage")
+  }
+  ask <- function(state, action) {
+    orders <- sandfront:::random_orders[[action]](state, "axis")
+    purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = state)
+  }
+  at <- function(state) sandfront:::unit_of(state, "Convoy")$hex
+  game <- ask(next_stage(game), "haul_supplies")
+  expect_false(sandfront:::on_map(at(game)))
+  for (i in 1:6) if (at(game) != "Tripoli") game <- ask(next_stage(game), "move_to_map")
+  expect_equal(at(game), "Tripoli")
+  game <- ask(next_stage(game), "load_supplies")
+  expect_true(sandfront:::laden(game, sandfront:::unit_of(game, "Convoy")$unit_id))
+  for (i in 1:6) if (!sandfront:::on_map(at(game))) game <- ask(next_stage(game), "move_to_map")
+  expect_equal(at(game), "A2802")
 })

@@ -24,11 +24,11 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   road to Tripoli leaves the map (64.71, 64.72). `supply_line()` takes the dumps that count.
 * A fortification needs an infantry battalion of three points beside the engineers (24.42); two engineer battalions
   were accepted.
-* The simulated player keeps a supply line: up to 24 truck convoys a phase go to the hexes in need (53.12, 54.16), ships and
+* The simulated player keeps a supply line: up to 12 truck convoys at a time go to the hexes in need (53.12, 54.16), ships and
   trains bring no more than the receiving dump takes (54.13), trains go to built dumps on the connected line (54.35), and
   engineers tear up railroad only near the enemy (24.66) and rebuild it where it is torn (24.63). Coastal ships carry
-  ammunition and stores too (56.34), and a convoy counts the fuel it carries (49.18). One convoy a phase left the front
-  without water, stores and ammunition.
+  ammunition and stores too (56.34), and a convoy counts the fuel it carries (49.18). Empty Axis convoys fetch
+  supplies in Tripoli (8.84, 8.85, 8.88). One convoy a phase left the front without water, stores and ammunition.
 * A truck convoy takes the water of its own trucks from the water it carries (52.42, 52.45). It counted as without water
   (52.51) and could not move, whatever its load.
 * The squadrons that the withdrawal schedule names, with 12 Beaufighters or with 12 bombers of 9 bomb points, have to be

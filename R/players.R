@@ -396,6 +396,11 @@ haul_orders <- function(state, me, open, rich, needy) {
     if (length(here) > 0) return(here)
     open <- setdiff(open, me$hex)
   }
+  # 8.85: the way to the supplies in Tripoli leaves the map from A2802.
+  if (!full && side == "axis" && "Tripoli" %in% rich) {
+    if (me$hex == "A2802") return(list(order_of("off_map_move", me$unit_id, "Tripoli")))
+    rich <- c(rich, "A2802")
+  }
   points <- detect(c(unit_cpa(state, me$unit_id) - 5, 15, 5), \(cp) can_run(state, me$unit_id, cp)) %||% 1
   way <- way_to(state, me$unit_id, if (full) open else rich, points)
   if (is.null(way)) return(list())
@@ -1098,7 +1103,13 @@ random_orders <- list(
     waiting <- filter(active_units(state, side), !on_map(.data$hex), .data$hex %in% off_map_places | str_starts(.data$hex, "in transit"), is.na(.data$attached_to),
                       .data$cp_spent == 0, if (convoy) .data$category %in% c("truck", "replacement", "sgsu") else !.data$category %in% non_combat,
                       collapsed_may("move", .data$cohesion))
-    map(pick_some(waiting$unit_id, if (convoy) 1 else 3), \(id) order_of("off_map_move", id, "Nofilia"))
+    if (!convoy) return(map(pick_some(waiting$unit_id, 3), \(id) order_of("off_map_move", id, "Nofilia")))
+    # 8.84, 8.88: convoys bring supplies from the boxes to the map and go back empty for more.
+    empty <- waiting$category == "truck" & !map_lgl(waiting$unit_id, \(id) state$options$logistics && laden(state, id))
+    back <- empty & str_starts(waiting$hex, "in transit from Nofilia")
+    waiting$goal <- if_else(back, transit_of(waiting$hex)$to, "Nofilia")
+    waiting <- waiting[!empty | back | !state$options$logistics, ]
+    pmap(waiting[pick_some(seq_len(nrow(waiting)), 8), c("unit_id", "goal")], \(unit_id, goal) order_of("off_map_move", unit_id, goal))
   },
   unstack = function(state, side) {
     orders <- list()
@@ -1463,12 +1474,12 @@ random_orders <- list(
     trucks <- filter(convoy_units(state, side), on_map(.data$hex), .data$cp_spent == 0, !.data$moved_now)
     needy <- needy_hexes(state, side)
     rich <- rich_dumps(state, side)
-    loaded <- map_lgl(trucks$unit_id, \(id) laden(state, id))
-    trucks <- trucks[if_else(loaded, length(needy) > 0, length(rich) > 0 & !trucks$hex %in% rich), ]
+    trucks$loaded <- map_lgl(trucks$unit_id, \(id) laden(state, id))
+    trucks <- trucks[if_else(trucks$loaded, length(needy) > 0, length(rich) > 0 & !trucks$hex %in% rich), ]
     trucks <- trucks[order(-(trucks$light + trucks$medium + trucks$heavy), stats::runif(nrow(trucks))), ]
     open <- needy
     out <- list()
-    for (i in seq_len(min(nrow(trucks), 24))) {
+    for (i in seq_len(min(nrow(trucks), 12))) {
       if (length(open) == 0) open <- needy
       orders <- haul_orders(state, trucks[i, ], open, rich, needy)
       done <- list(state = state, case = NA_character_)
@@ -1477,7 +1488,7 @@ random_orders <- list(
       out <- c(out, orders)
       state <- done$state
       at <- state$units$hex[match(trucks$unit_id[i], state$units$unit_id)]
-      if (length(open) > 0) open <- open[-which.min(hex_distance(at, open))]
+      if (trucks$loaded[i]) open <- open[-which.min(hex_distance(at, open))]
     }
     out
   },
