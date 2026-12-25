@@ -63,7 +63,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   points arrive, and heavy ones with the air rules (32.52, 60.92, 60.93).
 * `random_player()` closes the railway for a stage of the month and withdraws battalions in a campaign.
 * The aircraft chart and the unit sheets hold the corrections of the 1979 errata (4.43 to 4.45): fuel of the
-  Gladiator, range of the Cant Z. 506B, no bombs under the Bf. 109E, four Matildas for the 42nd Royal Tanks, the
+  Gladiator, range of the Cant Z. 506B, no bombs under the Bf. 109E, the
   1st Buffs and 1st Hampshire under the Matruh garrison, the French marines on the map from the start.
 * The three tank delivery squadrons and the German recovery squadron arrive and stand in the set-ups (22.61,
   22.7, errata to 61.41 to 63.41). No game had them before.
