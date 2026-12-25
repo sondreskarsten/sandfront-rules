@@ -4,6 +4,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* An instruction battalion needs a third of its strength to train other units, not half (17.35).
 * The `rules` data give spring as the third week of March to the second week of June (29.1), as printed. They said
   the first week of June. `turn_season()` already used the right week, so no game changes.
 * The `rules` data give the first upgrade of armored cars as stage 1 of game-turn 39 (20.55), which the package

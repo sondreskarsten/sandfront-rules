@@ -133,10 +133,13 @@ test_that("17.32: a unit outside the training areas does not train", {
   expect_error(train_units(camp(), "Elsewhere"), class = "rule_violation")
 })
 
-test_that("17.35: a unit with tanks needs a tank battalion, and an instructor needs half its strength", {
+test_that("17.35: a unit with tanks needs a tank battalion, and an instructor needs a third of its strength", {
   expect_error(train_units(camp(), "Tank recruits"), class = "rule_violation")
   weak <- camp()
-  weak$strength$toe[weak$strength$unit_id == unit(weak, "Instructors")$unit_id] <- 2
+  instructors <- weak$strength$unit_id == unit(weak, "Instructors")$unit_id
+  weak$strength$toe[instructors] <- 2
+  expect_equal(train_units(weak, "Recruits")$units$training[1], 1)
+  weak$strength$toe[instructors] <- 1
   expect_error(train_units(weak, "Recruits"), class = "rule_violation")
 })
 

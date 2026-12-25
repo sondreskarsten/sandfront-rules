@@ -1910,7 +1910,7 @@
 "16-19","17.34","3","rule","It may never exceed its designated basic morale.","","yes",""
 "16-19","17.35","1","rule","A combat battalion that has, or has reached, its designated basic morale must be in the training unit's hex in each operations stage of training.","","yes",""
 "16-19","17.35","2","rule","Infantry divisions or brigades may use an infantry-type battalion; any unit with tanks needs a tank battalion present.","","yes",""
-"16-19","17.35","3","rule","Instruction battalions do not count against stacking and must have at least a set fraction of their assigned TOE strength (fraction misread in OCR).","instructor_min_strength=unreadable in OCR (extraction: 0.5)","partly","Fraction unreadable in the OCR (prints as an apostrophe and a 4); extraction gives one half. Check against the page image."
+"16-19","17.35","3","rule","Instruction battalions do not count against stacking and must have at least a third of their assigned TOE strength.","instructor_min_strength=1/3","yes","Read from the page image; the OCR loses the fraction."
 "16-19","17.35","4","rule","Each instruction battalion may train as many units as can stack in that hex.","","yes",""
 "16-19","17.36","1","rule","Training is not compulsory; units may fight at the lower rating and be pulled back later to train.","","yes",""
 "16-19","17.36","2","rule","Only training permanently raises basic morale, however much combat a unit sees.","","yes",""
