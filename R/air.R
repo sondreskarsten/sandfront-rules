@@ -921,6 +921,9 @@ extra_sgsu_ok <- function(nation = "Commonwealth", off_map_full = FALSE, off_map
   if (nation == "Commonwealth") off_map_full else off_map_share >= 0.3
 }
 
+# 35.12: the allowance printed on the counters.
+sgsu_cpa <- function(nation, id_code = NA) if_else(id_code %in% "USAAF", 30, if_else(nation == "Italian", 20, 25))
+
 sgsu_counters <- c(Commonwealth = 53, German = 38, Italian = 41)
 
 off_map_full <- function(state) {

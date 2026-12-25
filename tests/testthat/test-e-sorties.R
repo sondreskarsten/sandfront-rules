@@ -208,6 +208,19 @@ test_that("34.82, 35.27: planes the Axis has captured get an Axis ground support
   expect_true(orders[[1]]$arguments[[2]] %in% c("Tripoli", "Tripolitania", "Tunis", "Gabes", "Tunisia"))
 })
 
+test_that("35.12: the allowance of a ground support unit is that of its counter", {
+  game <- air_game(turn = 100) |>
+    add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
+    add_planes("Hurricane Mk. I", 12, "C2003", squadron = "57 FG") |>
+    add_planes("Bf. 109E", 12, "C2009", "German", "JG 27") |>
+    add_planes("C 200 Saetta", 12, "C2010", "Italian", "4 Stormo") |>
+    add_sgsu("33 Sqn", "C2002") |>
+    add_sgsu("57 FG", "C2003", usaaf = TRUE) |>
+    add_sgsu("JG 27", "C2009", "German") |>
+    add_sgsu("4 Stormo", "C2010", "Italian")
+  expect_equal(map_dbl(c("33 Sqn", "57 FG", "JG 27", "4 Stormo"), \(name) unit_cpa(game, name)), c(25, 30, 25, 20))
+})
+
 test_that("35.12 and 35.27: an exposed ground support unit is lost and its planes captured", {
   game <- air_game(turn = 30) |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>

@@ -120,6 +120,7 @@ step_plan <- tribble(
   "movement", "phasing", "demolish_dump",
   "movement", "phasing", "siphon_fuel",
   "movement", "phasing", "treat_water",
+  "movement", "phasing", "draw_first",
   "movement", "phasing", "claim_destroyed_tanks",
   "movement", "phasing", "recover_vehicles",
   "movement", "phasing", "overrun_sgsu",
@@ -1187,6 +1188,13 @@ random_orders <- list(
     list()
   },
   react = function(state, side) {
+    crews <- filter(active_units(state, side), get_mark(state, .data$unit_id, "exposed") == 1)
+    if (nrow(crews) > 0) {
+      foes <- combat_units(state, other_side(side))
+      away <- setdiff(intersect(hex_neighbours(crews$hex[1]), state$map$hexes$hex), c(enemy_controlled(state, side), active_units(state, other_side(side))$hex))
+      away <- away[map_lgl(away, \(hex) !any(hex_distance(rep(hex, nrow(foes)), foes$hex) <= 1))]
+      if (length(away) > 0) return(list(order_of("react", crews$unit_id[1], pick_some(away), foes$unit_id[which.min(hex_distance(rep(crews$hex[1], nrow(foes)), foes$hex))])))
+    }
     tried <- filter(active_units(state, side), .data$category == "raider", get_mark(state, .data$unit_id, "may react") == 1)
     seeker <- if (nrow(tried) > 0) fighting_units(state, other_side(side)) |> filter(.data$hex == tried$hex[1])
     if (nrow(tried) > 0 && nrow(seeker) > 0) {
@@ -1347,6 +1355,12 @@ random_orders <- list(
     pair <- pick_row(inner_join(select(filter(fighting_units(state, side), .data$category == "tank"), "unit_id", "hex"), select(trucks, from = "unit_id", "hex"), by = "hex",
                                 relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("siphon_fuel", pair$from, pair$unit_id, 1))
+  },
+  draw_first = function(state, side) {
+    if (!state$options$logistics || stats::runif(1) > 0.2) return(list())
+    dumps <- state$supplies$hex[state$supplies$kind == "dump" & state$supplies$side == side & state$supplies$fuel > 0]
+    units <- filter(fighting_units(state, side), .data$hex %in% dumps, .data$cp_spent == 0)
+    map(pick_some(units$unit_id[get_mark(state, units$unit_id, "draws on dumps") == 0]), \(id) order_of("draw_first", id, "dump"))
   },
   treat_water = function(state, side) {
     wells <- state$map$hexes$hex[state$map$hexes$place %in% c("village", "bir")]

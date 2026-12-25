@@ -176,7 +176,8 @@ repeat_movement <- function(state) {
 
 leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again = FALSE) {
   now <- current_step(state)
-  state <- start_game(state)
+  state <- start_game(state) |>
+    lose_exposed()
   if (now$key == "initiative") state <- rommel_recall(state, recall)
   if (now$key == "air planning") require_withdrawals(state)
   if (now$key %in% c("initiative", "declaration") && is.na(state$clock$initiative)) state <- start_initiative(state, rolls, recall)

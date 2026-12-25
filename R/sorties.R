@@ -1419,8 +1419,9 @@ add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", us
   place <- facility_at(state, hex)
   if (!is.null(place)) require_rule(nrow(sgsu_at(state, hex, "axis")) + nrow(sgsu_at(state, hex, "commonwealth")) < sgsu_room(place$kind), "36.12",
                                     paste("A", place$kind, "holds", sgsu_room(place$kind), "ground support units."))
-  add_custom_unit(state, squadron, nation, hex, category = "sgsu") |>
-    note("35.11", "the ground support unit of ", squadron, " is in ", hex)
+  state <- add_custom_unit(state, squadron, nation, hex, category = "sgsu")
+  if (usaaf) state$units$id_code[nrow(state$units)] <- "USAAF"
+  note(state, "35.11", "the ground support unit of ", squadron, " is in ", hex)
 }
 
 sgsu_ports <- function(side) if (side == "axis") c("Tripoli", "Tripolitania", "Tunis", "Gabes", "Tunisia") else c(hexes_of("Alexandria"), hexes_of("Cairo"))
@@ -1453,6 +1454,10 @@ overrun_sgsu <- function(state, sgsu, destroy = FALSE) {
   require_rule(crew$category == "sgsu" && crew$active, "35.12", paste(crew$name, "is no ground support unit."))
   guarded <- nrow(combat_units(state, crew$side, crew$hex)) > 0
   require_rule(!guarded && enemy_next_to(state, crew$hex, crew$side), "35.12", paste(crew$name, "is not exposed to an enemy combat unit."))
+  lose_sgsu(state, crew, destroy)
+}
+
+lose_sgsu <- function(state, crew, destroy = FALSE) {
   state <- leave_play(state, crew$unit_id) |>
     set_mark(crew$name, "sgsu lost", state$clock$turn, "game") |>
     note("35.12", crew$name, " is eliminated")

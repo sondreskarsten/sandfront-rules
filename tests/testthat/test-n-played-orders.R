@@ -109,6 +109,8 @@ positions <- list(
     game
   },
   move_sgsu = \() air(turn = 10) |> add_planes("Hurricane Mk. I", 12, "C2005", squadron = "33 Sqn") |> add_custom_unit("33 Sqn", "Commonwealth", "C2002", category = "sgsu"),
+  draw_first = \() land(logistics = TRUE) |> add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4)) |>
+    add_dump("C2003", "commonwealth", fuel = 200),
   raid_on_rommel = \() raiders() |> add_custom_unit("Rommel", "German", "C2004", strength_of()[0, ], "headquarters", 0),
   cancel_malta_raid = \() air() |> malta_raid(3, c("S.M. 79 Sparviero" = 12), roll = 6),
   plan_chariot_raid = \() {

@@ -166,7 +166,7 @@ own_allowance <- function(units, strength) {
   known <- paste(unit_types$nation, unit_types$id_code)
   single <- which(!known %in% known[duplicated(known)])
   type <- single[match(paste(units$nation, units$id_code)[bare], known[single])]
-  out[bare] <- if_else(is.na(type), if_else(units$category[bare] == "sgsu", 30, Inf), as.numeric(unit_types$cpa)[type])
+  out[bare] <- if_else(is.na(type), if_else(units$category[bare] == "sgsu", sgsu_cpa(units$nation[bare], units$id_code[bare]), Inf), as.numeric(unit_types$cpa)[type])
   out <- if_else(units$category == "truck", if_else(units$medium + units$heavy > 0, 30, 40), out)
   raiders <- which(units$category == "raider")
   out[raiders] <- map_dbl(raiders, \(i) raider_limits(str_extract(units$name[i], "LRDG|Almasy|Layforce|SAS"))$cpa)

@@ -16,7 +16,9 @@
 #' 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 #' movement and combat take their fuel and ammunition from the stock in the hex,
 #' own trucks first; that of second and third line trucks must be unloaded (49.15,
-#' 49.16, 50.15), and vehicles left without water do not move (52.5, 52.51).
+#' 49.16, 50.15). The owner may choose any source in the hex: after
+#' `draw_first(source = "dump")` a unit draws on the dump and spares its own load
+#' (49.16). Vehicles left without water do not move (52.5, 52.51).
 #'
 #' A combat unit also carries enough ammunition by itself to fire once (50.0,
 #' 50.17). `ammunition_load()` gives that amount for a unit: for each strength
@@ -44,6 +46,7 @@
 #' @param just_captured,enemy_cp See [blow_dump()]; `NULL` reads them from the game.
 #' @param roll,check Dice.
 #' @param attempt `"poison"` or `"sweeten"`.
+#' @param source `"own load"` or `"dump"`: what the unit uses first.
 #' @param retreating Whether the unit blows the dump as it retreats before combat:
 #'   one third of the allowance only, and it must leave the hex (54.14).
 #'
@@ -68,6 +71,10 @@
 #'   advance_to("movement") |>
 #'   fill_tanks("1 Test")
 #' tanked$supplies
+#' # The owner spares the fuel in the tanks and moves on that of the dump
+#' draw_first(tanked, "1 Test", "dump") |>
+#'   move_unit("1 Test", "C2004") |>
+#'   stock("C2003", "commonwealth")
 #'
 #' # Trucks load at a dump, engineers build one, a unit blows one up, and a unit
 #' # at a bir draws water and then poisons the well
@@ -141,7 +148,7 @@ held_in <- function(state, hex, side, kind) {
 
 take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0, water = 0, holder = NA, case = "49.15", partial = FALSE) {
   rows <- usable_supplies(state, hex, side, if (all(is.na(holder))) NULL else holder)
-  rows <- rows[order(!state$supplies$holder[rows] %in% as.character(holder))]
+  rows <- rows[order(!state$supplies$holder[rows] %in% as.character(holder), decreasing = isTRUE(get_mark(state, holder[1], "draws on dumps") == 1))]
   wanted <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
   for (kind in names(wanted)[wanted > 0]) {
     held <- state$supplies[[kind]]
@@ -156,6 +163,16 @@ take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0
     state$supplies <- set_cells(state$supplies, kind, seq_along(held), held)
   }
   state
+}
+
+#' @rdname add_dump
+#' @export
+draw_first <- function(state, unit, source = c("own load", "dump")) {
+  local_rulings(state)
+  source <- arg_match(source)
+  me <- unit_of(state, unit)
+  set_mark(state, me$unit_id, "draws on dumps", as.numeric(source == "dump"), "game") |>
+    note("49.16", me$name, " uses the supplies of its ", source, " first")
 }
 
 # 49.12: motorcycles use no fuel.

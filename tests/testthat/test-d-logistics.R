@@ -493,3 +493,21 @@ test_that("57.0: Cairo holds unlimited supplies for the Commonwealth", {
 test_that("51.16: a dump without a limit stays without one when it is captured", {
   expect_equal(captured_supplies(Inf, Inf, Inf), tibble::tibble(ammunition = Inf, stores = Inf, fuel = Inf))
 })
+
+test_that("49.16: the owner chooses the source in the hex that a unit draws on first", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 4)) |>
+    add_dump("C2003", "commonwealth", fuel = 200) |>
+    advance_to("movement") |>
+    fill_tanks("Tanks")
+  carried <- \(state) sum(state$supplies$fuel[state$supplies$kind == "load"])
+  dumped <- \(state) sum(state$supplies$fuel[state$supplies$kind == "dump"])
+  own <- move_unit(game, "Tanks", "C2004")
+  expect_lt(carried(own), carried(game))
+  expect_equal(dumped(own), dumped(game))
+  dump <- draw_first(game, "Tanks", "dump") |> move_unit("Tanks", "C2004")
+  expect_equal(carried(dump), carried(game))
+  expect_equal(carried(game) - carried(own), dumped(game) - dumped(dump))
+  back <- draw_first(game, "Tanks", "dump") |> draw_first("Tanks") |> move_unit("Tanks", "C2004")
+  expect_equal(carried(back), carried(own))
+})
