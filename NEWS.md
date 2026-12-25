@@ -11,6 +11,9 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Set-up entries: a headquarters printed alone starts alone, battalions start where they are listed also when their unit
   sheet belongs to a later headquarters, and the 2/15 Australian, the garrison of Soluch, the 4th Fanterie and the
   battalions of 2nd Artillery Raggruppamento are placed.
+* The nine Italian tank battalions of the sheet "Unassigned Armored Units" are tank battalions. The sheet prints no ID
+  code, so the package took them for headquarters without a movement allowance of their own.
+* The II/155 Artillery Battalion starts with the guns of the I/75, whose place it takes.
 * An engineer company clears its own way through a minefield but leads no other unit (26.24).
 * `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
   missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A

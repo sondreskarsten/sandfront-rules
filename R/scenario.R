@@ -701,7 +701,8 @@ set_tanks <- function(state, unit_id, models) {
 }
 
 # 61.32, 61.41, 62.31, 62.32, 62.41, 62.42, 63.31, 63.32, 63.41 and 63.42: strengths that a set-up gives a unit in
-# place of those of its unit sheet. Without a model the unit keeps the kind of points it has.
+# place of those of its unit sheet. Without a model the unit keeps the kind of points it has. The II/155 has none on its
+# sheet, because it takes the place of the I/75 in November 1941.
 start_toe <- tribble(
   ~group, ~name, ~model, ~toe,
   2, "60th Machinegun Bn", NA, 1,
@@ -709,6 +710,8 @@ start_toe <- tribble(
   3, "Central India Horse", NA, 3,
   3, "2/15 Aus Inf Bn", NA, 4,
   3, "33rd Artillery Regt", NA, 6,
+  3, "II/155 Artillery Bn", "10.5cm (K18) Medium Gun", 3,
+  4, "II/155 Artillery Bn", "10.5cm (K18) Medium Gun", 3,
   4, "2nd New Zealand Cavalry", NA, 5,
   4, "2nd New Zealand Cavalry", "Stuart M3", 6,
   4, "11th Hussars", NA, 8,
@@ -760,10 +763,13 @@ start_strengths <- function(state, ids = state$units$unit_id) {
   for (id in intersect(names(listed), ids)) state <- set_tanks(state, as.integer(id), listed[[id]])
   given <- filter(start_toe, .data$group == .env$number, id_of(.data$name) %in% ids)
   for (name in unique(given$name)) state <- set_start_toe(state, id_of(name), given$model[given$name == name], given$toe[given$name == name])
-  if (number == 2) {
-    lost <- intersect(order_of_battle$unit_id[str_detect(order_of_battle$name, "^(I|II|III)/8[56] Infantry Bn$")], ids)
+  absent <- c(`2` = "^(I|II|III)/8[56] Infantry Bn$", `4` = "^I/75 Artillery Bn$")[as.character(number)]
+  if (!is.na(absent)) {
+    lost <- intersect(order_of_battle$unit_id[str_detect(order_of_battle$name, absent)], ids)
     state$units <- filter(state$units, !.data$unit_id %in% lost)
     state$strength <- filter(state$strength, !.data$unit_id %in% lost)
+  }
+  if (number == 2) {
     # 61.32, 61.38: the tanks of the 7th Armored Division; 6 RTR is with the 3rd Armored Brigade and has tanks of its own.
     armored <- setdiff(descendants(id_of("7th Armored Div HQ")), as.integer(names(listed)))
     tanks <- filter(state$units, .data$unit_id %in% intersect(armored, ids), .data$category == "tank")

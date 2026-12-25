@@ -38,6 +38,7 @@ test_that("62.32, 62.42: tanks and strengths of Operation Crusader, also of unit
   expect_equal(unname(points_of(state, "7th Royal Tank Regt")), 4)
   expect_equal(unname(points_of(state, "Central India Horse")), 3)
   expect_equal(unname(points_of(state, "2/15 Aus Inf Bn")), 4)
+  expect_equal(points_of(state, "II/155 Artillery Bn"), c("10.5cm (K18) Medium Gun" = 3))
   expect_equal(unname(points_of(state, "LII(M) Tank Bn")), 6)
   expect_equal(setdiff(state$setup$unresolved, ""), character())
 })
@@ -48,6 +49,8 @@ test_that("63.32, 63.41, 63.42: tanks and strengths of El Alamein", {
   expect_equal(points_of(state, "Nottinghamshire Yeoman"), c("Crusader Mk.III" = 3, "Grant M3" = 4, "Sherman" = 2))
   expect_equal(points_of(state, "3rd Ryl Horse Arty"), c("25-pounder Gun" = 6))
   expect_equal(points_of(state, "132nd Artillery Regt"), c("105/28 Gun" = 3, "Heavy (90/53)" = 2))
+  expect_equal(points_of(state, "II/155 Artillery Bn"), c("10.5cm (K18) Medium Gun" = 3))
+  expect_false(order_of_battle$unit_id[match("I/75 Artillery Bn", order_of_battle$name)] %in% state$units$unit_id)
   expect_equal(unname(points_of(state, "9th Aus Div Cavalry Regt")), 3)
   expect_equal(unit_of(state, order_of_battle$unit_id[match("9th Aus Div Cavalry Regt", order_of_battle$name)])$category, "tank")
   foot <- filter(state$units, .data$side == "axis", .data$category == "infantry")
@@ -66,4 +69,13 @@ test_that("26.24: an engineer company leads no other unit through a minefield", 
   }
   expect_true(leads("33rd Pioneer Bn"))
   expect_error(leads("288 Pioneer Coy"), "26.24")
+})
+
+test_that("4.44: the unassigned Italian tank battalions are tank battalions", {
+  sheet <- order_of_battle$unit_id[order_of_battle$sheet == "Unassigned Armored Units"]
+  units <- cached_units(sheet, 58)$units
+  expect_length(sheet, 9)
+  expect_true(all(units$category == "tank"))
+  expect_false(any(units$headquarters))
+  expect_equal(sort(units$max_toe), rep(c(7, 9), c(7, 2)))
 })

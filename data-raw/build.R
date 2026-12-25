@@ -362,7 +362,10 @@ order_of_battle <- map(unit_sheets, \(s) {
   list_rbind() |>
   mutate(unit_id = row_number(), nation = nation_group(sheet_nation), side = if_else(nation == "Commonwealth", "commonwealth", "axis"), .before = 1) |>
   mutate(note = na_if(note, "NA")) |>
-  left_join(unit_symbols, by = c("sheet", "name"))
+  left_join(unit_symbols, by = c("sheet", "name")) |>
+  # The ID code column is empty on this sheet. Its units have the tank symbol, and every other Italian light and medium
+  # tank battalion has the code k or l.
+  mutate(id_code = if_else(sheet == "Unassigned Armored Units" & is.na(id_code), if_else(str_detect(name, "\\(L\\)"), "k", "l"), id_code))
 
 aircraft <- read_raw("aircraft.json")$aircraft |>
   map(corrected_plane) |>
