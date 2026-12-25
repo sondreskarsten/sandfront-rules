@@ -23,7 +23,8 @@ A game, or a cohesion level.
 }
 \description{
 \code{set_half_rations()} puts a unit on half rations for the game-turn (51.2,
-51.23): allowed only when the stores in its hex do not cover the full need, it
+51.23): allowed only while the stores in its hex do not cover the need of all the
+units there, those already on half rations counted at half, it
 halves the stores taken in the stores expenditure stage, and the unit may then
 not choose to pass its allowance or enter an enemy zone of control, which the
 mark \code{"half rations"} on the unit records. Stores are issued once a game-turn

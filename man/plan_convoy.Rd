@@ -18,10 +18,11 @@ plan_convoy(
   roll = roll_d6(),
   stage = NULL,
   overflow = FALSE,
-  replacements = FALSE
+  replacements = FALSE,
+  turn = NULL
 )
 
-roll_convoy_tonnage(state, roll = roll_d6())
+roll_convoy_tonnage(state, roll = roll_d6(), turn = NULL)
 
 sail_convoys(state, lane, percent = 0)
 
@@ -51,6 +52,9 @@ has not been rolled yet.}
 \item{replacements}{Whether the Axis replacement points due in that game-turn, and
 booked nowhere else, go in this convoy (56.24, 56.25).}
 
+\item{turn}{Game-turn the convoy sails in; if left out the next one, before play
+the first that is planned then.}
+
 \item{percent}{Percentage lost.}
 
 \item{nation}{\code{"German"}, \code{"Italian"}, \code{"Commonwealth"} or \code{"trucks"}.}
@@ -69,13 +73,17 @@ planned one game-turn ahead in any mix of fuel, ammunition and stores (56.21,
 56.22, 56.23), with no limit to a lane but the tonnage (56.17). Replacement
 points planned for that game-turn take their tonnage first (56.24). Lane and
 port stay as booked (56.15, 56.25) and the Axis may assign the tonnage to an
-operations stage of the game-turn with \code{stage} (erratum 56.25): it unloads from
-that stage on. \code{roll_convoy_tonnage()} rolls the tonnage of the next game-turn
+operations stage of the game-turn with \code{stage} (erratum 56.25), one booking for
+each stage: it unloads from that stage on. \code{roll_convoy_tonnage()} rolls the tonnage of the next game-turn
 in the row of its month (56.21, charts 56.4 and 56.5) and keeps it; every
 booking is tested against it, and a strict game rolls it with the first
 booking. At shipping rate G the tonnage over the capacity of a port may go to
-Tripoli (erratum to chart 55.3): \code{overflow} books it so, and what the port
-cannot unload in a stage unloads at Tripoli within its capacity. A convoy for a port the Commonwealth holds
+Tripoli, which then takes any tonnage (erratum to chart 55.3): \code{overflow} books
+it so, and what the port cannot unload in a stage unloads at Tripoli. Before play
+begins the convoys of September 1940 are planned (60.37), those of the second and
+third game-turn in the scenarios that start with Rommel (61.44), and the next one
+in Crusader, whose first game-turn begins after its convoy schedule; \code{turn} names
+the game-turn. A convoy for a port the Commonwealth holds
 is not booked and one already booked never lands (56.15). Replacement points due by
 sea share the losses of the convoy they are booked in (41.67) and land with it;
 points booked in no convoy go in the largest one of the game-turn. Bizerta takes convoys
@@ -85,9 +93,11 @@ the pool or of production (20.6, 20.7), within the limits per turn, month and
 game. \code{arrivals()} lists the reinforcements, withdrawals and replacement points
 due now. Convoys that sailed unload when the arrival step is reached (56.28), as
 far as the port takes tonnage in that operations stage (55.1, 55.13, 55.14,
-chart 55.3); the rest waits for the next stage. Troops landed by the player's
-own planning lower that tonnage through the mark \code{"stacking in"} on the port,
-scheduled reinforcements do not (55.15, 55.16). Commonwealth ships off an Axis
+chart 55.3); the rest waits for the next stage. The replacement points of a convoy
+land first (20.64), at the port of its lane and within the stacking it takes, five
+points to one stacking point (20.45, chart 55.3). Troops landed by the player's
+own planning lower the tonnage of the port by a tenth for each stacking point
+(erratum 30.57), scheduled reinforcements do not (55.15, 55.16). Commonwealth ships off an Axis
 port do not stop a convoy (55.28). Without the air game three quarters of the
 fuel landed go to the air force (58.0, 58.3); attacks on convoys and on the fleet
 then follow section 32 (58.1, 58.2). The Commonwealth ships nothing in: all it

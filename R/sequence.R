@@ -437,10 +437,10 @@ start_weather <- function(state, rolls) {
   state$weather <- weather_roll(state$clock$turn, if (is.null(rolls)) roll_d66() else rolls[1], if (length(rolls) < 2) roll_d6() else rolls[2])
   state <- note(state, "29.6", "weather: ", state$weather$kind)
   if (state$options$logistics && state$weather$kind == "hot") {
-    loses <- evaporates(state)
+    loses <- evaporates(state, hot = TRUE)
     state$supplies <- mutate(state$supplies, fuel = if_else(loses, map_dbl(.data$fuel, \(x) evaporate(x, hot = TRUE)), .data$fuel),
                              water = if_else(loses, map_dbl(.data$water, \(x) evaporate(x, hot = TRUE)), .data$water))
-    state <- note(state, "49.3", "hot weather takes 5% of all fuel and water")
+    state <- note(state, "49.3", "hot weather takes 5% of the fuel and water in dumps and trucks")
   }
   if (state$weather$kind == "rainstorm") {
     dry <- state$works$kind == "depleted well" & str_sub(state$works$hex, 1, 1) %in% state$weather$sections

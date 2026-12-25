@@ -448,26 +448,7 @@ random_orders <- list(
     if (!state$options$logistics || is.na(convoy_level(sails)) || !is.na(convoy_tonnage_rolled(state, sails))) return(list())
     list(order_of("roll_convoy_tonnage"))
   },
-  plan_convoy = function(state, side) {
-    if (!state$options$logistics) return(list())
-    sails <- state$clock$turn + 1
-    limit <- convoy_tonnage_rolled(state, sails)
-    lanes <- filter(convoy_lanes(sails), .data$port != "Bizerta")
-    foes <- active_units(state, "commonwealth")$hex
-    lanes <- lanes[map_lgl(lanes$port, \(port) !any(port_hexes(port) %in% foes)), ]
-    if (is.na(limit) || nrow(lanes) == 0) return(list())
-    lanes <- lanes[!duplicated(lanes$port), ]
-    room <- map_dbl(lanes$port, \(port) 3 * port_capacity(port, port_level(state, port))$tons)
-    left <- limit - convoy_replacement_tons(state, sails)
-    out <- list()
-    for (i in seq_len(nrow(lanes))) {
-      tons <- floor(min(left, room[i]))
-      if (tons < 100) next
-      left <- left - tons
-      out <- c(out, list(order_of("plan_convoy", lanes$lane[i], ammunition = floor(0.4 * tons / 4), fuel = floor(0.4 * tons * 8), stores = floor(0.2 * tons))))
-    }
-    out
-  },
+  plan_convoy = function(state, side) if (state$options$logistics) convoy_orders(state, state$clock$turn + 1) else list(),
   plan_chariot_raid = function(state, side) {
     due <- (stage_index(state) + 7 - 1) %/% 3 + 1
     ready <- state$options$air && state$options$group %in% 5 && due >= date_turn(1941, 7, 1) && get_mark(state, "chariot raid", "planned") == 0
@@ -489,7 +470,8 @@ random_orders <- list(
   },
   set_half_rations = function(state, side) {
     if (!state$options$logistics) return(list())
-    hungry <- filter(fighting_units(state, side), .data$no_stores > 0)
+    hungry <- fighting_units(state, side)
+    hungry <- hungry[hungry$hex %in% keep(unique(hungry$hex), \(hex) short_of_stores(state, hex, side)), ]
     map(pick_some(hungry$unit_id), \(id) order_of("set_half_rations", id))
   },
   search_lanes = function(state, side) {
@@ -1602,7 +1584,35 @@ starting_loads <- function(state) {
   list(order_of("load_starting_points", id, ammunition = points %/% 2, fuel = attached_point_load(points - points %/% 2, "fuel")))
 }
 
+convoy_orders <- function(state, sails) {
+  limit <- convoy_tonnage_rolled(state, sails)
+  lanes <- filter(convoy_lanes(sails), .data$port != "Bizerta")
+  foes <- active_units(state, "commonwealth")$hex
+  lanes <- lanes[map_lgl(lanes$port, \(port) !any(port_hexes(port) %in% foes)), ]
+  if (is.na(limit) || nrow(lanes) == 0) return(list())
+  lanes <- lanes[!duplicated(lanes$port), ]
+  booked <- state$convoys[state$convoys$turn == sails, ]
+  room <- map_dbl(lanes$port, \(port) 3 * port_tons(state, port, sails) - sum(booked$tons[booked$lane %in% convoy_lanes(sails)$lane[convoy_lanes(sails)$port == port]]))
+  left <- limit - convoy_replacement_tons(state, sails) - sum(booked$tons)
+  out <- list()
+  for (i in seq_len(nrow(lanes))) {
+    tons <- floor(min(left, room[i]))
+    if (tons < 100) next
+    left <- left - tons
+    out <- c(out, list(order_of("plan_convoy", lanes$lane[i], ammunition = floor(0.4 * tons / 4), fuel = floor(0.4 * tons * 8), stores = floor(0.2 * tons), turn = sails)))
+  }
+  out
+}
+
 setup_orders <- list(
+  convoys = function(state) {
+    for (sails in convoys_before_play(state)) {
+      if (is.na(convoy_tonnage_rolled(state, sails))) return(list(order_of("roll_convoy_tonnage", turn = sails)))
+      orders <- convoy_orders(state, sails)
+      if (length(orders) > 0) return(orders)
+    }
+    list()
+  },
   works = function(state) {
     pools <- filter(state$setup_pools, !.data$kind %in% c("dump", "supplies", "trucks", "first line", "supply unit", "depot"), .data$real > 0)
     if (nrow(pools) == 0) return(list())
