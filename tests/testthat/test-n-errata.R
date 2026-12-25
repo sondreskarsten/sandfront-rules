@@ -12,7 +12,9 @@ test_that("4.44: the aircraft chart holds the corrections of the 1979 errata", {
 
 test_that("4.43, 4.45: the unit sheets hold the corrections of the 1979 errata", {
   sheet <- function(name) order_of_battle[order_of_battle$name == name, ]
-  expect_equal(sheet("42nd Royal Tank Regt")$weapons[[1]]$count, 4)
+  expect_equal(sheet("42nd Royal Tank Regt")$weapons[[1]]$count, 10)
+  trucks <- filter(reinforcements, .data$turn == 28, .data$stage == 2, .data$action == "arrive", .data$side == "commonwealth")$trucks[[1]]
+  expect_equal(trucks$medium, 4)
   expect_equal(sheet("1st Buffs")$parent, "Matruh Garrison HQ")
   expect_equal(sheet("1st Hampshire")$parent, "Matruh Garrison HQ")
   expect_true(sheet("1st Company, Fr Mtr Marine")$deployed)
@@ -33,7 +35,7 @@ test_that("every correction that the raw files hold beside a printed value is re
                \(file) sort(unique(marks(jsonlite::fromJSON(file.path(folder, file), simplifyVector = FALSE)))))
   expect_equal(compact(found), list(
     `aircraft.json` = c("erratum fuel", "erratum maneuver_day", "erratum maneuver_night", "erratum note", "erratum range", "erratum remove_mission"),
-    `units.json` = c("errata_1979 arrives", "errata_1979 assigned_to", "errata_1979 toe")
+    `units.json` = c("errata_1979 arrives", "errata_1979 assigned_to")
   ))
 })
 
