@@ -91,6 +91,23 @@ test_that("20.44, 20.46, 17.32: trained points go to a unit that needs them, and
   expect_equal(after$units$hex[match(lots, after$units$unit_id)], c("E1831", "E1430"))
 })
 
+test_that("9.14, 20.46, 20.76: surplus points leave a full Cairo in the truck convoy phase, so arrivals find room", {
+  game <- game_new(printed_map(), strict = FALSE)
+  cairo <- sandfront:::hexes_of("Cairo")
+  for (hex in cairo) for (i in 1:8) {
+    game <- add_custom_unit(game, paste(hex, i), "Commonwealth", hex, strength_of("m", 5, "Commonwealth"), category = "replacement", stacking = 0)
+  }
+  game <- edit_unit(game, "E1730 1", training = 3)
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "truck convoy")[1]
+  game$clock$player_a <- "commonwealth"
+  expect_false(any(sandfront:::stack_ok(game, "E1730", 1)))
+  orders <- sandfront:::random_orders$march_points(game, "commonwealth")
+  after <- purrr::reduce(orders, \(state, order) sandfront:::carry_out(state, order)$state, .init = game)
+  expect_true(all(vapply(cairo, \(hex) sandfront:::stack_ok(after, hex, 2), logical(1))))
+  expect_equal(nrow(overstacked(after)), 0)
+  expect_equal(sum(after$strength$toe), sum(game$strength$toe))
+})
+
 test_that("9.14, 20.12: units that found no room in Cairo march out in the movement segment", {
   game <- game_new(printed_map(), strict = FALSE)
   battalion <- strength_of("m", 6, "Commonwealth")

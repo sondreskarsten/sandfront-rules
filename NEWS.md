@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The simulated player moves surplus replacement points out of a full Cairo or Alexandria in the truck convoy phase
+  (20.46), so that the units and points that land there next find room (9.14, 20.14, 20.76).
 * A disbanded battle group leaves its trucks and their load behind as a convoy of its own (19.71, 53.11), and guards that
   go back bring theirs along (28.22). The load stayed with a unit out of play.
 * Strengths printed with a scenario (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42) also hold for units the
