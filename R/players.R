@@ -19,6 +19,7 @@ step_plan <- tribble(
   "convoy schedule", "both", "plan_supply_units",
   "convoy schedule", "axis", "plan_abstract_convoy",
   "convoy schedule", "commonwealth", "plan_commonwealth",
+  "convoy schedule", "commonwealth", "roll_production",
   "convoy schedule", "both", "set_half_rations",
   "convoy resolution", "commonwealth", "search_lanes",
   "convoy resolution", "commonwealth", "reconnoitre_lane",
@@ -40,6 +41,8 @@ step_plan <- tribble(
   "reorganization", "commonwealth", "form_guards",
   "reorganization", "both", "form_raiders",
   "reorganization", "commonwealth", "upgrade_recce_unit",
+  "reorganization", "commonwealth", "upgrade_infantry_unit",
+  "reorganization", "both", "rebuild_headquarters",
   "reorganization", "both", "motorize_supply_unit",
   "reorganization", "both", "rearrange_supply",
   "construction", "both", "start_project",
@@ -236,13 +239,13 @@ way_to <- function(state, id, goals = NULL, budget = 4) {
   far <- if (length(goals) > 0) map_dbl(reach$hex, \(hex) min(hex_distance(hex, goals)))
   target <- if (length(goals) > 0) reach$hex[order(far, reach$cp)][1] else pick_some(reach$hex)
   if (length(goals) > 0 && min(far) >= min(hex_distance(me$hex, goals))) return(NULL)
-  mover <- unit_mover(state, id)
+  mover <- step_movers(state, id)
   mines <- minefields_for(state, side)
   path <- cheapest_path(state$map, me$hex, target, points, if (timid) c(foes, hostile) else foes, hostile, mover, state$weather, mines, cpa = cpa)
   if (is.null(path) || length(path) < 2) return(NULL)
   if (me$hex %in% zones && path[2] %in% hostile) return(NULL)
   if (side == "commonwealth" && any(hex_xy(path)$x < west)) return(NULL)
-  aside <- if (mover == "foot") character() else crowded_roads(state, id, path[-1])
+  aside <- if (mover[1] == "foot") character() else crowded_roads(state, id, path[-1])
   if (length(aside) > 0) {
     around <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
     if (!all(around$allowed) || sum(around$cp) > points) return(NULL)
@@ -392,7 +395,7 @@ random_orders <- list(
   },
   roll_bizerta = function(state, side) if (state$clock$turn >= 35 && get_mark(state, "Bizerta", "open") == 0) list(order_of("roll_bizerta")) else list(),
   plan_replacements = function(state, side) {
-    nation <- pick_some(c("German", "Italian"))
+    nation <- pick_some(c("German", "Italian", "trucks"))
     limits <- replacement_limits(nation, state$clock$turn)
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", nation, item, 1))
@@ -402,6 +405,7 @@ random_orders <- list(
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", "Commonwealth", item, 1))
   },
+  roll_production = function(state, side) if (get_mark(state, "commonwealth", "production rolled") > 0) list() else list(order_of("roll_production")),
   roll_convoy_tonnage = function(state, side) {
     sails <- state$clock$turn + 1
     if (!state$options$logistics || is.na(convoy_level(sails)) || !is.na(convoy_tonnage_rolled(state, sails))) return(list())
@@ -510,6 +514,10 @@ random_orders <- list(
       if (from$training < need) next
       units <- filter(active_units(state, side), .data$hex == from$hex, .data$nation == from$nation, .data$category != "replacement")
       units <- units[map_lgl(units$category, \(category) replacement_fits(source$class[1], category)), ]
+      units <- units[map_lgl(seq_len(nrow(units)), \(i) {
+        price <- rebuild_price(state, units[i, ], source$class[1])
+        price$guns == 0 && price$points <= source$toe[1]
+      }), ]
       units <- units[map_lgl(units$unit_id, \(unit) sum(strength_in(state, unit)$toe) + 1 <= units$max_toe[match(unit, units$unit_id)]) %in% TRUE, ]
       if (nrow(units) > 0) out <- c(out, list(order_of("absorb_replacements", pick_some(units$unit_id), id, 1)))
     }
@@ -564,6 +572,19 @@ random_orders <- list(
     units <- filter(free_units(state, side), .data$category == "recce", .data$morale >= .data$basic_morale, side == "commonwealth" | .data$nation == "German")
     if (sum(str_starts(state$units$name, kind)) >= raider_limits(kind)$max_units) return(list())
     map(pick_some(units$unit_id), \(id) order_of("form_raiders", id, kind))
+  },
+  upgrade_infantry_unit = function(state, side) {
+    spare <- filter(active_units(state, side), .data$category == "replacement", str_detect(.data$name, "(?i)infantry"))
+    units <- filter(free_units(state, side), .data$category == "infantry", .data$id_code %in% unit_types$id_code[unit_types$upgrade_from_turn %in% 87])
+    if (state$clock$turn < 87 || nrow(spare) == 0 || nrow(units) == 0) return(list())
+    pair <- pick_row(inner_join(select(units, "unit_id", "hex"), select(spare, from = "unit_id", "hex"), by = "hex", relationship = "many-to-many"))
+    map(seq_len(nrow(pair)), \(i) order_of("upgrade_infantry_unit", pair$unit_id, pair$from))
+  },
+  rebuild_headquarters = function(state, side) {
+    gone <- pick_rows(state$units, which(state$units$side == side & state$units$headquarters & !state$units$active & state$units$unit_id %in% state$units$assigned_to))
+    spare <- filter(active_units(state, side), .data$category == "replacement", str_detect(.data$name, "(?i)infantry"))
+    pair <- pick_row(inner_join(select(gone, "unit_id", "nation"), select(spare, from = "unit_id", "nation"), by = "nation", relationship = "many-to-many"))
+    map(seq_len(nrow(pair)), \(i) order_of("rebuild_headquarters", pair$unit_id, pair$from))
   },
   upgrade_recce_unit = function(state, side) {
     spare <- filter(active_units(state, side), .data$category == "replacement", .data$training >= training_stages("tank"))

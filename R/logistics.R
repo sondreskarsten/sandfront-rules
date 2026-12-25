@@ -898,6 +898,7 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   local_rulings(state)
   require_step(state, "maintenance", side)
   hex <- hex_id(hex)
+  if (hex %in% c("Alexandria", port_hexes("Alexandria"))) require_scenario(state, "repair", side)
   row <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == status & held_by(state$vehicles) == side)
   require_rule(length(row) > 0, "22.11", paste("There is no", model, "to repair in", hex))
   row <- row[1]
@@ -908,7 +909,7 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   require_rule(ok, "22.13", paste("No repair is possible in", hex))
   toe <- min(toe %||% marker$toe, marker$toe)
   class <- weapons$class[match(model, weapons$weapon)]
-  kind <- if (str_detect(model, " truck$")) "truck" else if (class %in% "recce") "recce" else "tank"
+  kind <- if (str_detect(model, " truck$")) "truck" else if (class %in% "recce" || model %in% unit_types$id_code) "recce" else "tank"
   bill <- repair_cost(kind, status, place, toe)
   if (state$options$logistics) state <- take_supplies(state, hex, side, stores = bill$stores, fuel = bill$fuel, case = "22.13")
   dice <- roll %||% roll_d6(if (status == "destroyed") toe else 1)
@@ -917,14 +918,14 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   state$vehicles$toe[row] <- marker$toe - worked$repaired - worked$junked
   state$vehicles <- filter(state$vehicles, .data$toe > 0)
   state <- note(state, "22.8", worked$repaired, " of ", toe, " ", model, " repaired in ", hex)
-  if (worked$repaired == 0) return(state)
+  if (worked$repaired == 0) return(if (place == "field" && status != "destroyed") set_mark(state, paste(hex, model), "field repair failed", 1, "stage") else state)
   nation <- if (status == "captured") c(commonwealth = "Commonwealth", axis = "German")[[side]] else marker$nation
   if (kind == "truck") {
     points <- as.numeric(c("light", "medium", "heavy") == str_remove(model, " truck$")) * worked$repaired
     state <- add_custom_unit(state, paste("repaired", model, nrow(state$log)), nation, hex, category = "truck", trucks = points)
     return(unload_wreck(state, hex, side, worked$repaired / wrecked, tail(state$units$unit_id, 1)))
   }
-  state <- add_custom_unit(state, paste("repaired", model, nrow(state$log)), nation, hex, strength_of(model, worked$repaired), "replacement", 0)
+  state <- add_custom_unit(state, paste("repaired", model, nrow(state$log)), nation, hex, strength_of(model, worked$repaired, marker$nation), "replacement", 0)
   set_units(state, tail(state$units$unit_id, 1), training = 99)
 }
 
@@ -938,6 +939,11 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   require_rule(length(row) > 0, "21.61", paste("There is no", model, "in", hex))
   path <- hex_id(path)
   if (path[1] != hex) path <- c(hex, path)
+  failed <- get_mark(state, paste(hex, model), "field repair failed") > 0
+  hostile <- hex %in% controlled_hexes(state, other_side(side))
+  friends <- any(state$units$active & state$units$side == side & state$units$hex == hex)
+  require_rule(towing_ok(failed_field_repair = failed, enemy_zoc = hostile, friendly_present = friends), if (failed) "21.66" else "21.61",
+               paste(model, "in", hex, if (failed) "were not repaired in the field and may not be towed in this phase." else "are in an enemy zone of control without a friendly unit."))
   cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, side))
   require_rule(all(cost$allowed) && sum(cost$cp) <= towing_allowance(squad), "21.63", paste("Towing covers at most", towing_allowance(squad), "points."))
   state <- tow_wreck(state, row, tail(path, 1))
@@ -1033,6 +1039,7 @@ plan_convoy <- function(state, lane = 2, ammunition = 0, fuel = 0, stores = 0, l
   limit <- min(limit, convoy_tonnage_rolled(state, sails), na.rm = TRUE)
   open <- filter(convoy_lanes(sails), .data$lane == .env$lane)
   require_rule(nrow(open) == 1, "56.14", paste("Lane", lane, "is closed."))
+  if (!is.na(state$options$scenario)) require_rule(lane %in% convoy_lanes_allowed(state$options$scenario, sails), "60.37", paste("The scenario closes lane", lane, "in game-turn", sails))
   require_rule(open$port != "Bizerta" || get_mark(state, "Bizerta", "open") > 0, "55.17", "Bizerta is closed until a 12 is rolled for it.")
   foes <- state$units$hex[state$units$active & state$units$side == "commonwealth"]
   require_rule(!any(port_hexes(open$port) %in% foes), "56.15", paste(open$port, "is held by the Commonwealth."))
@@ -1222,7 +1229,9 @@ plan_replacements <- function(state, nation = "German", item = "Infantry", point
   local_rulings(state)
   turn <- state$clock$turn
   limits <- filter(replacement_limits(nation, turn), .data$item == .env$item)
+  require_arrival_allowed(state, nation, turn + replacement_lead(nation))
   require_rule(nrow(limits) == 1, "20.66", paste("No", item, "may be planned in game-turn", turn))
+  limits$total <- pool_total(state, nation, item, limits$total)
   state$pool <- shipping_columns(state$pool)
   booked <- filter(state$pool, .data$nation == .env$nation, .data$item == .env$item, !.data$lane %in% 0)
   planned_turn <- booked$arrives_turn - replacement_lead(nation)
@@ -1416,7 +1425,7 @@ recover_vehicles <- function(state, unit, hex, model) {
   state <- if (truck) {
     add_custom_unit(state, paste("recovered", model, nrow(state$log)), marker$nation, me$hex, category = "truck", trucks = points)
   } else {
-    add_custom_unit(state, paste("recovered", model, nrow(state$log)), marker$nation, me$hex, strength_of(model, marker$toe), stacking = 0)
+    add_custom_unit(state, paste("recovered", model, nrow(state$log)), marker$nation, me$hex, strength_of(model, marker$toe, marker$nation), stacking = 0)
   }
   state |>
     set_units(tail(state$units$unit_id, 1), attached_to = me$unit_id) |>

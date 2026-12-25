@@ -86,7 +86,8 @@ test_that("20.11: reinforcements arrive in a simulated game", {
   all <- sandfront:::random_arrivals(game)
   expect_gt(nrow(all$units), 0)
   expect_equal(nrow(overstacked(all)), 0)
-  expect_equal(nrow(sandfront:::random_arrivals(game, c(axis = 0, commonwealth = 0))$units), 0)
+  none <- sandfront:::random_arrivals(game, c(axis = 0, commonwealth = 0))
+  expect_equal(unique(none$units$category), "truck")
 })
 
 test_that("9.33: random moves of a simulated game leave a full road instead of stopping", {

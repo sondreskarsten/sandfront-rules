@@ -113,7 +113,7 @@ add_units <- function(state, unit_id = 1, hex = "C2002") {
     parent <- parent_row(unit$unit_id)
     unit_row(unit_id = unit$unit_id, name = unit$name, nation = unit$nation, category = category, id_code = unit$id_code,
              hex = at, stacking = coalesce(unit$stacking_points, 0), basic_morale = coalesce(unit$basic_morale, 0),
-             max_toe = sum(table$toe[table$unit_id == unit$unit_id]), assigned_to = parent,
+             max_toe = max(sum(table$toe[table$unit_id == unit$unit_id]), if (category != "headquarters") type$max_toe, na.rm = TRUE), assigned_to = parent,
              morale = coalesce(unit$arrival_morale, unit$basic_morale, 0), engineering = unit$engineering %in% TRUE || category == "engineer")
   }) |>
     list_rbind()

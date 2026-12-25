@@ -60,6 +60,43 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 14.34: fire at assaulting armor is barred by the direction of the assault, not by that of the fire, and
   minefields shift the fire of the phasing player only (chart 8.37, note 13). New open point F204: the
   hexside does not shift the fire of the non-phasing player.
+* 20.8, 20.76: formations that the schedule withdraws and returns do so. New `withdrawals_listed()`,
+  `withdraw_formations()`, which `advance()` calls at the end of a stage, and `return_formations()`, which
+  `arrive()` calls. New dataset `formation_moves`. Before, no function read these lines of the schedule.
+* 4.46, 19.6: the maximum strength of a unit is that of its type. 110 units had their strength at the start
+  as maximum and could not grow.
+* 20.3, 20.77: `absorb_replacements()` charges what the chart asks for a strength point and takes gun points
+  with `guns`. New `upgrade_infantry_unit()`. Before, only the price existed.
+* 19.63: new `rebuild_headquarters()`. Before, only the check existed.
+* 21.41: half of the breakdowns stay where a unit began to move near a large enemy unit.
+* 50.12: units without ammunition do not enter an enemy zone of control, and surrender under anti-armor
+  fire. 50.15: an assault goes ahead with the ammunition there is.
+* 15.29, 15.82: each hex that a retreat falls short costs 10% of the strength.
+* 32.17, 32.18: units without a supply unit surrender in games with abstract supply.
+* 3.4: Italian emplaced guns never move, and only they fire at ships with full points. Guns with an allowance of
+  0+ move with trucks and fire at ships at the reduced rate.
+* 8.42, 21.23: vehicles of a formation on foot pay for terrain and collect breakdown points as vehicles.
+  New open point F205: where the two costs differ, the formation pays the dearer.
+* 8.53: the unit that reacts compares its allowance with that of the whole moving formation.
+* 15.3: heavy weapons and machine gun units are known by the symbol of the counter, new column `symbol` in
+  `order_of_battle`. The name found 33 of 54.
+* 21.14: Commonwealth recce vehicles that are not armored cars have no breakdown adjustment.
+* 32.65: the second division in the abstract game is the second westernmost complete one.
+* 4.43: the truck points of the reinforcement tracks arrive, 2,076 for the Commonwealth, 885 for the Italians
+  and 562 for the Germans. No function read them. The remarks of the schedule are in `reinforcements$note`.
+* 20.14: the Tiger convoy arrives.
+* 20.73: new `roll_production()` brings Commonwealth infantry and truck points into a game. Axis trucks are
+  planned with `plan_replacements("trucks", ...)`. 58.43: a tenth of them supplies the air facilities without
+  the air game.
+* 20.66, 20.78: points that arrive have the ratings of their weapon. The charts write 45 items differently from
+  the weapon tables, so they arrived as artillery without ratings.
+* 63.38, 63.47, 64.53, 64.54: the scenarios limit what `plan_replacements()` may take from the pools.
+* 59.36, 60.32, 60.37, 60.45, 60.47, 61.37, 61.38, 62.32, 62.37, 63.38, 63.5: actions that a scenario holds back
+  are refused. Before, only the arrival of planes looked at `scenario_rules()`.
+* 20.15: only what the rule allows goes to Benghazi. 21.61, 21.66: vehicles are not towed out of an enemy zone
+  of control without a friendly unit, nor after a failed field repair. 36.4: alighting areas are not shelled.
+* 22.13: recce vehicles known by the code of their unit can be repaired. It stopped the game.
+* 51.17: stores for prisoners round down with open point F132.
 * 3.22: a gun unit without strength is a gun target. Before, `barrage_targets()` stopped on it.
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says
   where the game holds each field.

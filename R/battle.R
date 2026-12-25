@@ -204,9 +204,57 @@ spend_ammunition <- function(state, unit, amount, action = "assault") {
   take_supplies(state, unit$hex, unit$side, ammunition = amount, holder = unit$unit_id, case = "50.15")
 }
 
+# 15.4, 50.2: machine gun and heavy weapons units are known by the symbol on their counter; a unit that a
+# player made has none and is known by its name.
 heavy_infantry <- function(state, id) {
   row <- match(find_unit(state, id), state$units$unit_id)
-  state$units$category[row] == "infantry" & str_detect(paste(state$units$name[row]), "(?i)machine ?gun|\\bMG\\b|heavy weapons")
+  symbol <- unit_symbol(state$units$unit_id[row])
+  named <- state$units$category[row] == "infantry" & str_detect(paste(state$units$name[row]), "(?i)machine ?gun|\\bMG\\b|heavy weapons")
+  symbol %in% c("mg", "motmg", "hw", "mothw", "abnhw") | is.na(symbol) & named
+}
+
+unit_symbol <- function(id) order_of_battle$symbol[match(id, order_of_battle$unit_id)]
+
+# 50.15, 32.21: a defender fights with the ammunition there is. Strength points that nothing is left for
+# do not fight; with abstract supply a unit that cannot draw its point does not.
+armed_defence <- function(state, active, defence) {
+  for (i in seq_len(nrow(active))) {
+    me <- active[i, ]
+    table <- defence[[i]]
+    heavy <- heavy_infantry(state, me$unit_id)
+    if (state$options$logistics) {
+      have <- sum(state$supplies$ammunition[usable_supplies(state, me$hex, me$side, me$unit_id)])
+      rate <- ammunition_use(1, "assault", table$class, heavy)
+      for (row in seq_len(nrow(table))) {
+        fights <- min(table$toe[row], if (is.finite(have)) floor_safe(have / rate[row]) else Inf)
+        table <- set_cells(table, "toe", row, fights)
+        have <- have - fights * rate[row]
+      }
+    } else if (!draws_ammunition(state, me)) {
+      table <- set_cells(table, "toe", seq_len(nrow(table)), 0)
+    }
+    defence[[i]] <- table
+    if (sum(table$toe) > 0) state <- spend_ammunition(state, me, sum(ammunition_use(table$toe, "assault", table$class, heavy)))
+  }
+  list(state = state, defence = defence)
+}
+
+draws_ammunition <- function(state, me) {
+  if (!abstract_supply_on(state)) return(TRUE)
+  counters <- sum(map_lgl(with_attached(state, me$unit_id), \(id) sum(strength_in(state, id)$toe) > 0))
+  phasing <- (phasing_side(state) %|NA|% me$side) == me$side
+  sum(state$supplies$ammunition[unit_sources(state, me)]) >= abstract_ammunition("assault", phasing, max(1, counters))
+}
+
+# 50.12 with its erratum, 15.15: units without ammunition surrender under anti-armor fire and close
+# assault. Units that fired in the stage had some when the fire was exchanged.
+out_of_ammunition <- function(state, units) {
+  if (state$options$logistics) {
+    if (stock(state, units$hex[1], units$side[1])$ammunition > 0) return(FALSE)
+    fired <- map_dbl(units$unit_id, \(id) fired_toe(state, id)) + get_mark(state, units$unit_id, "combat barrage toe")
+    return(all(fired == 0))
+  }
+  !any(map_lgl(seq_len(nrow(units)), \(i) draws_ammunition(state, units[i, ])))
 }
 
 barrage_target <- function(state, unit) {
@@ -410,6 +458,10 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   shift <- anti_armor_shift(hex_terrain(state$map, hex), fort_level(state, hex), sides, mines)
   damage <- anti_armor_fire(raw, shift, phasing, roll)
   state$done <- c(state$done, shot)
+  if (state$options$logistics && any(!foes$category %in% c("truck", "sgsu")) && out_of_ammunition(state, foes)) {
+    state <- note(state, "50.12", "the units in ", hex, " are out of ammunition")
+    return(surrender_units(state, foes$unit_id, side))
+  }
   state <- reserve_fights(state, guns$unit_id)
   if (phasing) state <- set_mark(state, side, "anti-armor made", 1, "stage")
   armor_present <- nrow(armor_rows(state, foes)) > 0 || any(foes$category == "dummy tank")
@@ -587,7 +639,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     return(surrender_units(state, defenders$unit_id, side))
   }
 
-  if (state$options$logistics && stock(state, hex, defenders$side[1])$ammunition <= 0) {
+  if (if (state$options$logistics) stock(state, hex, defenders$side[1])$ammunition <= 0 else out_of_ammunition(state, fighting)) {
     state <- note(state, "15.15", "the units in ", hex, " are out of ammunition")
     return(surrender_units(state, defenders$unit_id, side))
   }
@@ -618,19 +670,28 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   active <- fighting[!held & !fighting$pinned & !fighting$air_pinned & !fighting$retreated, ]
   commit <- defender_toe %||% rep(Inf, nrow(fighting))
   commit <- commit[match(active$unit_id, fighting$unit_id)]
+  everyone <- pick_rows(state$strength, which(state$strength$unit_id %in% fighting$unit_id & state$strength$toe > 0))
+  alone_d <- !any(coalesce(everyone$close_assault_defense, 0) > 0 & !everyone$close_assault_defense_paren %in% TRUE)
   if (!is.null(defender_toe) && nrow(active) > 0 && all(commit == 0)) {
     state$done <- c(state$done, paste("assault", hex), paste("duty", hex))
     state <- join_combat(state, units$unit_id, TRUE, assault = TRUE) |> reserve_fights(units$unit_id) |> set_mark(side, "assault made", 1, "stage")
     state <- note(state, "15.29", "the defender commits nothing in ", hex, " and must retreat three hexes")
     moved <- force_retreat(state, defenders$unit_id, hex, 3, retreat_path, from)
-    return(add_dp(moved$state, fighting$unit_id, 3, "15.29"))
+    state <- add_dp(moved$state, fighting$unit_id, 3, "15.29")
+    if (moved$short == 0) return(state)
+    # 15.82: each hex of the retreat that is not made costs another tenth.
+    lost <- assault_loss_points(0, raw_points(everyone, "close_assault_defense", alone_d), "defender", hexes_short = moved$short)
+    state <- note(state, "15.82", "the retreat is ", moved$short, " hexes short: ", lost, " points are lost")
+    return(take_losses(state, list(plain_only(everyone, "close_assault_defense", alone_d)), lost, "close_assault_defense", 0, side, hex, defender_losses))
   }
-  everyone <- pick_rows(state$strength, which(state$strength$unit_id %in% fighting$unit_id & state$strength$toe > 0))
-  alone_d <- !any(coalesce(everyone$close_assault_defense, 0) > 0 & !everyone$close_assault_defense_paren %in% TRUE)
   every <- pick_rows(everyone, which(everyone$unit_id %in% fighting$unit_id[!held]))
   defence <- map2(active$unit_id, commit, \(id, limit) {
     use_toe(strength_in(state, id), "close_assault_defense", limit, fired_toe(state, id), "anti_armor")
-  }) |> list_rbind()
+  })
+  wanted <- sum(map_dbl(defence, \(t) sum(t$toe)))
+  armed <- armed_defence(state, active, defence)
+  defence <- list_rbind(armed$defence)
+  if (sum(defence$toe) < wanted) state <- note(state, "50.15", "the ammunition in ", hex, " is enough for ", sum(defence$toe), " of ", wanted, " defending points")
   if (is.null(defence) || nrow(defence) == 0) defence <- everyone[0, ]
   factor <- if (state$options$logistics) map_dbl(fighting$unit_id, \(id) supply_limits(state, id)$defence_multiplier) else rep(1, nrow(fighting))
   raw_d <- 0
@@ -649,6 +710,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   }
   for (id in active$unit_id) {
     own <- pick_rows(defence, which(defence$unit_id == id))
+    if (sum(own$toe) == 0) next
     state <- spend_ammunition(state, unit_of(state, id), sum(ammunition_use(own$toe, "assault", own$class, heavy_infantry(state, id))))
   }
 
@@ -837,7 +899,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
   short <- if (city[1] || tail(city, 1)) 0 else max(0, hexes - gone)
   for (id in ids) {
     unit <- unit_of(state, id)
-    cost <- path_cost(state$map, path, unit_mover(state, id), state$weather, minefields_for(state, unit$side))
+    cost <- path_cost(state$map, path, step_movers(state, id), state$weather, minefields_for(state, unit$side))
     if (!all(cost$allowed)) next
     state <- spend_cp(state, id, sum(cost$cp))
     state <- set_units(state, id, hex = tail(path, 1), bp = unit$bp + sum(cost$breakdown))
@@ -852,7 +914,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
 find_retreat <- function(state, ids, hex, hexes, from = hex) {
   side <- unit_of(state, ids[1])$side
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
-  mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) "foot" else "motorized"
+  mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) unique(unlist(map(ids, \(id) step_movers(state, id)))) else "motorized"
   closed <- c(foes, enemy_controlled(state, side))
   load <- stack_points(state, hex, side)
   held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)

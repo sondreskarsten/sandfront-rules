@@ -127,9 +127,11 @@
 
 #' Units, weapons, planes and scenarios
 #'
-#' `order_of_battle` holds the lines of the unit sheets, `unit_types` and
+#' `order_of_battle` holds the lines of the unit sheets, with the symbol of the
+#' counter in `symbol`, `unit_types` and
 #' `weapons` the ratings of unit types and weapon systems, `aircraft` the ratings
-#' of the planes, `reinforcements` the reinforcement tracks, `locations` the
+#' of the planes, `reinforcements` the reinforcement tracks with their remarks in `note`, `formation_moves` the
+#' units of the formations that these withdraw and return, `locations` the
 #' named places with their hexes and `scenarios` the set-ups of the scenarios.
 #'
 #' @format Tibbles; `scenarios` is a list.
@@ -138,6 +140,9 @@
 #' @examples
 #' order_of_battle[1:3, c("name", "nation", "arrives_turn")]
 "order_of_battle"
+
+#' @rdname order_of_battle
+"formation_moves"
 
 #' @rdname order_of_battle
 "unit_types"

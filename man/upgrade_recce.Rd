@@ -2,6 +2,7 @@
 % Please edit documentation in R/replacements.R
 \name{upgrade_recce}
 \alias{upgrade_recce}
+\alias{upgrade_infantry_unit}
 \alias{upgrade_infantry_cost}
 \alias{recce_upgrade_ok}
 \alias{upgrade_recce_unit}
@@ -13,6 +14,8 @@
 \title{Upgrades and withdrawals}
 \usage{
 upgrade_recce(nation = "German")
+
+upgrade_infantry_unit(state, unit, replacement)
 
 upgrade_infantry_cost(toe = 6, turn = 92, attack = 1, defence = 2)
 
@@ -50,6 +53,11 @@ arrival_place(
 \arguments{
 \item{nation}{Nation.}
 
+\item{state}{A game.}
+
+\item{unit, replacement}{Unit numbers or names of the recce or infantry unit and
+the tank or infantry points.}
+
 \item{toe, max_toe}{Strength and maximum strength.}
 
 \item{turn}{Game-turn.}
@@ -63,11 +71,6 @@ arrival_place(
 \item{tank}{Model of the tank point.}
 
 \item{infantry_division}{Whether the unit is assigned to an infantry division.}
-
-\item{state}{A game.}
-
-\item{unit, replacement}{Unit numbers or names of the recce unit and the tank
-points.}
 
 \item{share}{Strength of each unit as a share of its maximum.}
 
@@ -90,7 +93,8 @@ of Mersa Matruh.}
 \code{"production"}.}
 }
 \value{
-A tibble, numbers or a logical; \code{upgrade_recce_unit()} a game.
+A tibble, numbers or a logical; \code{upgrade_recce_unit()} and
+\code{upgrade_infantry_unit()} a game.
 }
 \description{
 \code{upgrade_recce()} lists the points that upgrade an early recce unit and the new
@@ -102,7 +106,10 @@ or gg), with one point
 of a permitted tank (20.52, 20.53) and not before the game-turn of ruling F26
 (20.55). \code{upgrade_recce_unit()} does it in a game with trained tank points in
 the hex: the point fills a gap, or brings no strength if the unit is full
-(20.52). \code{upgrade_infantry_cost()} is the price of better ratings for
+(20.52). \code{upgrade_infantry_unit()} raises a Commonwealth infantry battalion
+rated 1/2 to 2/2 with untrained infantry points in the hex, one for each of
+its strength points, all at once (20.77); a point of the battalion then costs
+one infantry point to replace. \code{upgrade_infantry_cost()} is the price of better ratings for
 Commonwealth infantry from July 1942, one infantry point for each strength
 point of a battalion rated 1/2, all at once (20.77). \code{withdrawal_ok()} tests
 a unit that must be withdrawn: it is in Cairo or Alexandria at 75\% or more,
@@ -138,6 +145,12 @@ game <- game_new(example_map(), turn = 40, strict = FALSE) |>
   upgrade_recce_unit("Aufkl", "Pz II points")
 game$strength[, c("model", "toe", "anti_armor", "close_assault_attack")]
 tail(game_log(game), 1)
+rifles <- game_new(example_map(), turn = 87, strict = FALSE) |>
+  add_custom_unit("Rifles", "Commonwealth", "C2102", strength_of("n", 5, "Commonwealth")) |>
+  add_custom_unit("Drafts", "Commonwealth", "C2102", strength_of("m", 6, "Commonwealth"),
+                  category = "replacement", stacking = 0) |>
+  upgrade_infantry_unit("Rifles", "Drafts")
+rifles$strength[, c("model", "toe", "close_assault_attack", "close_assault_defense")]
 }
 \seealso{
 Other reinforcements: 
