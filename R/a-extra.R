@@ -133,6 +133,18 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   sum(value) + ceiling(points / 5) + if (road) 0.5 * ceiling(sum(trucks$light + trucks$medium + trucks$heavy) / 5) else 0
 }
 
+# 54.5: by rail and between ports a truck point counts a tenth of a stacking point, a replacement point a fifth and a unit without stacking points a half.
+transport_points <- function(state, ids) {
+  here <- state$units[match(ids, state$units$unit_id), ]
+  here <- here[is.na(here$attached_to) | !here$attached_to %in% ids, ]
+  value <- stacking_value(here$stacking, here$headquarters, fact_of(state, here$unit_id, "size") - 1)
+  value[here$category == "sgsu"] <- 0
+  value <- if_else(value == 0, 0.5, value)
+  men <- map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe))
+  value <- case_when(here$category == "truck" ~ 0.1 * (here$light + here$medium + here$heavy), here$category == "replacement" ~ 0.2 * men, .default = value)
+  round(sum(value), 6)
+}
+
 #' @rdname stack_points
 #' @export
 stack_ok <- function(state, hex = "C2002", extra = 0) {
