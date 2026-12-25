@@ -235,12 +235,12 @@ withdraw_unit <- function(state, unit, voluntary = FALSE) {
   local_rulings(state)
   me <- unit_of(state, unit)
   base <- hex_id(unlist(locations$hex[locations$place %in% c("Cairo", "Alexandria")]))
-  toe <- sum(strength_in(state, me$unit_id)$toe)
-  ok <- withdrawal_ok(toe, max(me$max_toe, toe), me$hex %in% c(base, "Cairo", "Alexandria"))
-  if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
   gone <- with_attached(state, me$unit_id)
+  ok <- withdrawal_ok(formation_share(state, gone), 1, me$hex %in% c(base, "Cairo", "Alexandria"))
+  if (voluntary) require_rule(ok, "64.75", paste(me$name, "needs 75% of its strength and must be in Cairo or Alexandria."))
   if (voluntary) {
     sent <- gone[state$units$category[match(gone, state$units$unit_id)] %in% c("infantry", "tank", "artillery", "anti-tank", "recce")]
+    sent <- sent[map_dbl(sent, \(id) formation_share(state, id)) >= 0.75]
     state <- set_mark(state, sent, "withdrawn in game-turn", state$clock$turn, "game")
   }
   leave_play(state, gone) |>
