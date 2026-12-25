@@ -289,9 +289,14 @@ dump_place <- function(state, hex, side) {
 }
 
 cargo_share <- function(trucks, ammunition = 0, fuel = 0, stores = 0, water = 0) {
-  room <- \(cargo) sum(trucks * map_dbl(c("light", "medium", "heavy"), \(type) truck_load(type, cargo)))
   amounts <- c(ammunition = ammunition, fuel = fuel, stores = stores, water = water)
-  sum(map2_dbl(names(amounts), amounts, \(cargo, amount) if (amount == 0) 0 else amount / room(cargo)))
+  used <- names(amounts)[amounts != 0]
+  sum(vapply(used, \(cargo) amounts[[cargo]] / sum(trucks * room_rates(cargo)), numeric(1)))
+}
+
+room_rates <- function(cargo) {
+  if (is.null(derived_cache$room[[cargo]])) derived_cache$room[[cargo]] <- map_dbl(c("light", "medium", "heavy"), \(type) truck_load(type, cargo))
+  derived_cache$room[[cargo]]
 }
 
 #' @rdname add_dump

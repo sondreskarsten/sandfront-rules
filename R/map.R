@@ -58,7 +58,7 @@ campaign_map <- function(hexes, sides = NULL, routes = NULL) {
 
 hex_id <- function(hex) {
   if (length(hex) == 0) return(character())
-  known <- grepl("^[A-E]\\d{4}$", hex, perl = TRUE)
+  known <- grepl("^[A-E]\\d{2}(00|3[4-9]|[4-9]\\d)$", hex, perl = TRUE)
   out <- hex
   if (any(known)) out[known] <- hex_name(hex_column(hex[known]), hex_row(hex[known]))
   out

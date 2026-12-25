@@ -165,7 +165,7 @@ path_step <- function(map, from, to, mover = "motorized", weather = list(kind = 
   free <- to %in% off_road
   if (!(index$plain && simple_hex(from) && simple_hex(to))) return(as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index)))
   flat <- function(x) paste(x, collapse = "+")
-  key <- paste(from, to, flat(mover), flat(weather$kind), flat(weather$sections), flat(mine), flat(engineers), flat(cpa), free, cost_rulings(), sep = "|")
+  key <- paste(from, to, flat(mover), local_sky(weather, to), flat(mine), flat(engineers), if (identical(mine, "none")) "" else flat(cpa), free, cost_rulings(), sep = "|")
   if (is.null(index$steps[[key]])) index$steps[[key]] <- as.list(map_step(map, from, to, mover, weather, mine, engineers, cpa, free, index))
   index$steps[[key]]
 }
@@ -189,6 +189,12 @@ cached_weather_at <- function(weather, hex, terrain) {
 
 cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F163")], collapse = "+")
 
+local_sky <- function(weather, hexes) {
+  sections <- c(substr(hexes, 1, 1), if ("Deversoir" %in% hexes) "E")
+  if (identical(weather$kind, "normal") || !any(sections %in% weather$sections)) return("normal")
+  paste(paste(weather$kind, collapse = "+"), paste(weather$sections, collapse = "+"), sep = "|")
+}
+
 step_cache <- new.env(parent = emptyenv())
 
 cached_step_cost <- function(...) {
@@ -206,9 +212,9 @@ steps_from <- function(map, from, mover, weather, mines, engineers, cpa, index) 
     cp[!map_lgl(steps, "allowed")] <- Inf
     list(to = to, cp = cp)
   }
+  if (!is.null(mines) && !any(map_near(map, from, index) %in% mines$hex)) mines <- NULL
   if (!is.null(mines) || !index$plain || !simple_hex(from)) return(find())
-  key <- paste(from, paste(mover, collapse = "+"), paste(weather$kind, collapse = "+"), paste(weather$sections, collapse = "+"), paste(engineers, collapse = "+"),
-               cost_rulings(), sep = "|")
+  key <- paste(from, paste(mover, collapse = "+"), local_sky(weather, map_near(map, from, index)), paste(engineers, collapse = "+"), cost_rulings(), sep = "|")
   if (is.null(index$ways[[key]])) index$ways[[key]] <- find()
   index$ways[[key]]
 }

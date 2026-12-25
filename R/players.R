@@ -153,7 +153,7 @@ pick_some <- function(x, n = 1) x[sample.int(length(x), min(n, length(x)))]
 
 pick_row <- function(x) x[sample.int(nrow(x), min(1, nrow(x))), ]
 
-active_units <- function(state, side) filter(state$units, .data$active, .data$side == .env$side)
+active_units <- function(state, side) pick_rows(state$units, which(state$units$active & state$units$side == side))
 
 free_units <- function(state, side) {
   filter(active_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$cohesion > -26)
@@ -242,8 +242,9 @@ movers <- function(state, side) {
 }
 
 with_ammunition <- function(state, units) {
-  if (!state$options$logistics) return(units)
-  units[map2_lgl(units$unit_id, units$hex, \(id, hex) usable_stock(state, hex, units$side[1], id)$ammunition >= max(1, ammunition_load(state, id))), ]
+  if (!state$options$logistics || nrow(units) == 0) return(units)
+  held <- map2_dbl(units$unit_id, units$hex, \(id, hex) sum(state$supplies$ammunition[usable_supplies(state, hex, units$side[1], id)]))
+  units[held >= pmax(1, ammunition_loads(state, units$unit_id)), ]
 }
 
 can_run <- function(state, id, points) {
