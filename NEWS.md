@@ -33,6 +33,15 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   read, so only facilities built in play repaired anything, and Benghazi was no major facility in Crusader.
 * `send_patrol()` counts the light tanks of a mixed unit or headquarters and takes the losses of the patrol from them
   (16.11, 16.12). It read the first model of the unit only.
+* Desert raiders. `raid_hex()` and `raid_on_rommel()` made from the next hex pay for entering the hex, and the raider may be
+  spotted there before the raid, where the enemy controls the hex (27.41, 27.42, 27.62). So does an interception. A raid is
+  made in the movement segment of the raider's side (27.52). The same raider meets a convoy once in a stage, wherever the
+  convoy is (27.57).
+* A raider may travel before it draws its weekly fuel, so that up to five stages pass between two draws, as the example in
+  27.35 has it. Only one that ended a game-turn without a draw waits. It could not move in a new game-turn until it had drawn.
+* A raid on planes takes a tenth of all planes in the hex, the type named in `raid_hex(plane = )` first (27.54), and the SAS
+  its share of each type (27.86). Both counted each squadron on its own and rounded up every time. Planes in the air are
+  spared.
 * Patrols, second round. Only the phasing side sends one, with whole points and no unit named twice (16.12). An infantry
   point lost on patrol takes the truck that carried it (16.33). `patrol_report()` measures against the strength the
   units had when the patrol came (16.51). A hex counts as barraged by its mark, not by a name found in the log (16.21).

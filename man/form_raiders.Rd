@@ -36,7 +36,9 @@ raid_hex(
   replacements = NULL,
   second_roll = roll_d6(),
   cargo = NULL,
-  convoy = NULL
+  convoy = NULL,
+  plane = NULL,
+  spot_roll = roll_d6()
 )
 
 intercept_convoy(
@@ -47,10 +49,17 @@ intercept_convoy(
   replacements = NULL,
   second_roll = roll_d6(),
   exit_path = NULL,
-  cargo = NULL
+  cargo = NULL,
+  spot_roll = roll_d6()
 )
 
-raid_on_rommel(state, unit, roll = roll_2d6(), kin = FALSE)
+raid_on_rommel(
+  state,
+  unit,
+  roll = roll_2d6(),
+  kin = FALSE,
+  spot_roll = roll_d6()
+)
 
 land_commandos(
   state,
@@ -99,6 +108,10 @@ sas_raid(state, unit, roll = roll_d6())
 
 \item{convoy}{The truck convoy; for \code{raid_hex()} the first one in the hex if \code{NULL}.}
 
+\item{plane}{Type of plane that a raid on planes hits first (27.54).}
+
+\item{spot_roll}{Die for spotting the raider as it enters an enemy-controlled hex to raid (27.41, 27.43).}
+
 \item{exit_path}{Hexes by which the raider leaves after an interception.}
 
 \item{kin}{See \code{\link[=raid_rommel]{raid_rommel()}}.}
@@ -124,14 +137,16 @@ it then has 30 capability points and comes back on the map where the move ends
 \code{move_raider()} moves a raider as a recce vehicle unit out of
 sight (27.3, 27.32, 27.33), never above 50 capability points (27.37), never
 into an enemy-occupied hex except to raid (27.42) and, in the logistics game,
-only after its weekly draw (27.35); each enemy-controlled hex entered asks for
+unless it ended the last game-turn without its weekly draw (27.35); each enemy-controlled hex entered asks for
 a spotting roll and a 6 eliminates the raider (27.34, 27.41, 27.43).
 \code{supply_raider()} makes the weekly draw in a friendly dump, oasis or bir and
 \code{check_raider_supply()} removes raiders without water at the end of the
 game-turn (27.35). \code{spot_raider()} lets an enemy unit in the hex of a raider
 pay one capability point to try, once in a stage (27.44). \code{raid_hex()} carries
 out a raid with the limits of \code{\link[=raid_allowed]{raid_allowed()}} and applies its result (27.5,
-27.52 to 27.58). \code{intercept_convoy()} stops an enemy truck convoy that passes
+27.52 to 27.58); from a hex beside the target the raider first enters it, for the
+points of the terrain and at the risk of being spotted (27.41, 27.42).
+\code{intercept_convoy()} stops an enemy truck convoy that passes
 within four capability points and raids it (27.59). \code{raid_on_rommel()} is the
 raid of 27.6. \code{land_commandos()} puts Layforce or the SAS ashore or drops the
 SAS from the air (27.72, 27.73, 27.75, 27.81, 27.83), \code{commando_in_supply()}
