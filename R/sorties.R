@@ -2209,7 +2209,7 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   me <- unit_of(state, unit)
   require_step(state, "truck convoy")
   require_rule(me$side == "commonwealth", "30.5", "Only the Commonwealth moves troops by sea.")
-  require_rule(me$cp_spent == 0, "30.55", paste(me$name, "has spent points this stage."))
+  require_rule(me$cp_spent <= get_mark(state, me$unit_id, "barraged cp"), "30.55", paste(me$name, "has spent points this stage."))
   home <- hex_id(locations$hex[[match(from, locations$place)]])
   there <- hex_id(locations$hex[[match(to, locations$place)]])
   require_rule(me$hex %in% c(home, from), "30.55", paste(me$name, "is not in", from))
@@ -2220,7 +2220,10 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   # unit without stacking points counts a half and takes the one place of a small port.
   way <- paste("sea transfer from", from, "to", to)
   size <- transport_points(state, me$unit_id) + get_mark(state, way, "points sent")
-  require_rule(sea_transfer_allowed(from, to, size, level(from), level(to)), "30.54", paste("The ports do not handle", size, "stacking points."))
+  landed <- get_mark(state, to, "tons in")
+  require_rule(sea_transfer_allowed(from, to, size, level(from), level(to), landed), "30.54", paste("The ports do not handle", size, "stacking points."))
+  require_rule(landed <= port_capacity(to, level(to), get_mark(state, to, "stacking in") + own)$tons, "30.57",
+               paste(to, "has taken in", landed, "tons and has no room for the troops."))
   used <- paste("sea transfer", c(from, to))
   require_rule(way %in% state$done || !any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")
   closed <- map_lgl(c(from, to), \(port) {

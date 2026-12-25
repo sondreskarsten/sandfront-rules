@@ -140,7 +140,9 @@ left after anti-armor fire (11.0). Morale is that of the largest units (15.63,
 Units with ratings in parentheses that defend alone come under 15.18. Engaged
 units are marked (15.81) and a unit at cohesion -17 or out of ammunition
 surrenders (15.88). In the logistics game a unit without water does not assault
-and defends with half its own raw points (52.51, 52.52), as \code{\link[=supply_limits]{supply_limits()}} gives it; an Italian battalion without pasta
+and defends with half its own raw points (52.51, 52.52), as \code{\link[=supply_limits]{supply_limits()}} gives it; tanks, armored cars,
+reconnaissance units and infantry in armored vehicles without fuel in their hex attack neither armor nor hexes (49.4 of
+the 1979 errata); an Italian battalion without pasta
 that combat takes to cohesion -10 or worse is disorganized as at -26 (52.6). A forced retreat along a named path stops
 before a hex without room, and the hexes not covered count as short (9.35). \code{duty_to_attack()} lists the hexes the phasing side must
 attack (10.31). \code{unmet_duty()} lists those of them that were not attacked when

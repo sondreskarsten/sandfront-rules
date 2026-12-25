@@ -53,6 +53,7 @@ options <- tribble(
   "F209", "How much fuel can be taken from abandoned or broken down enemy vehicles (49.17)?", "the fuel their trucks carried as cargo", "that and the fuel in their own tanks", NA, NA,
   "F210", "May a ground support unit without a friendly combat unit in its hex react (8.53, 35.12)?", "yes, or it is eliminated (35.12)", "never; it is eliminated (8.53)", NA, NA,
   "F211", "Which unit comes back when a substitute was withdrawn (20.85)?", "the substitute, which is the one that left", "none; the unit that the schedule names is still in play", NA, NA,
+  "F212", "How far is it by sea from Tripolitania to Nofilia for a coastal ship (56.31)?", "one box, 12.5 points", "one hex, 1 point", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -222,6 +223,7 @@ resolved <- tribble(
   "F209", "A", "inferred", "21.43 leaves a broken down truck its cargo; no case leaves a vehicle the fuel of its unit.",
   "F210", "A", "inferred", "35.12 is the case of the unit itself, and its sentence on the unit alone has no effect under 8.53a; 8.53a keeps its effect on truck convoys.",
   "F211", "A", "inferred", "20.76 returns units that were withdrawn, and the substitute is the unit that was.",
+  "F212", "A", "inferred", "Chart 8.89 has four equal legs from Tunis to Nofilia, and four boxes are the whole move of a ship.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

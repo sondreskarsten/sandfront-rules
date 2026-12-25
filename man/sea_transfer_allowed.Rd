@@ -9,7 +9,8 @@ sea_transfer_allowed(
   to = "Tobruk",
   stacking = 1,
   from_level = port_spec(from)$level,
-  to_level = port_spec(to)$level
+  to_level = port_spec(to)$level,
+  tons = 0
 )
 }
 \arguments{
@@ -18,6 +19,8 @@ sea_transfer_allowed(
 \item{stacking}{Stacking points; units without stacking points count half.}
 
 \item{from_level, to_level}{Efficiency levels.}
+
+\item{tons}{Supplies that the port of destination has taken in this stage (30.57).}
 }
 \value{
 A logical.

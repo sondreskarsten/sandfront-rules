@@ -31,7 +31,6 @@ sail_coastal(
   state,
   ship = "Coaster",
   to = "Benghazi",
-  sea_hexes = 1,
   load = NULL,
   unload = TRUE
 )
@@ -71,8 +70,6 @@ open_cairo(state, hex = "E1730")
 
 \item{to}{Port of destination.}
 
-\item{sea_hexes}{Sea hexes to it.}
-
 \item{load}{Named amount to load before sailing, such as \code{c(fuel = 800)}.}
 
 \item{unload}{Whether the cargo is unloaded on arrival.}
@@ -104,7 +101,13 @@ themselves at the end of a stage without bombs (55.18).
 56.31) and \code{sail_coastal()} moves it in the truck convoy phase only (56.32): 50
 points, one for a sea hex and five each to load and to unload (56.34), one kind
 of supplies at a time and never troops, tanks or guns, not into a port at level
-zero or one the enemy holds (56.33). It may go on after unloading while its
+zero or one the enemy holds (56.33). Four of the boxes west of map A make a
+stage (56.31 in the 1979 errata), so one box counts 12.5 points; the way is the
+shortest by sea, and the last box ends off Nofilia, as in chart 8.89 (open point
+F212). A ship whose
+points run out stays at sea and goes on, or turns back, in the next stage. One
+that arrives with fewer than five points keeps its cargo until then; sail it to
+the port where it lies to unload. It may go on after unloading while its
 points last and needs no fuel (56.35). Coastal and tactical shipping cannot be
 attacked (56.33, 58.1).
 
@@ -123,7 +126,8 @@ game <- game_new(printed_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
   set_port("Tobruk") |>
   add_dump("Tripoli", "axis", fuel = 8000) |>
   add_coastal_ship("Coaster", "Tripoli", tons = 500) |>
-  sail_coastal("Coaster", "Benghazi", sea_hexes = 30, load = c(fuel = 4000))
+  sail_coastal("Coaster", "Benghazi", load = c(fuel = 4000))
+game_log(game, 1)
 game$ports
 stock(game, "A4827", "axis")
 roll_bizerta(game, roll = 12) |> game_log(1)

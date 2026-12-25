@@ -1497,7 +1497,9 @@
       },
       {
        "at": "Dekheila E3512",
-       "sgsu": 2,
+       "sgsu": 1,
+       "sgsu_printed": 2,
+       "erratum": "63.3",
        "planes": {"Albacore": 24}
       },
       {

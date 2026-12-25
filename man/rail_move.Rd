@@ -54,7 +54,9 @@ unit that enters the map goes to A2802, or along the road east to the first
 hex where it leaves no more than five stacking points (8.85); it stops with a
 rule violation when no hex before the enemy has room. Units may leave a box
 in the stage in which they arrive (errata to 8.86). The boxes have no
-stacking limit, and supplies and water without end (8.87, 8.88).
+stacking limit and water without end (8.87); they are dumps with room without
+limit (8.88), so the fuel comes from what lies there. The unit pays for the
+whole way when it starts, and one that turns back uses the rest of it.
 \code{in_transit()} tells where a unit off the map is.
 }
 \examples{

@@ -57,3 +57,84 @@ test_that("22.61, 22.7: the tank delivery and recovery squadrons are in the game
   expect_length(squads(arrive(landed)), 3)
   expect_equal(unname(squads(arrive(advance_to(game_new(example_map(), turn = 24, stage = 3, strict = FALSE), "arrival")))), "Tripoli")
 })
+
+test_that("63.3, 63.33: the Commonwealth places two airfields before El Alamein, Dekheila has one ground support unit, Wadi Natrun a landing strip", {
+  skip_on_cran()
+  game <- scenario_game("The Last Chance", air = TRUE)
+  expect_identical(game$setup_crews[["Commonwealth"]], 37)
+  expect_identical(game$setup_pools$real[game$setup_pools$case %in% "63.33" & game$setup_pools$kind %in% "airfield"], 2)
+  expect_identical(game$works$kind[game$works$hex %in% hex_id("E2418")], "landing strip")
+})
+
+test_that("49.4: tanks without fuel do not assault, and tanks without fuel in defence give the attacker two columns", {
+  battle <- function(axis_fuel, fuel) {
+    game <- game_new(example_map(), turn = 50, logistics = TRUE, strict = FALSE) |>
+      add_custom_unit("Pz", "German", "C2004", strength_of("Pz III H", 8)) |>
+      add_custom_unit("Foot", "German", "C2004", strength_of("m", 8, "German")) |>
+      add_custom_unit("RTR", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 6)) |>
+      add_dump("C2004", "axis", ammunition = 500, fuel = axis_fuel, stores = 50, water = 50) |>
+      add_dump("C2003", "commonwealth", ammunition = 500, fuel = fuel, stores = 50, water = 50)
+    game$weather <- list(kind = "normal", sections = LETTERS[1:5])
+    game
+  }
+  refused <- expect_error(close_assault(battle(0, 50), "Pz", "C2003"), class = "rule_violation")
+  expect_equal(refused$case, "49.4")
+  steps <- function(fuel) {
+    done <- close_assault(battle(50, fuel), c("Pz", "Foot"), "C2003", attacker_roll = 33, defender_roll = 33, morale_rolls = c(33, 33))
+    paste(done$log$text, collapse = " ")
+  }
+  expect_false(identical(steps(0), steps(50)))
+  expect_no_error(close_assault(battle(0, 50), "Foot", "C2003", attacker_roll = 33, defender_roll = 33, morale_rolls = c(33, 33)))
+})
+
+test_that("Map erratum: hexside D2228/D2328 is an escarpment, and D2328 is the upper hex as on both sides of it", {
+  expect_equal(hexside(printed_map(), "D2328", "D2228")$feature, hexside(printed_map(), "D2328", "D2227")$feature)
+  expect_true(any(str_detect(hexside(printed_map(), "D2328", "D2228")$feature, "escarpment")))
+})
+
+test_that("3.36, 3.4: strengths in parentheses defend a lone headquarters and do not attack beside a unit with plain strengths", {
+  staff <- strength_of("b", 1, "Italian")
+  expect_true(staff$close_assault_defense_paren)
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Staff", "Italian", "C2005", staff, category = "headquarters") |>
+    add_custom_unit("Clerks", "Italian", "C2007", category = "headquarters") |>
+    add_custom_unit("Brigade", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 6), stacking = 3)
+  game$clock$player_a <- "commonwealth"
+  near <- move_unit(game, "Brigade", "C2004")
+  expect_true(near$units$active[near$units$name == "Staff"])
+  gunless <- game
+  gunless$strength$close_assault_defense[gunless$strength$model == "b"] <- 0
+  gone <- move_unit(gunless, "Brigade", "C2004")
+  expect_false(gone$units$active[gone$units$name == "Staff"])
+  paren <- strength_of("m", 3, "Italian")
+  paren$close_assault_attack_paren <- TRUE
+  beside <- add_custom_unit(game, "Soft", "Italian", "C2103", paren)
+  expect_false(sandfront:::plain_rating(beside, "C2103", "axis", "close_assault_attack"))
+  beside <- add_custom_unit(beside, "Foot", "Italian", "C2103", strength_of("m", 3, "Italian"))
+  expect_true(sandfront:::plain_rating(beside, "C2103", "axis", "close_assault_attack"))
+})
+
+test_that("30.55, 30.57: a barraged unit goes by sea, and troops need room in a port that took in supplies", {
+  game <- game_new(printed_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
+    set_port("Tobruk", 5) |>
+    add_custom_unit("Foot", "Commonwealth", "E3613", strength_of("m", 5, "Commonwealth"), stacking = 1)
+  game$clock$player_a <- "commonwealth"
+  id <- game$units$unit_id[game$units$name == "Foot"]
+  tired <- sandfront:::set_units(game, id, cp_spent = 3)
+  expect_error(move_by_sea(tired, "Foot"), class = "rule_violation")
+  barraged <- sandfront:::set_mark(tired, id, "barraged cp", 3, "stage")
+  expect_equal(move_by_sea(barraged, "Foot")$units$hex, "C4807")
+  room <- port_capacity("Tobruk", 5)$tons
+  full <- expect_error(move_by_sea(sandfront:::set_mark(game, "Tobruk", "tons in", room, "stage"), "Foot"), class = "rule_violation")
+  expect_equal(full$case, "30.57")
+  expect_false(sea_transfer_allowed("Alexandria", "Tobruk", 3, 5, 5, tons = room) && !sea_transfer_allowed("Alexandria", "Tobruk", 3, 5, 5))
+})
+
+test_that("23.11: engineers enter an enemy zone of control where a friendly unit stands", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Sappers", "Commonwealth", "C2003", category = "engineer") |>
+    add_custom_unit("Pz", "German", "C2005", strength_of("Pz III H", 8), stacking = 3)
+  expect_error(move_unit(game, "Sappers", "C2004"), class = "rule_violation")
+  held <- add_custom_unit(game, "Staff", "Commonwealth", "C2004", category = "headquarters")
+  expect_equal(move_unit(held, "Sappers", "C2004")$units$hex[1], "C2004")
+})

@@ -38,7 +38,9 @@
 #' Units with ratings in parentheses that defend alone come under 15.18. Engaged
 #' units are marked (15.81) and a unit at cohesion -17 or out of ammunition
 #' surrenders (15.88). In the logistics game a unit without water does not assault
-#' and defends with half its own raw points (52.51, 52.52), as [supply_limits()] gives it; an Italian battalion without pasta
+#' and defends with half its own raw points (52.51, 52.52), as [supply_limits()] gives it; tanks, armored cars,
+#' reconnaissance units and infantry in armored vehicles without fuel in their hex attack neither armor nor hexes (49.4 of
+#' the 1979 errata); an Italian battalion without pasta
 #' that combat takes to cohesion -10 or worse is disorganized as at -26 (52.6). A forced retreat along a named path stops
 #' before a hex without room, and the hexes not covered count as short (9.35). `duty_to_attack()` lists the hexes the phasing side must
 #' attack (10.31). `unmet_duty()` lists those of them that were not attacked when
@@ -295,6 +297,23 @@ fight_cp <- function(state, id, assault = FALSE, probe = FALSE, barrages = FALSE
   combat_cp(TRUE, any(row$assault) || assault, any(row$probe) || probe, any(row$barrages) || barrages, any(row$barraged))
 }
 
+# 49.4 (1979 errata): tanks, armored cars, recce and infantry with armor in its vehicles. Other infantry gets out of its
+# trucks to assault.
+out_of_fuel <- function(state, id) {
+  if (!state$options$logistics) return(FALSE)
+  unit <- unit_of(state, id)
+  own <- filter(strength_in(state, id), .data$toe > 0)
+  carried <- any(own$class == "infantry" & coalesce(own$armor_protection, 0) > 0) && !is.na(carrier_of(state, id))
+  (carried || any(is_tank(own$class) | own$class == "recce")) && held_in(state, unit$hex, unit$side, "fuel") <= 0
+}
+
+# 15.17, 3.4 (1979 errata): strengths in parentheses count when no unit in the hex has the rating without them.
+plain_rating <- function(state, hexes, side, rating) {
+  ids <- state$units$unit_id[state$units$active & state$units$side == side & state$units$hex %in% hexes]
+  own <- strength_in(state, ids)
+  any(own$toe > 0 & coalesce(own[[rating]], 0) > 0 & !own[[paste0(rating, "_paren")]] %in% TRUE)
+}
+
 may_fight <- function(state, id, ...) {
   !is_phasing(state, state$units$side[match(id, state$units$unit_id)]) || fight_cp(state, id, ...) <= voluntary_left(state, id)
 }
@@ -532,14 +551,15 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   require_organized(guns)
   require_rule(!any(guns$retreated), "14.12", "Units that retreated before assault into the hex do not fire.")
   require_rule(!any(is_withheld(state, guns$unit_id)), "14.11", "Units withheld from combat do not fire.")
+  dry <- if (phasing) map_lgl(guns$unit_id, \(id) out_of_fuel(state, id)) else FALSE
+  require_rule(!any(dry), "49.4", paste(paste(guns$name[dry], collapse = ", "), "has no fuel and does not attack armor."))
   shot <- paste("anti-armor", side, hex)
   require_rule(!shot %in% state$done, "14.22", paste("Hex", hex, "has been fired on."))
   foes <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side != .env$side)
   require_rule(nrow(foes) > 0, "14.12", paste("There is no enemy in", hex))
   spent <- get_mark(state, guns$unit_id, "combat anti-armor toe")
   used <- pmap(list(guns$unit_id, toe %||% rep(Inf, nrow(guns)), spent), \(id, limit, skip) use_toe(strength_in(state, id), "anti_armor", limit, skip))
-  rated <- list_rbind(used) |> filter(.data$toe > 0)
-  alone <- !any(!rated$anti_armor_paren %in% TRUE)
+  alone <- !plain_rating(state, unique(guns$hex), side, "anti_armor")
   raw <- sum(map_dbl(used, \(t) raw_points(t, "anti_armor", alone)))
   require_rule(raw > 0, "14.11", "These units have no anti-armor points left.")
   for (i in seq_len(nrow(guns))) state <- spend_ammunition(state, guns[i, ], ammunition_use(sum(used[[i]]$toe), "anti-armor"), "anti-armor")
@@ -731,7 +751,7 @@ assault_party <- function(state, attackers, hex, toe = NULL) {
       own <- state$units[match(setdiff(with_attached(state, id), ids), state$units$unit_id), ]
       if (nrow(own) == 0) next
       able <- !own$category %in% c("truck", "sgsu") & map_lgl(own$hex, \(h) hexes_adjacent(h, hex)) & own$reserve < 1 & !is_back(own) &
-        !is_withheld(state, own$unit_id) & map_lgl(own$unit_id, \(each) may_fight(state, each, assault = TRUE))
+        !is_withheld(state, own$unit_id) & map_lgl(own$unit_id, \(each) may_fight(state, each, assault = TRUE) && !out_of_fuel(state, each))
       ids <- c(ids, own$unit_id[able])
       state <- note(state, "15.22", unit_of(state, id)$name, " assaults with ", paste(own$name[able], collapse = ", "),
                     if (any(!able)) paste0("; ", paste(own$name[!able], collapse = ", "), " cannot assault ", hex))
@@ -782,6 +802,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     for (i in seq_len(nrow(units))) {
       limits <- supply_limits(state, units$unit_id[i])
       require_rule(limits$may_assault, limits$case, paste0(units$name[i], " lacks ", limits$lacks, " and does not assault."))
+      require_rule(!out_of_fuel(state, units$unit_id[i]), "49.4", paste(units$name[i], "has no fuel and does not assault."))
     }
   }
   require_rule(!paste("assault", hex) %in% state$done, "15.23", paste("Hex", hex, "has been assaulted."))
@@ -827,7 +848,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   available <- sum(mine$toe[coalesce(mine$close_assault_attack, 0) > 0])
   probe <- is_probe(sum(attack$toe) + sum(spent) + elsewhere, available)
   require_points_to_fight(state, units$unit_id, assault = !probe, probe = probe)
-  alone_a <- !any(coalesce(attack$close_assault_attack, 0) > 0 & attack$toe > 0 & !attack$close_assault_attack_paren %in% TRUE)
+  alone_a <- !plain_rating(state, from, side, "close_assault_attack")
   raw_a <- raw_points(attack, "close_assault_attack", alone_a)
 
   held <- is_withheld(state, fighting$unit_id) | is_back(fighting)
@@ -1261,6 +1282,7 @@ end_combat <- function(state) {
     cost <- fight_cost(row)
     if (cost > 0) {
       state <- spend_cp(state, row$unit_id, cost) |> check_pasta(row$unit_id)
+      if (row$barraged && !row$assault && !row$probe && !row$barrages) state <- add_count(state, row$unit_id, "barraged cp", cost, "stage")
       # 52.42: capability points spent in combat make the water of vehicles and trucks due as movement does.
       if (state$options$logistics) state <- charge_vehicle_water(state, row$unit_id)
     }
