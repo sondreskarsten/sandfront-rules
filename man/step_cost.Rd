@@ -41,7 +41,7 @@ A tibble with \code{cp}, \code{breakdown}, \code{allowed} and \code{case}.
 }
 \description{
 \code{step_cost()} gives the capability points and breakdown points for entering a
-hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5). The cost depends on the kind of unit and on the hex
+hex across one hexside (8.3, 8.4, 8.37, 21.21, 26.2, 29.4, 29.5, 29.58). The cost depends on the kind of unit and on the hex
 and the hexside (8.31), and some steps are closed to some units (8.32). A road
 replaces the hex cost and cancels hexsides (8.33). A track halves hex and
 hexside costs and breakdown points (8.46 with the errata to 8.37), except for
@@ -55,9 +55,14 @@ units and motorcycles enter and leave a salt marsh only by road or track
 (8.44), and light trucks and motorcycles never enter desert (8.45). Villages,
 birs and oases cost what the terrain of their hex costs (8.48). In a rainstorm
 a road gives the breakdown points of a track (21.37). Prohibited steps return
-\code{allowed = FALSE} and the case.
+\code{allowed = FALSE} and the case. In a rainstorm the delta can be neither entered
+nor left (29.58).
 }
 \details{
+No hex costs less than half a point (8.31). A road or a railroad carries every
+unit over the major river without the points for the river, because it is a
+bridge. By rail through a swamp the other hexsides still count.
+
 Whether a road lifts the ban on vehicles crossing an escarpment is open point
 F102, and the cost of an enemy minefield with engineers is F36.
 }

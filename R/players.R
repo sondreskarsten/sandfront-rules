@@ -1529,13 +1529,13 @@ random_orders <- list(
   repair_hex = function(state, side) {
     broken <- unique(state$vehicles$hex[state$vehicles$status %in% c("broken down", "captured", "destroyed") & on_map(state$vehicles$hex)])
     held <- setdiff(intersect(broken, active_units(state, side)$hex), controlled_hexes(state, other_side(side)))
-    held <- held[map_lgl(held, \(hex) weather_effects(weather_at(state$weather, hex))$field_repair)]
+    held <- held[map_lgl(held, \(hex) weather_effects(weather_over(state, hex))$field_repair)]
     map(held, \(hex) order_of("repair_hex", hex, side))
   },
   repair_vehicles = function(state, side) {
     broken <- filter(state$vehicles, .data$status == "broken down", !.data$towed_phase, !.data$towed_stage, .data$hex %in% active_units(state, .env$side)$hex)
     broken <- broken[!broken$hex %in% controlled_hexes(state, other_side(side)), ]
-    one <- pick_row(broken[map_lgl(broken$hex, \(hex) weather_effects(weather_at(state$weather, hex))$field_repair), ])
+    one <- pick_row(broken[map_lgl(broken$hex, \(hex) weather_effects(weather_over(state, hex))$field_repair), ])
     map(seq_len(nrow(one)), \(i) order_of("repair_vehicles", one$hex, one$model, side = side))
   },
   send_patrol = function(state, side) {
@@ -1550,7 +1550,7 @@ random_orders <- list(
     pairs <- list_rbind(map(seq_len(nrow(units)), \(i) tibble(unit_id = units$unit_id[i], from = units$hex[i], hex = foes[hex_distance(rep(units$hex[i], length(foes)), foes) <= 3])))
     pair <- pick_row(pairs)
     if (nrow(pair) == 0 || get_mark(state, pair$from, "patrol points sent") >= 2 || get_mark(state, pair$hex, "patrol points received") >= 3) return(list())
-    storm <- map_lgl(c(pair$from, pair$hex), \(hex) weather_effects(weather_at(state$weather, hex))$patrols)
+    storm <- map_lgl(c(pair$from, pair$hex), \(hex) weather_effects(weather_over(state, hex))$patrols)
     if (all(storm)) list(order_of("send_patrol", pair$unit_id, pair$hex, 1)) else list()
   }
 )
