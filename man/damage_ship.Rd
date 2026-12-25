@@ -19,7 +19,8 @@ ship_may_sail(
   current = 6,
   stages_in_port = 2,
   stages_at_sea = 0,
-  port = "Alexandria"
+  port = "Alexandria",
+  mending = FALSE
 )
 
 chariot_raid(roll = roll_d6(), dice = roll_d6(3))
@@ -45,6 +46,9 @@ chariot_raid(roll = roll_d6(), dice = roll_d6(3))
 
 \item{port}{\code{"Alexandria"} or \code{"Valletta"}.}
 
+\item{mending}{Whether the ship fell below half its gun rating and is under
+repair: it then needs more than half to sail, not just half.}
+
 \item{roll}{One die.}
 
 \item{dice}{Dice for damage.}
@@ -68,8 +72,9 @@ ship_bombardment(6, "BB", distance = 1)
 chariot_raid(roll = 1, dice = c(3, 4, 5))
 coastal_battery(raw = 12, vulnerability = 6)
 coastal_battery(raw = 12, vulnerability = 4, emplaced = TRUE)
-# A ship below half of its gun rating stays in port
+# A ship below half of its gun rating stays in port until it has more than half
 ship_may_sail(gun = 6, current = 2)
+ship_may_sail(gun = 6, current = 3, mending = TRUE)
 ship_may_sail(gun = 6, current = 4, stages_in_port = 4, stages_at_sea = 2)
 }
 \seealso{

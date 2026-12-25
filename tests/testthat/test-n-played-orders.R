@@ -189,8 +189,9 @@ positions <- list(
   },
   reconnoitre_lane = \() air(turn = 20) |> add_planes("167 Maryland", 12, "Luqa", squadron = "69 Sqn") |> convoy(spotted = FALSE) |>
     fly_mission("69 Sqn", "lane 2", "convoy reconnaissance"),
-  guard_lanes = \() air(turn = 20) |> add_planes("Bf. 110", 12, "Sicily", "German", "ZG 26") |> convoy(),
-  bomb_lanes = \() air(turn = 20) |> add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |> convoy(),
+  guard_lanes = \() air(turn = 20) |> add_planes("Bf. 110", 12, "Sicily", "German", "ZG 26") |> convoy() |> mark("ZG 26", "role", 2, "turn"),
+  bomb_lanes = \() air(turn = 20) |> add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |> convoy() |> mark("37 Sqn", "role", 2, "turn"),
+  designate_strategic = \() air(turn = 20) |> add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn"),
   deliver_by_air = \() air() |> add_planes("Bombay Mk. I", 6, "C2002", squadron = "216 Sqn") |> field("C2002", "commonwealth") |> field("C2008", "commonwealth") |>
     add_dump("C2002", "commonwealth", ammunition = 50, stores = 50, fuel = 50) |> fly_mission("216 Sqn", "C2008", "transport", configuration = 2),
   land_commandos = \() land(turn = 20) |> add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004", rifles(4)) |> field("C2009", "axis"),
@@ -291,6 +292,33 @@ in_games <- c(
 )
 
 test_that("every order of the plan is carried out in a game or in a position", {
-  expect_setequal(setdiff(game_actions()$action, c(in_games, names(positions))), "augment_anti_tank")
-  expect_setequal(setdiff(c(in_games, names(positions)), game_actions()$action), character())
+  expect_identical(setdiff(game_actions()$action, c(in_games, names(positions), "augment_anti_tank")), character())
+  expect_identical(setdiff(c(in_games, names(positions)), game_actions()$action), character())
+})
+
+# A bare `side` in filter() is the column of the table and not the argument of the function, so such a condition is always true or an error.
+test_that("no condition on a table takes its column `side` for the argument", {
+  space <- asNamespace("sandfront")
+  parts <- function(e) Filter(\(a) !(is.symbol(a) && !nzchar(as.character(a))), as.list(e))
+  bare <- function(e) {
+    if (is.symbol(e)) return(identical(e, quote(side)))
+    if (!is.call(e) || as.character(e[[1]])[1] %in% c("$", "function", "\\")) return(FALSE)
+    any(vapply(parts(e)[-1], bare, logical(1)))
+  }
+  masked <- function(e) {
+    if (!is.call(e) && !is.pairlist(e)) return(FALSE)
+    here <- is.call(e) && is.symbol(e[[1]]) && as.character(e[[1]]) %in% c("filter", "mutate", "summarise") && any(vapply(parts(e)[-(1:2)], bare, logical(1)))
+    here || any(vapply(parts(e), masked, logical(1)))
+  }
+  functions <- c(Filter(is.function, as.list(space)), space$random_orders)
+  expect_identical(setdiff(names(Filter(\(f) masked(body(f)), functions)), "augment_anti_tank"), character())
+})
+
+test_that("62.34: the trucks of the enemy do not count against the limit near Tobruk", {
+  game <- scenario_game("Operation Crusader", printed_map(), logistics = TRUE)
+  pools <- game$setup_pools[game$setup_pools$case == "62.34" & game$setup_pools$side == "commonwealth" & game$setup_pools$kind == "trucks", ]
+  skip_if(nrow(pools) == 0)
+  town <- sandfront:::port_hexes("Tobruk")[1]
+  game <- add_custom_unit(game, "Enemy column", "Italian", "C4507", category = "truck", trucks = c(0, 100, 0))
+  expect_no_error(place_setup_trucks(game, "commonwealth", pools$pool[1], town, c(0, 1, 0)))
 })
