@@ -124,6 +124,23 @@ test_that("9.14, 20.12: units that found no room in Cairo march out in the movem
   expect_true(all(after$units$cp_spent[after$units$hex != "E1730"] > 0))
 })
 
+test_that("9.33: where the road is full and the Nile closed beside it, a unit leaves Cairo another way", {
+  game <- game_new(printed_map(), strict = FALSE)
+  game <- add_custom_unit(game, "Battalion", "Commonwealth", "E1730", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0))
+  id <- find_unit(game, "Battalion")
+  for (hex in c("E1829", "E1830")) for (i in 1:5) {
+    game <- add_custom_unit(game, paste(hex, i), "Commonwealth", hex, strength_of("m", 6, "Commonwealth"))
+  }
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "commonwealth"
+  reach <- legal_moves(game, id, 15)
+  way <- sandfront:::way_to(game, id, "E1729", 15, reach)
+  expect_equal(tail(way$path, 1), "E1729")
+  moved <- sandfront:::carry_out(game, list(action = "move_unit", arguments = list(id, way$path, off_road = way$off_road)))
+  expect_equal(moved$case, NA_character_)
+  expect_equal(unit_of(moved$state, id)$hex, "E1729")
+})
+
 test_that("9.14, 49.13: a unit without fuel for its whole allowance still leaves a full hex", {
   game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
   for (i in seq_len(9)) game <- add_custom_unit(game, paste("Tanks", i), "Commonwealth", "E1730", strength_of("Pz III H", 6))

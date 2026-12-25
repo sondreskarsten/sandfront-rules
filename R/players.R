@@ -266,15 +266,21 @@ way_to <- function(state, id, goals = NULL, budget = 4, reach = legal_moves(stat
   if (length(goals) > 0 && min(far) >= min(hex_distance(me$hex, goals))) return(NULL)
   mover <- step_movers(state, id)
   mines <- minefields_for(state, side)
-  path <- cheapest_path(state$map, me$hex, target, points, if (timid) c(foes, hostile) else foes, hostile, mover, state$weather, mines, cpa = cpa)
-  if (is.null(path) || length(path) < 2) return(NULL)
+  shut <- if (timid) c(foes, hostile) else foes
+  # 9.33: where the road is full and the terrain beside it closed, the unit takes another way.
+  for (try in 1:5) {
+    path <- cheapest_path(state$map, me$hex, target, points, shut, hostile, mover, state$weather, mines, cpa = cpa)
+    if (is.null(path) || length(path) < 2) return(NULL)
+    aside <- if (mover[1] == "foot") character() else crowded_roads(state, id, path[-1])
+    if (length(aside) == 0) break
+    around <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
+    if (all(around$allowed) && sum(around$cp) <= points) break
+    stuck <- if (all(around$allowed)) aside else path[-1][!around$allowed]
+    if (try == 5 || target %in% stuck) return(NULL)
+    shut <- c(shut, stuck)
+  }
   if (me$hex %in% zones && path[2] %in% hostile) return(NULL)
   if (side == "commonwealth" && any(hex_xy(path)$x < west)) return(NULL)
-  aside <- if (mover[1] == "foot") character() else crowded_roads(state, id, path[-1])
-  if (length(aside) > 0) {
-    around <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
-    if (!all(around$allowed) || sum(around$cp) > points) return(NULL)
-  }
   weight <- stack_points(state, me$hex, units = with_attached(state, id))
   if (!stack_ok(state, target, weight)) return(NULL)
   list(path = path, off_road = aside)
