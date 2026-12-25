@@ -628,6 +628,7 @@ squadron_tow <- function(state, unit, model, path, toe = NULL) {
   require_rule(!any(path[-1] %in% hostile), "22.63", paste(me$name, "may not enter an enemy zone of control."))
   cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, me$side))
   require_rule(all(cost$allowed) && sum(cost$cp) <= limits$tow_cp, "22.65", paste("A squadron tows for at most", limits$tow_cp, "points."))
+  require_tow(state, path, me$side)
   towed <- state$vehicles[row, ]
   state$vehicles$toe[row] <- towed$toe - toe
   state$vehicles <- filter(state$vehicles, .data$toe > 0)

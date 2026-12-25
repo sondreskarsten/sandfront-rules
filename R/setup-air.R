@@ -330,12 +330,19 @@ axis_basing_ok <- function(state) {
   local_rulings(state)
   mine <- filter(state$planes, .data$side == "axis", .data$count > 0, !table_squadron(.data$squadron))
   region <- base_region(mine$base)
-  german <- mine$plane %in% c("He. 111", "Ju. 88D", "Fw. 200 C")
-  in_place <- function(where) sum(mine$count[german & region %in% where])
-  shares <- bomber_basing_ok(state$clock$turn, in_place(c("Africa", "Tripoli")), in_place(c("Italy", "Sicily")), in_place("Crete"))
+  shares <- bomber_shares_ok(state)
   alamein <- !state$options$setup_group %in% 4 || is.na(state$options$scenario) || state$options$group == 5 ||
     share_in_italy_ok(sum(mine$count[region %in% c("Italy", "Sicily")]), sum(mine$count))
   shares && alamein
+}
+
+based_bombers <- c("He. 111", "Ju. 88D", "Fw. 200 C")
+
+bomber_shares_ok <- function(state) {
+  mine <- filter(state$planes, .data$side == "axis", .data$count > 0, .data$plane %in% based_bombers, !table_squadron(.data$squadron))
+  region <- base_region(mine$base)
+  in_place <- function(where) sum(mine$count[region %in% where])
+  bomber_basing_ok(state$clock$turn, in_place(c("Africa", "Tripoli")), in_place(c("Italy", "Sicily")), in_place("Crete"))
 }
 
 #' Flight distance between any two bases

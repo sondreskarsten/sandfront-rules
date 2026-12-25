@@ -4,6 +4,7 @@
 \alias{assign_unit}
 \alias{free_slots}
 \alias{form_battle_group}
+\alias{restore_headquarters}
 \alias{augment_anti_tank}
 \title{Assignments and battle groups in a game}
 \usage{
@@ -12,6 +13,8 @@ assign_unit(state, unit, parent, swap = NULL, limit = NULL)
 free_slots(state, parent)
 
 form_battle_group(state, units, name = "Kampfgruppe")
+
+restore_headquarters(state, headquarters, replacement)
 
 augment_anti_tank(state, unit, replacement, points = 3)
 }
@@ -28,6 +31,8 @@ has in the order of battle.}
 \item{units}{Unit numbers or names of the group.}
 
 \item{name}{Name of the battle group.}
+
+\item{headquarters}{Unit number or name of the eliminated headquarters.}
 
 \item{replacement}{Unit number or name of the anti-tank replacement points.}
 
@@ -60,6 +65,9 @@ at least one German unit and at most two artillery units, all German groups
 together have at most three Italian units, and a group is disbanded when its
 last unit of its own nation is detached: \code{\link[=detach_unit]{detach_unit()}} then sets the others
 free and turns its anti-tank guns into replacement points.
+\code{restore_headquarters()} brings an eliminated headquarters back in the hex of 2
+trained infantry replacement points, while at least half of the units assigned
+to it are left and none of those is attached elsewhere (19.63, 19.67).
 \code{augment_anti_tank()} gives trained anti-tank points in the hex to an Axis
 brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
 battalion (19.91 to 19.97), within \code{\link[=anti_tank_battery_ok]{anti_tank_battery_ok()}} and

@@ -787,7 +787,11 @@ spend_water <- function(state) {
 #' (24.1). `work_projects()` counts the stage for every project whose crew stayed in
 #' the hex and spent no points, and finishes those that are ready.
 #' `repair_vehicles()` tries to repair marked vehicles in a hex (22.0) and
-#' `tow_vehicles()` moves them (21.6). Cargo left with broken down trucks moves and
+#' `tow_vehicles()` moves them (21.6), toward the nearest temporary or major repair
+#' facility (21.67) and never in a hex the enemy controls unless a friendly unit is
+#' there (21.64). A failed field repair cannot come before the towing of the same
+#' phase, because the towing step is played first (21.66). When no facility is on the
+#' map the direction is free. Cargo left with broken down trucks moves and
 #' comes back with them.
 #'
 #' @param state A game.
@@ -940,11 +944,31 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   if (path[1] != hex) path <- c(hex, path)
   cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, side))
   require_rule(all(cost$allowed) && sum(cost$cp) <= towing_allowance(squad), "21.63", paste("Towing covers at most", towing_allowance(squad), "points."))
+  require_tow(state, path, side)
   state <- tow_wreck(state, row, tail(path, 1))
   state$vehicles$hex[row] <- tail(path, 1)
   state$vehicles$towed_stage[row] <- TRUE
   state$vehicles$towed_phase[row] <- TRUE
   note(state, "21.63", model, " towed from ", hex, " to ", tail(path, 1))
+}
+
+require_tow <- function(state, path, side) {
+  own <- unique(state$units$hex[state$units$active & state$units$side == side])
+  for (hex in intersect(path, controlled_hexes(state, other_side(side)))) {
+    require_rule(towing_ok(enemy_zoc = TRUE, friendly_present = hex %in% own), "21.64", paste("Nothing is towed in", hex, "which the enemy controls."))
+  }
+  require_rule(tow_heads_home(repair_distance(state, path[1], side), repair_distance(state, tail(path, 1), side)), "21.67",
+               paste("Vehicles are towed toward the nearest temporary or major repair facility, not from", path[1], "to", tail(path, 1)))
+}
+
+repair_distance <- function(state, hex, side) {
+  facilities <- state$works$hex[state$works$kind == "temporary repair facility" & state$works$side == side]
+  major <- if (side == "commonwealth") unlist(map(c("Alexandria", "Cairo"), hexes_of)) else character()
+  tobruk <- hexes_of("Tobruk")
+  held <- !any(state$units$active & state$units$side != side & state$units$hex %in% tobruk)
+  spots <- keep(unique(c(facilities, major, if (held) tobruk)), on_map)
+  if (length(spots) == 0) return(0)
+  min(hex_distance(rep(hex, length(spots)), spots))
 }
 
 #' Convoys, ports and replacements in a game
