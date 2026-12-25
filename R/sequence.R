@@ -368,6 +368,7 @@ enter_step <- function(state, rolls, recall = NULL) {
     stores = spend_stores(state),
     arrival = announce_arrivals(land_convoys(state)),
     reserve = set_units(state, state$units$unit_id[state$units$side %in% now$side], near_enemy = TRUE),
+    `truck convoy` = keep_rolling_stock(state),
     maintenance = {
       state$vehicles$towed_phase <- FALSE
       state

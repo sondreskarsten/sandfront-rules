@@ -40,7 +40,12 @@ railway_closed(state)
 
 close_railway(state)
 
-buy_rolling_stock(state, hex = "C2002", sets = 1, hexes = 5)
+buy_rolling_stock(
+  state,
+  hex = "C2002",
+  sets = 1,
+  hexes = length(axis_rails(state, hex_id(hex)))
+)
 }
 \arguments{
 \item{state}{A game.}

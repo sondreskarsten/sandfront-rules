@@ -26,7 +26,7 @@ for the map.}
 A game; \code{in_transit()} a tibble with \code{from}, \code{to}, \code{done} and \code{needed}.
 }
 \description{
-\code{rail_move()} carries one stack of Commonwealth units along the railroad in the
+\code{rail_move()} carries one stack of units along the railroad in the
 Commonwealth rail movement phase (8.7, 8.71, 8.72). Once in a stage a stack may
 go east and once a stack may go west (8.74), with at most two stacking points
 (8.75). The units board and leave anywhere on the line (8.77), but they start
@@ -35,8 +35,11 @@ zone of control, and the journey passes no enemy unit or zone (8.73). Hexes
 that are destroyed or not built carry no trains (8.47, 8.76), and no hex west
 of a rail hex that an Axis combat unit holds is used (8.78). A unit that went
 by rail earns no reorganization points in that stage (errata to 8.73): it gets
-the mark \verb{by rail}. Supplies go by rail under 54.3, and the Axis under 54.4
-(errata to 8.71).
+the mark \verb{by rail}. Units do not go the way that supplies went in the stage
+(54.31), and supplies go by rail under 54.3. The Axis moves units along the
+connected rail hexes it controls once it has rolling stock there (errata to
+8.71, 54.41, 54.46), in its truck convoy movement phase (54.43, F206) and with
+900 tons of rolling stock for each stacking point (54.44).
 }
 \details{
 \code{off_map_move()} moves an Axis unit one operations stage between the boxes of

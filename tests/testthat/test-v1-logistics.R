@@ -361,7 +361,7 @@ test_that("19.42, chart 19.5: an Italian infantry division takes an infantry or 
 # V260 --------------------------------------------------------------------
 
 test_that("48.0, 55.13: the Commonwealth ships supplies from port to port within the tons both ports handle in a stage", {
-  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
     add_dump("E3613", "commonwealth", ammunition = 500, fuel = 8000, stores = 5000)
   at <- v1_step(game, "tactical shipping", strict = TRUE)
   shipped <- ship_supplies(at, "Alexandria", "Tobruk", ammunition = 100, fuel = 800, stores = 500)

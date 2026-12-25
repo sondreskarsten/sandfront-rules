@@ -765,7 +765,7 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
     setup$placed[i] <- TRUE
   }
   state$setup <- setup
-  state <- start_strengths(state, group)
+  state <- start_raiders(state) |> start_strengths(group)
   state <- start_supplies(state, group)
   state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()
@@ -775,6 +775,20 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
   apply_scenario_initiative(state)
 }
+
+# 61.31: "one LRDG unit" is a raider that starts formed, not a unit of the order of battle.
+start_raiders <- function(state) {
+  for (i in which(str_detect(state$setup$unit, "LRDG") & !is.na(state$setup$hex))) {
+    line <- state$setup[i, ]
+    state <- add_custom_unit(state, "LRDG 1", "Commonwealth", line$hex, strength_of()[0, ], "raider", 0) |>
+      set_mark("LRDG 1", "on map", 1, "game") |>
+      note("61.31", "LRDG 1 starts in ", line$hex)
+    state$setup$placed[i] <- TRUE
+    state$setup$unresolved[i] <- ""
+  }
+  state
+}
+
 #' Strength changes of the scenarios
 #'
 #' `reduced_toe()` cuts strength points to a fraction and rounds up, as 63.41 does
@@ -2449,7 +2463,7 @@ add_orders <- function(run, tally) {
 }
 
 random_arrivals <- function(state, share = c(axis = 1, commonwealth = 1)) {
-  due <- filter(arrival_dates(), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
+  due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == state$clock$turn, .data$arrives_stage == current_step(state)$stage)
   side <- if_else(due$nation == "Commonwealth", "commonwealth", "axis")
   chosen <- due$unit_id[stats::runif(nrow(due)) < share[side]]
   thin_stacks(arrive(state, units = chosen), "20.12", " lands beside ")

@@ -255,7 +255,7 @@ test_that("41.66: a bombed convoy lands what is left", {
 })
 
 test_that("56.31, 56.32, 56.34, 56.35: a coastal ship carries one kind of supplies on 50 points", {
-  game <- game_new(example_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
+  game <- game_new(printed_map(), turn = 40, logistics = TRUE, strict = FALSE) |>
     add_dump("Tripoli", "axis", fuel = 8000, stores = 100) |>
     add_coastal_ship("Coaster", "Tripoli", tons = 500)
   sailed <- sail_coastal(game, "Coaster", "Benghazi", sea_hexes = 30, load = c(fuel = 4000))

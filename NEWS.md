@@ -5,6 +5,23 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Rommel is in play. He was listed under the sheet name of his counter, so none of the rules in 31.0
   ever applied. He arrives at 20/2 and starts with any German unit in Operation Crusader and the Alamein
   scenarios, whose set-ups do not name him (open point F200).
+* Games without the logistics rules start with the supply units, dummy units and depots that the
+  scenario lists, each with its own ammunition, fuel and motorization points (32.1, 47.3, 60.34, 60.44,
+  61.72, 61.73, 62.62, 62.63, 63.82, 63.83; `place_setup_supply_unit()`). They were one stock in each hex
+  before, and units moved and fought without paying for it. Trucks go first to the infantry that was
+  motorized historically (32.54), and raiders need no water (32.11).
+* 54.31: a railway run carries troops or supplies, not both. The check read a log line that no function
+  wrote, so it never applied.
+* 8.71 (errata), 54.41 to 54.46: the Axis moves units and supplies by rail over at least five connected
+  rail hexes that its combat units went through last, in its truck convoy movement phase, and loses its
+  rolling stock with them. The step in which it could do so was skipped before. Open points F206, F207.
+* 24.9, 54.13: supplies unloaded in a hex without a dump no longer make one. The hex keeps the small
+  limit of chart 54.12, and truck convoys do not load there.
+* 28.16: Axis prisoners leave the game through the Sirte box from A2802. 61.31: the LRDG unit at Jalo
+  starts on the map. 61.38: the 18th Australian Brigade arrives in April 1941 in The Race for Tobruk
+  (`arrival_dates()` has a new argument `scenario`).
+* `random_player()` sends its convoys to the hexes that are short of supplies, one convoy to each, and
+  `moves = Inf` plays every order it finds in a step.
 * `simulate_game()` plays every step of the sequence of play, with the logistics and air rules
   (`logistics`, `air`, both `TRUE`). It played neither before, and moved, fired and assaulted only.
   A player gives the orders: `random_player()` or a function of your own (`player`). New `game_actions()`,
