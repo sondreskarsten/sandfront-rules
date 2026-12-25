@@ -66,7 +66,7 @@ the unit joins the combat record as barraged, the hex counts as barraged
 (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 Alexandria (30.25, ruling F43 for Valletta): \code{sail()} takes it nowhere else and
 it does not bombard, and \code{recall_ships()} moves the ships that bombarded in
-this stage to Alexandria, for the end of the stage. The San Giorgio, a ship of type \code{"SG"},
+this stage, or spent their third stage in a row at sea (30.16), to Alexandria, for the end of the stage. The San Giorgio, a ship of type \code{"SG"},
 fires into the hexes next to it and stays where it is (30.17). \code{hit_ship()} takes damage points off (30.3,
 30.31). \code{move_by_sea()} carries a unit from port to port (30.5, 30.51): between
 ports the Commonwealth controls (30.56), neither closed by bombing or blocked
