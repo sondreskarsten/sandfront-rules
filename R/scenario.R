@@ -2043,7 +2043,7 @@ scenario_rules <- function(name = "Graziani's Offensive") {
     `1` = bind_rows(
       rule("60.32", "refit", "Italian", first, first),
       rule("60.45", "fleet", "commonwealth", first, stage_number(1, 3)),
-      rule("60.47", "replacements", "commonwealth", first, stage_number(date_turn(1940, 11, 1), 1) - 1),
+      if (name != "Full campaign") rule("60.47", "replacements", "commonwealth", first, stage_number(date_turn(1940, 11, 1), 1) - 1),
       rule("60.46", "malta construction", "commonwealth", first, stage_number(date_turn(1940, 10, 1), 1) - 1)
     ),
     `2` = bind_rows(

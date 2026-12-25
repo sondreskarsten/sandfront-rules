@@ -245,6 +245,9 @@ offensive patrol with an air zone reach into the six hexes around them (40.23,
 45.11). At night nothing is fought unless a search found the bombers (39.44,
 41.47).
 
+No mission is flown over a hex where enemy fighters patrol until they have
+fought or gone home (40.26, 45.13, 45.14).
+
 Flak fires at each target group of 46.26 in turn (46.25, 46.27): infantry,
 reconnaissance and tank units and the point of an air facility only at
 strafers and dive-bombers (46.16, 46.22, 36.18), ships with their flak rating

@@ -46,7 +46,6 @@ printed_map,lookup,tables and entry points for the user
 prisoner_points,applied,"28.11 in capture()"
 replacement_battalions,lookup,"20.43, five points are a battalion"
 replacement_tons,applied,20.62 in convoy_replacement_tons()
-report_ok,applied,42.24 in the reconnaissance report
 reserve_limits,applied,18.22 to 18.24 in walk_path() and the assault
 road_work_ok,applied,24.51 and 24.55 in begin_construction()
 rule,lookup,tables and entry points for the user

@@ -404,3 +404,20 @@ test_that("9.31, 22.11, 22.5: tanks are repaired only where the points they beco
   game$units <- game$units[-1, ]
   expect_length(asked(game), 2)
 })
+
+test_that("8.22, 8.23: one unit without a way does not end the movement of the segment", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE)
+  for (i in 1:6) game <- add_custom_unit(game, paste("Stuck", i), "Commonwealth", "E1730", strength_of("Pz III H", 6))
+  game <- add_custom_unit(game, "Foot", "Commonwealth", "E3311", strength_of("m", 6, "Commonwealth"))
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "commonwealth"
+  game$options$play <- list(budget = Inf, combat = TRUE, tries = 3)
+  foot <- sandfront:::unit_of(game, "Foot")$unit_id
+  for (seed in 1:5) {
+    set.seed(seed)
+    orders <- sandfront:::random_orders$move_unit(game, "commonwealth")
+    expect_equal(orders[[1]]$arguments[[1]], foot)
+  }
+  later <- sandfront:::set_mark(game, "commonwealth", "movement segments", 1, "stage")
+  expect_length(sandfront:::random_orders$move_unit(later, "commonwealth"), 0)
+})
