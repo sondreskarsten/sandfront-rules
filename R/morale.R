@@ -66,7 +66,7 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #' for Commonwealth units below their basic morale (17.3, 17.31). The unit must
 #' stand in a training area, must not have spent capability points in the stage
 #' (17.33), and needs an instructor in its hex: a battalion at its full basic morale
-#' with at least half its strength, a tank battalion for a unit with tanks and an
+#' with at least a third of its strength, a tank battalion for a unit with tanks and an
 #' infantry battalion otherwise (17.35). Six stages raise morale by one (17.34).
 #' Training is not compulsory (17.36), so nothing trains unless this is called; with
 #' `units` left out every unit that qualifies trains, with units named a unit that
@@ -120,7 +120,7 @@ instructors <- function(state, me) {
   kind <- if (any(is_tank(strength_in(state, own)$class))) "tank" else "infantry"
   here <- filter(state$units, .data$active, .data$hex == me$hex, .data$side == me$side, !.data$unit_id %in% own,
                  .data$category == .env$kind, unit_size(.data$stacking) == "battalion", .data$morale >= .data$basic_morale)
-  here$unit_id[map_lgl(here$unit_id, \(id) unit_share(state, id) >= 0.5)]
+  here$unit_id[map_lgl(here$unit_id, \(id) unit_share(state, id) >= 1 / 3)]
 }
 
 training_bar <- function(state, me) {
