@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A warship comes back to Alexandria after its third stage in a row at sea (30.16); it stayed at sea and could go on
+  firing. The stage of a trip between Valletta and Alexandria is no stage of repair (30.18, 30.37), and a ship worked on
+  in the repair segment no longer sails in the same stage.
+* The raid of the 10th Light Flotilla can be planned in Operation Crusader (62.37) and not at El Alamein (63.5). Damage
+  in Alexandria harbour goes from ship to ship when the Axis names no spread (32.74); the rest was lost on a sunk ship.
 * `return_unit()` brings back a battalion that `withdraw_unit()` took away by choice (20.9, 64.75). The return costs two
   victory points, which `victory()` now takes off, and the unit stays in play for 24 game-turns, six months.
 * The dump at the end of a line of supply in the campaign must itself have an open way to Tobruk or to Nofilia, where the

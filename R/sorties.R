@@ -1742,7 +1742,7 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 #' Alexandria (30.25, ruling F43 for Valletta): `sail()` takes it nowhere else and
 #' it does not bombard, and `recall_ships()` moves the ships that bombarded in
-#' this stage to Alexandria, for the end of the stage. The San Giorgio, a ship of type `"SG"`,
+#' this stage, or spent their third stage in a row at sea (30.16), to Alexandria, for the end of the stage. The San Giorgio, a ship of type `"SG"`,
 #' fires into the hexes next to it and stays where it is (30.17). `hit_ship()` takes damage points off (30.3,
 #' 30.31). `move_by_sea()` carries a unit from port to port (30.5, 30.51): between
 #' ports the Commonwealth controls (30.56), neither closed by bombing or blocked
@@ -1809,6 +1809,8 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   mine <- state$ships[row, ]
   hex <- hex_id(hex)
   mending <- get_mark(state, ship, "below half") > 0
+  # 5.2: the assignment segment comes before the repair segment, so a ship worked on this stage stays the stage out.
+  require_rule(hex == mine$hex || get_mark(state, ship, "repaired now") == 0, "30.37", paste(ship, "is under repair this stage."))
   if (ship_recalled(state, ship)) {
     ports <- if (ruling("F43") == "A") c("Alexandria", "Valletta") else "Alexandria"
     require_rule(hex %in% ports, "30.25", paste(ship, "bombarded and spends the next two stages in", paste(ports, collapse = " or ")))
@@ -1825,7 +1827,7 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
     if (crossing) {
       require_rule(ship_may_sail(mine$gun, mine$current, mending = mending), "30.36", paste(ship, "stays in port until it has more than half its guns again."))
       require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "is on its way this stage."))
-      state <- set_mark(state, ship, "port change", 1, "stage") |> set_mark(ship, "repair stages", 0, "game")
+      state <- set_mark(state, ship, "port change", 2, "stage") |> set_mark(ship, "repair stages", 0, "game")
     }
     state$ships$hex[row] <- hex
     # the stage of the trip is neither time in port nor time at sea
@@ -1889,6 +1891,12 @@ recall_ships <- function(state) {
     state$ships$hex[row] <- "Alexandria"
     state$ships$in_port[row] <- 0
     state <- note(state, "30.25", state$ships$ship[row], " returns to Alexandria for two stages after its bombardment")
+  }
+  spent <- which(state$ships$at_sea >= 3 & state$ships$type != "SG" & !state$ships$hex %in% c("Alexandria", "Valletta"))
+  for (row in spent) {
+    state$ships$hex[row] <- "Alexandria"
+    state$ships$in_port[row] <- 0
+    state <- note(state, "30.16", state$ships$ship[row], " returns to Alexandria after three stages at sea")
   }
   state
 }

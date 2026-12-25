@@ -712,8 +712,8 @@ fly_supply_unit <- function(state, supply_unit, to = "C2006", planes = 0) {
 #' @param division_hex Hex of the westernmost qualifying Commonwealth division; the
 #'   westernmost division on the map if left out.
 #' @param dice Two dice, 11 to 66.
-#' @param ships Damage points by ship name; the first ship in harbour takes all if
-#'   left out.
+#' @param ships Damage points by ship name; if left out the ships in harbour take them
+#'   in turn, each up to its guns.
 #' @param campaign Whether it is a campaign game.
 #' @param plan_roll The die for the number of attacks, used at the first attack.
 #'
@@ -898,12 +898,12 @@ raid_alexandria <- function(state, ships = NULL, roll = roll_d6(), dice = roll_d
   require_rule(!storm, "32.75", "No attack in a rainstorm or sandstorm on map E.")
   damage <- attack_fleet(roll, dice, campaign)
   harbour <- state$ships$ship[state$ships$hex %in% port_hexes("Alexandria")]
-  if (is.null(ships) && length(harbour) > 0) ships <- set_names(damage, harbour[1])
   require_rule(all(names(ships) %in% harbour) && sum(ships) <= damage, "32.74", "The damage goes to ships in Alexandria harbour only.")
   state <- state |>
     set_mark("axis", "fleet attacks left", left - 1, "game") |>
     set_mark("axis", "fleet attack", 1, "stage") |>
     note("32.74", "the fleet in Alexandria takes ", damage, " damage points")
+  if (is.null(ships)) return(usual_spread(state, damage))
   for (ship in names(ships)[ships > 0]) state <- hit_ship(state, ship, ships[[ship]])
   state
 }

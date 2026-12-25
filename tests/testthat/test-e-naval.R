@@ -62,7 +62,8 @@ test_that("30.37: six stages in Alexandria give a gun rating point back", {
 test_that("30.37: a ship that sails loses the repair work done", {
   game <- sea_game() |> add_ship("Ajax", "CA", 4, 8) |> hit_ship("Ajax", 1) |> repair_ship("Ajax")
   expect_equal(sandfront:::get_mark(game, "Ajax", "repair stages"), 1)
-  game <- sail(game, "Ajax", "C2305", 60)
+  expect_error(sail(game, "Ajax", "C2305", 60), class = "rule_violation")
+  game <- sandfront:::set_mark(game, "Ajax", "repaired now", 0, "stage") |> sail("Ajax", "C2305", 60)
   expect_equal(sandfront:::get_mark(game, "Ajax", "repair stages"), 0)
 })
 
