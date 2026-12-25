@@ -117,7 +117,7 @@ build_sequence <- function(logistics = FALSE, air = FALSE) {
 #' @export
 current_step <- function(state) {
   local_rulings(state)
-  row <- sequence_of_play(state$options$logistics, state$options$air)[state$clock$step, ]
+  row <- pick_rows(sequence_of_play(state$options$logistics, state$options$air), state$clock$step)
   a <- state$clock$player_a
   row$side <- if (is.na(row$player) || is.na(a)) NA_character_ else if (row$player == "A") a else other_side(a)
   row

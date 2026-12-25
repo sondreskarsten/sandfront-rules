@@ -118,7 +118,8 @@ absorb_damage <- function(strength = strength_of(), damage = 0, halftracks = FAL
     left <- left - lost[i] * protection[i]
     allowance <- allowance - lost[i]
   }
-  mutate(strength, lost = lost)
+  strength$lost <- lost
+  strength
 }
 
 #' Points moved from anti-armor to close assault
@@ -358,7 +359,8 @@ remove_losses <- function(strength = strength_of(), points = 0, rating = "close_
     lost[i] <- min(ceiling_safe(left / value[i]), strength$toe[i])
     left <- left - lost[i] * value[i]
   }
-  mutate(strength, lost = lost)
+  strength$lost <- lost
+  strength
 }
 
 #' @rdname assault_loss_points

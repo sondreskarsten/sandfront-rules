@@ -113,6 +113,7 @@ index_map <- function(map) {
   index$near <- new.env(parent = emptyenv())
   index$steps <- new.env(parent = emptyenv())
   index$ways <- new.env(parent = emptyenv())
+  index$zones <- new.env(parent = emptyenv())
   index
 }
 

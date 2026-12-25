@@ -77,25 +77,26 @@ zone_edges <- function(state, side) {
                strength = state$strength, led = unit_facts(state)$led, map = state$map, weather = state$weather, logistics = state$options$logistics,
                supplies = if (isTRUE(state$options$logistics)) state$supplies, side = side, rulings = active_rulings())
   for (zone in zone_cache$kept) if (identical(zone$seen, seen)) return(zone$edges)
-  units <- filter(combat_units(state, side), on_map(.data$hex), !.data$category %in% c("truck", "sgsu", "replacement", "raider"))
-  blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
+  units <- combat_units(state, side)
+  units <- pick_rows(units, which(on_map(units$hex) & !units$category %in% c("truck", "sgsu", "replacement", "raider")))
   index <- map_index(state$map)
-  reached <- map(split(units, units$hex), \(stack) {
-    here <- stack$hex[1]
-    able <- filter(stack, .data$cohesion > -26)
-    if (nrow(able) == 0) return(NULL)
-    armed <- !state$options$logistics || stock(state, here, side)$ammunition > 0
-    points <- raw_points(strength_in(state, able$unit_id), "close_assault_defense")
-    top <- !able$attached_to %in% able$unit_id
-    inside <- map_dbl(able$unit_id, \(id) sum(able$stacking[able$attached_to %in% id]))
-    if (!exerts_zoc(sum(pmax(able$stacking, inside)[top]), points, max(able$cohesion), armed)) return(NULL)
-    movers <- unique(map_chr(able$unit_id, \(id) unit_mover(state, id)))
-    from <- hex_id(here)
-    ways <- map(movers, \(m) steps_from(state$map, from, m, state$weather, NULL, FALSE, 20, index))
-    open <- unique(unlist(map(ways, \(way) way$to[is.finite(way$cp)])))
-    near <- map_near(state$map, here, index)
-    near[near %in% open & !map_lgl(near, \(there) any(side_features(state$map, from, there, index) %in% blocked))]
-  })
+  sky <- paste(paste(state$weather$kind, collapse = "+"), paste(state$weather$sections, collapse = "+"), cost_rulings(), sep = "|")
+  hexes <- names(split(units$hex, units$hex))
+  able <- pick_rows(units, which(units$cohesion > -26))
+  at <- match(able$hex, hexes)
+  over <- match(paste(able$attached_to, at), paste(able$unit_id, at))
+  inside <- sum_by(able$stacking[!is.na(over)], over[!is.na(over)], length(at))
+  top <- is.na(over)
+  stacking <- sum_by(pmax(able$stacking, inside)[top], at[top], length(hexes))
+  cohesion <- -least_by(-able$cohesion, at, length(hexes))
+  row <- match(state$strength$unit_id, able$unit_id)
+  held <- which(!is.na(row))
+  value <- coalesce(state$strength$close_assault_defense[held], 0) * state$strength$toe[held] * !state$strength$close_assault_defense_paren[held] %in% TRUE
+  points <- sum_by(value, at[row[held]], length(hexes))
+  armed <- if (state$options$logistics) armed_hexes(state, unique(hex_id(hexes)), side)[match(hex_id(hexes), unique(hex_id(hexes)))] else rep(TRUE, length(hexes))
+  exerts <- map_lgl(seq_along(hexes), \(i) exerts_zoc(stacking[i], points[i], cohesion[i], armed[i]))
+  movers <- split(fact_of(state, able$unit_id, "mover"), factor(at, seq_along(hexes)))
+  reached <- map(set_names(seq_along(hexes), hexes), \(i) if (exerts[i]) zone_reach(state, hexes[i], sort(unique(movers[[i]])), index, sky))
   edges <- list(from = rep(names(reached), lengths(reached)), to = unlist(reached, use.names = FALSE))
   zone_cache$kept <- head(c(list(list(seen = seen, edges = edges)), zone_cache$kept), 6)
   edges
@@ -326,6 +327,33 @@ bombed_unit <- function(state, me) {
   air_pin(unit_cpa(state, me$unit_id), player, part)
 }
 
+armed_hexes <- function(state, hexes, side) {
+  units <- state$units
+  supplies <- state$supplies
+  convoys <- units$unit_id[units$category == "truck"]
+  shared <- which(supplies$side == side & !supplies$holder %in% as.character(convoys) & !supplies$kind %in% c(supply_kinds, "ship", "dummy", "load", "wreck"))
+  loads <- which(supplies$kind == "load")
+  carrier <- match(supplies$holder[loads], as.character(units$unit_id))
+  carrier[!(units$active & units$side == side)[carrier]] <- NA
+  at <- match(c(supplies$hex[shared], units$hex[carrier]), hexes)
+  sum_by(supplies$ammunition[c(shared, loads)][!is.na(at)], at[!is.na(at)], length(hexes)) > 0
+}
+
+zone_reach <- function(state, here, movers, index, sky) {
+  find <- function() {
+    blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
+    from <- hex_id(here)
+    ways <- map(movers, \(m) steps_from(state$map, from, m, state$weather, NULL, FALSE, 20, index))
+    open <- unique(unlist(map(ways, \(way) way$to[is.finite(way$cp)])))
+    near <- map_near(state$map, here, index)
+    near[near %in% open & !map_lgl(near, \(there) any(side_features(state$map, from, there, index) %in% blocked))]
+  }
+  if (!index$plain) return(find())
+  key <- paste(here, paste(movers, collapse = "+"), sky, sep = "|")
+  if (is.null(index$zones[[key]])) index$zones[[key]] <- find()
+  index$zones[[key]]
+}
+
 enemy_controlled_from <- function(state, me) controlled_hexes(state, other_side(me$side))
 
 full_path <- function(me, path) {
@@ -336,7 +364,7 @@ full_path <- function(me, path) {
 walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, engineers = FALSE, convoy = FALSE, case = "8.0",
                       off_road = character(), limit_case = "8.17", rolls = NULL, through_zoc = FALSE) {
   require_rule(collapsed_may("move", me$cohesion), "8.17", paste(me$name, "is at cohesion -26 or worse."))
-  foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
+  foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
   require_rule(!any(path[-1] %in% foes), "8.13", "The path enters an enemy-occupied hex.")
   if (me$side == "commonwealth") {
     west <- hex_xy("A2109")$x
@@ -423,7 +451,7 @@ after_move <- function(state, me, from, to, mover, passed = to) {
   if (me$engaged) state <- release_engaged(state, from, me$side)
   state <- retake_escapees(state, me, to)
   if (me$category %in% non_combat && length(ids) == 1) return(state)
-  near <- filter(state$units, .data$active, .data$side != me$side, .data$hex %in% hex_neighbours(to))
+  near <- pick_rows(state$units, which(state$units$active & state$units$side != me$side & state$units$hex %in% hex_neighbours(to)))
   gone <- near$unit_id[is_collapsed(near$cohesion)]
   if (length(gone) > 0) {
     state <- surrender_units(state, gone, me$side) |>
@@ -452,7 +480,7 @@ overrun_exposed <- function(state, me, to) {
   ids <- carried_with(state, me$unit_id)
   if (length(to) == 0 || !any(ids %in% combat_units(state, me$side)$unit_id)) return(state)
   beside <- unique(unlist(map(to, hex_neighbours)))
-  crews <- filter(state$units, .data$active, .data$category == "sgsu", .data$side != me$side, .data$hex %in% .env$beside)
+  crews <- pick_rows(state$units, which(state$units$active & state$units$category == "sgsu" & state$units$side != me$side & state$units$hex %in% beside))
   rows <- match(ids, state$units$unit_id)
   ended <- state$units$hex[rows]
   for (i in seq_len(nrow(crews))) {
@@ -481,8 +509,8 @@ release_engaged <- function(state, hex, side) {
 
 capture_helpless <- function(state, me, to) {
   if (!is_phasing(state, me$side)) return(state)
-  near <- filter(state$units, .data$active, .data$side != me$side, .data$hex %in% hex_neighbours(to), is.na(.data$attached_to),
-                 .data$category %in% setdiff(non_combat, "raider"))
+  near <- pick_rows(state$units, which(state$units$active & state$units$side != me$side & state$units$hex %in% hex_neighbours(to) &
+                                         is.na(state$units$attached_to) & state$units$category %in% setdiff(non_combat, "raider")))
   near <- near[map_lgl(near$unit_id, \(id) length(with_attached(state, id)) == 1 && raw_points(strength_in(state, id), "close_assault_defense") == 0), ]
   if (nrow(near) == 0) return(state)
   guarded <- unique(combat_units(state, other_side(me$side))$hex)
@@ -553,8 +581,8 @@ spend_cp <- function(state, ids, cost, cpa = NULL) {
 }
 
 minefields_for <- function(state, side) {
-  fields <- filter(state$works, .data$kind == "minefield")
-  if (nrow(fields) == 0) NULL else transmute(fields, hex = .data$hex, kind = if_else(.data$side == .env$side, "friendly", "enemy"))
+  fields <- which(state$works$kind == "minefield")
+  if (length(fields) == 0) NULL else tibble(hex = state$works$hex[fields], kind = if_else(state$works$side[fields] == side, "friendly", "enemy"))
 }
 
 pins <- function(state, foe, me, declared) {
@@ -725,8 +753,8 @@ crowded_roads <- function(state, unit, hexes) {
   ids <- with_attached(state, me$unit_id)
   own <- stack_points(state, me$hex, road = TRUE, units = ids)
   keep(hexes, \(there) {
-    others <- filter(state$units, .data$active, .data$hex == .env$there, .data$side == me$side, !.data$unit_id %in% ids)
-    on_road <- others$unit_id[get_mark(state, others$unit_id, "off road") == 0]
+    others <- state$units$unit_id[which(state$units$active & state$units$hex == there & state$units$side == me$side & !state$units$unit_id %in% ids)]
+    on_road <- others[get_mark(state, others, "off road") == 0]
     length(on_road) > 0 && !road_room(stack_points(state, there, road = TRUE, units = on_road), own)
   })
 }
@@ -1386,7 +1414,7 @@ require_stacking <- function(state, hex) {
 # contact once; it goes when the unit moves.
 clear_no_contact <- function(state, me) {
   ids <- carried_with(state, me$unit_id)
-  state$marks <- filter(state$marks, !(.data$mark == "no contact" & .data$subject %in% as.character(ids)))
+  state$marks <- pick_rows(state$marks, which(!(state$marks$mark == "no contact" & state$marks$subject %in% as.character(ids))))
   state
 }
 
