@@ -3,3 +3,5 @@ located <- function(game, lanes, tons = 4000) {
                                                                 stores = 100, spotted = TRUE, lost_percent = 0, arrived = FALSE))
   game
 }
+
+aside <- function(game, ...) advance_to(game, "air planning") |> designate_strategic(c(...))

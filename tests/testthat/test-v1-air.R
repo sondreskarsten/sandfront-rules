@@ -12,7 +12,7 @@ to <- function(game, key) {
 }
 
 test_that("chart 39.5, 39.13: Commonwealth fighters patrol over Malta in the strategic air phase (V068)", {
-  game <- strict_air() |> add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn") |> to("malta raid")
+  game <- strict_air() |> add_planes("Hurricane Mk. I", 12, "Luqa", squadron = "261 Sqn") |> aside("261 Sqn") |> to("malta raid")
   flown <- fly_mission(game, "261 Sqn", "Luqa", "CAP-D", distance = 0)
   expect_equal(mark(flown, "261 Sqn", "role"), 2)
   expect_no_error(fly_mission(game, "261 Sqn", "Luqa", "CAP-O", distance = 0))
@@ -20,7 +20,7 @@ test_that("chart 39.5, 39.13: Commonwealth fighters patrol over Malta in the str
 })
 
 test_that("44.25, 44.29: the Axis raids Malta only after the roll on the availability table (V071)", {
-  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> to("malta raid")
+  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> aside("KG 30") |> to("malta raid")
   expect_equal(violation(fly_mission(game, "KG 30", "Valletta", "bomb", distance = 20)), "44.25")
   rolled <- malta_raid(game, 3, c("Ju. 88D" = 12), roll = 7)
   expect_no_error(fly_mission(rolled, "KG 30", "Valletta", "bomb", distance = 20))
@@ -30,7 +30,7 @@ test_that("44.25, 44.29: the Axis raids Malta only after the roll on the availab
 test_that("44.25, 44.22: only the share of the table flies, with the planes from outside the game (V071)", {
   table <- malta_planes(4, c("Ju. 88D" = 12), roll = 2)
   expect_lt(table$in_play, 12)
-  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> to("malta raid") |>
+  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> aside("KG 30") |> to("malta raid") |>
     malta_raid(4, c("Ju. 88D" = 12), roll = 2)
   expect_equal(violation(fly_mission(game, "KG 30", "Valletta", "bomb", count = table$in_play + 1, distance = 20)), "44.25")
   expect_no_error(fly_mission(game, "KG 30", "Valletta", "bomb", count = table$in_play, distance = 20))
@@ -45,7 +45,7 @@ test_that("44.27: planes from Africa join the raid only up to the numbers of the
   given <- table$in_play + table$outside
   expect_lt(given, 6)
   game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |>
-    add_planes("Ju. 88D", 6, "C2009", "German", "LG 1") |> to("malta raid") |>
+    add_planes("Ju. 88D", 6, "C2009", "German", "LG 1") |> aside("KG 30", "LG 1") |> to("malta raid") |>
     malta_raid(2, c("Ju. 88D" = 12), roll = 3)
   expect_equal(violation(fly_mission(game, "LG 1", "Valletta", "bomb", count = given + 1, distance = 20)), "44.27")
   expect_no_error(fly_mission(game, "LG 1", "Valletta", "bomb", count = given, distance = 20))
@@ -53,7 +53,7 @@ test_that("44.27: planes from Africa join the raid only up to the numbers of the
 
 test_that("44.28: losses over Malta fall on the planes in play by their share of the raid (V071)", {
   game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> add_ship("Valiant", "BB", 6, 40, "Valletta") |>
-    to("malta raid") |> malta_raid(3, c("Ju. 88D" = 12), roll = 7)
+    aside("KG 30") |> to("malta raid") |> malta_raid(3, c("Ju. 88D" = 12), roll = 7)
   game <- fly_mission(game, "KG 30", "Valletta", "bomb", distance = 20) |> fly_mission("Malta table Ju. 88D", "Valletta", "bomb", distance = 20)
   fired <- fire_flak(game, "Valletta", "commonwealth", rolls = c(56, 11))
   shot <- mark(fired, "Malta", "raid lost")
@@ -67,7 +67,7 @@ test_that("44.28: losses over Malta fall on the planes in play by their share of
 
 test_that("33.0 II.D, 44.21: the strategic raid bombs air facilities, not the fleet at Valletta (V075)", {
   game <- strict_air() |> add_ship("Valiant", "BB", 6, 12, "Valletta") |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |>
-    to("malta raid") |> malta_raid(3, c("Ju. 88D" = 12), roll = 7) |> fly_mission("KG 30", "Valletta", "bomb", distance = 20)
+    aside("KG 30") |> to("malta raid") |> malta_raid(3, c("Ju. 88D" = 12), roll = 7) |> fly_mission("KG 30", "Valletta", "bomb", distance = 20)
   expect_equal(violation(drop_bombs(game, "KG 30", "fleet", roll = 66)), "33.0")
   expect_equal(violation(drop_bombs(game, "KG 30", "port", roll = 66)), "44.21")
   expect_equal(violation(drop_bombs(game, "KG 30", "dump", roll = 66)), "44.21")
@@ -76,26 +76,26 @@ test_that("33.0 II.D, 44.21: the strategic raid bombs air facilities, not the fl
 
 test_that("42.54: planes on convoy reconnaissance are not attacked in air combat (V105)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("G. 50 Freccia", 9, "Sicily", "Italian", "150a") |>
-    to("convoy resolution") |> located(2) |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |> fly_mission("150a", "lane 2", "CAP-D")
+    aside("69 Sqn", "150a") |> to("convoy resolution") |> located(2) |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |> fly_mission("150a", "lane 2", "CAP-D")
   expect_equal(violation(fight_planes(game, "150a", "69 Sqn", rolls = rep(11, 40))), "42.54")
   expect_equal(violation(fight_planes(game, "69 Sqn", "150a", rolls = rep(11, 40))), "42.54")
 })
 
 test_that("42.52, 41.62, chart 56.18: a lane is flown at its charted distance and only when in use (V104)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
-    to("convoy resolution") |> located(c(2, 6))
+    add_planes("Sea Gladiator", 6, "Luqa", squadron = "Hal Far Flight") |>
+    aside("69 Sqn", "33 Sqn", "Hal Far Flight") |> to("convoy resolution") |> located(c(2, 6))
   expect_equal(convoy_lanes(game$clock$turn)$lane, c(2L, 3L, 6L))
   expect_equal(violation(fly_mission(game, "69 Sqn", "lane 5", "convoy reconnaissance", distance = 1)), "56.14")
   expect_no_error(fly_mission(game, "69 Sqn", "lane 6", "convoy reconnaissance", distance = 1))
   expect_false(convoy_reach(2, "Africa", plane_spec("Hurricane Mk. I", 1)$range, sandfront:::rally_legs("C2002")))
   expect_equal(violation(fly_mission(game, "33 Sqn", "lane 2", "CAP-D", distance = 1)), "37.11")
-  short <- add_planes(game, "Sea Gladiator", 6, "Luqa", squadron = "Hal Far Flight")
   expect_lt(plane_spec("Sea Gladiator", 1)$range, sandfront:::lane_distance(6, "Malta"))
-  expect_equal(violation(fly_mission(short, "Hal Far Flight", "lane 6", "CAP-D", distance = 1)), "37.11")
+  expect_equal(violation(fly_mission(game, "Hal Far Flight", "lane 6", "CAP-D", distance = 1)), "37.11")
 })
 
 test_that("56.16, 41.65: a convoy fires one flak point for each 1,000 tons in its lane (V110)", {
-  game <- strict_air() |> add_planes("Blenheim Mk. IV", 12, "Luqa", squadron = "107 Sqn") |> to("convoy resolution")
+  game <- strict_air() |> add_planes("Blenheim Mk. IV", 12, "Luqa", squadron = "107 Sqn") |> aside("107 Sqn") |> to("convoy resolution")
   game$convoys <- dplyr::bind_rows(game$convoys, tibble::tibble(turn = game$clock$turn, lane = 2, tons = 9000, ammunition = 100, fuel = 100,
                                                                 stores = 100, spotted = TRUE, lost_percent = 0, arrived = FALSE))
   fired <- fly_mission(game, "107 Sqn", "lane 2", "bomb") |> fire_flak("lane 2", "axis", rolls = c(56, 11))
@@ -235,7 +235,7 @@ test_that("38.35: the refit die takes the nation of the planes, whoever owns the
 
 test_that("38.32: strategic missions return and refit in the strategic maintenance phase (V587)", {
   game <- strict_air() |> add_planes("167 Maryland", 6, "Luqa", squadron = "69 Sqn") |> add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |>
-    add_sgsu("33 Sqn", "C2002") |> to("convoy resolution") |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |>
+    add_sgsu("33 Sqn", "C2002") |> aside("69 Sqn") |> to("convoy resolution") |> fly_mission("69 Sqn", "lane 2", "convoy reconnaissance") |>
     to("air assignment") |> fly_mission("33 Sqn", "C2004", "CAP-O") |> to("air maintenance") |> return_planes()
   expect_equal(game$planes$mission[game$planes$squadron == "69 Sqn"], "convoy reconnaissance")
   expect_true(is.na(game$planes$mission[game$planes$squadron == "33 Sqn"]))
@@ -256,4 +256,48 @@ test_that("38.37: a sandstorm undoes a fifth of the refits, and nothing without 
   bare <- game_new(example_map(), air = FALSE, strict = TRUE)
   bare$weather <- game$weather
   expect_identical(storm_refits(bare), bare)
+})
+
+test_that("33.0 II.A, 41.0, 39.16: squadrons are set aside for strategic missions before the roll for Malta", {
+  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> add_planes("Ju. 88D", 12, "C2009", "German", "LG 1") |> to("air planning")
+  kept <- designate_strategic(game, "KG 30")
+  rolled <- malta_raid(kept, 3, roll = 7)
+  expect_equal(violation(designate_strategic(rolled, "LG 1")), "33.0")
+  expect_equal(violation(rolled |> to("malta raid") |> fly_mission("LG 1", "Luqa", "bomb", distance = 20)), "41.0")
+  expect_no_error(rolled |> to("malta raid") |> fly_mission("KG 30", "Luqa", "bomb", distance = 20))
+  expect_equal(violation(to(kept, "air assignment") |> fly_mission("KG 30", "C2004", "bomb")), "39.16")
+})
+
+test_that("44.23, 44.25, 44.41: the raid reads its scenario and its planes from the game", {
+  game <- strict_air() |> add_planes("Ju. 88D", 12, "Sicily", "German", "KG 30") |> add_planes("Ju. 88D", 9, "C2009", "German", "LG 1") |> to("air planning")
+  expect_equal(violation(malta_raid(game, 3, c("Ju. 88D" = 13), roll = 7)), "44.25")
+  expect_equal(malta_raid(game, 3, roll = 7)$planes, malta_raid(game, 3, c("Ju. 88D" = 12), roll = 7)$planes)
+  game$options$scenario <- "The Last Chance"
+  expect_equal(violation(malta_raid(game, 3, roll = 7)), "44.23")
+})
+
+test_that("29.0: a storm of the last operations stage does not ground the strategic missions", {
+  game <- strict_air() |> add_planes("Blenheim Mk. IV", 6, "C2002", squadron = "69 Sqn") |> aside("69 Sqn") |> to("convoy resolution") |> located(6)
+  game$weather <- list(kind = "sandstorm", sections = LETTERS[1:5])
+  expect_true(weather_at(game$weather, "C2002") == "sandstorm")
+  expect_no_error(fly_mission(game, "69 Sqn", "lane 6", "bomb", distance = 1))
+})
+
+test_that("7.11, 7.16: the order of a stage is chosen once, for one of the two sides", {
+  game <- strict_air() |> to("declaration")
+  expect_equal(violation(choose_player_a(game, "allied")), "7.16")
+  expect_equal(violation(choose_player_a(game, "axis") |> choose_player_a("commonwealth")), "7.11")
+})
+
+test_that("30.18, 30.36: the trip to or from Valletta takes the stage, and a crippled ship waits for more than half its guns", {
+  game <- strict_air() |> add_ship("Valiant", "BB", 6, 12, "Valletta") |> add_ship("Warspite", "BB", 6, 12, "Alexandria") |> to("fleet")
+  expect_true(ship_may_sail(6, 3))
+  expect_false(ship_may_sail(6, 3, mending = TRUE))
+  expect_true(ship_may_sail(6, 4, mending = TRUE))
+  expect_equal(violation(sail(game, "Valiant", "Alexandria") |> sail("Valiant", "C2305")), "30.18")
+  home <- sail(game, "Warspite", "C2305") |> sail("Warspite", "Alexandria")
+  expect_equal(violation(sail(home, "Warspite", "Valletta")), "30.18")
+  hit <- sandfront:::hit_ship(game, "Warspite", 4)
+  expect_equal(sandfront:::get_mark(hit, "Warspite", "below half"), 1)
+  expect_equal(sandfront:::get_mark(sandfront:::hit_ship(game, "Valiant", 3), "Valiant", "below half"), 0)
 })
