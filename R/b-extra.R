@@ -139,7 +139,7 @@ claim_destroyed_tanks <- function(state, unit, action = c("capture", "eliminate"
   action <- match.arg(action)
   me <- unit_of(state, unit)
   foe <- other_side(me$side)
-  owner <- if_else(state$vehicles$nation == "Commonwealth", "commonwealth", "axis")
+  owner <- held_by(state$vehicles)
   tank <- is_tank(coalesce(weapons$class[match(state$vehicles$model, weapons$weapon)], ""))
   rows <- which(state$vehicles$hex == me$hex & state$vehicles$status == "destroyed" & owner == foe & tank)
   require_rule(length(rows) > 0, "14.51", paste("There are no destroyed enemy tanks in", me$hex))
@@ -150,6 +150,7 @@ claim_destroyed_tanks <- function(state, unit, action = c("capture", "eliminate"
     return(note(state, "14.52", me$name, " eliminates ", points, " destroyed tank points in ", me$hex))
   }
   goal <- me$hex
+  state$vehicles$holder <- replace(owner, rows, me$side)
   if (!is.null(move_to)) {
     path <- full_path(me, move_to)
     require_rule(length(path) <= 4, "14.53", "Captured tanks are moved three hexes at most.")

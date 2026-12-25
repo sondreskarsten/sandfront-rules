@@ -925,7 +925,7 @@ monthly_truck_losses <- function(state, side = "axis") {
 #' stranded_prisoners(game_new())
 stranded_prisoners <- function(state) {
   local_rulings(state)
-  held <- filter(state$prisoners, .data$points > 0, on_map(.data$hex))
+  held <- filter(camps(state$prisoners), .data$points > 0, on_map(.data$hex))
   out <- mutate(held, escaping = numeric(nrow(held)))[0, ]
   for (i in seq_len(nrow(held))) {
     group <- held[i, ]

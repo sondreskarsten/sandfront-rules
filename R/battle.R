@@ -796,10 +796,11 @@ place_losses <- function(state, table, share, rating, chosen = NULL) {
 
 capture <- function(state, hex, captor, nation, model, class, toe) {
   if (class %in% c("infantry", "engineer", "construction", "headquarters")) {
-    state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = captor, points = toe, guards = 0))
+    state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = captor, nation = nation, points = toe, guards = 0)) |>
+      join_prisoners()
     return(note(state, "15.86", toe, " prisoner points taken"))
   }
-  state <- drop_vehicles(state, hex, nation, model, "captured", toe)
+  state <- drop_vehicles(state, hex, nation, model, "captured", toe, captor)
   note(state, "15.86", toe, " ", model, " captured")
 }
 
@@ -889,7 +890,7 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
     for (type in c("light", "medium", "heavy")) {
       points <- me[[type]]
       if (!is.null(destroy_first) && me$category != "truck") points <- points - destroy_materiel(points, "truck", destroy_first[2])
-      state <- drop_vehicles(state, me$hex, me$nation, paste(type, "truck"), "captured", points)
+      state <- drop_vehicles(state, me$hex, me$nation, paste(type, "truck"), "captured", points, captor)
     }
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
     state <- set_units(state, me$unit_id, active = FALSE)

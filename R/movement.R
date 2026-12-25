@@ -494,8 +494,10 @@ capture_helpless <- function(state, me, to) {
 
 nation_side <- function(nation) if_else(nation == "Commonwealth", "commonwealth", "axis")
 
+held_by <- function(vehicles) coalesce(vehicles[["holder"]] %||% rep(NA_character_, nrow(vehicles)), nation_side(vehicles$nation))
+
 capture_broken_down <- function(state, me, to, mover) {
-  rows <- which(state$vehicles$status == "broken down" & nation_side(state$vehicles$nation) != me$side &
+  rows <- which(state$vehicles$status %in% c("broken down", "captured") & held_by(state$vehicles) != me$side &
                   state$vehicles$hex %in% hex_neighbours(to))
   if (length(rows) == 0) return(state)
   owner <- other_side(me$side)
@@ -507,7 +509,8 @@ capture_broken_down <- function(state, me, to, mover) {
     reachable <- path_cost(state$map, c(to, hex), mover, state$weather)$allowed
     if (!reachable || !may_capture_vehicles(size, nrow(guards) > 0, hex %in% theirs)) next
     here <- rows[state$vehicles$hex[rows] == hex]
-    state$vehicles$nation[here] <- me$nation
+    state$vehicles$holder <- replace(held_by(state$vehicles), here, me$side)
+    state$vehicles$status[here] <- if_else(nation_side(state$vehicles$nation[here]) == me$side, "broken down", "captured")
     state <- set_mark(state, paste("vehicles", hex), "captured", me$unit_id, "segment") |>
       note("21.52", me$name, " captures ", sum(state$vehicles$toe[here]), " broken down points in ", hex)
   }
@@ -523,8 +526,8 @@ tow_captured <- function(state, unit, hex, model, path) {
   path <- hex_id(path)
   if (path[1] != hex) path <- c(hex, path)
   require_rule(get_mark(state, paste("vehicles", hex), "captured") == me$unit_id, "21.55", "Vehicles are placed only at the instant of their capture.")
-  rows <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == "broken down" &
-                  nation_side(state$vehicles$nation) == me$side)
+  rows <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status %in% c("broken down", "captured") &
+                  held_by(state$vehicles) == me$side)
   require_rule(length(rows) > 0, "21.55", paste("There is no captured", model, "in", hex))
   require_rule(length(path) <= 4, "21.55", "Captured vehicles are placed at most three hexes away.")
   foes <- unique(filter(state$units, .data$active, .data$side != me$side)$hex)
@@ -866,11 +869,13 @@ check_breakdowns <- function(state, unit, rolls = NULL) {
   state
 }
 
-drop_vehicles <- function(state, hex, nation, model, status, toe) {
+drop_vehicles <- function(state, hex, nation, model, status, toe, holder = nation_side(nation)) {
   if (toe > 0) {
-    state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = nation, model = model, status = status, toe = toe, towed_stage = FALSE, towed_phase = FALSE)) |>
-      summarise(toe = sum(.data$toe), .by = c("hex", "nation", "model", "status", "towed_stage", "towed_phase")) |>
-      select(all_of(names(state$vehicles)))
+    state$vehicles$holder <- held_by(state$vehicles)
+    state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = nation, holder = holder, model = model, status = status, toe = toe,
+                                                       towed_stage = FALSE, towed_phase = FALSE)) |>
+      summarise(toe = sum(.data$toe), .by = c("hex", "nation", "holder", "model", "status", "towed_stage", "towed_phase")) |>
+      select(all_of(union(names(state$vehicles), "holder")))
   }
   state
 }

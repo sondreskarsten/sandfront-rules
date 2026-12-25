@@ -74,7 +74,7 @@
 #' supply$supplies
 add_dump <- function(state, hex, side = "commonwealth", ammunition = 0, fuel = 0, stores = 0, water = 0, kind = "dump") {
   local_rulings(state)
-  put_supplies(state, hex_id(hex), side, kind, NA_character_, ammunition, fuel, stores, water)
+  put_supplies(state, hex_id(hex), side, if (kind == "dummy dump") "dummy" else kind, NA_character_, ammunition, fuel, stores, water)
 }
 
 put_supplies <- function(state, hex, side, kind, holder, ammunition = 0, fuel = 0, stores = 0, water = 0) {
@@ -517,7 +517,7 @@ spend_stores <- function(state) {
   state$supplies <- mutate(state$supplies,
     fuel = if_else(loses, map2_dbl(.data$fuel, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)), .data$fuel),
     water = if_else(loses, map2_dbl(.data$water, .data$side, \(x, s) evaporate(x, if (s == "axis") "German" else "Commonwealth", state$clock$turn)), .data$water))
-  guarded <- filter(state$prisoners, .data$guards > 0)
+  guarded <- filter(camps(state$prisoners), .data$guards > 0)
   for (i in seq_len(nrow(guarded))) state <- feed_captives(state, guarded$hex[i], guarded$side[i], stores_use(guarded$guards[i], "guard"), "51.17")
   units <- filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu"))
   for (i in seq_len(nrow(units))) {
@@ -645,7 +645,7 @@ charge_vehicle_water <- function(state, ids) {
 }
 
 spend_water <- function(state) {
-  held <- filter(state$prisoners, .data$points > 0)
+  held <- filter(camps(state$prisoners), .data$points > 0)
   for (i in seq_len(nrow(held))) state <- feed_captives(state, held$hex[i], held$side[i], prisoner_care(held$points[i])$stores, "51.12")
   units <- filter(state$units, .data$active, on_map(.data$hex))
   promised <- numeric()
@@ -794,7 +794,7 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   local_rulings(state)
   require_step(state, "maintenance", side)
   hex <- hex_id(hex)
-  row <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == status)
+  row <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == status & held_by(state$vehicles) == side)
   require_rule(length(row) > 0, "22.11", paste("There is no", model, "to repair in", hex))
   row <- row[1]
   marker <- state$vehicles[row, ]
@@ -813,11 +813,12 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
   state$vehicles <- filter(state$vehicles, .data$toe > 0)
   state <- note(state, "22.8", worked$repaired, " of ", toe, " ", model, " repaired in ", hex)
   if (worked$repaired == 0) return(state)
+  nation <- if (status == "captured") c(commonwealth = "Commonwealth", axis = "German")[[side]] else marker$nation
   if (kind == "truck") {
     points <- as.numeric(c("light", "medium", "heavy") == str_remove(model, " truck$")) * worked$repaired
-    return(add_custom_unit(state, paste("repaired", model, nrow(state$log)), marker$nation, hex, category = "truck", trucks = points))
+    return(add_custom_unit(state, paste("repaired", model, nrow(state$log)), nation, hex, category = "truck", trucks = points))
   }
-  state <- add_custom_unit(state, paste("repaired", model, nrow(state$log)), marker$nation, hex, strength_of(model, worked$repaired), "replacement", 0)
+  state <- add_custom_unit(state, paste("repaired", model, nrow(state$log)), nation, hex, strength_of(model, worked$repaired), "replacement", 0)
   set_units(state, tail(state$units$unit_id, 1), training = 99)
 }
 
@@ -827,7 +828,7 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   local_rulings(state)
   require_step(state, "towing", side)
   hex <- hex_id(hex)
-  row <- which(state$vehicles$hex == hex & state$vehicles$model == model)
+  row <- which(state$vehicles$hex == hex & state$vehicles$model == model & held_by(state$vehicles) == side)
   require_rule(length(row) > 0, "21.61", paste("There is no", model, "in", hex))
   path <- hex_id(path)
   if (path[1] != hex) path <- c(hex, path)

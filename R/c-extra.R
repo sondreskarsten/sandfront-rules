@@ -494,7 +494,8 @@ repair_hex <- function(state, hex, side = "commonwealth", attempts = NULL, rolls
   local_rulings(state)
   require_step(state, "maintenance", side)
   hex <- hex_id(hex)
-  rows <- which(state$vehicles$hex == hex & state$vehicles$status %in% c("broken down", "captured", "destroyed"))
+  rows <- which(state$vehicles$hex == hex & state$vehicles$status %in% c("broken down", "captured", "destroyed") &
+                  held_by(state$vehicles) == side)
   require_rule(length(rows) > 0, "22.11", paste("There is nothing to repair in", hex))
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   city <- spot$place %in% "major city"
@@ -611,7 +612,8 @@ squadron_tow <- function(state, unit, model, path, toe = NULL) {
   require_step(state, "towing", me$side)
   require_rule(me$category == "tank recovery", "22.65", paste(me$name, "is no tank delivery squadron."))
   path <- full_path(me, path)
-  row <- which(state$vehicles$hex == me$hex & state$vehicles$model == model & state$vehicles$status %in% c("broken down", "destroyed"))
+  row <- which(state$vehicles$hex == me$hex & state$vehicles$model == model & state$vehicles$status %in% c("broken down", "captured", "destroyed") &
+                 held_by(state$vehicles) == me$side)
   require_rule(length(row) > 0, "22.65", paste("There is no", model, "to tow in", me$hex))
   row <- row[1]
   limits <- tank_delivery_squadron()[1, ]
@@ -625,7 +627,7 @@ squadron_tow <- function(state, unit, model, path, toe = NULL) {
   towed <- state$vehicles[row, ]
   state$vehicles$toe[row] <- towed$toe - toe
   state$vehicles <- filter(state$vehicles, .data$toe > 0)
-  state <- drop_vehicles(state, tail(path, 1), towed$nation, towed$model, towed$status, toe)
+  state <- drop_vehicles(state, tail(path, 1), towed$nation, towed$model, towed$status, toe, me$side)
   moved <- which(state$vehicles$hex == tail(path, 1) & state$vehicles$model == model & state$vehicles$status == towed$status)
   state$vehicles$towed_stage[moved] <- TRUE
   state$vehicles$towed_phase[moved] <- TRUE

@@ -110,13 +110,13 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3)) {
     lost <- lost - part
   }
   if (seen$captured > 0) {
-    state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = other_side(side), points = seen$captured, guards = 0))
+    state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = other_side(side), nation = crew$nation[1], points = seen$captured, guards = 0))
   }
   if (seen$killed + seen$captured > 0) state <- note(state, "16.33", "the patrol loses ", seen$killed, " killed and ", seen$captured, " captured")
   victim <- patrol_loss_unit(foes$category)
   if (seen$enemy_killed + seen$enemy_captured > 0 && !is.na(victim)) {
     state <- if (foes$category[victim] == "truck") lose_trucks(state, foes$unit_id[victim], 1) else lose_points(state, foes$unit_id[victim], 1)
-    if (seen$enemy_captured > 0) state$prisoners <- bind_rows(state$prisoners, tibble(hex = crew$hex[1], side = side, points = 1, guards = 0))
+    if (seen$enemy_captured > 0) state$prisoners <- bind_rows(state$prisoners, tibble(hex = crew$hex[1], side = side, nation = foes$nation[victim], points = 1, guards = 0))
     state <- note(state, "16.34", foes$name[victim], " loses a point, ", if (seen$enemy_captured > 0) "captured" else "killed")
   }
   state <- set_mark(state, names(per_hex), "patrol points sent", unname(sent), until = "stage")
@@ -456,7 +456,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
     (target == "airfield" && get_mark(state, hex, "airfield raid") == 1)
   allowed <- raid_allowed(target, nrow(guards) > 0, spot$place %in% "major city", if (length(fields) > 0) fields else "none", repeated, nrow(guards) > 0)
   require_rule(allowed, cases[[target]], paste(me$name, "may not raid the", target, "in", hex))
-  dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy dump")]
+  dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy")]
   trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck"]
   parked <- which(state$planes$base == hex & state$planes$side == foe & is.na(state$planes$mission))
   there <- switch(target, dump = length(dumps) > 0, convoy = length(trucks) > 0, planes = length(parked) > 0, TRUE)
@@ -474,7 +474,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
   if (target == "airfield") state <- set_mark(state, hex, "airfield raid", 1, until = "turn")
   state <- note(state, cases[[target]], me$name, " raids ", target, " in ", hex, ", roll ", roll, ": ", done$effect)
   if (done$dummy_revealed) {
-    state$supplies <- filter(state$supplies, !(.data$hex == .env$hex & .data$side == .env$foe & .data$kind == "dummy dump"))
+    state$supplies <- filter(state$supplies, !(.data$hex == .env$hex & .data$side == .env$foe & .data$kind == "dummy"))
     state <- note(state, "27.56", "the dump in ", hex, " is a dummy")
   }
   if (done$success) {
@@ -483,9 +483,7 @@ raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard 
       dump = hit_target(state, hex, "dump", 10, foe),
       planes = {
         state$planes$count[parked] <- state$planes$count[parked] - ceiling_safe(state$planes$count[parked] / 10)
-        state$planes$refitted[parked] <- pmin(state$planes$refitted[parked], state$planes$count[parked])
-        state$planes$fuelled[parked] <- pmin(state$planes$fuelled[parked], state$planes$count[parked])
-        state
+        ready_at_most(state, parked)
       },
       airfield = {
         rows <- which(state$works$hex == hex & state$works$kind == "airfield")
@@ -643,9 +641,7 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
   parked <- which(state$planes$base == me$hex & state$planes$side == "axis")
   gone <- ceiling_safe(state$planes$count[parked] * share)
   state$planes$count[parked] <- state$planes$count[parked] - gone
-  state$planes$refitted[parked] <- pmin(state$planes$refitted[parked], state$planes$count[parked])
-  state$planes$fuelled[parked] <- pmin(state$planes$fuelled[parked], state$planes$count[parked])
-  state |>
+  ready_at_most(state, parked) |>
     spend_cp(me$unit_id, raid_cp("SAS")) |>
     set_mark(me$unit_id, "sas raid stage", repair_stage_index(state), until = "game") |>
     set_mark(me$unit_id, "sas raid month", month, until = "game") |>
@@ -724,8 +720,9 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   limits <- prisoner_limits()
   row <- which(state$prisoners$hex == from & state$prisoners$side %in% c("axis", "commonwealth"))
   require_rule(length(row) > 0, "28.13", paste("There are no prisoners in", from))
-  row <- row[1]
-  group <- state$prisoners[row, ]
+  row <- row[state$prisoners$side[row] == state$prisoners$side[row[1]]]
+  held_here <- state$prisoners[row, ]
+  group <- camps(held_here)
   require_rule(get_mark(state, from, "prisoners marched") == 0, "28.13", "Prisoners never exceed their eight capability points.")
   escort <- guard_units(state, from, group$side)
   watch <- guards %||% sum(escort$toe)
@@ -752,13 +749,26 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   if (!is.null(convoy)) state <- spend_cp(state, trucks$unit_id, cost) |> set_units(trucks$unit_id, hex = to)
   if (is.null(guards) && nrow(escort) > 0) state <- spend_cp(state, escort$unit_id, min(cost, limits$guard_cpa)) |> set_units(escort$unit_id, hex = to)
   state <- note(state, "28.13", moved, " prisoner points march to ", to, "; ", care$escaped, " escape")
-  if (care$escaped > 0) state <- free_prisoners(state, from, group$side, care$escaped)
+  away <- first_points(held_here$points, care$escaped)
+  for (i in which(away > 0)) state <- free_prisoners(state, from, group$side, away[i], held_here[["nation"]][i])
   if (to %in% exits) return(note(state, "28.16", "they leave the game"))
-  state$prisoners <- bind_rows(state$prisoners, tibble(hex = to, side = group$side, points = moved, guards = watch)) |>
-    summarise(points = sum(.data$points), guards = sum(.data$guards), .by = c("hex", "side")) |>
-    select(all_of(names(state$prisoners)))
+  state$prisoners <- bind_rows(state$prisoners, mutate(held_here, hex = .env$to, points = .data$points - .env$away, guards = c(.env$watch, rep(0, nrow(held_here) - 1)))) |>
+    join_prisoners()
   set_mark(state, to, "prisoners marched", 1, until = "stage")
 }
+
+camps <- function(prisoners) summarise(prisoners, points = sum(.data$points), guards = sum(.data$guards), .by = c("hex", "side"))
+
+join_prisoners <- function(prisoners) {
+  prisoners |>
+    summarise(points = sum(.data$points), guards = sum(.data$guards), .by = any_of(c("hex", "side", "nation"))) |>
+    filter(.data$points > 0) |>
+    select(all_of(names(prisoners)))
+}
+
+first_points <- function(points, n) pmin(points, pmax(0, n - (cumsum(points) - points)))
+
+prisoner_nation <- function(nation, owner) (nation %||% NA) %|NA|% if (owner == "commonwealth") "Commonwealth" else "Italian"
 
 guard_units <- function(state, hex, side) {
   units <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side, str_starts(.data$name, "Guards "))
@@ -767,12 +777,12 @@ guard_units <- function(state, hex, side) {
 
 free_prisoners <- function(state, hex, captor, points, nation = NULL) {
   owner <- other_side(captor)
-  nation <- nation %||% if (owner == "commonwealth") "Commonwealth" else "Italian"
   friends <- unique(state$units$hex[state$units$active & state$units$side == owner])
   near <- if (hex %in% state$map$hexes$hex) reachable_hexes(state$map, hex, prisoner_limits()$cpa, mover = "foot", weather = state$weather)$hex else hex
   state <- note(state, "28.23", points, " prisoner points escape in ", hex)
-  if (any(friends %in% near)) return(return_escapees(state, nation, points))
-  state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = paste("escaped from", captor), points = points, guards = 0))
+  if (any(friends %in% near)) return(return_escapees(state, prisoner_nation(nation, owner), points))
+  state$prisoners <- bind_rows(state$prisoners, tibble(hex = hex, side = paste("escaped from", captor), nation = nation %||% NA_character_, points = points, guards = 0)) |>
+    join_prisoners()
   state
 }
 
@@ -791,8 +801,8 @@ move_prisoners_free <- function(state, from, to) {
   limits <- prisoner_limits()
   row <- which(state$prisoners$hex == from & state$prisoners$side %in% c("axis", "commonwealth"))
   require_rule(length(row) > 0, "28.12", paste("There are no prisoners in", from))
-  row <- row[1]
-  group <- state$prisoners[row, ]
+  row <- row[state$prisoners$side[row] == state$prisoners$side[row[1]]]
+  group <- camps(state$prisoners[row, ])
   require_rule(get_mark(state, from, "prisoners placed") == 0 && get_mark(state, from, "prisoners marched") == 0, "28.12",
                "The free move is made once, right after the surrender.")
   closed <- unique(c(state$units$hex[state$units$active & state$units$side != group$side], enemy_controlled(state, group$side)))
@@ -801,8 +811,7 @@ move_prisoners_free <- function(state, from, to) {
   held <- sum(state$prisoners$points[state$prisoners$hex == to & state$prisoners$side == group$side])
   require_rule(from == to || held + group$points <= limits$max_per_hex, "28.14", paste("No more than", limits$max_per_hex, "prisoner points fit in", to))
   state$prisoners$hex[row] <- to
-  state$prisoners <- summarise(state$prisoners, points = sum(.data$points), guards = sum(.data$guards), .by = c("hex", "side")) |>
-    select(all_of(names(state$prisoners)))
+  state$prisoners <- join_prisoners(state$prisoners)
   set_mark(state, to, "prisoners placed", 1, until = "stage") |>
     note("28.12", group$points, " prisoner points are moved from ", from, " to ", to)
 }
@@ -853,13 +862,17 @@ release_unguarded <- function(state, nation = NULL) {
   if (length(rows) == 0) return(state)
   held <- state$prisoners[rows, ]
   state$prisoners <- state$prisoners[-rows, ]
-  for (i in seq_len(nrow(held))) {
-    group <- held[i, ]
+  sites <- camps(held)
+  for (i in seq_len(nrow(sites))) {
+    group <- sites[i, ]
+    here <- held[held$hex == group$hex & held$side == group$side, ]
     units_used <- any(str_starts(state$units$name, "Guards ") & state$units$side == group$side)
     watch <- if (units_used) sum(guard_units(state, group$hex, group$side)$toe) else group$guards
     gone <- prisoner_care(group$points, watch, FALSE)$escaped
-    if (gone < group$points) state$prisoners <- bind_rows(state$prisoners, mutate(group, points = .data$points - gone, guards = watch))
-    if (gone > 0) state <- free_prisoners(state, group$hex, group$side, gone, nation)
+    away <- first_points(here$points, gone)
+    left <- mutate(here, points = .data$points - .env$away) |> filter(.data$points > 0)
+    if (nrow(left) > 0) state$prisoners <- bind_rows(state$prisoners, mutate(left, guards = c(.env$watch, rep(0, nrow(left) - 1))))
+    for (k in which(away > 0)) state <- free_prisoners(state, group$hex, group$side, away[k], nation %||% here[["nation"]][k])
   }
   state
 }
@@ -889,9 +902,9 @@ move_escapees <- function(state, from, to, water = TRUE, nation = NULL) {
   spot <- state$map$hexes[match(to, state$map$hexes$hex), ]
   friends <- any(state$units$active & state$units$side == owner & state$units$hex == to)
   if (friends || (spot$place %in% "major city" && !to %in% foes)) {
-    return(return_escapees(state, nation %||% if (owner == "commonwealth") "Commonwealth" else "Italian", left))
+    return(return_escapees(state, prisoner_nation(nation %||% group[["nation"]], owner), left))
   }
-  state$prisoners <- bind_rows(state$prisoners, tibble(hex = to, side = group$side, points = left, guards = 0))
+  state$prisoners <- bind_rows(state$prisoners, mutate(group, hex = .env$to, points = .env$left, guards = 0))
   set_mark(state, to, "escapees moved", 1, until = "stage") |>
     note("28.24", left, " escapees walk from ", from, " to ", to)
 }
