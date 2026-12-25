@@ -2,12 +2,18 @@
 % Please edit documentation in R/organization.R
 \name{assign_unit}
 \alias{assign_unit}
+\alias{free_slots}
 \alias{form_battle_group}
+\alias{augment_anti_tank}
 \title{Assignments and battle groups in a game}
 \usage{
 assign_unit(state, unit, parent, swap = NULL, limit = NULL)
 
+free_slots(state, parent)
+
 form_battle_group(state, units, name = "Kampfgruppe")
+
+augment_anti_tank(state, unit, replacement, points = 3)
 }
 \arguments{
 \item{state}{A game.}
@@ -22,9 +28,14 @@ has in the order of battle.}
 \item{units}{Unit numbers or names of the group.}
 
 \item{name}{Name of the battle group.}
+
+\item{replacement}{Unit number or name of the anti-tank replacement points.}
+
+\item{points}{Points to add.}
 }
 \value{
-A game.
+A game, or for \code{free_slots()} a tibble with \code{unit} and \code{count}, \code{NULL}
+for a parent without a row on the chart.
 }
 \description{
 \code{assign_unit()} assigns a unit to a parent formation in the reorganization
@@ -33,14 +44,26 @@ division headquarters is always independent (19.0, 19.1, 19.11). The unit must
 be independent, because a unit has one assigned parent and keeps its place
 there wherever it is (19.13, 19.28); it is independent too when its parent has
 been eliminated (19.22). It must be attached to the new parent (19.21), which
-must have room: the number of units it was given at the start, eliminated ones
-not counted (19.23, 19.62, 19.66), or \code{limit}. Commonwealth battalions pass
+must have a free place for a unit of that kind on chart 19.3, eliminated ones
+not counted (19.21, 19.23, 19.62, 19.66). \code{free_slots()} lists the places of a
+parent in the game-turn that no assigned unit holds; a parent without a row
+on the chart has room for the number of units it was given at the start, and
+\code{limit} sets a number for any parent. Commonwealth battalions pass
 from one brigade to another without being independent, and a battalion given
 in \code{swap} goes the other way (19.26); units assigned to a parent that never
 came to Africa move in no other way (19.27).
 \code{form_battle_group()} forms an Axis battle group in the reorganization
 segment from units in one hex within the limits of \code{\link[=battle_group_ok]{battle_group_ok()}}: a new
-headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73).
+headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73) for
+the 2 points each of 19.42. By the notes of the unit sheet a German group has
+at least one German unit and at most two artillery units, all German groups
+together have at most three Italian units, and a group is disbanded when its
+last unit of its own nation is detached: \code{\link[=detach_unit]{detach_unit()}} then sets the others
+free and turns its anti-tank guns into replacement points.
+\code{augment_anti_tank()} gives trained anti-tank points in the hex to an Axis
+brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
+battalion (19.91 to 19.97), within \code{\link[=anti_tank_battery_ok]{anti_tank_battery_ok()}} and
+\code{\link[=infantry_anti_tank_ok]{infantry_anti_tank_ok()}}, for the points of a rebuilt unit (19.83).
 }
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
@@ -56,6 +79,15 @@ group <- game_new(example_map(), strict = FALSE) |>
   form_battle_group(c("I Pz", "I Inf"), "KG Test")
 group$units[, c("name", "headquarters", "attached_to")]
 tail(game_log(group), 1)
+crusader <- game_new(example_map(), turn = 60, strict = FALSE) |>
+  add_units(order_of_battle$unit_id[order_of_battle$name == "21st Panzer Div HQ"], "C2102")
+free_slots(crusader, "21st Panzer Div HQ")
+guns <- group |>
+  add_custom_unit("Pak", "German", "C2102", strength_of("5cm Pak 38", 4, "German"),
+                  category = "replacement", stacking = 0) |>
+  edit_unit("Pak", training = 1) |>
+  augment_anti_tank("KG Test", "Pak", points = 4)
+unit_cpa(guns, "KG Test")
 }
 \seealso{
 Other organization: 

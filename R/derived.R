@@ -106,6 +106,9 @@ own_allowance <- function(units, strength) {
   row <- match(strength$unit_id[live], units$unit_id)
   live <- live[!is.na(row)]
   row <- row[!is.na(row)]
+  extra <- strength$class[live] == "anti-tank" & units$category[row] == "infantry" & units$nation[row] == "Commonwealth"
+  live <- live[!extra]
+  row <- row[!extra]
   cpa <- strength$cpa[live]
   toe <- strength$toe[live]
   walks <- strength$class[live] %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0

@@ -31,6 +31,18 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 4.43: 42 RTR arrives at 28/2 with 4 medium trucks, not 4 Matildas, and 64/2 withdraws the 32nd Army
   Tank Brigade, which returns at 76/2.
 
+* 19.21, 19.23: `assign_unit()` compares the kind of the unit with the free places of chart 19.3, not only
+  the number of units. New `free_slots()`.
+* 19.7: battle groups cost the points of attaching, may hold Italian units with a German one, follow the
+  notes of the unit sheet and are disbanded by `detach_unit()`.
+* 19.8, 19.9: new `augment_anti_tank()` gives anti-tank points to Axis infantry headquarters and
+  Commonwealth infantry battalions. Before, only the checks existed.
+* 14.6: a hexside shifts anti-armor fire only when all attackers cross one. Before, attackers in a hex
+  without a marked hexside were left out of the test.
+* 14.34: fire at assaulting armor is barred by the direction of the assault, not by that of the fire, and
+  minefields shift the fire of the phasing player only (chart 8.37, note 13). New open point F204: the
+  hexside does not shift the fire of the non-phasing player.
+* 3.22: a gun unit without strength is a gun target. Before, `barrage_targets()` stopped on it.
 * New datasets `log_sheets` and `log_sheet_fields`: the 13 printed log sheet forms (4.5). `held_in` says
   where the game holds each field.
 

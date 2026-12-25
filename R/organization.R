@@ -198,14 +198,26 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' be independent, because a unit has one assigned parent and keeps its place
 #' there wherever it is (19.13, 19.28); it is independent too when its parent has
 #' been eliminated (19.22). It must be attached to the new parent (19.21), which
-#' must have room: the number of units it was given at the start, eliminated ones
-#' not counted (19.23, 19.62, 19.66), or `limit`. Commonwealth battalions pass
+#' must have a free place for a unit of that kind on chart 19.3, eliminated ones
+#' not counted (19.21, 19.23, 19.62, 19.66). `free_slots()` lists the places of a
+#' parent in the game-turn that no assigned unit holds; a parent without a row
+#' on the chart has room for the number of units it was given at the start, and
+#' `limit` sets a number for any parent. Commonwealth battalions pass
 #' from one brigade to another without being independent, and a battalion given
 #' in `swap` goes the other way (19.26); units assigned to a parent that never
 #' came to Africa move in no other way (19.27).
 #' `form_battle_group()` forms an Axis battle group in the reorganization
 #' segment from units in one hex within the limits of [battle_group_ok()]: a new
-#' headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73).
+#' headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73) for
+#' the 2 points each of 19.42. By the notes of the unit sheet a German group has
+#' at least one German unit and at most two artillery units, all German groups
+#' together have at most three Italian units, and a group is disbanded when its
+#' last unit of its own nation is detached: [detach_unit()] then sets the others
+#' free and turns its anti-tank guns into replacement points.
+#' `augment_anti_tank()` gives trained anti-tank points in the hex to an Axis
+#' brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
+#' battalion (19.91 to 19.97), within [anti_tank_battery_ok()] and
+#' [infantry_anti_tank_ok()], for the points of a rebuilt unit (19.83).
 #'
 #' @param state A game.
 #' @param unit,parent Unit numbers or names.
@@ -214,8 +226,11 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #'   has in the order of battle.
 #' @param units Unit numbers or names of the group.
 #' @param name Name of the battle group.
+#' @param replacement Unit number or name of the anti-tank replacement points.
+#' @param points Points to add.
 #'
-#' @returns A game.
+#' @returns A game, or for `free_slots()` a tibble with `unit` and `count`, `NULL`
+#'   for a parent without a row on the chart.
 #' @family organization
 #' @export
 #' @examples
@@ -232,6 +247,15 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #'   form_battle_group(c("I Pz", "I Inf"), "KG Test")
 #' group$units[, c("name", "headquarters", "attached_to")]
 #' tail(game_log(group), 1)
+#' crusader <- game_new(example_map(), turn = 60, strict = FALSE) |>
+#'   add_units(order_of_battle$unit_id[order_of_battle$name == "21st Panzer Div HQ"], "C2102")
+#' free_slots(crusader, "21st Panzer Div HQ")
+#' guns <- group |>
+#'   add_custom_unit("Pak", "German", "C2102", strength_of("5cm Pak 38", 4, "German"),
+#'                   category = "replacement", stacking = 0) |>
+#'   edit_unit("Pak", training = 1) |>
+#'   augment_anti_tank("KG Test", "Pak", points = 4)
+#' unit_cpa(guns, "KG Test")
 assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
@@ -246,18 +270,201 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   require_rule(free || shuffle, "19.28", paste(me$name, "is assigned to", old$name, "and only independent units are assigned."))
   listed <- sum(order_of_battle$parent %in% over$name)
   ever <- sum(state$units$assigned_to %in% over$unit_id)
-  most <- limit %||% (if (listed > 0) listed else max(ever, 1))
-  now <- sum(state$units$assigned_to %in% over$unit_id & state$units$active)
   if (!is.null(swap)) {
     other <- unit_of(state, swap)
     require_rule(shuffle && other$assigned_to %in% over$unit_id && other$stacking <= 1, "19.26", "Battalions are exchanged between Commonwealth brigades.")
     state <- set_units(state, other$unit_id, assigned_to = me$assigned_to)
-    now <- now - 1
   }
-  require_rule(now + 1 <= most, "19.21", paste(over$name, "may have", most, "units assigned."))
+  held <- state$units$unit_id[state$units$assigned_to %in% over$unit_id & state$units$active]
+  slots <- if (is.null(limit)) chart_slots(over, state$clock$turn)
+  if (is.null(slots)) {
+    most <- limit %||% (if (listed > 0) listed else max(ever, 1))
+    require_rule(length(held) + 1 <= most, "19.21", paste(over$name, "may have", most, "units assigned."))
+  } else {
+    fits <- length(fill_slots(state, c(held, me$unit_id), slots)$placed) > length(fill_slots(state, held, slots)$placed)
+    require_rule(fits, "19.21", paste(over$name, "has no free place for", me$name, "(chart 19.3)."))
+  }
   state |>
     set_units(me$unit_id, assigned_to = over$unit_id) |>
     note(if (shuffle) "19.26" else "19.21", me$name, " is assigned to ", over$name)
+}
+
+#' @rdname assign_unit
+#' @export
+free_slots <- function(state, parent) {
+  local_rulings(state)
+  over <- unit_of(state, parent)
+  slots <- chart_slots(over, state$clock$turn)
+  if (is.null(slots)) return(NULL)
+  held <- state$units$unit_id[state$units$assigned_to %in% over$unit_id & state$units$active]
+  fill_slots(state, held, slots)$left
+}
+
+chart_formation <- function(unit) {
+  if (!unit$headquarters || !unit$unit_id %in% order_of_battle$unit_id) return(NA_character_)
+  name <- unit$name
+  has <- \(pattern) str_detect(name, pattern)
+  division <- unit$stacking >= 5
+  switch(
+    unit$nation,
+    Commonwealth = case_when(
+      division & has("Armored") ~ "armored division",
+      division ~ "infantry division",
+      has("Garrison") ~ NA,
+      has("Support Group|7th Motor Bde") ~ "support group",
+      has("Armored|Tank") ~ "armored brigade",
+      has("18th Aus|1st Free French|Polish") ~ "infantry brigade (18th Australian, 1st Free French, Polish)",
+      has("2nd Free French|1st Greek") ~ "Allied infantry brigade (2nd Free French, 1st Greek)",
+      .default = "infantry brigade"
+    ),
+    Italian = case_when(
+      is.na(unit$id_code) ~ NA,
+      has("Ariete|Littorio") ~ "armored division",
+      has("Libyan Tank Command") ~ "tank group (Libyan Tank Command)",
+      has("Trieste|Trento") ~ "motorized infantry division",
+      has("Libyan Infantry|Maletti|Folgore") ~ "Libyan or parachute infantry division",
+      has("Div HQ") ~ "semi-motorized infantry division",
+      has("Aresca|Trivioli") ~ "tank regiment (five battalions)",
+      has("Corazzata") ~ "tank regiment",
+      has("Bersaglieri") ~ "Bersaglieri infantry regiment",
+      has("Camel") ~ "cavalry regiment",
+      has("Saharan") ~ "Sahara detachment (infantry regiment)",
+      has("RECAM") ~ "RECAM",
+      .default = "infantry regiment"
+    ),
+    German = case_when(
+      has("5th Light") ~ "5th Light Panzer Division",
+      has("21st") ~ "21st Panzer Division",
+      has("15th Panzer") ~ "15th Panzer Division",
+      has("90th") ~ "90th Light Africa Division",
+      has("164th") ~ "164th Light Africa Division",
+      has("Panzer Reg") ~ "panzer regiment",
+      has("15th Schutzen Bde") ~ "15th Infantry Brigade",
+      has("Ramcke") ~ "Ramcke Brigade",
+      has("288") ~ "288th Sonderverband Regiment",
+      has("361st") ~ "361st Afrika Regiment (90th Light)",
+      has("Art") ~ NA,
+      .default = "infantry regiment"
+    )
+  )
+}
+
+chart_slots <- function(unit, turn = 1) {
+  formation <- chart_formation(unit)
+  last_turn <- c(`tank group (Libyan Tank Command)` = 26, `support group` = 91)[formation]
+  if (is.na(formation) || turn > coalesce(last_turn, Inf)) return(NULL)
+  formation_chart(c(Commonwealth = "allied", Italian = "italian", German = "german")[[unit$nation]], formation, turn) |>
+    mutate(unit = str_remove(.data$unit, " \\(type I+V?\\)"))
+}
+
+slot_kinds <- function(state, unit) {
+  type <- unit_types$type[unit_types$nation == unit$nation & unit_types$id_code %in% unit$id_code]
+  type <- if (length(type) == 0) "" else type[1]
+  has <- \(pattern) str_detect(unit$name, pattern)
+  battalion <- unit$stacking >= 1
+  machine_guns <- unit$nation != "German" && (has("MG|Machine") || unit$nation == "Italian" && unit$id_code %in% c("hh", "cc"))
+  if (unit$headquarters || has("Articelere Regt")) {
+    formation <- chart_formation(unit)
+    return(c(
+      str_remove(formation, " \\((18th|2nd Free).*"),
+      if (formation %in% "Bersaglieri infantry regiment") "infantry regiment",
+      if (str_detect(coalesce(formation, ""), "288th|361st|^Sahara")) "infantry regiment",
+      if (str_detect(coalesce(formation, ""), "^Allied")) "infantry brigade",
+      if (has("Art") && !has("Command")) c("artillery group", "artillery regiment")
+    ))
+  }
+  scorpions <- unit$category == "tank" && all(str_detect(strength_in(state, unit$unit_id)$model, "Scorpion"))
+  kinds <- switch(
+    unit$category,
+    tank = c("tank battalion", if (scorpions) "engineer battalion"),
+    infantry = c(
+      if (machine_guns) if (battalion) "machinegun infantry battalion" else "motorized machinegun infantry company",
+      if (!machine_guns && unit$stacking >= 2) "infantry regiment",
+      if (!machine_guns && unit$stacking == 1) "infantry battalion",
+      if (has("Pioneer")) "engineer battalion",
+      if (has("Bersaglieri") && battalion) "Bersaglieri infantry battalion",
+      if (has("Bersaglieri") && unit$id_code %in% "n") "Bersaglieri motorcycle infantry battalion",
+      if (unit$nation == "German" && unit$id_code %in% "h") "parachute infantry battalion"
+    ),
+    artillery = c(if (battalion) "artillery unit", if (has("Regt")) "artillery regiment", if (battalion || type == "artillery battalion") "artillery battalion"),
+    `anti-tank` = c(
+      "anti-tank unit",
+      if (battalion) c("anti-tank regiment", if (!has("SP ")) "anti-tank battalion", "tank destroyer battalion") else "anti-tank company"
+    ),
+    `anti-air` = c("anti-air unit", if (str_detect(type, "heavy")) "heavy anti-air unit" else c("light anti-air unit", if (battalion) "light anti-air regiment")),
+    recce = c(
+      "armored car unit", "armored reconnaissance unit", "armored reconnaissance battalion",
+      if (has("Camel")) "cavalry battalion" else if (battalion) "armored car battalion",
+      if (has("Bersaglieri")) c("Bersaglieri motorcycle reconnaissance company", "Bersaglieri infantry company")
+    ),
+    engineer = if (battalion) "engineer battalion" else "engineer company"
+  )
+  c(kinds, if (unit$category != "tank" && unit$stacking <= 1) "any unit")
+}
+
+fill_slots <- function(state, ids, slots) {
+  parts <- c(`artillery regiment` = "artillery battalion", `artillery group` = "artillery unit", `anti-tank battalion` = "anti-tank company")
+  shared <- which(slots$unit %in% names(parts))
+  kinds <- map(ids, \(id) slot_kinds(state, unit_of(state, id)))
+  split <- unname(as.list(expand.grid(rep(list(c(FALSE, TRUE)), length(shared)))))
+  tries <- map(seq_len(2^length(shared)), \(i) {
+    broken <- shared[map_lgl(split, \(x) x[i])]
+    table <- slots
+    table$unit[broken] <- parts[slots$unit[broken]]
+    table$count[broken] <- 3 * slots$count[broken]
+    c(match_slots(kinds, table), list(table = table, broken = broken))
+  })
+  best <- tries[[which.max(map_dbl(tries, \(x) length(x$placed)))]]
+  used <- tabulate(best$placed_in, nrow(slots))
+  used[best$broken] <- ceiling(used[best$broken] / 3)
+  list(placed = ids[best$placed], left = filter(mutate(slots, count = .data$count - .env$used), .data$count > 0))
+}
+
+match_slots <- function(kinds, slots) {
+  place <- rep(seq_len(nrow(slots)), slots$count)
+  accepts <- str_split(slots$unit, " / ")
+  open <- map(kinds, \(k) which(map_lgl(accepts, \(a) any(k %in% a))[place]))
+  holder <- integer(length(place))
+  seat <- function(i, seen) {
+    for (p in setdiff(open[[i]], seen$places)) {
+      seen$places <- c(seen$places, p)
+      if (holder[p] == 0 || seat(holder[p], seen)) {
+        holder[p] <<- i
+        return(TRUE)
+      }
+    }
+    FALSE
+  }
+  for (i in seq_along(kinds)) seat(i, new.env())
+  list(placed = holder[holder > 0], placed_in = place[holder > 0])
+}
+
+is_battle_group <- function(state, id) get_mark(state, id, "battle group") > 0
+
+battle_group_fits <- function(state, rows, nation, group = NA) {
+  battalion <- rows$stacking >= 1
+  others <- state$units$unit_id[state$units$active & state$units$nation == nation & !state$units$unit_id %in% group]
+  others <- others[is_battle_group(state, others)]
+  guns <- sum(battalion & rows$category == "artillery")
+  italians <- if (nation == "German") sum(rows$nation == "Italian") + sum(state$units$attached_to %in% others & state$units$nation == "Italian" & state$units$active) else 0
+  battle_group_ok(nation, sum(battalion & rows$category == "tank"), sum(battalion & rows$category == "infantry"),
+                  sum(battalion & !rows$category %in% c("tank", "infantry")), sum(!battalion), length(others)) &&
+    (nation != "German" || guns <= 2) && italians <= 3
+}
+
+disband_battle_group <- function(state, group) {
+  head <- unit_of(state, group)
+  members <- state$units$attached_to %in% head$unit_id & state$units$active
+  if (!is_battle_group(state, head$unit_id) || any(state$units$nation[members] == head$nation)) return(state)
+  guns <- filter(strength_in(state, head$unit_id), .data$toe > 0)
+  state$strength <- filter(state$strength, .data$unit_id != head$unit_id)
+  state <- set_units(state, state$units$unit_id[members], attached_to = NA_integer_)
+  if (nrow(guns) > 0) {
+    state <- add_custom_unit(state, paste(head$name, "guns"), head$nation, head$hex, select(guns, -"unit_id"), category = "replacement", stacking = 0)
+    state <- set_units(state, tail(state$units$unit_id, 1), training = training_stages("gun"))
+  }
+  set_units(state, head$unit_id, active = FALSE) |>
+    note("19.71", head$name, " is disbanded")
 }
 
 #' @rdname assign_unit
@@ -267,20 +474,90 @@ form_battle_group <- function(state, units, name = "Kampfgruppe") {
   ids <- find_unit(state, units)
   rows <- state$units[match(ids, state$units$unit_id), ]
   require_step(state, "reorganization", "axis")
-  one <- all(rows$side == "axis") && length(unique(rows$nation)) == 1 && length(unique(rows$hex)) == 1
-  require_rule(one, "19.71", "A battle group is formed from Axis units of one nation in one hex.")
+  one <- all(rows$side == "axis") && length(unique(rows$hex)) == 1
+  require_rule(one, "19.71", "A battle group is formed from Axis units in one hex.")
+  nation <- if (any(rows$nation == "German")) "German" else "Italian"
   require_rule(all(is.na(rows$attached_to)) && all(rows$active), "19.71", "The units must be on the map and not attached.")
-  battalion <- rows$stacking >= 1
-  groups <- state$units$unit_id[state$units$active & state$units$nation == rows$nation[1]]
-  in_play <- sum(get_mark(state, groups, "battle group") > 0)
-  fits <- battle_group_ok(rows$nation[1], sum(battalion & rows$category == "tank"), sum(battalion & rows$category == "infantry"),
-                          sum(battalion & !rows$category %in% c("tank", "infantry")), sum(!battalion), in_play)
-  require_rule(fits, if (rows$nation[1] == "German") "19.72" else "19.73", "The units exceed the limits of a battle group.")
-  state <- add_custom_unit(state, name, rows$nation[1], rows$hex[1], category = "headquarters", stacking = min(2, sum(rows$stacking)))
+  require_rule(battle_group_fits(state, rows, nation), if (nation == "German") "19.72" else "19.73", "The units exceed the limits of a battle group.")
+  state <- add_custom_unit(state, name, nation, rows$hex[1], category = "headquarters", stacking = min(2, sum(rows$stacking)))
   head <- tail(state$units$unit_id, 1)
   require_rule(stack_ok(state, rows$hex[1]), "19.71", "The battle group must keep to the stacking limit.")
   state |>
+    spend_cp(ids, 2) |>
+    spend_cp(head, 2 * length(ids)) |>
     set_units(ids, attached_to = head) |>
     set_mark(head, "battle group", 1, "game") |>
     note("19.71", name, " is formed from ", paste(rows$name, collapse = ", "))
+}
+
+infantry_headquarters <- function(state, unit) {
+  if (unit$side != "axis" || !unit$headquarters || unit$stacking >= 5) return(FALSE)
+  below <- filter(state$units, .data$attached_to %in% unit$unit_id, .data$active)
+  if (!unit$unit_id %in% order_of_battle$unit_id) {
+    return(unit$nation == "German" && is_battle_group(state, unit$unit_id) || any(below$category == "infantry" & below$stacking >= 1))
+  }
+  if (unit$nation == "Italian") return(!is.na(unit$id_code) && !str_detect(unit$name, "Corazzata|Aresca|Trivioli|Camel|RECAM|Div HQ"))
+  type <- unit_types[unit_types$nation == "German" & unit_types$id_code %in% unit$id_code, ]
+  any(map_lgl(type$hq_at_augmentation, isTRUE)) && !str_detect(unit$name, "Art")
+}
+
+axis_anti_tank_strength <- function(state) {
+  units <- filter(state$units, .data$active, .data$side == "axis", .data$category == "anti-tank", .data$max_toe > 0, !is.na(.data$hex))
+  if (nrow(units) == 0) return(1)
+  min(map_dbl(units$unit_id, \(id) sum(strength_in(state, id)$toe)) / units$max_toe)
+}
+
+parent_regiments_full <- function(state, unit) {
+  over <- unit$assigned_to
+  while (!is.na(over)) {
+    guns <- filter(state$units, .data$active, .data$assigned_to %in% over, .data$category == "anti-tank", .data$stacking >= 1)
+    if (any(map_dbl(guns$unit_id, \(id) sum(strength_in(state, id)$toe)) < guns$max_toe)) return(FALSE)
+    at <- match(over, state$units$unit_id)
+    over <- if (is.na(at)) order_of_battle$unit_id[match(order_of_battle$parent[match(over, order_of_battle$unit_id)], order_of_battle$name)]
+    else state$units$assigned_to[at]
+  }
+  TRUE
+}
+
+#' @rdname assign_unit
+#' @export
+augment_anti_tank <- function(state, unit, replacement, points = 3) {
+  local_rulings(state)
+  me <- unit_of(state, unit)
+  from <- unit_of(state, replacement)
+  require_step(state, "reorganization")
+  require_rule(me$active, "19.62", paste(me$name, "was eliminated."))
+  require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
+  source <- strength_in(state, from$unit_id)
+  case <- if (me$headquarters) "19.86" else "19.93"
+  require_rule(from$category == "replacement" && source$class[1] == "anti-tank", case, "Only anti-tank replacement points are added.")
+  require_rule(from$training >= training_stages("gun"), if (me$headquarters) "19.84" else "19.95", "The points are not trained.")
+  require_rule(points <= source$toe[1], "20.41", "There are not that many points.")
+  guns <- filter(strength_in(state, me$unit_id), .data$class == "anti-tank", .data$toe > 0)
+  held <- sum(guns$toe)
+  if (me$headquarters) {
+    require_rule(infantry_headquarters(state, me), "19.81", paste(me$name, "is not an Axis brigade headquarters of infantry."))
+    share <- axis_anti_tank_strength(state)
+    require_rule(share >= 0.67, "19.82", "An Axis anti-tank unit is below 67% of its strength.")
+    require_rule(from$nation == me$nation, "19.86", "Captured guns are not added.")
+    fits <- anti_tank_battery_ok(points, TRUE, held, share, held == 0 || guns$model[1] == source$model[1])
+    require_rule(fits, if (held == 0) "19.83" else "19.86", paste(me$name, "may not take", points, source$model[1], "points."))
+  } else {
+    type <- unit_types[unit_types$nation == me$nation & unit_types$id_code %in% me$id_code, ]
+    infantry <- me$side == "commonwealth" && me$category == "infantry" && me$stacking >= 1 && nrow(type) == 1
+    require_rule(infantry && infantry_anti_tank_ok(0, 0, type$cpa, type$historically_motorized, type$close_assault_attack, type$close_assault_defense),
+                 "19.92", paste(me$name, "is not a Commonwealth infantry battalion rated 1/2 or 2/2 with an allowance of 10."))
+    require_rule(state$clock$turn >= 75, "19.91", "Infantry battalions take anti-tank points from game-turn 75.")
+    require_rule(parent_regiments_full(state, me), "19.96", "An anti-tank regiment of its parents is below its maximum strength.")
+    require_rule(held + points <= infantry_anti_tank_limit(type$historically_motorized, state$clock$turn), "19.94", paste(me$name, "has no room for", points, "points."))
+  }
+  row <- which(state$strength$unit_id == me$unit_id & state$strength$model == source$model[1])
+  if (length(row) > 0) state$strength$toe[row[1]] <- state$strength$toe[row[1]] + points
+  else state$strength <- bind_rows(state$strength, mutate(source[1, ], unit_id = me$unit_id, toe = points))
+  over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
+  state |>
+    set_mark(me$unit_id, "non-combat headquarters", 0, "game") |>
+    spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
+    lose_toe(from$unit_id, points) |>
+    note(if (me$headquarters) "19.83" else "19.93", me$name, " takes ", points, " ", source$model[1], " points")
 }

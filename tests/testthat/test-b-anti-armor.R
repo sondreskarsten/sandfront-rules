@@ -193,3 +193,44 @@ test_that("14.51: only destroyed tanks of the enemy are captured", {
   game$vehicles$status <- "broken down"
   expect_error(claim_destroyed_tanks(game, "Foot", "capture"), class = "rule_violation")
 })
+
+ridge_map <- function() {
+  map <- example_map()
+  map$sides <- tibble::tibble(from = c("C2004", "C2104"), to = c("C2005", "C2105"), feature = c("ridge", "slope"))
+  map$routes <- map$routes[0, ]
+  map
+}
+
+test_that("chart 14.6: a hexside shifts the fire only when every attacking hex has one", {
+  map <- ridge_map()
+  expect_equal(anti_armor_side(map, "C2004", "C2005"), "ridge")
+  expect_equal(anti_armor_side(map, "C2004", "C2003"), "none")
+  expect_equal(anti_armor_shift("clear", sides = c("ridge", "none")), 0)
+  expect_equal(anti_armor_shift("clear", sides = "ridge"), -2)
+})
+
+lost_points <- function(game) as.numeric(sub(".*: ([0-9]+) damage.*", "\\1", grep("raw points", game$log$text, value = TRUE)))
+
+sloped <- function(attacker = "C2105", defender = "C2104") {
+  game_new(ridge_map(), strict = FALSE) |>
+    add_custom_unit("Panzers", "German", attacker, tanks(8, "Pz III")) |>
+    add_custom_unit("Matildas", "Commonwealth", defender, tanks(6, "Matilda")) |>
+    phase("anti-armor", "axis")
+}
+
+test_that("14.34: fire at armor that assaults up a slope is allowed, down a slope without a road it is not", {
+  up <- sloped()
+  up_from <- hexside(up$map, "C2105", "C2104")$feature
+  expect_equal(up_from, "up slope")
+  expect_no_error(fire_anti_armor(up, "Matildas", "C2105", roll = 35))
+  expect_error(fire_anti_armor(sloped("C2104", "C2105"), "Matildas", "C2104", roll = 35), "14.34")
+})
+
+test_that("F204: return fire is shifted for the hex of the armor, and for the hexside only under reading B", {
+  expect_equal(lost_points(fire_anti_armor(sloped(), "Matildas", "C2105", roll = 35)), 4)
+  expect_equal(lost_points(fire_anti_armor(set_rulings(sloped(), F204 = "B"), "Matildas", "C2105", roll = 35)), 3)
+})
+
+test_that("3.22: a gun unit without strength is a gun target", {
+  expect_equal(target_class(strength_of()[0, ], "artillery"), "gun")
+})
