@@ -551,10 +551,13 @@ test_that("40.55 and 40.54: strafing is barred in a major city and tanks fall to
 })
 
 test_that("40.67: a pipeline is cut by a result of two", {
-  game <- air_game() |>
+  sent <- air_game() |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
-    fly_mission("33 Sqn", "C2004", "strafe") |>
-    strafe_target("33 Sqn", "pipeline", roll = 66)
+    fly_mission("33 Sqn", "C2004", "strafe")
+  expect_error(strafe_target(sent, "33 Sqn", "pipeline", roll = 66), "40.67", class = "rule_violation")
+  sent$works <- dplyr::bind_rows(sent$works, tibble::tibble(hex = "C2004", kind = "pipeline", level = 1, max_level = 1, side = "axis"))
+  game <- strafe_target(sent, "33 Sqn", "pipeline", roll = 66)
+  expect_false("pipeline" %in% game$works$kind)
   expect_equal(strafe(48, "pipeline", roll = 66), 1)
   expect_true("destroyed pipeline" %in% game$works$kind)
   expect_equal(last_case(game), "40.67")

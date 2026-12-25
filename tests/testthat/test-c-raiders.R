@@ -14,6 +14,8 @@ test_that("27.16: a raider lost in game-turn 55 is formed again in game-turn 59"
   expect_true(unit_of(second, "LRDG 2")$active)
   expect_error(form_raiders(second, "Cars", "LRDG"), class = "rule_violation")
   second$clock$turn <- 59
+  expect_error(form_raiders(second, "Cars", "LRDG"), class = "rule_violation")
+  second$clock$step <- which(sequence_of_play()$key == "reorganization" & sequence_of_play()$stage == 2)[1]
   back <- form_raiders(second, "Cars", "LRDG")
   expect_true(unit_of(back, "LRDG 1")$active)
   expect_equal(sum(back$units$name == "LRDG 1"), 1)
@@ -145,13 +147,42 @@ test_that("27.52: a pipeline goes on 1 to 4, once in a stage", {
   expect_true(raid("pipeline", 4)$success)
   expect_false(raid("pipeline", 5)$success)
   game <- raider_game()
+  expect_error(raid_hex(game, "LRDG 1", "C2004", "pipeline", roll = 4), class = "rule_violation")
+  game$works <- tibble::tibble(hex = c("C2004", "C2005"), kind = "pipeline", level = 1, max_level = 1, side = "axis")
   blown <- raid_hex(game, "LRDG 1", "C2004", "pipeline", roll = 4)
-  expect_true("destroyed pipeline" %in% blown$works$kind)
+  expect_equal(blown$works$kind, c("destroyed pipeline", "pipeline"))
   expect_equal(unit_of(blown, "LRDG 1")$cp_spent, 5.5)
   expect_true("27.52" %in% blown$log$case)
   expect_error(raid_hex(blown, "LRDG 1", "C2005", "pipeline", roll = 1), class = "rule_violation")
   guarded <- game |> add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
   expect_error(raid_hex(guarded, "LRDG 1", "C2004", "pipeline", roll = 1), class = "rule_violation")
+})
+
+test_that("27.36: a raider leaves after an attempt to spot it, and is asked for on the way", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+    form_raiders("Cars", "LRDG") |>
+    edit_unit("Cars", hex = "C2110") |>
+    add_custom_unit("Panzer", "German", "C2003", strength_of("Pz III H", 12), stacking = 2) |>
+    advance_to("movement", "axis")
+  expect_error(react(game, "LRDG 1", "C2004", "Panzer"), class = "rule_violation")
+  missed <- spot_raider(game, "Panzer", "LRDG 1", roll = 3)
+  gone <- react(missed, "LRDG 1", c("C2004", "C2005"), "Panzer", rolls = c(2, 2))
+  expect_equal(unit_of(gone, "LRDG 1")$hex, "C2005")
+  expect_error(react(gone, "LRDG 1", "C2006", "Panzer"), class = "rule_violation")
+  expect_false(unit_of(react(missed, "LRDG 1", "C2004", "Panzer", rolls = 6), "LRDG 1")$active)
+})
+
+test_that("52.22, 52.25, 63.73: the railway carries water as far as it is whole", {
+  game <- scenario_game("Graziani's Offensive")
+  whole <- sandfront:::rail_water(game, "commonwealth")
+  expect_setequal(whole, sandfront:::rail_hexes(game))
+  expect_length(sandfront:::rail_water(game, "axis"), 0)
+  line <- sort(whole)
+  cut <- sandfront:::cut_pipeline(game, line[5], "commonwealth")
+  left <- sandfront:::rail_water(cut, "commonwealth")
+  expect_false(line[5] %in% left)
+  expect_true(all(left %in% whole))
 })
 
 airfield_game <- function() {
@@ -162,6 +193,16 @@ airfield_game <- function() {
                                                               target = NA_character_, configuration = 1, pilot = 0))
   game
 }
+
+test_that("24.18, 27.53: raiders lower an enemy airfield and never destroy it", {
+  game <- airfield_game()
+  game$works$level[1] <- 1
+  expect_error(raid_hex(game, "LRDG 1", "C2004", "airfield", roll = 1), class = "rule_violation")
+  game$works$level[1] <- 2
+  expect_equal(raid_hex(game, "LRDG 1", "C2004", "airfield", roll = 1)$works$level[1], 1)
+  game$works$side <- "commonwealth"
+  expect_error(raid_hex(game, "LRDG 1", "C2004", "airfield", roll = 1), class = "rule_violation")
+})
 
 test_that("27.53: an airfield loses a level on 1 or 2, once in a game-turn; strips are immune", {
   expect_true(raid_allowed("airfield"))
@@ -282,6 +323,12 @@ test_that("27.61 to 27.64: the raid on Rommel", {
   expect_error(raid_on_rommel(edit_unit(game, "LRDG 1", cp_spent = 41), "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
   far <- edit_unit(game, "LRDG 1", hex = "C2008")
   expect_error(raid_on_rommel(far, "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
+  expect_error(raid_on_rommel(slow, "LRDG 1", roll = 7, spot_roll = 1), "27.91", class = "rule_violation")
+  italian <- raid_on_rommel(game, "LRDG 1", roll = 7, spot_roll = 1)
+  italian$marks <- dplyr::filter(italian$marks, .data$mark != "raided")
+  expect_no_error(raid_on_rommel(italian, "LRDG 1", roll = 7, spot_roll = 1))
+  italian$options$scenario <- "The Italian Campaign"
+  expect_error(raid_on_rommel(italian, "LRDG 1", roll = 7, spot_roll = 1), "27.64", class = "rule_violation")
   tries <- set_mark(game, "commonwealth", "rommel raids", 4, until = "game")
   expect_error(raid_on_rommel(tries, "LRDG 1", roll = 7, spot_roll = 1), class = "rule_violation")
   scenario <- raid_on_rommel(game, "LRDG 1", roll = 7, spot_roll = 1)
@@ -318,8 +365,12 @@ test_that("27.72, 27.73, 27.75: Layforce lands from Alexandria in a coastal hex"
   expect_true("27.73" %in% ashore$log$case)
   expect_error(land_commandos(game, layforce, "C2105"), class = "rule_violation")
   expect_error(land_commandos(edit_unit(game, layforce, medium = 3), layforce, "C2305"), class = "rule_violation")
-  fresh <- set_mark(game, find_unit(game, layforce), "in Alexandria since", 20, until = "game")
+  fresh <- sandfront:::berth_commandos(game)
   expect_error(land_commandos(fresh, layforce, "C2305"), class = "rule_violation")
+  now <- sandfront:::raid_stage(game)
+  waited <- \(stages) set_mark(game, find_unit(game, layforce), "in Alexandria since", now - stages, until = "game")
+  expect_error(land_commandos(waited(3), layforce, "C2305"), class = "rule_violation")
+  expect_equal(unit_of(land_commandos(waited(4), layforce, "C2305"), layforce)$hex, "C2305")
   expect_error(land_commandos(game, layforce, "C2305", by = "air"), class = "rule_violation")
   expect_error(land_commandos(edit_unit(game, "Special Air Service Bde", hex = "C2305"), layforce, "C2305") |>
                  land_commandos(layforce, "C2306"), class = "rule_violation")

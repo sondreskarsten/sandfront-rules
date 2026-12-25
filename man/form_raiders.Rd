@@ -130,8 +130,8 @@ A game; \code{commando_in_supply()} a logical.
 organization phase (27.1, 27.13): two LRDG units for the Commonwealth (27.11),
 one Almasy unit from German points for the Axis (27.2), from a unit at the
 highest morale that training gives (27.12), at no cost in capability points
-(27.15) and, for a counter that was eliminated, not before four game-turns have
-passed (27.16). The SAS Brigade may travel with an LRDG unit it is stacked with:
+(27.15) and, for a counter that was eliminated, not before four game-turns and
+a stage have passed (27.16). The SAS Brigade may travel with an LRDG unit it is stacked with:
 it then has 30 capability points and comes back on the map where the move ends
 (27.88). If the raider is spotted on the way, the brigade stands in that hex.
 \code{move_raider()} moves a raider as a recce vehicle unit out of
@@ -142,13 +142,16 @@ a spotting roll and a 6 eliminates the raider (27.34, 27.41, 27.43).
 \code{supply_raider()} makes the weekly draw in a friendly dump, oasis or bir and
 \code{check_raider_supply()} removes raiders without water at the end of the
 game-turn (27.35). \code{spot_raider()} lets an enemy unit in the hex of a raider
-pay one capability point to try, once in a stage (27.44). \code{raid_hex()} carries
+pay one capability point to try, once in a stage (27.44); if it fails the raider
+may leave at once by \code{\link[=react]{react()}} (27.36). \code{raid_hex()} carries
 out a raid with the limits of \code{\link[=raid_allowed]{raid_allowed()}} and applies its result (27.5,
 27.52 to 27.58); from a hex beside the target the raider first enters it, for the
 points of the terrain and at the risk of being spotted (27.41, 27.42).
 \code{intercept_convoy()} stops an enemy truck convoy that passes
 within four capability points and raids it (27.59). \code{raid_on_rommel()} is the
-raid of 27.6. \code{land_commandos()} puts Layforce or the SAS ashore or drops the
+raid of 27.6, once in a stage in the same hex (27.91). A raid lowers an airfield
+and never destroys it (24.18), and cuts a pipeline, also one in a railroad hex
+(27.52, addendum). \code{land_commandos()} puts Layforce or the SAS ashore or drops the
 SAS from the air (27.72, 27.73, 27.75, 27.81, 27.83), \code{commando_in_supply()}
 tells whether the free supply of the landing still holds (27.74, 27.84),
 \code{reembark_commandos()} takes Layforce back to Alexandria (27.77) and

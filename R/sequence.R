@@ -215,7 +215,7 @@ leave_step <- function(state, rolls = NULL, recall = NULL, paths = list(), again
   }
   if (now$key == "arrival" && !state$options$air && !is.null(state$setup)) state <- remove_anti_air(state)
   state <- clear_marks(state, "segment")
-  if (now$key == "stage end") state <- withdraw_formations(state) |> clear_marks("stage")
+  if (now$key == "stage end") state <- withdraw_formations(state) |> berth_commandos() |> clear_marks("stage")
   if (now$key == "turn end") state <- clear_marks(state, "turn")
   state
 }
@@ -229,7 +229,8 @@ start_game <- function(state) {
   if (scenario) require_setup_complete(state)
   if (scenario && state$options$air) require_rule(axis_basing_ok(state), if (state$options$setup_group == 4) "63.46" else "43.1", "The Axis planes are not divided between Africa and the Mediterranean as required.")
   state <- set_mark(state, "game", "started", 1, "game") |>
-    mark_rommel_stack()
+    mark_rommel_stack() |>
+    berth_commandos(raid_stage(state) - 1)
   if (scenario && !state$options$air) state <- remove_anti_air(state)
   if (scenario) mark_setup_stacks(start_tanks(state)) else state
 }

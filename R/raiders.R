@@ -216,7 +216,7 @@ spotting_allowed <- function(tried = FALSE, cp_available = 1) !tried && cp_avail
 #' @param with_lrdg Whether an LRDG unit is stacked with the brigade.
 #' @param axis_combat_units Whether Axis combat units are in the hex.
 #' @param air_facility Whether the hex holds an Axis air facility.
-#' @param stages_since_raid Stages since the last raid.
+#' @param stages_since_raid Whole stages that have passed between the last raid and this one.
 #' @param raids_this_month Raids made this month.
 #'
 #' @returns A tibble, a number or a logical.
