@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A disbanded battle group leaves its trucks and their load behind as a convoy of its own (19.71, 53.11), and guards that
+  go back bring theirs along (28.22). The load stayed with a unit out of play.
 * Strengths printed with a scenario (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42) also hold for units the
   player places with `place_setup()`; only units with a printed hex had them. The 6th Royal Tank Regiment starts Rommel's
   arrival with its captured M 13/40 tanks, and the lists of II/5 Panzer, the Queen's Bays and the Nottingham Yeomanry

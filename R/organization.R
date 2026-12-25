@@ -477,7 +477,8 @@ disband_battle_group <- function(state, group) {
     state <- add_custom_unit(state, paste(head$name, "guns"), head$nation, head$hex, select(guns, -"unit_id"), category = "replacement", stacking = 0)
     state <- set_units(state, tail(state$units$unit_id, 1), training = training_stages("gun"))
   }
-  set_units(state, head$unit_id, active = FALSE) |>
+  trucks_stand_alone(state, head$unit_id) |>
+    leave_play(head$unit_id) |>
     note("19.71", head$name, " is disbanded")
 }
 

@@ -174,3 +174,28 @@ test_that("9.14, 9.31, 22.5: points repaired after the movement segment break no
   mended$clock$turn <- 11
   expect_false(holds(mended))
 })
+
+test_that("53.11, 19.71: a disbanded battle group leaves its trucks and their load behind as a convoy", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("I Pz", "German", "C2003", strength_of("Pz III H", 5), "tank", 1) |>
+    add_custom_unit("KG Test", "German", "C2003", strength_of()[0, ], "headquarters", 0, trucks = c(0, 10, 4))
+  head <- find_unit(game, "KG Test")
+  game <- sandfront:::set_mark(game, head, "battle group", 1, "game")
+  game <- sandfront:::put_cargo(game, "C2003", "axis", "cargo", as.character(head), c(ammunition = 0, fuel = 0, stores = 0, water = 16))
+  after <- sandfront:::disband_battle_group(game, "KG Test")
+  expect_false(after$units$active[after$units$unit_id == head])
+  convoy <- unit_of(after, "trucks of KG Test")
+  expect_equal(c(convoy$category, convoy$medium, convoy$heavy), c("truck", 10, 4))
+  expect_equal(sandfront:::cargo_of(after, convoy$unit_id)[["water"]], 16)
+  expect_true(all(sandfront:::game_invariants(after)$ok))
+})
+
+test_that("28.22: guards that go back bring their trucks along", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Home", "German", "C2003", strength_of("m", 5, "German"), "infantry", 1) |>
+    add_custom_unit("Guards 1", "German", "C2003", strength_of("m", 1, "German"), "infantry", 0, trucks = c(0, 1, 0))
+  game <- sandfront:::set_mark(game, find_unit(game, "Guards 1"), "guards of", find_unit(game, "Home"), until = "game")
+  after <- return_guards(game, "Guards 1")
+  expect_equal(unit_of(after, "Home")$medium, 1)
+  expect_equal(after$units$active[after$units$name == "Guards 1"], FALSE)
+})

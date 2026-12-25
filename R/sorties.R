@@ -1263,7 +1263,7 @@ overrun_sgsu <- function(state, sgsu, destroy = FALSE) {
   require_rule(crew$category == "sgsu" && crew$active, "35.12", paste(crew$name, "is no ground support unit."))
   guarded <- nrow(combat_units(state, crew$side, crew$hex)) > 0
   require_rule(!guarded && enemy_next_to(state, crew$hex, crew$side), "35.12", paste(crew$name, "is not exposed to an enemy combat unit."))
-  state <- set_units(state, crew$unit_id, active = FALSE) |>
+  state <- leave_play(state, crew$unit_id) |>
     set_mark(crew$name, "sgsu lost", state$clock$turn, "game") |>
     note("35.12", crew$name, " is eliminated")
   rows <- which(state$planes$squadron == crew$name & state$planes$base == crew$hex & is.na(state$planes$mission) & state$planes$count > 0)

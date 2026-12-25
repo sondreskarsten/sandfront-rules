@@ -178,18 +178,27 @@ pass_on_trucks <- function(state, id) {
   if (sum(trucks) == 0) return(leave_play(state, id))
   over <- state$units[state$units$active & state$units$unit_id %in% me$attached_to & state$units$hex == me$hex, ]
   if (nrow(over) == 0 && ruling("F203") == "A") return(leave_play(state, id) |> note("19.62", "the trucks of ", me$name, " leave play with it"))
-  if (nrow(over) == 0) {
-    state <- add_custom_unit(state, paste("trucks of", me$name), me$nation, me$hex, category = "truck", trucks = c(0, 0, 0))
-    over <- state$units[nrow(state$units), ]
-  }
-  state$units[match(over$unit_id, state$units$unit_id), truck_types] <- as.list(trucks_of(state, over$unit_id) + trucks)
-  state$units[match(id, state$units$unit_id), truck_types] <- as.list(c(0, 0, 0))
-  goods <- cargo_of(state, id)
-  state |>
-    take_cargo(id, goods) |>
-    put_cargo(me$hex, me$side, "cargo", as.character(over$unit_id), goods) |>
+  if (nrow(over) == 0) return(trucks_stand_alone(state, id) |> leave_play(id))
+  give_trucks(state, id, over$unit_id) |>
     leave_play(id) |>
     note("8.96", "the trucks of ", me$name, " go to ", over$name)
+}
+
+# 53.11: trucks detached from their unit get a counter of their own.
+trucks_stand_alone <- function(state, id) {
+  me <- state$units[match(id, state$units$unit_id), ]
+  if (sum(trucks_of(state, id)) == 0) return(state)
+  state <- add_custom_unit(state, paste("trucks of", me$name), me$nation, me$hex, category = "truck", trucks = c(0, 0, 0))
+  give_trucks(state, id, tail(state$units$unit_id, 1)) |>
+    note("53.11", "the trucks of ", me$name, " stand by themselves")
+}
+
+give_trucks <- function(state, id, to) {
+  me <- state$units[match(id, state$units$unit_id), ]
+  goods <- cargo_of(state, id)
+  state$units[match(to, state$units$unit_id), truck_types] <- as.list(trucks_of(state, to) + trucks_of(state, id))
+  state$units[match(id, state$units$unit_id), truck_types] <- as.list(c(0, 0, 0))
+  take_cargo(state, id, goods) |> put_cargo(me$hex, me$side, "cargo", as.character(to), goods)
 }
 
 tow_wreck <- function(state, rows, to) {

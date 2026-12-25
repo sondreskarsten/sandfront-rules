@@ -354,7 +354,7 @@ raider_kind <- function(name) str_extract(name, "LRDG|Almasy|Layforce|SAS")
 eliminate_raider <- function(state, id, case, why) {
   me <- unit_of(state, id)
   state |>
-    set_units(me$unit_id, active = FALSE) |>
+    leave_play(me$unit_id) |>
     set_mark(me$unit_id, "returns", raider_return_turn(state$clock$turn), until = "game") |>
     note(case, me$name, " is eliminated: ", why)
 }
@@ -904,7 +904,8 @@ return_guards <- function(state, guard) {
   row <- which(state$strength$unit_id == home$unit_id & state$strength$class == "infantry")[1]
   state$strength$toe[row] <- state$strength$toe[row] + points
   state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
-  set_units(state, me$unit_id, active = FALSE) |>
+  give_trucks(state, me$unit_id, home$unit_id) |>
+    leave_play(me$unit_id) |>
     note("28.22", points, " guard points go back to ", home$name)
 }
 
