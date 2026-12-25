@@ -85,6 +85,8 @@ unit_key <- function(x, listed = FALSE) {
     str_replace_all("^190 at$", "190 pzjg") |>
     str_replace_all("^(104|155|200) regts?$", "\\1 schutzen") |>
     str_replace_all("^4/8 hus(sars)?$", "8 hussars") |>
+    str_replace_all("^12/15 aus", "2/15 aus") |>
+    str_replace_all("^7 sa armou?red car", "7 sa recce") |>
     str_replace_all("^(hammerforce: )?4/6 (?=sa armou?red car)", "4 ") |>
     str_replace_all("(?<=[a-z])/(?=[a-z])", " ") |>
     str_replace_all("[,.;:]", " ") |>
@@ -123,6 +125,11 @@ match_unit <- function(name, side, code = NA_character_, used = integer(), keys 
   open <- order_of_battle$side == side & !order_of_battle$unit_id %in% used & !order_of_battle$heading_only %in% TRUE & !order_of_battle$details_on_other_sheet
   pick <- function(found) if (length(found) == 0) NA_integer_ else order_of_battle$unit_id[found[1]]
   exact <- which(open & keys == key)
+  size <- str_extract(name, "\\b(Regt|Bn|Bde|Div|Coy)\\b")
+  if (length(exact) > 1 && !is.na(size)) {
+    sized <- exact[str_detect(order_of_battle$name[exact], paste0("\\b", size, "\\b"))]
+    if (length(sized) > 0) exact <- sized
+  }
   if (length(exact) > 0) return(pick(exact))
   mine <- str_split_1(key, " ")
   theirs <- str_split(keys, " ")
@@ -228,6 +235,14 @@ parent_row <- function(id) {
   detail_row(order_of_battle$unit_id[match(paste(order_of_battle$side, order_of_battle$parent)[rows], paste(order_of_battle$side, order_of_battle$name))])
 }
 
+# Notes of the unit sheets: the first headquarters takes over the units of the second when it arrives. The sheets list them under the first.
+taken_over <- c("7th Motor Bde HQ" = "7th Support Group HQ", "32nd Army Tank Bde HQ" = "3rd Armored Bde HQ")
+
+earlier_home <- function(id) {
+  before <- taken_over[order_of_battle$name[match(id, order_of_battle$unit_id)]]
+  coalesce(order_of_battle$unit_id[match(before, order_of_battle$name)], id)
+}
+
 starting_home <- function(id) {
   copies <- order_of_battle$unit_id[order_of_battle$details_on_other_sheet]
   coalesce(parent_row(copies[match(id, detail_row(copies))]), parent_row(id))
@@ -235,6 +250,7 @@ starting_home <- function(id) {
 
 attach_at_start <- function(state, ids, apart = integer()) {
   homes <- starting_home(ids)
+  homes <- if_else(homes %in% state$units$unit_id, homes, earlier_home(homes))
   at <- match(homes, state$units$unit_id)
   rows <- match(ids, state$units$unit_id)
   joins <- !is.na(at) & !is.na(rows) & !ids %in% apart
@@ -263,7 +279,8 @@ join_entry <- function(state, entry) {
 
 descendants <- function(id) {
   repeat {
-    more <- order_of_battle$unit_id[order_of_battle$parent %in% order_of_battle$name[match(id, order_of_battle$unit_id)] &
+    heads <- order_of_battle$name[match(id, order_of_battle$unit_id)]
+    more <- order_of_battle$unit_id[order_of_battle$parent %in% c(heads, names(taken_over)[taken_over %in% heads]) &
                                       order_of_battle$side %in% order_of_battle$side[match(id, order_of_battle$unit_id)]]
     all <- union(id, more)
     if (length(all) == length(id)) return(unique(detail_row(id)))
@@ -422,7 +439,9 @@ entry_units <- function(unit, side, at, turn, stage, used, keys) {
   none <- list(ids = integer(), missing = character())
   if (str_detect(unit, "^all German land units")) {
     ids <- order_of_battle$unit_id[order_of_battle$nation == "German" & !order_of_battle$heading_only %in% TRUE & !is.na(order_of_battle$arrives_turn)]
-    ids <- ids[arrived_by(ids, turn, stage - 1) & !str_detect(order_of_battle$name[match(ids, order_of_battle$unit_id)], "Oasis")]
+    ids <- ids[arrived_by(ids, turn, stage - 1)]
+    # 61.41: the first two companies of the Oasis battalion have hexes of their own.
+    ids <- setdiff(ids, head(ids[str_detect(order_of_battle$name[match(ids, order_of_battle$unit_id)], "Oasis")], 2))
     return(list(ids = setdiff(ids, used), missing = character(), whole = TRUE))
   }
   if (str_detect(unit, "^all other unassigned German")) {
@@ -450,7 +469,12 @@ entry_units <- function(unit, side, at, turn, stage, used, keys) {
     for (one in names) found <- c(found, match_unit(one, side, type_code(unit), c(used, found), keys))
     if (!anyNA(found)) return(list(ids = found, missing = character()))
   }
-  found <- match_unit(bare, side, type_code(unit), used, keys)
+  heading <- order_of_battle$name[order_of_battle$side == side & order_of_battle$heading_only %in% TRUE & keys == unit_key(bare)]
+  ids <- setdiff(order_of_battle$unit_id[order_of_battle$side == side & !order_of_battle$details_on_other_sheet &
+                                           (order_of_battle$parent %in% heading | str_detect(bare, " Garrison$") & str_starts(order_of_battle$name, stringr::fixed(paste0(bare, " "))))], used)
+  if (length(ids) > 1) return(list(ids = ids, missing = character(), whole = TRUE, garrison = str_detect(bare, " Garrison$")))
+  found <- coalesce(match_unit(bare, side, type_code(unit), used, keys),
+                    order_of_battle$unit_id[match(paste(side, bare), paste(order_of_battle$side, order_of_battle$counter))])
   if (!is.na(found)) return(list(ids = found, missing = character()))
   if (str_detect(bare, "Garrison")) {
     town <- str_remove(bare, " Garrison$")
@@ -571,6 +595,8 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
     qualified[i] <- length(c(notation$det, notation$less, notation$assg, notation$att, notation$consists)) > 0
     own <- setdiff(descendants(main[[i]]), main[[i]])
     own <- own[arrived_by(own, start$start_turn, start$start_stage)]
+    # 59.2: "HQ 70 Inf Div" without a list is the headquarters counter alone.
+    if (str_detect(lines$unit[i], "^HQ ") && !qualified[i]) own <- integer()
     all <- own
     gone <- item_units(c(notation$det, notation$less), lines$side[i], integer(), keys)
     except <- stringr::str_subset(notation$det, "^all except ")
@@ -660,7 +686,7 @@ put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
   if (state$options$setup_group %in% 2 && entry$side == "commonwealth" && str_detect(entry$at, "Alexandria|Cairo")) {
     state <- set_mark(state, ids, "held in base", 1, "game")
   }
-  state
+  start_strengths(state, ids)
 }
 
 set_tanks <- function(state, unit_id, models) {
@@ -674,39 +700,73 @@ set_tanks <- function(state, unit_id, models) {
   set_units(state, unit_id, max_toe = max(unit_of(state, unit_id)$max_toe, sum(strength_in(state, unit_id)$toe)))
 }
 
-start_strengths <- function(state, group) {
+# 61.32, 61.41, 62.31, 62.32, 62.41, 62.42, 63.31, 63.32, 63.41 and 63.42: strengths that a set-up gives a unit in
+# place of those of its unit sheet. Without a model the unit keeps the kind of points it has.
+start_toe <- tribble(
+  ~group, ~name, ~model, ~toe,
+  2, "60th Machinegun Bn", NA, 1,
+  2, "42nd Artillery Regt", NA, 1,
+  3, "Central India Horse", NA, 3,
+  3, "2/15 Aus Inf Bn", NA, 4,
+  3, "33rd Artillery Regt", NA, 6,
+  4, "2nd New Zealand Cavalry", NA, 5,
+  4, "2nd New Zealand Cavalry", "Stuart M3", 6,
+  4, "11th Hussars", NA, 8,
+  4, "3rd Ryl Horse Arty", "25-pounder Gun", 6,
+  4, "2nd Derbyshire Yeomanry", NA, 6,
+  4, "4th SA Armored Car Regt", NA, 7,
+  4, "132nd Artillery Regt", "105/28 Gun", 3,
+  4, "132nd Artillery Regt", "Heavy (90/53)", 2
+)
+
+listed_tanks <- function(group) {
+  key <- paste("tanks", group$group)
+  if (!is.null(derived_cache[[key]])) return(derived_cache[[key]])
   keys <- oob_keys()
-  number <- group$group
-  for (side in c("axis", "commonwealth")) {
-    for (unit in names(group[[side]]$tanks)) {
-      models <- group[[side]]$tanks[[unit]]
-      id <- match_unit(unit, side, NA_character_, integer(), keys)
-      if (is.na(id) || !is.list(models)) next
-      state <- set_tanks(state, id, models[names(models) != "note"])
-    }
-    parked <- group[[side]]$broken_down
-    for (place in setdiff(names(parked), "note")) {
-      hex <- c(hexes_of(place), place)[1]
-      for (model in names(parked[[place]])) {
-        if (is.na(tank_model(model))) next
-        state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = if (side == "axis") model_nation(tank_model(model)) else "Commonwealth",
-                                                           model = tank_model(model), status = "broken down", toe = as.numeric(parked[[place]][[model]]),
-                                                           towed_stage = FALSE, towed_phase = FALSE))
-      }
-    }
+  sheet <- c("II/5" = "II/5 Panzer Bn", "Queen's Bays" = "2nd Bays", "Nottingham Yeomanry (8/10)" = "Nottinghamshire Yeoman")
+  listed <- map(c("axis", "commonwealth"), \(side) {
+    tanks <- keep(group[[side]]$tanks, is.list)
+    ids <- map_int(names(tanks), \(unit) match_unit(coalesce(unname(sheet[unit]), unit), side, NA_character_, integer(), keys))
+    set_names(map(tanks, \(models) models[!is.na(tank_model(names(models)))]), ids)
+  }) |>
+    purrr::list_flatten()
+  assign(key, listed, envir = derived_cache)
+  listed
+}
+
+set_start_toe <- function(state, unit_id, models, toe) {
+  me <- unit_of(state, unit_id)
+  kept <- strength_in(state, unit_id)
+  if (anyNA(models)) kept$toe <- c(toe[is.na(models)], rep(0, nrow(kept) - 1)) else kept <- kept[0, ]
+  given <- !is.na(models)
+  added <- map2(models[given], toe[given], \(model, n) strength_of(model, n, me$nation, state$clock$turn)) |>
+    list_rbind()
+  if (nrow(added) > 0) added <- mutate(added, unit_id = .env$unit_id, .before = 1)
+  rows <- filter(bind_rows(kept, added), .data$toe > 0)
+  state$strength <- bind_rows(filter(state$strength, .data$unit_id != .env$unit_id), rows)
+  set_units(state, unit_id, max_toe = max(me$max_toe, sum(toe)))
+}
+
+# The strengths of a set-up go to the units `ids` as they are placed, by the scenario or later by place_setup().
+start_strengths <- function(state, ids = state$units$unit_id) {
+  number <- state$options$setup_group
+  if (is.null(number)) return(state)
+  id_of <- \(name) order_of_battle$unit_id[match(name, order_of_battle$name)]
+  listed <- listed_tanks(scenario_group(state$options$scenario))
+  if (number == 4 && id_of("9th Aus Div Cavalry Regt") %in% ids) {
+    # 63.32: a tank battalion here.
+    state$strength <- filter(state$strength, .data$unit_id != id_of("9th Aus Div Cavalry Regt"))
   }
+  for (id in intersect(names(listed), ids)) state <- set_tanks(state, as.integer(id), listed[[id]])
+  given <- filter(start_toe, .data$group == .env$number, id_of(.data$name) %in% ids)
+  for (name in unique(given$name)) state <- set_start_toe(state, id_of(name), given$model[given$name == name], given$toe[given$name == name])
   if (number == 2) {
-    lost <- order_of_battle$unit_id[str_detect(order_of_battle$name, "^(I|II|III)/8[56] Infantry Bn$")]
+    lost <- intersect(order_of_battle$unit_id[str_detect(order_of_battle$name, "^(I|II|III)/8[56] Infantry Bn$")], ids)
     state$units <- filter(state$units, !.data$unit_id %in% lost)
     state$strength <- filter(state$strength, !.data$unit_id %in% lost)
-    weak <- order_of_battle$unit_id[order_of_battle$name %in% c("60th Machinegun Bn", "42nd Artillery Regt")]
-    for (id in intersect(weak, state$units$unit_id)) {
-      rows <- which(state$strength$unit_id == id)
-      state$strength$toe[rows] <- c(1, rep(0, length(rows) - 1))
-      state$strength <- state$strength[!(state$strength$unit_id == id & state$strength$toe == 0), ]
-    }
-    armored <- descendants(order_of_battle$unit_id[order_of_battle$name == "7th Armored Div HQ"])
-    tanks <- filter(state$units, .data$unit_id %in% armored, .data$category == "tank")
+    # 61.32, 61.38: the tanks of the 7th Armored Division; 6 RTR is with the 3rd Armored Brigade and has tanks of its own.
+    armored <- setdiff(descendants(id_of("7th Armored Div HQ")), as.integer(names(listed)))
+    tanks <- filter(state$units, .data$unit_id %in% intersect(armored, ids), .data$category == "tank")
     for (id in tanks$unit_id) {
       rows <- which(state$strength$unit_id == id & state$strength$class == "tank")
       if (length(rows) == 0) next
@@ -717,19 +777,32 @@ start_strengths <- function(state, group) {
     }
   }
   if (number == 3) {
-    for (unit in c("III(M) Tank Bn", "LII(M) Tank Bn")) {
-      id <- order_of_battle$unit_id[match(unit, order_of_battle$name)]
-      if (id %in% state$units$unit_id) state <- set_units(state, id, light = 2, medium = 6)
-    }
+    for (id in intersect(id_of(c("III(M) Tank Bn", "LII(M) Tank Bn")), ids)) state <- set_units(state, id, light = 2, medium = 6)
   }
   if (number == 4) {
-    foot <- filter(state$units, .data$side == "axis", .data$category == "infantry")$unit_id
+    foot <- filter(state$units, .data$unit_id %in% ids, .data$side == "axis", .data$category == "infantry")$unit_id
     rows <- which(state$strength$unit_id %in% foot & state$strength$class == "infantry")
     state$strength$toe[rows] <- reduced_toe(state$strength$toe[rows])
-    hussars <- order_of_battle$unit_id[match("8th Hussars", order_of_battle$name)]
-    if (hussars %in% state$units$unit_id) state <- set_units(state, hussars, max_toe = 10)
-    cars <- order_of_battle$unit_id[match("4th SA Armored Car Regt", order_of_battle$name)]
-    if (cars %in% state$units$unit_id) state <- set_units(state, cars, max_toe = 8)
+    if (id_of("9th Aus Div Cavalry Regt") %in% ids) state <- set_units(state, id_of("9th Aus Div Cavalry Regt"), category = "tank")
+    if (id_of("3rd Ryl Horse Arty") %in% ids) state <- set_units(state, id_of("3rd Ryl Horse Arty"), category = "artillery")
+    if (id_of("8th Hussars") %in% ids) state <- set_units(state, id_of("8th Hussars"), max_toe = 10)
+    if (id_of("4th SA Armored Car Regt") %in% ids) state <- set_units(state, id_of("4th SA Armored Car Regt"), max_toe = 8)
+  }
+  state
+}
+
+start_wrecks <- function(state, group) {
+  for (side in c("axis", "commonwealth")) {
+    parked <- group[[side]]$broken_down
+    for (place in setdiff(names(parked), "note")) {
+      hex <- c(hexes_of(place), place)[1]
+      for (model in names(parked[[place]])) {
+        if (is.na(tank_model(model))) next
+        state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = if (side == "axis") model_nation(tank_model(model)) else "Commonwealth",
+                                                           model = tank_model(model), status = "broken down", toe = as.numeric(parked[[place]][[model]]),
+                                                           towed_stage = FALSE, towed_phase = FALSE))
+      }
+    }
   }
   state
 }
@@ -778,7 +851,7 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
     setup$placed[i] <- TRUE
   }
   state$setup <- setup
-  state <- start_raiders(state) |> start_squadrons() |> start_strengths(group)
+  state <- start_raiders(state) |> start_squadrons() |> start_wrecks(group)
   state <- start_supplies(state, group)
   state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()

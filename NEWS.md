@@ -4,6 +4,14 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Strengths printed with a scenario (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42) also hold for units the
+  player places with `place_setup()`; only units with a printed hex had them. The 6th Royal Tank Regiment starts Rommel's
+  arrival with its captured M 13/40 tanks, and the lists of II/5 Panzer, the Queen's Bays and the Nottingham Yeomanry
+  are no longer skipped.
+* Set-up entries: a headquarters printed alone starts alone, battalions start where they are listed also when their unit
+  sheet belongs to a later headquarters, and the 2/15 Australian, the garrison of Soluch, the 4th Fanterie and the
+  battalions of 2nd Artillery Raggruppamento are placed.
+* An engineer company clears its own way through a minefield but leads no other unit (26.24).
 * `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
   missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A
   Commonwealth ship has to stand off the hex, and takes the SAS aboard in Alexandria (27.77, 27.83, 30.15). The SAS is dropped
