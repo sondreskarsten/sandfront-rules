@@ -317,3 +317,49 @@ test_that("24.66, 24.63: engineers tear up railroad only near the enemy and rebu
   torn$map$routes$state[torn$map$routes$type == "railroad" & (torn$map$routes$from == "E3311" | torn$map$routes$to == "E3311")] <- "destroyed"
   expect_true("rebuild railroad" %in% asked(torn))
 })
+
+test_that("56.34: coastal ships carry ammunition, fuel and stores, one kind at a time", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("Tripoli", "axis", ammunition = 2000, fuel = 20000, stores = 2000) |>
+    sandfront:::set_port("Tripoli", 5) |>
+    sandfront:::set_port("Benghazi", 5) |>
+    add_coastal_ship("Coaster", "Tripoli")
+  game$clock$step <- which(sequence_of_play(TRUE, FALSE)$key == "truck convoy")[1]
+  kinds <- vapply(1:40, \(seed) {
+    set.seed(seed)
+    order <- sandfront:::random_orders$sail_coastal(game, "axis")[[1]]
+    if (order$arguments[[2]] == "Benghazi") expect_length(order$arguments$load, 1)
+    paste(names(order$arguments$load), collapse = "")
+  }, "")
+  expect_setequal(setdiff(kinds, ""), c("ammunition", "fuel", "stores"))
+})
+
+test_that("54.16: a convoy with water alone goes back to a dump with ammunition and stores", {
+  game <- at_convoys(game_new(printed_map(), logistics = TRUE, strict = FALSE)) |>
+    add_custom_unit("Foot", "Italian", "C4120", strength_of("s", 6, "Italian")) |>
+    add_dump("C4321", "axis", ammunition = 500, stores = 500, fuel = 500, water = 500) |>
+    add_custom_unit("Convoy", "Italian", "C4120", category = "truck", trucks = c(0, 20, 0))
+  game$clock$player_a <- "axis"
+  game <- add_dump(game, "C4120", "axis", water = 20, fuel = 400) |> load_supplies("Convoy", water = 20, fuel = 400)
+  game$units$cp_spent <- 0
+  expect_equal(sandfront:::rich_dumps(game, "axis"), "C4321")
+  orders <- sandfront:::random_orders$haul_supplies(game, "axis")
+  expect_length(orders, 1)
+  expect_equal(tail(orders[[1]]$arguments[[2]], 1), "C4321")
+})
+
+test_that("52.42, 52.45, 52.51: a convoy takes water for its trucks from its own load", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_dump("C2002", "axis", water = 30, fuel = 200) |>
+    add_custom_unit("Convoy", "Italian", "C2002", category = "truck", trucks = c(0, 10, 0)) |>
+    load_supplies("Convoy", water = 30, fuel = 200)
+  game$units$cp_spent <- 0
+  dry <- edit_unit(game, "Convoy", no_water = 3)
+  wet <- sandfront:::spend_water(dry)
+  convoy <- wet$units$unit_id[wet$units$name == "Convoy"]
+  expect_equal(wet$units$no_water, 0)
+  expect_equal(sandfront:::cargo_of(wet, convoy)[["water"]], 30)
+  expect_equal(sandfront:::cargo_of(sandfront:::charge_vehicle_water(wet, convoy), convoy)[["water"]], 20)
+  little <- sandfront:::take_from_rows(dry, sandfront:::cargo_rows(dry, convoy), "water", 25)
+  expect_equal(sandfront:::spend_water(little)$units$no_water, 4)
+})
