@@ -41,6 +41,8 @@ elsewhere than the default base (34.81).}
 \item{unit}{Unit number or name.}
 
 \item{voluntary}{Whether the withdrawal is made for victory points.}
+
+\item{hex}{Hex of Cairo or Alexandria where the returning unit arrives.}
 }
 \value{
 A game.
