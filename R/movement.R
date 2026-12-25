@@ -161,7 +161,9 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' Marble Arch (8.19).
 #'
 #' Entering an enemy zone of control costs nothing (10.22) but ends the move
-#' (8.14, 10.0, 10.23): the unit stays until the next movement segment. A unit
+#' (8.14, 10.0, 10.23): the unit stays until the next movement segment. A stack
+#' that is over the stacking limit of the hex by itself is refused such a stop
+#' (9.31); beside a friendly combat unit it does not stop (10.26). A unit
 #' that starts in contact pays 2 points and an engaged unit 4 to break off (8.15,
 #' 8.24, 8.61, 8.62, 8.63, 8.64, 8.65, 8.66), and when the last unit has broken
 #' off, the enemy is no longer engaged (8.67); the status belongs to the units
