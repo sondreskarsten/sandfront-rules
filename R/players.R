@@ -127,7 +127,7 @@ step_plan <- tribble(
   "barrage", "both", "fire_barrage",
   "barrage", "both", "barrage_facility",
   "barrage", "both", "fire_at_ships",
-  "barrage", "commonwealth", "bombard_from_sea",
+  "barrage", "both", "bombard_from_sea",
   "retreat", "other", "retreat_before_assault",
   "retreat", "other", "leave_vehicles",
   "assignment", "both", "withhold_units",
@@ -1335,8 +1335,8 @@ random_orders <- list(
     map(head(guns$unit_id, 1), \(id) order_of("fire_at_ships", id, ships$ship[match(guns$hex[1], ships$hex)]))
   },
   bombard_from_sea = function(state, side) {
-    ship <- pick_row(filter(state$ships, .data$type != "SG", on_map(.data$hex), !.data$fired))
-    foes <- filter(combat_units(state, "axis"), on_map(.data$hex))
+    ship <- pick_row(filter(state$ships, (.data$type == "SG") == (.env$side == "axis"), .data$current > 0, on_map(.data$hex), !.data$fired))
+    foes <- filter(combat_units(state, other_side(side)), on_map(.data$hex))
     if (nrow(ship) == 0 || ship_recalled(state, ship$ship)) return(list())
     far <- hex_distance(rep(ship$hex, nrow(foes)), foes$hex)
     able <- foes$unit_id[far <= 4 & map_dbl(far, \(d) if (d <= 4) ship_bombardment(ship$current, ship$type, d) else 0) > 0]

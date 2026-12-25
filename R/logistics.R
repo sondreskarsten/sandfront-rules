@@ -1761,7 +1761,15 @@ clear_port <- function(state, units, port = "Tobruk") {
   state |>
     set_mark(port, "level changed", 1, "stage") |>
     set_mark(crew$unit_id, "harbour work", 1, "stage") |>
-    note("55.26", paste(crew$name, collapse = ", "), " clear the harbour of ", port, ", now at level ", state$ports$level[row])
+    note("55.26", paste(crew$name, collapse = ", "), " clear the harbour of ", port, ", now at level ", state$ports$level[row]) |>
+    remove_san_giorgio(port, crew$side[1], wrecks - 1)
+}
+
+# 30.17: the San Giorgio is gone when enemy engineers have cleared the harbour that it blocks (55.25, 55.26).
+remove_san_giorgio <- function(state, port, side, wrecks) {
+  if (port != "Tobruk" || side != "commonwealth" || wrecks > 0 || !any(state$ships$type == "SG")) return(state)
+  state$ships <- filter(state$ships, .data$type != "SG")
+  note(state, "30.17", "the San Giorgio is removed from the harbour of Tobruk")
 }
 
 #' @rdname set_port

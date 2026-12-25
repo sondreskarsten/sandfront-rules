@@ -88,6 +88,23 @@ test_that("30.17 and 30.39: the San Giorgio fires its gun rating at ships next t
   expect_error(fire_at_ships(game, "San Giorgio", "Valiant", roll = 66), class = "rule_violation")
 })
 
+test_that("30.17: the San Giorgio shells the hexes next to it, needs no crew and is due in no port", {
+  game <- sea_game() |>
+    add_ship("San Giorgio", "SG", 2, 6, hex = "C2305") |>
+    add_custom_unit("Near", "Commonwealth", "C2304", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Here", "Commonwealth", "C2305", strength_of("m", 6, "Commonwealth"))
+  fired <- bombard_from_sea(game, "San Giorgio", "Near", roll = 66)
+  expect_match(game_log(fired)$text[game_log(fired)$case == "30.17"], "^San Giorgio fires 2 points")
+  expect_equal(recall_ships(fired)$ships$hex, "C2305")
+  expect_error(bombard_from_sea(fired, "San Giorgio", "Near", roll = 66), class = "rule_violation")
+  expect_error(bombard_from_sea(game, "San Giorgio", "Here", roll = 66), class = "rule_violation")
+})
+
+test_that("60.7 and 61.6: the San Giorgio lies in Tobruk in the scenarios that print it", {
+  there <- map_lgl(c("Graziani's Offensive", "The Race for Tobruk", "Operation Crusader"), \(name) "San Giorgio" %in% scenario_ships(name)$ship)
+  expect_equal(there, c(TRUE, TRUE, FALSE))
+})
+
 test_that("30.41 to 30.45: the raid on Alexandria", {
   early <- sea_game(turn = 10)
   expect_error(plan_chariot_raid(early), class = "rule_violation")

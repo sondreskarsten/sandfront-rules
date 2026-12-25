@@ -1836,8 +1836,8 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
   class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
   hit <- barrage(points, class, barrage_shift(hex_terrain(state$map, mark$hex), fort, class), roll, ignore_pins = fort >= 3)
   state$ships$fired[row] <- TRUE
-  state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
-  state <- note(state, "30.22", ship, " fires ", points, " points at ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
+  if (mine$type != "SG") state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
+  state <- note(state, if (mine$type == "SG") "30.17" else "30.22", ship, " fires ", points, " points at ", mark$name, ", roll ", roll, ": ", if (hit$pinned) "pinned, " else "", hit$toe_loss, " points lost")
   # 30.22: the gun ratings work as actual artillery points, so the shelling is a barrage: the target has been
   # barraged (10.34, 12.0), its hex cannot be reconnoitered (16.21) and the loss falls with the other barrage
   # losses (12.45). The mark "bombarded" of the hex is another subject than that of the ship (30.25).
