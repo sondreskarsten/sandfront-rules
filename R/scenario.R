@@ -2714,7 +2714,7 @@ thin_stacks <- function(state, case = "59.2", words = " sets up beside ") {
       spare <- here$unit_id[which.max(here$stacking)]
       around <- intersect(hex_neighbours(hex), state$map$hexes$hex)
       foes <- unique(filter(state$units, .data$side != here$side[1])$hex)
-      room <- setdiff(around, foes) |> keep(\(h) stack_ok(state, h))
+      room <- setdiff(around, foes) |> keep(\(h) stack_ok(set_units(state, with_attached(state, spare), hex = h), h))
       if (length(room) == 0) break
       load <- map_dbl(room, \(h) sum(state$units$stacking[state$units$hex == h]))
       state <- set_units(state, with_attached(state, spare), hex = room[which.min(load)])

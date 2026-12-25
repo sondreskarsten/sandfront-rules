@@ -353,7 +353,12 @@ land_planes <- function(state, turn, stage, planes = NULL) {
       require_rule(sum(mine$count) <= due$this_turn[i], "34.84", paste("Only", due$this_turn[i], due$model[i], "arrive this week."))
       rest <- due$this_turn[i] - sum(mine$count)
       for (j in seq_len(nrow(mine))) state <- station_planes(state, side, nation, due$model[i], mine$base[j], mine$count[j])
-      if (rest > 0) state <- station_planes(state, side, nation, due$model[i], arrival_base(state, nation, due$model[i]), rest)
+      size <- sum(squadron_capacity(nation, turn))
+      while (rest > 0) {
+        now <- min(rest, size)
+        state <- station_planes(state, side, nation, due$model[i], arrival_base(state, nation, due$model[i]), now)
+        rest <- rest - now
+      }
     }
     state <- note(state, "34.84", nation, " planes arrive: ", paste(due$this_turn, due$model, collapse = ", "))
   }
