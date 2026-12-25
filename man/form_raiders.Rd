@@ -17,7 +17,7 @@
 \usage{
 form_raiders(state, unit, kind = c("LRDG", "Almasy"))
 
-move_raider(state, unit, path, rolls = NULL)
+move_raider(state, unit, path, rolls = NULL, with = NULL)
 
 supply_raider(state, unit)
 
@@ -71,6 +71,8 @@ sas_raid(state, unit, roll = roll_d6())
 
 \item{rolls}{One die for each enemy-controlled hex entered.}
 
+\item{with}{The SAS Brigade, if it travels with the LRDG unit.}
+
 \item{raider}{The raider unit.}
 
 \item{roll}{Die, or two dice added for Rommel.}
@@ -107,7 +109,10 @@ organization phase (27.1, 27.13): two LRDG units for the Commonwealth (27.11),
 one Almasy unit from German points for the Axis (27.2), from a unit at the
 highest morale that training gives (27.12), at no cost in capability points
 (27.15) and, for a counter that was eliminated, not before four game-turns have
-passed (27.16). \code{move_raider()} moves a raider as a recce vehicle unit out of
+passed (27.16). The SAS Brigade may travel with an LRDG unit it is stacked with:
+it then has 30 capability points and comes back on the map where the move ends
+(27.88). If the raider is spotted on the way, the brigade stands in that hex.
+\code{move_raider()} moves a raider as a recce vehicle unit out of
 sight (27.3, 27.32, 27.33), never above 50 capability points (27.37), never
 into an enemy-occupied hex except to raid (27.42) and, in the logistics game,
 only after its weekly draw (27.35); each enemy-controlled hex entered asks for

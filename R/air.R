@@ -609,7 +609,8 @@ airdrop_allowed <- function(terrain = "clear", feature_distance = 1, enemy_occup
 #' @rdname airdrop_allowed
 #' @export
 transport_planes <- function(toe = 0, tons = 0, plane = "Ju. 52/3m") {
-  spec <- plane_spec(plane, 1)
+  spec <- plane_spec(plane)
+  spec <- spec[order(is.na(spec$transport_toe)), ][1, ]
   (if (toe > 0) ceiling(toe / spec$transport_toe) else 0) + (if (tons > 0) ceiling(tons / spec$transport_tons) else 0)
 }
 
@@ -909,6 +910,18 @@ sgsu_may_arrive <- function(nation = "Commonwealth", turn = 1, usaaf = FALSE, lo
 extra_sgsu_ok <- function(nation = "Commonwealth", off_map_full = FALSE, off_map_share = 0, usaaf = FALSE) {
   if (usaaf) return(FALSE)
   if (nation == "Commonwealth") off_map_full else off_map_share >= 0.3
+}
+
+sgsu_counters <- c(Commonwealth = 53, German = 38, Italian = 41)
+
+off_map_full <- function(state) {
+  based <- distinct(filter(state$planes, .data$nation == "Commonwealth", .data$count > 0), .data$base, .data$squadron)
+  all(map_lgl(off_map_fields, \(name) sum(based$base == name) >= offmap_facility(name)$max_squadrons))
+}
+
+off_map_share <- function(state, nation) {
+  own <- filter(state$planes, .data$nation == .env$nation)
+  sum(own$count[!on_map(own$base)]) / max(1, sum(own$count))
 }
 
 #' @rdname sgsu_upkeep

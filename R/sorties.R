@@ -289,6 +289,11 @@ flight_mark <- function(state, rows, mark) get_mark(state, flight_key(state$plan
 
 stage_index <- function(state) (state$clock$turn - 1) * 3 + min(3, max(1, as.numeric(current_step(state)$stage)))
 
+base_to_lane <- function(base, lane) {
+  if (on_map(base)) return(lane_distance(lane, "Africa", rally_legs(base)))
+  if (base_region(base) %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(lane, base_region(base)) else NA
+}
+
 base_region <- function(base) {
   case_when(
     on_map(base) ~ "Africa",
@@ -458,7 +463,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
       require_rule(any(sighted), "41.65", paste("No convoy was located in", hex, "yet; planes are assigned to a lane after the search."))
     }
     from <- base_region(mine$base)
-    charted <- if (on_map(mine$base)) lane_distance(number, "Africa", rally_legs(mine$base)) else if (from %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(number, from) else NA
+    charted <- base_to_lane(mine$base, number)
     if (!is.na(charted)) {
       require_rule(is.finite(charted), "41.61", paste("Chart 56.18 gives no air distance from", from, "to", hex))
       distance <- charted
@@ -1208,6 +1213,8 @@ add_sgsu <- function(state, squadron, hex = "C2002", nation = "Commonwealth", us
   based <- sum(state$planes$count[state$planes$nation == nation & on_map(state$planes$base)])
   have <- sum(state$units$active & state$units$category == "sgsu" & state$units$nation == nation)
   require_rule(have < sgsu_limit(nation, based), "34.82", paste(nation, "planes on the map allow", sgsu_limit(nation, based), "ground support units."))
+  require_rule(have < sgsu_counters[[nation]] || extra_sgsu_ok(nation, off_map_full(state), off_map_share(state, nation), usaaf), "34.82",
+               paste("The game has", sgsu_counters[[nation]], nation, "ground support counters, and more need", if (nation == "Commonwealth") "full facilities off the map." else "30% of its planes off the map."))
   place <- facility_at(state, hex)
   if (!is.null(place)) require_rule(nrow(sgsu_at(state, hex, "axis")) + nrow(sgsu_at(state, hex, "commonwealth")) < sgsu_room(place$kind), "36.12",
                                     paste("A", place$kind, "holds", sgsu_room(place$kind), "ground support units."))

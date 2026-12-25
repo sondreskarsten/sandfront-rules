@@ -31,6 +31,20 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `ready_planes(by_plane = TRUE)` refits plane by plane (38.39). Without the logistics rules only medium truck
   points arrive, and heavy ones with the air rules (32.52, 60.92, 60.93).
 * `random_player()` closes the railway for a stage of the month and withdraws battalions in a campaign.
+* The aircraft chart and the unit sheets hold the corrections of the 1979 errata (4.43 to 4.45): fuel of the
+  Gladiator, range of the Cant Z. 506B, no bombs under the Bf. 109E, four Matildas for the 42nd Royal Tanks, the
+  1st Buffs and 1st Hampshire under the Matruh garrison, the French marines on the map from the start.
+* The three tank delivery squadrons and the German recovery squadron arrive and stand in the set-ups (22.61,
+  22.7, errata to 61.41 to 63.41). No game had them before.
+* Planes that arrive when every field is full fill squadrons with room (34.81, 35.21) instead of stopping the game.
+* Set-up of Operation Crusader: enemy trucks no longer count against the truck limit near Tobruk (62.34).
+* `transport_planes()` finds the load of planes that carry it in their second configuration (42.31).
+* `siphon_fuel(from = "vehicles")` (49.17, open point F209), `react_supply_unit()` (32.58), the SAS rides with the Long
+  Range Desert Group in `move_raider(with = )` (27.88), Layforce arrives in Alexandria (20.14), ground support units
+  beyond the printed counters need planes off the map (34.82), and abstract convoys lose replacements (32.65).
+* `random_player()` carries out every order of `game_actions()` where the rules allow it, but `augment_anti_tank()`: it
+  loads planes in every way the chart allows, forms guards and upgrades recce units for both sides, demolishes dumps
+  and supply units, patrols lanes from the bases of 40.24, and leaves no hex over the stacking limit when it detaches units.
 * Tests fail when a played game skips a step or an order, when a function that changes a game is played by
   nobody, and when two functions share a name.
 * Rules that a function stated and no action applied are applied now. Movement: towing heads for the nearest
