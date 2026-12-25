@@ -236,11 +236,23 @@ parent_row <- function(id) {
 }
 
 # Notes of the unit sheets: the first headquarters takes over the units of the second when it arrives. The sheets list them under the first.
-taken_over <- c("7th Motor Bde HQ" = "7th Support Group HQ", "32nd Army Tank Bde HQ" = "3rd Armored Bde HQ")
+taken_over <- c("7th Motor Bde HQ" = "7th Support Group HQ", "32nd Army Tank Bde HQ" = "3rd Armored Bde HQ", "21st Panzer Div HQ" = "5th Light Panzer Div HQ")
 
 earlier_home <- function(id) {
   before <- taken_over[order_of_battle$name[match(id, order_of_battle$unit_id)]]
   coalesce(order_of_battle$unit_id[match(before, order_of_battle$name)], id)
+}
+
+# A unit belongs to the headquarters that is in play, the one of its sheet or the one that it had before.
+settle_homes <- function(state) {
+  for (now in names(taken_over)) {
+    new <- order_of_battle$unit_id[match(now, order_of_battle$name)]
+    old <- order_of_battle$unit_id[match(taken_over[[now]], order_of_battle$name)]
+    if (new %in% state$units$unit_id == old %in% state$units$unit_id) next
+    here <- if (new %in% state$units$unit_id) c(old, new) else c(new, old)
+    state$units$assigned_to[state$units$assigned_to %in% here[1]] <- here[2]
+  }
+  state
 }
 
 starting_home <- function(id) {
@@ -283,7 +295,7 @@ descendants <- function(id) {
     more <- order_of_battle$unit_id[order_of_battle$parent %in% c(heads, names(taken_over)[taken_over %in% heads]) &
                                       order_of_battle$side %in% order_of_battle$side[match(id, order_of_battle$unit_id)]]
     all <- union(id, more)
-    if (length(all) == length(id)) return(unique(detail_row(id)))
+    if (length(all) == length(id)) return(unique(detail_row(id[!order_of_battle$heading_only[match(id, order_of_battle$unit_id)] %in% TRUE])))
     id <- all
   }
 }
@@ -686,7 +698,7 @@ put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
   if (state$options$setup_group %in% 2 && entry$side == "commonwealth" && str_detect(entry$at, "Alexandria|Cairo")) {
     state <- set_mark(state, ids, "held in base", 1, "game")
   }
-  start_strengths(state, ids)
+  start_strengths(state, ids) |> settle_homes()
 }
 
 set_tanks <- function(state, unit_id, models) {
@@ -788,7 +800,9 @@ start_strengths <- function(state, ids = state$units$unit_id) {
   if (number == 4) {
     foot <- filter(state$units, .data$unit_id %in% ids, .data$side == "axis", .data$category == "infantry")$unit_id
     rows <- which(state$strength$unit_id %in% foot & state$strength$class == "infantry")
-    state$strength$toe[rows] <- reduced_toe(state$strength$toe[rows])
+    kind <- match(state$strength$unit_id[rows], order_of_battle$unit_id)
+    chart <- match(paste(order_of_battle$nation, order_of_battle$id_code)[kind], paste(unit_types$nation, unit_types$id_code))
+    state$strength$toe[rows] <- reduced_toe(unit_types$max_toe[chart])
     if (id_of("9th Aus Div Cavalry Regt") %in% ids) state <- set_units(state, id_of("9th Aus Div Cavalry Regt"), category = "tank")
     if (id_of("3rd Ryl Horse Arty") %in% ids) state <- set_units(state, id_of("3rd Ryl Horse Arty"), category = "artillery")
     if (id_of("8th Hussars") %in% ids) state <- set_units(state, id_of("8th Hussars"), max_toe = 10)

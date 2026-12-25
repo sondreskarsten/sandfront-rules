@@ -54,9 +54,10 @@ test_that("63.32, 63.41, 63.42: tanks and strengths of El Alamein", {
   expect_equal(unname(points_of(state, "9th Aus Div Cavalry Regt")), 3)
   expect_equal(unit_of(state, order_of_battle$unit_id[match("9th Aus Div Cavalry Regt", order_of_battle$name)])$category, "tank")
   foot <- filter(state$units, .data$side == "axis", .data$category == "infantry")
-  full <- cached_units(foot$unit_id, state$clock$turn)
-  sum_of <- function(rows, id) sum(rows$toe[rows$unit_id == id & rows$class == "infantry"])
-  expect_equal(purrr::map_dbl(foot$unit_id, \(id) sum_of(state$strength, id)), ceiling(purrr::map_dbl(foot$unit_id, \(id) sum_of(full$strength, id)) * 2 / 3 - 1e-9))
+  of <- \(name) sum(points_of(state, name))
+  expect_equal(purrr::map_dbl(c("I/361 Bn", "II/361 Bn", "I/382 PnzrGrndr Bn"), of), c(5, 5, 5))
+  expect_equal(of("I/35 Infantry Bn"), 5)
+  expect_false("3rd Articelere Regt" %in% state$units$name)
 })
 
 test_that("26.24: an engineer company leads no other unit through a minefield", {
@@ -78,4 +79,29 @@ test_that("4.44: the unassigned Italian tank battalions are tank battalions", {
   expect_true(all(units$category == "tank"))
   expect_false(any(units$headquarters))
   expect_equal(sort(units$max_toe), rep(c(7, 9), c(7, 2)))
+})
+
+test_that("notes of the unit sheets: a headquarters gets another counter on its date", {
+  id_of <- \(name) order_of_battle$unit_id[match(name, order_of_battle$name)]
+  state <- start_of("The Race for Tobruk")
+  expect_equal(unit_of(state, "5th Panzer Regt HQ")$assigned_to, id_of("5th Light Panzer Div HQ"))
+  state <- add_units(state, id_of(c("104th Schutzen Regt HQ", "155th Artillery Regt HQ")), "C4807")
+  state <- set_units(state, id_of("5th Light Panzer Div HQ"), hex = "C4806", cohesion = -3, light = 4)
+  arrival <- \(stage) which(sequence_of_play()$key == "arrival" & sequence_of_play()$stage == stage)[1]
+  state$clock$step <- arrival(1)
+  state$clock$turn <- 58
+  expect_true("5th Light Panzer Div HQ" %in% replace_counters(state)$units$name)
+  state$clock$step <- arrival(2)
+  after <- replace_counters(state)
+  now <- unit_of(after, "21st Panzer Div HQ")
+  expect_equal(c(now$hex, now$cohesion, now$light), c("C4806", "-3", "4"))
+  expect_false(any(c("5th Light Panzer Div HQ", "I/75 Artillery Bn", "3rd Armored Bde HQ") %in% after$units$name))
+  expect_equal(after$units$assigned_to[match(c("5th Panzer Regt HQ", "104th Schutzen Regt HQ", "155th Artillery Regt HQ"), after$units$name)], rep(now$unit_id, 3))
+  expect_equal(unit_of(after, "II/155 Artillery Bn")$assigned_to, id_of("155th Artillery Regt HQ"))
+  expect_equal(unname(points_of(after, "II/155 Artillery Bn")), unname(points_of(state, "I/75 Artillery Bn")))
+  expect_true("7th Support Group HQ" %in% after$units$name)
+  lost <- set_units(state, id_of("5th Light Panzer Div HQ"), active = FALSE) |> arrive()
+  expect_true(all(c("5th Light Panzer Div HQ", "21st Panzer Div HQ") %in% lost$units$name))
+  expect_equal(unit_of(lost, "155th Artillery Regt HQ")$assigned_to, id_of("21st Panzer Div HQ"))
+  expect_equal(nrow(after$units), nrow(state$units))
 })

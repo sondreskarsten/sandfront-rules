@@ -14,6 +14,12 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * The nine Italian tank battalions of the sheet "Unassigned Armored Units" are tank battalions. The sheet prints no ID
   code, so the package took them for headquarters without a movement allowance of their own.
 * The II/155 Artillery Battalion starts with the guns of the I/75, whose place it takes.
+* Headquarters that the unit sheets replace on a date get their new counter in the arrival phase: the 32nd Army Tank
+  Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor Brigade (68/2) take over place, state, units and
+  stores of the 3rd Armored Brigade, the 5th Light Division and the 7th Support Group. Both stood on the map side by
+  side before. With the 21st Panzer the 104th and 155th Regiments join the division and the II/155 replaces the I/75.
+* The two thirds of 63.41 are taken of the maximum on the chart of unit characteristics, not of the strength on the
+  unit sheet, and a heading of a unit sheet that is no unit is never set up.
 * An engineer company clears its own way through a minefield but leads no other unit (26.24).
 * `land_commandos()` refuses a coastal swamp hex, which no unit enters without a road or railroad (8.37); the cost was
   missing there. The SAS pays no terrain cost for a landing by sea (27.83), only Layforce does (27.73). A
