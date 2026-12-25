@@ -400,11 +400,14 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   raw <- sum(map_dbl(used, \(t) raw_points(t, "anti_armor", alone)))
   require_rule(raw > 0, "14.11", "These units have no anti-armor points left.")
   for (i in seq_len(nrow(guns))) state <- spend_ammunition(state, guns[i, ], ammunition_use(sum(used[[i]]$toe), "anti-armor"), "anti-armor")
-  sides <- map(unique(guns$hex), \(h) hexside(state$map, h, hex)$feature) |> unlist() |> as.character()
+  sides <- if (phasing) map(unique(guns$hex), \(h) anti_armor_side(state$map, h, hex)) |> unlist() else if (ruling("F204") == "B") anti_armor_side(state$map, hex, guns$hex[1]) else character()
   for (h in unique(guns$hex)) {
-    require_rule(!anti_armor_barred(hexside(state$map, h, hex)$feature, route_between(state$map, h, hex)), "14.34", "The hexside rules out anti-armor fire.")
+    crossed <- if (phasing) hexside(state$map, h, hex)$feature else hexside(state$map, hex, h)$feature
+    require_rule(!anti_armor_barred(crossed, route_between(state$map, h, hex)), "14.34", "The hexside rules out anti-armor fire.")
+    require_rule(phasing || !"down escarpment" %in% crossed, "14.6", "A force that attacks down an escarpment is not harmed by anti-armor fire.")
   }
-  shift <- anti_armor_shift(hex_terrain(state$map, hex), fort_level(state, hex), sides, mine_shift_at(state, hex, unique(guns$hex), other_side(side)))
+  mines <- if (phasing) mine_shift_at(state, hex, unique(guns$hex), other_side(side)) else "none"
+  shift <- anti_armor_shift(hex_terrain(state$map, hex), fort_level(state, hex), sides, mines)
   damage <- anti_armor_fire(raw, shift, phasing, roll)
   state$done <- c(state$done, shot)
   state <- reserve_fights(state, guns$unit_id)
@@ -433,6 +436,11 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
     state <- note(state, "14.43", owner$name, " loses ", hit$lost[i], " ", hit$model[i])
   }
   state
+}
+
+anti_armor_side <- function(map, from, to) {
+  crossed <- intersect(hexside(map, from, to)$feature, c("ridge", "down slope", "up slope", "down escarpment"))
+  if (length(crossed) == 0) "none" else crossed
 }
 
 mine_at <- function(state, hex, side) {
