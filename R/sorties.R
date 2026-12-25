@@ -451,6 +451,10 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   if (lane) {
     number <- as.numeric(str_extract(hex, "\\d+"))
     require_rule(number %in% convoy_lanes(state$clock$turn)$lane, "56.14", paste(hex, "is not in use in this game-turn."))
+    if (mission != "convoy reconnaissance") {
+      sighted <- state$convoys$spotted[state$convoys$turn == state$clock$turn & state$convoys$lane == number]
+      require_rule(any(sighted), "41.65", paste("No convoy was located in", hex, "yet; planes are assigned to a lane after the search."))
+    }
     from <- base_region(mine$base)
     charted <- if (on_map(mine$base)) lane_distance(number, "Africa", rally_legs(mine$base)) else if (from %in% c("Sicily", "Italy", "Crete", "Malta")) lane_distance(number, from) else NA
     if (!is.na(charted)) {
@@ -1695,7 +1699,10 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' 30.12). Ships are no units: they have no stacking points and hinder no movement
 #' (30.14). `sail()` places a ship in a coastal or sea hex within 100 sea hexes of
 #' Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
-#' leaves port loses the repair work done on it (30.37). `bombard_from_sea()`
+#' leaves port loses the repair work done on it (30.37). From Alexandria it also takes
+#' a ship to Valletta, which holds five, and from there only back; the stage of the
+#' trip is neither time in port nor time at sea (30.18), and a ship below half its guns
+#' stays in port (30.36). `bombard_from_sea()`
 #' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 #' the unit joins the combat record as barraged, the hex counts as barraged
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
@@ -1771,9 +1778,21 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
     require_rule(hex %in% ports, "30.25", paste(ship, "bombarded and spends the next two stages in", paste(ports, collapse = " or ")))
   }
   if (hex %in% c("Alexandria", "Valletta")) {
-    if (hex == "Valletta") require_rule(sum(state$ships$hex == "Valletta") < 5, "30.18", "Valletta holds five ships.")
+    require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
+    if (hex == mine$hex) return(note(state, "30.18", ship, " stays in ", hex))
+    crossing <- mine$hex %in% c("Alexandria", "Valletta")
+    if (hex == "Valletta") {
+      require_rule(crossing, "30.18", "Ships come to Valletta only from Alexandria.")
+      require_rule(sum(state$ships$hex == "Valletta") < 5, "30.18", "Valletta holds five ships.")
+    }
+    if (crossing) {
+      require_rule(mine$current >= 0.5 * mine$gun, "30.36", paste(ship, "is below half its guns and stays in port."))
+      require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "is on its way this stage."))
+      state <- set_mark(state, ship, "port change", 1, "stage") |> set_mark(ship, "repair stages", 0, "game")
+    }
     state$ships$hex[row] <- hex
-    state$ships$in_port[row] <- 0
+    # the stage of the trip is neither time in port nor time at sea
+    state$ships$in_port[row] <- if (crossing) mine$in_port - 1 else 0
     return(note(state, "30.18", ship, " sails to ", hex))
   }
   require_rule(mine$hex != "Valletta", "30.18", "From Valletta ships sail only to Alexandria.")

@@ -79,7 +79,9 @@ one point a month and 48 at most on the island (44.18).
 \code{reconnoitre_lane()} resolves the search of a convoy lane in the naval convoy
 stage (42.5, 42.51 to 42.56, 42.55)
 and \code{bomb_convoy()} the attack on a convoy that was found (41.6, 41.64 to 41.68,
-41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63, 41.65).
+41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63). Bombers,
+fighters and flak suppression are sent to a lane after a convoy was located there
+(41.65), and all bombers of a lane attack together, once a game-turn (41.66).
 }
 \examples{
 game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
@@ -107,8 +109,8 @@ sea$convoys <- tibble::tibble(turn = 20, lane = 2, tons = 4000, ammunition = 100
   stores = 100, spotted = FALSE, lost_percent = 0, arrived = FALSE)
 sea <- sea |>
   fly_mission("69 Sqn", "lane 2", "convoy reconnaissance", distance = 50) |>
-  fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
   reconnoitre_lane("69 Sqn", lane = 2, roll = 11) |>
+  fly_mission("37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50) |>
   bomb_convoy("37 Sqn", lane = 2, roll = 66)
 game_log(sea, 2)
 sea$convoys[, c("turn", "lane", "tons", "spotted", "lost_percent")]
