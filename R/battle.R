@@ -294,7 +294,7 @@ may_fight <- function(state, id, ...) {
 
 require_points_to_fight <- function(state, ids, ...) {
   for (id in ids) {
-    require_rule(may_fight(state, id, ...), c("8.17", "18.23", "18.24")[get_mark(state, id, "released from") + 1],
+    require_rule(may_fight(state, id, ...), c(landed_case(state, id), "18.23", "18.24")[get_mark(state, id, "released from") + 1],
                  paste(state$units$name[match(id, state$units$unit_id)], "may not choose to spend the points of this fight."))
   }
 }
@@ -651,7 +651,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     require_rule(reserve_assault_ok(state, units$unit_id[i]), if (get_mark(state, units$unit_id[i], "released from") == 2) "18.24" else "18.23",
                  paste(units$name[i], "makes one close assault in the stage of its release."))
   }
-  require_rule(all(get_mark(state, units$unit_id, "air landed") == 0), "42.34", "Units landed from the air only defend this stage.")
+  require_rule(all(get_mark(state, units$unit_id, "air landed") != 1), "42.34", "Units flown in only defend this stage.")
   require_rule(!any(is_withheld(state, units$unit_id)), "14.21", "Units withheld from combat do not assault.")
   require_rule(!any(is_back(units)), "12.16", "Units that are back do not assault.")
   if (state$options$logistics) {

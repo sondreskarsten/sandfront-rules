@@ -238,6 +238,6 @@ print.sandfront_map <- function(x, ...) {
 }
 
 is_sea <- function(hex) {
-  shores <- filter(map_sides, .data$feature == "lake")
-  on_map(hex) & !hex %in% c(map_hexes$hex, shores$from, shores$to)
+  shores <- which(map_sides$feature == "lake")
+  on_map(hex) & !hex %in% c(map_hexes$hex, map_sides$from[shores], map_sides$to[shores])
 }

@@ -256,6 +256,7 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param kin See [raid_rommel()].
 #' @param sea_hexes Sea hexes the ships moved.
 #' @param by `"sea"` or `"air"`.
+#' @param feature_distance Hexes from the target to the nearest recognizable land feature (42.44).
 #'
 #' @returns A game; `commando_in_supply()` a logical.
 #' @family raiders and prisoners
@@ -306,11 +307,9 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #'   add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
 #'     strength_of("m", 4, "Commonwealth"))
 #' commando_in_supply(commandos, layforce)
-#' ashore <- land_commandos(commandos, layforce, "C2305", sea_hexes = 60)
+#' ashore <- add_ship(commandos, "Ajax", "CA", 4, 8, hex = "C2305") |>
+#'   land_commandos(layforce, "C2305", sea_hexes = 60)
 #' commando_in_supply(ashore, layforce)
-#' ashore$ships <- dplyr::bind_rows(ashore$ships, data.frame(ship = "Glengyle",
-#'   type = "transport", gun = 0, aa = 1, current = 1, hex = "C2305", at_sea = 0, in_port = 0,
-#'   fired = FALSE))
 #' home <- reembark_commandos(ashore, layforce)
 #' game_log(home)[, c("case", "text")]
 #' # The SAS raids the planes on an Axis airfield
@@ -597,7 +596,7 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE) {
 
 #' @rdname form_raiders
 #' @export
-land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air")) {
+land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"), feature_distance = 1) {
   local_rulings(state)
   by <- match.arg(by)
   me <- unit_of(state, unit)
@@ -607,10 +606,11 @@ land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"
   hex <- hex_id(hex)
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   require_rule(!is.na(spot$hex), "27.72", paste("The map has no hex", hex))
+  weather <- weather_at(state$weather, hex, spot$terrain)
   foes <- unique(state$units$hex[state$units$active & state$units$side != me$side])
   trucks <- me$light + me$medium + me$heavy
+  base <- c("Alexandria", hex_id(unlist(locations$hex[locations$place == "Alexandria"])))
   if (who == "Layforce") {
-    base <- c("Alexandria", hex_id(unlist(locations$hex[locations$place == "Alexandria"])))
     since <- get_mark(state, me$unit_id, "in Alexandria since", missing = -Inf)
     require_rule(by == "sea" && isTRUE(spot$coastal) && !hex %in% foes, "27.72", "Layforce lands in a coastal hex without enemy units.")
     require_rule(trucks == 0, "27.75", "Layforce takes no trucks on a raid.")
@@ -619,9 +619,22 @@ land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"
   } else {
     require_rule(trucks == 0, "27.81", "The SAS is not motorized when it goes by sea or air.")
     require_rule((by == "air" || isTRUE(spot$coastal)) && !hex %in% foes, "27.83", "The SAS lands in a coastal hex or is dropped, away from enemy units.")
+    require_rule(by == "air" || me$hex %in% base, "27.83", "Ships take the SAS aboard in Alexandria (30.15).")
   }
-  ground <- step_cost(spot$terrain, mover = "foot", weather = weather_at(state$weather, hex, spot$terrain))$cp
-  cost <- if (by == "air") 5 else commando_landing_cp(sea_hexes) + ground
+  if (by == "air") {
+    ok <- airdrop_allowed(spot$terrain, feature_distance, FALSE, hex %in% controlled_hexes(state, other_side(me$side)), FALSE, FALSE, weather)
+    require_rule(ok && !spot$place %in% "major city", "42.43", paste("No unit may be dropped into", hex))
+    last <- get_mark(state, me$unit_id, "dropped", NA)
+    require_rule(is.na(last) || airdrop_due(stage_index(state) - last), "42.48", paste(me$name, "was dropped less than twelve stages ago."))
+    state <- set_mark(state, me$unit_id, "dropped", stage_index(state), "game") |> set_mark(me$unit_id, "air landed", 2, "stage")
+    cost <- 5
+  } else {
+    ground <- step_cost(spot$terrain, mover = "foot", weather = weather)
+    require_rule(any(state$ships$hex == hex & state$ships$type != "SG" & state$ships$current > 0), if (who == "Layforce") "27.77" else "27.83",
+                 paste("No Commonwealth ship stands off", hex))
+    require_rule(ground$allowed, "8.37", paste("No unit may enter the", spot$terrain, "of", hex, "without a road or railroad."))
+    cost <- commando_landing_cp(sea_hexes) + if (who == "Layforce") ground$cp else 0
+  }
   state |>
     spend_cp(me$unit_id, cost) |>
     set_units(me$unit_id, hex = hex) |>

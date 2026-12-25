@@ -637,7 +637,7 @@ test_that("42.41 to 42.48: airborne units and supplies are dropped", {
   expect_error(deliver_by_air(game, "KGzbV", fuel = 8), class = "rule_violation")
   dropped <- deliver_by_air(game, "KGzbV", "Folgore para")
   expect_equal(dropped$units$hex[dropped$units$name == "Folgore para"], "C2005")
-  expect_equal(dropped$units$cp_spent[dropped$units$name == "Folgore para"], 0)
+  expect_equal(dropped$units$cp_spent[dropped$units$name == "Folgore para"], 5)
   expect_equal(last_case(dropped), "42.42")
   again <- return_planes(dropped)
   again$units$hex[again$units$name == "Folgore para"] <- "C2009"
@@ -648,6 +648,22 @@ test_that("42.41 to 42.48: airborne units and supplies are dropped", {
   supplies <- deliver_by_air(game, "KGzbV", ammunition = 1, stores = 2)
   expect_equal(last_case(supplies), "42.46")
   expect_equal(supplies$supplies$stores, 2)
+})
+
+test_that("42.34, 42.47: a unit flown in does not move or attack, a dropped one keeps to its allowance", {
+  ready <- air_game() |>
+    add_custom_unit("Folgore para", "Italian", "C2009", strength_of("s", 4, "Italian")) |>
+    add_planes("Ju. 52/3m", 6, "C2009", "German", "KGzbV")
+  id <- find_unit(ready, "Folgore para")
+  cpa <- unit_cpa(ready, id)
+  dropped <- fly_mission(ready, "KGzbV", "C2005", "airdrop") |> deliver_by_air("KGzbV", "Folgore para")
+  expect_equal(voluntary_left(dropped, id), cpa - 5)
+  expect_equal(landed_case(dropped, id), "42.47")
+  flown <- set_mark(spend_cp(ready, id, cpa), id, "air landed", 1, "stage")
+  expect_equal(voluntary_left(flown, id), 0)
+  expect_equal(nrow(legal_moves(flown, id)), 1)
+  expect_error(move_unit(flown, id, "C2008"), "42.34", class = "rule_violation")
+  expect_error(require_points_to_fight(flown, id, assault = TRUE), "42.34", class = "rule_violation")
 })
 
 test_that("41.39: six bombers roll once to mine a harbor", {
