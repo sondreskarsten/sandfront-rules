@@ -714,7 +714,7 @@ fly_supply_unit <- function(state, supply_unit, to = "C2006", planes = 0) {
 #' @param dice Two dice, 11 to 66.
 #' @param ships Damage points by ship name; if left out the ships in harbour take them
 #'   in turn, each up to its guns.
-#' @param campaign Whether it is a campaign game.
+#' @param campaign Whether it is a campaign game; by default read from the scenario of the game (32.72).
 #' @param plan_roll The die for the number of attacks, used at the first attack.
 #'
 #' @returns A game.

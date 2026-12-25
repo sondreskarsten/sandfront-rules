@@ -69,7 +69,7 @@ westernmost division on the map if left out.}
 \item{ships}{Damage points by ship name; if left out the ships in harbour take them
 in turn, each up to its guns.}
 
-\item{campaign}{Whether it is a campaign game.}
+\item{campaign}{Whether it is a campaign game; by default read from the scenario of the game (32.72).}
 
 \item{plan_roll}{The die for the number of attacks, used at the first attack.}
 }
