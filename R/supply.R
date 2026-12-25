@@ -31,7 +31,7 @@ fuel_use <- function(strength = strength_of(), cp = 5, trucks = 0) {
 #' @rdname fuel_use
 #' @export
 fuel_capacity <- function(strength = strength_of()) {
-  sum(strength$toe * coalesce(strength$fuel_rate, 0) * strength$cpa / 5)
+  sum(strength$toe * coalesce(strength$fuel_rate, 0) * ceiling_safe(coalesce(strength$cpa, 0) / 5))
 }
 
 #' @rdname fuel_use

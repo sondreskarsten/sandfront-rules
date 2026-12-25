@@ -114,6 +114,30 @@ formation_pairs <- function(units) {
 # 3.4 C (addenda): emplaced guns have a CPA of 0 and never move; the guns of 0+ do with trucks.
 is_emplaced <- function(units) units$nation == "Italian" & units$id_code %in% "pp"
 
+# 8.96: the highest formation in the hex controls the trucks of all that is attached to it.
+trucks_under <- function(units) {
+  top <- seq_along(units$unit_id)
+  over <- match(units$attached_to, units$unit_id)
+  over[!units$active | units$apart %in% TRUE] <- NA
+  seen <- 0
+  while (any(up <- !is.na(over[top])) && seen < length(top)) {
+    top[up] <- over[top[up]]
+    seen <- seen + 1
+  }
+  top
+}
+
+# 8.95: the owner tells the trucks off one by one. Guns need medium or heavy trucks, the rest is for the men.
+carried_by_formation <- function(units, men, guns) {
+  n <- length(units$unit_id)
+  top <- trucks_under(units)
+  pool <- map(units[c("light", "medium", "heavy")], \(points) sum_by(points, top, n))
+  guns <- sum_by(guns, top, n)
+  room <- 0.5 * pool$light + pmax(0, pool$medium - guns) + 2 * (pool$heavy - pmax(0, guns - pool$medium))
+  enough <- guns <= pool$medium + pool$heavy & sum_by(men, top, n) <= room
+  list(rides = enough[top], light = pool$light[top], medium = pool$medium[top], heavy = pool$heavy[top])
+}
+
 own_allowance <- function(units, strength) {
   n <- length(units$unit_id)
   live <- which(strength$toe > 0)
@@ -129,13 +153,15 @@ own_allowance <- function(units, strength) {
   on_foot <- tabulate(row[walks], n) > 0
   guns <- on_foot & tabulate(row[walks & cpa != 0], n) == 0
   room <- if_else(guns, units$medium + units$heavy, 0.5 * units$light + units$medium + 2 * units$heavy)
+  lifted <- sum_by(toe[walks], row[walks], n)
+  alone <- on_foot & room >= lifted
+  pool <- carried_by_formation(units, if_else(guns, 0, lifted), if_else(guns, lifted, 0))
   carry <- map(c("light", "medium", "heavy"), \(type) {
     rate <- if_else(guns, truck_cpa(type, 1, "guns"), truck_cpa(type, 1, "infantry"))
-    if_else(units[[type]] > 0, coalesce(rate, Inf), Inf)
+    if_else(if_else(alone, units[[type]], pool[[type]]) > 0, coalesce(rate, Inf), Inf)
   })
   carried <- pmin(carry[[1]], carry[[2]], carry[[3]], least_by(cpa[!walks], row[!walks], n))
-  rides <- on_foot & room >= sum_by(toe[walks], row[walks], n)
-  out <- if_else(rides, carried, least_by(cpa, row, n))
+  out <- if_else(alone | on_foot & pool$rides, carried, least_by(cpa, row, n))
   bare <- which(tabulate(row, n) == 0)
   known <- paste(unit_types$nation, unit_types$id_code)
   single <- which(!known %in% known[duplicated(known)])
@@ -145,6 +171,8 @@ own_allowance <- function(units, strength) {
   raiders <- which(units$category == "raider")
   out[raiders] <- map_dbl(raiders, \(i) raider_limits(str_extract(units$name[i], "LRDG|Almasy|Layforce|SAS"))$cpa)
   out[units$name == "Rommel" & units$side == "axis"] <- 60
+  fixed <- match(paste(units$nation, units$id_code), known[unit_types$keeps_cpa %in% TRUE])
+  out[!is.na(fixed)] <- as.numeric(unit_types$cpa[unit_types$keeps_cpa %in% TRUE])[fixed[!is.na(fixed)]]
   out[is_emplaced(units)] <- 0
   on_trucks <- units$category == "replacement" & units$category[match(units$attached_to, units$unit_id)] %in% "truck"
   out[on_trucks] <- Inf
@@ -153,6 +181,7 @@ own_allowance <- function(units, strength) {
 
 derive_units <- function(units, strength, led = character()) {
   placeless <- units[names(units) != "hex"]
+  placeless$apart <- units$hex != units$hex[match(units$attached_to, units$unit_id)]
   formed <- keep_recent("formed", list(units = placeless, strength = strength), \() derive_formations(placeless, strength))
   cpa <- formed$cpa
   rommel <- which(units$name == "Rommel" & units$active)

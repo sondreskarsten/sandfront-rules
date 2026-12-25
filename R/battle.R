@@ -349,7 +349,8 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   if (hit$pinned) state <- set_units(state, mark$unit_id, pinned = TRUE)
   if (hit$toe_loss > 0) state <- add_mark(state, mark$unit_id, "combat barrage loss", hit$toe_loss)
   if (hit$truck_loss > 0) state <- add_mark(state, holder, "combat truck loss", hit$truck_loss)
-  if (hit$toe_loss > 0 && class == "infantry" && own_trucks > 0) state <- add_mark(state, mark$unit_id, "combat carrier loss", hit$toe_loss)
+  carrier <- if (hit$toe_loss > 0 && class == "infantry") carrier_of(state, mark$unit_id) else NA
+  if (!is.na(carrier)) state <- add_mark(state, carrier, "combat carrier loss", hit$toe_loss)
   state
 }
 
@@ -417,8 +418,23 @@ lose_trucks <- function(state, id, points, carried_men = FALSE, cargo = NULL) {
   leave_play(state, id) |> note("12.46", state$units$name[row], " has no trucks left")
 }
 
+# 12.46, 14.48, 40.61: the men ride in the trucks of their own unit or, by 8.96, in those of the formation above it.
+carrier_of <- function(state, id) {
+  units <- state$units
+  row <- match(id, units$unit_id)
+  if (units$light[row] + units$medium[row] + units$heavy[row] > 0) return(id)
+  if (unit_cpa(state, id) <= 10) return(NA_integer_)
+  for (step in seq_len(nrow(units))) {
+    over <- match(units$attached_to[row], units$unit_id)
+    if (is.na(over) || !units$active[over] || units$hex[over] != units$hex[row]) return(NA_integer_)
+    if (units$light[over] + units$medium[over] + units$heavy[over] > 0) return(units$unit_id[over])
+    row <- over
+  }
+  NA_integer_
+}
+
 armor_rows <- function(state, units) {
-  trucked <- units$unit_id[units$light + units$medium + units$heavy > 0]
+  trucked <- units$unit_id[!is.na(map_int(units$unit_id, \(id) carrier_of(state, id)))]
   strength_in(state, units$unit_id) |>
     filter(.data$toe > 0, coalesce(.data$armor_protection, 0) > 0, .data$class != "infantry" | .data$unit_id %in% trucked)
 }
@@ -482,7 +498,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   for (i in seq_len(nrow(hit))) {
     owner <- unit_of(state, hit$unit_id[i])
     own <- strength_in(state, owner$unit_id)
-    if (hit$class[i] == "infantry") state <- lose_trucks(state, owner$unit_id, hit$lost[i], carried_men = TRUE)
+    if (hit$class[i] == "infantry") state <- lose_trucks(state, carrier_of(state, owner$unit_id), hit$lost[i], carried_men = TRUE)
     state <- lose_toe(state, owner$unit_id, if_else(own$model == hit$model[i], hit$lost[i], 0))
     if (is_tank(hit$class[i])) state <- drop_vehicles(state, hex, owner$nation, hit$model[i], "destroyed", hit$lost[i])
     row <- match(owner$unit_id, state$combat$unit_id)

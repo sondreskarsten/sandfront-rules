@@ -38,7 +38,8 @@ test_that("59.45, 53.11: first line trucks may start loaded, and then carry fewe
   loaded <- setup_load(ready, id, c(fuel = 5 * truck_load("medium", "fuel")))
   expect_equal(sum(loaded$supplies$fuel[loaded$supplies$kind == "cargo" & loaded$supplies$holder == as.character(id)]), 5 * truck_load("medium", "fuel"))
   expect_error(setup_load(loaded, id, c(fuel = 100)), class = "rule_violation")
-  expect_lt(unit_cpa(loaded, id), unit_cpa(ready, id))
+  alone <- \(state) unit_cpa(set_units(state, id, attached_to = NA_integer_), id)
+  expect_lt(alone(loaded), alone(ready))
 })
 
 test_that("54.34: a closed railway stays closed for one stage of the month", {

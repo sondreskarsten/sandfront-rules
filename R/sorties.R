@@ -932,8 +932,8 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   ids <- map_int(units, \(u) find_unit(state, u))
   if (result == 0) return(state)
   if (target == "infantry") {
-    carried <- ids[map_lgl(ids, \(id) sum(unlist(unit_of(state, id)[c("light", "medium", "heavy")])) > 0 && unit_mover(state, id) != "foot")]
-    for (id in carried) state <- lose_trucks(state, id, result, carried_men = TRUE) |> note("40.61", "the trucks that carried the infantry are lost with it")
+    carried <- ids[map_lgl(ids, \(id) unit_mover(state, id) != "foot")] |> map_int(\(id) carrier_of(state, id))
+    for (id in carried[!is.na(carried)]) state <- lose_trucks(state, id, result, carried_men = TRUE) |> note("40.61", "the trucks that carried the infantry are lost with it")
     state <- hit_target(state, hex, "flak", result, side, ids)
     return(state)
   }
@@ -1618,6 +1618,14 @@ reconnoitre_hex <- function(state, squadron, roll = roll_d6()) {
   state
 }
 
+# 42.41, sheet notes: the Folgore division, the Ramcke brigade and the SAS may be dropped, the Libyan parachute
+# regiment may not. A unit that a player made is known by its name.
+is_airborne <- function(me) {
+  sheet <- order_of_battle$sheet[match(me$unit_id, order_of_battle$unit_id)]
+  if (commando_kind(me$name) %in% "SAS") return(TRUE)
+  str_detect(sheet %|NA|% me$name, "(?i)para|airborne|fallschirm|folgore")
+}
+
 #' @rdname add_sgsu
 #' @export
 deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 0, stores = 0, water = 0, feature_distance = 1) {
@@ -1640,8 +1648,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
     toe <- sum(strength_in(state, ids)$toe)
     require_rule(me$hex == mine$base && me$cp_spent == 0, "42.32", paste(me$name, "must start the stage with the transports and spend nothing."))
     trucks <- sum(unlist(state$units[match(ids, state$units$unit_id), c("light", "medium", "heavy")]))
-    special <- str_detect(me$name, "(?i)motor ?cycle|bersaglieri moto")
-    airborne <- str_detect(me$name, "(?i)para|airborne|fallschirm|folgore")
+    special <- unit_symbol(me$unit_id) %in% c("mcinf", "mcrec") || str_detect(me$name, "(?i)motor ?cycle")
+    airborne <- is_airborne(me)
     require_rule(air_cargo_ok(me$category, trucks, special, airborne), "42.37", paste(me$name, "may not be carried by air."))
     if (drop) {
       require_rule(airborne, "42.41", paste(me$name, "is no airborne unit."))
@@ -1851,10 +1859,14 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   require_rule(me$hex %in% c(home, from), "30.55", paste(me$name, "is not in", from))
   level <- \(port) coalesce(state$ports$level[match(port, state$ports$port)], port_spec(port)$level)
   ids <- with_attached(state, me$unit_id)
-  size <- sum(state$units$stacking[match(ids, state$units$unit_id)])
+  own <- stack_points(state, me$hex, units = me$unit_id)
+  # 30.52, 30.54: one transfer a stage through a port, by as many units as the smaller port takes. 55.3: a unit
+  # without stacking points takes the one place of a small port.
+  way <- paste("sea transfer from", from, "to", to)
+  size <- (if (own == 0) 0.5 else own) + get_mark(state, way, "points sent")
   require_rule(sea_transfer_allowed(from, to, size, level(from), level(to)), "30.54", paste("The ports do not handle", size, "stacking points."))
   used <- paste("sea transfer", c(from, to))
-  require_rule(!any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")
+  require_rule(way %in% state$done || !any(used %in% state$done), "30.52", "A port takes part in one transfer a stage.")
   closed <- map_lgl(c(from, to), \(port) {
     row <- match(port, state$ports$port)
     !is.na(row) && (state$ports$level[row] <= 0 || !port_handles_troops(port, min(state$ports$level[row], port_spec(port)$level - state$ports$blocked[row])))
@@ -1862,8 +1874,10 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   require_rule(!any(closed), "30.58", "A port knocked out by bombing or blocked below two thirds of its capacity handles no troops.")
   held <- any(state$units$active & state$units$side == "axis" & state$units$hex %in% c(home, there) & !state$units$category %in% non_combat)
   require_rule(!held, "30.56", "Troops go by sea between ports the Commonwealth controls.")
-  state$done <- c(state$done, used)
-  state <- add_count(state, from, "troops through", size, "stage") |> add_count(to, "troops through", size, "stage")
+  state$done <- c(state$done, used, way)
+  state <- set_mark(state, way, "points sent", size, "stage") |>
+    add_count(from, "troops through", own, "stage") |>
+    add_count(to, "troops through", own, "stage")
   state |>
     spend_cp(ids, unit_cpa(state, me$unit_id)) |>
     set_units(ids, hex = there[1]) |>

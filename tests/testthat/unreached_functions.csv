@@ -33,7 +33,6 @@ formation_cpa,applied,6.15 in unit_facts()
 fortification_effects,applied,"25.2 in the assault shifts, from the terrain table"
 fortification_level,applied,25.16 through fort_level()
 fortification_reduced_by,applied,"25.14 in barrage_facility() and drop_bombs(), nothing else lowers a level"
-fuel_capacity,applied,49.14 in fuel_load()
 game_actions,lookup,tables and entry points for the user
 hex_same,lookup,tables and entry points for the user
 hot_weather_loss,applied,49.3 in start_weather()
