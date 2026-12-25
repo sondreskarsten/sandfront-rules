@@ -91,8 +91,10 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #' camp <- example_map()
 #' camp$hexes$name[camp$hexes$hex == "C2002"] <- "Helwan"
 #' game <- game_new(camp, strict = FALSE) |>
-#'   add_custom_unit("Recruits", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"), basic_morale = 1) |>
-#'   add_custom_unit("Instructors", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"), basic_morale = 1) |>
+#'   add_custom_unit("Recruits", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"),
+#'     basic_morale = 1) |>
+#'   add_custom_unit("Instructors", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"),
+#'     basic_morale = 1) |>
 #'   edit_unit("Recruits", morale = 0, training = 5)
 #' train_units(game, "Recruits")$units[, c("name", "morale", "training")]
 training_stages <- function(type = "infantry") {

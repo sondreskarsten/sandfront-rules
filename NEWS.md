@@ -1,5 +1,7 @@
 # sandfront (development version)
 
+## Rule corrections and new rule functions
+
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
 * Rules that a function stated and no action applied are applied now. Movement: towing heads for the nearest
@@ -148,8 +150,10 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Every exported function is called in the examples of its help page (197 were not), and functions that
   share a page are named in its text with the case they carry out.
 * `?rules` says what `status` in `rule_references` measures.
-* Help pages state the known faults of `convoy_lanes_allowed()`, `stage_events()`, `advance()` and
-  `engineer_rebuild_ok()`.
+* `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
+  `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* A check with `--as-cran` is clean of documentation findings: `type` of `withdraw_squadron()` is on its
+  own help page and no example line is wider than 100 characters.
 * `?map_hexes` has examples; `stranded_prisoners()` is listed with the other prisoner functions.
 
 ## Speed

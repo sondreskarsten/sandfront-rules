@@ -812,7 +812,8 @@ spend_water <- function(state) {
 #' @export
 #' @examples
 #' game <- game_new(example_map(), strict = FALSE) |>
-#'   add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1), category = "engineer") |>
+#'   add_custom_unit("RE", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 1),
+#'     category = "engineer") |>
 #'   start_project("minefield", "RE")
 #' work_projects(game)$works
 #'
@@ -1390,7 +1391,9 @@ arrivals <- function(state) {
 #' last_stage <- game_new(example_map(), turn = date_turn(1941, 1, 4), stage = 3,
 #'                        logistics = TRUE, strict = FALSE)
 #' railway_closed(last_stage)
-#' railway_closed(close_railway(advance_to(game_new(example_map(), stage = 1, logistics = TRUE, strict = FALSE), "rail")))
+#' at_rail <- game_new(example_map(), stage = 1, logistics = TRUE, strict = FALSE) |>
+#'   advance_to("rail")
+#' railway_closed(close_railway(at_rail))
 siphon_fuel <- function(state, from, to, fuel = 1) {
   local_rulings(state)
   giver <- unit_of(state, from)

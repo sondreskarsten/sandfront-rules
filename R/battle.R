@@ -91,7 +91,8 @@
 #' @export
 #' @examples
 #' game <- game_new(example_map(), strict = FALSE) |>
-#'   add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 8), basic_morale = 1) |>
+#'   add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 8),
+#'     basic_morale = 1) |>
 #'   add_custom_unit("Guns", "Commonwealth", "C2003", strength_of("25-pounder Gun", 6)) |>
 #'   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
 #' fought <- game |>

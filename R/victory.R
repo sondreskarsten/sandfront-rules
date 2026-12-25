@@ -49,11 +49,14 @@
 #' @export
 #' @examples
 #' victory_table("Operation Crusader")
+#' \donttest{
+#' # scenario_game() takes more than five seconds
 #' game <- scenario_game("The Italian Campaign")
 #' victory_points(game)
 #' victory(game)$winner
 #' holds(game, "Tobruk", "axis")
 #' holds(game, "Tobruk", "commonwealth")
+#' }
 #' # The first leg of a line of supply, from a hex to a dump of the side
 #' small <- game_new(example_map(), strict = FALSE) |>
 #'   add_dump("C2004", "axis", stores = 10)

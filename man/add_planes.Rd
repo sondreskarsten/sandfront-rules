@@ -163,9 +163,6 @@ strafers (40.66).}
 
 \item{torpedo_roll}{Two dice for the planes that carry torpedoes against the
 fleet (41.72).}
-
-\item{type}{Which of the withdrawals due the squadron counts for; the first it
-fits if \code{NULL}.}
 }
 \value{
 A game.

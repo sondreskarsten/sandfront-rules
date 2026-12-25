@@ -32,8 +32,10 @@
 #' @examples
 #' scenario_list()
 #' scenario_setup("Graziani's Offensive", "commonwealth")
+#' \donttest{
 #' game <- scenario_game("Graziani's Offensive")
 #' table(game$setup$placed)
+#' }
 scenario_list <- function() {
   map(scenarios, \(group) {
     map(group$scenarios, \(s) {
@@ -1235,6 +1237,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' @family scenarios
 #' @export
 #' @examples
+#' \donttest{
 #' game <- scenario_game("Graziani's Offensive", logistics = TRUE)
 #' setup_pools(game)[, c("side", "pool", "kind", "area", "real", "dummy")]
 #' game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
@@ -1255,7 +1258,6 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #'   supply_units("axis", "C4510")
 #' # Play cannot begin while a dump is still to be placed
 #' tryCatch(require_setup_complete(game), rule_violation = function(cnd) conditionMessage(cnd))
-#' \donttest{
 #' # Works that a scenario grants; scenario_game() takes more than five seconds
 #' race <- scenario_game("The Race for Tobruk")
 #' race <- place_setup_work(race, "commonwealth", "fortifications", "C4806")
@@ -1648,16 +1650,20 @@ require_setup_complete <- function(state) {
 #'     trucks = c(10, 25, 10)) |>
 #'   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
 #' setup_motorization(game)
+#' \donttest{
+#' # scenario_game() on the printed map takes more than five seconds
 #' # Before a scenario begins: a convoy with a supply unit, a battery with ammunition
 #' crusader <- scenario_game("Operation Crusader", printed_map())
 #' crusader <- crusader |>
 #'   add_custom_unit("Column", "German", "C4210", trucks = c(0, 40, 0)) |>
 #'   add_custom_unit("Battery", "German", "C4210",
-#'     strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery", trucks = c(0, 10, 0)) |>
+#'     strength_of("10.5cm (leFH18) Light Field Howitzer", 2), category = "artillery",
+#'     trucks = c(0, 10, 0)) |>
 #'   load_starting_points("Column") |>
 #'   load_starting_points("Battery", ammunition = 2)
 #' supply_units(crusader, "axis", "C4210")
 #' game_log(crusader, 2)
+#' }
 motorization_points <- function(light = 0, medium = 0, heavy = 0) medium + heavy + 0 * light
 
 #' @rdname motorization_points
@@ -1800,6 +1806,7 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' @export
 #' @examples
 #' scenario_rules("The Race for Tobruk")
+#' \donttest{
 #' game <- scenario_game("Graziani's Offensive")
 #' scenario_allows(game, "fleet")
 #' scenario_initiative(game)
@@ -1809,6 +1816,7 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #'   rule_violation = function(cnd) conditionMessage(cnd))
 #' convoy_lanes_allowed("Graziani's Offensive", turn = 1)
 #' game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
+#' }
 scenario_rules <- function(name = "Graziani's Offensive") {
   listed <- scenario_list()
   row <- listed[match(name, listed$name), ]
@@ -2057,6 +2065,7 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' @family scenarios
 #' @export
 #' @examples
+#' \donttest{
 #' game <- scenario_game("The Race for Tobruk")
 #' sum(held_in_base(game, game$units$unit_id))
 #' # The Polish brigade sets up in Cairo and is held there
@@ -2069,7 +2078,6 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' polish <- game$units$unit_id[game$units$name %in% c("1st Polish Bn", "2nd Polish Bn")]
 #' held_in_base(game, polish)
 #' game_log(game, 1)[, c("case", "text")]
-#' \donttest{
 #' # 42 RTR takes on its tanks in game-turn 58; scenario_game() takes more than five seconds
 #' crusader <- scenario_game("Operation Crusader")
 #' crusader$clock$turn <- 58
