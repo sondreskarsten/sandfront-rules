@@ -2,6 +2,17 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Capability limits count per unit and for the whole stage. A Reserve I unit moves one hex in a segment, not
+  one per order (18.22). Infantry on foot stops at one and a half times its own allowance whatever its parent
+  is, and points spent in the enemy half do not use up that limit (8.17). Released Reserve II units have half
+  their own allowance, 4 points for an allowance of 8, and points spent as the non-phasing side count against
+  Reserve I (18.23, 18.24). Barrage, anti-armor fire and assault are refused to a unit that the points of the
+  fight would take past its limit.
+* Each vehicle unit burns fuel for the distance it moved itself, not for that of its parent. Motorcycles use
+  none, and neither do headquarters whose strength is printed in parentheses (49.14).
+* `sail()`: ships reach Valletta only from Alexandria and return only there, the stage of the trip is neither
+  port nor sea time (30.18), a ship below half its guns stays in port (30.36) and the San Giorgio never moves
+  (30.17).
 * El Alamein: units change their guns before play without replacement points (63.31, 63.48;
   `upgrade_at_start()`, open point F208). In The Long Retreat Axis replacement points stay in Tripoli until a
   share is released, and the cut to 5% covers infantry and trucks too (63.47).
