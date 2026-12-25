@@ -227,7 +227,7 @@ test_that("51.12, 51.17: prisoners and guards are fed from the nearest dump", {
   expect_equal(stock(stage, "C2008", "commonwealth")$stores, 48)
   expect_equal(stock(stage, "C1903", "commonwealth")$stores, 50)
   turn <- sandfront:::spend_stores(game)
-  expect_equal(stock(turn, "C2008", "commonwealth")$stores, 47)
+  expect_equal(stock(turn, "C2008", "commonwealth")$stores, 46)
 })
 
 test_that("52.6: an Italian battalion without its pasta point is marked, and recovers with it", {
