@@ -253,6 +253,9 @@ test_that("45.32: only the fighters in excess attack screened bombers", {
     fly_mission("33 Sqn", "C2005", "CAP-O", configuration = 2) |>
     fly_mission("80 Sqn", "C2005", "CAP-O", configuration = 2) |>
     fly_mission("73 Sqn", "C2005", "CAP-O", configuration = 2)
+  expect_error(fight_planes(game, c("33 Sqn", "80 Sqn"), "KG 26", rolls = rep(66, 60)), class = "rule_violation", regexp = "45.18")
+  game <- fight_planes(game, c("33 Sqn", "80 Sqn", "73 Sqn"), "JG 27", rolls = rep(66, 60))
+  expect_error(fight_planes(game, c("33 Sqn", "80 Sqn", "73 Sqn"), "JG 27", rolls = rep(66, 60)), class = "rule_violation", regexp = "45.24")
   expect_error(fight_planes(game, c("33 Sqn", "80 Sqn", "73 Sqn"), "KG 26", rolls = rep(66, 60)), class = "rule_violation")
   expect_error(fight_planes(game, c("33 Sqn", "80 Sqn"), c("KG 26", "JG 27"), rolls = rep(66, 60)), class = "rule_violation")
   game <- fight_planes(game, c("33 Sqn", "80 Sqn"), "KG 26", rolls = rep(66, 60))
@@ -426,11 +429,10 @@ test_that("41.36 and 36.14: bombing lowers an air facility and destroys planes o
     add_planes("Hurricane Mk. I", 10, "C2004", squadron = "33 Sqn")
   game$works <- dplyr::bind_rows(game$works, tibble::tibble(hex = "C2004", kind = "landing strip", level = 1, max_level = 1, side = "commonwealth"))
   game <- fly_mission(game, "KG 26", "C2004", "bomb") |> drop_bombs("KG 26", "air facility", roll = 66)
-  result <- bombard("air facility", 12 * 27, roll = 66)
-  expect_gte(result, 1)
+  expect_gte(bombard("air facility", 12 * 27, roll = 66), 1)
   expect_equal(nrow(game$works), 0)
   expect_true("36.14" %in% game_log(game)$case)
-  expect_equal(game$planes$count[game$planes$squadron == "33 Sqn"], 10 - floor(10 * min(1, result / 10)))
+  expect_equal(game$planes$count[game$planes$squadron == "33 Sqn"], 9)
 })
 
 test_that("41.37: one fortification level a stage", {

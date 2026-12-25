@@ -196,7 +196,7 @@ flak_game <- function() {
   strict_air() |> add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "45 Sqn") |> add_planes("167 Maryland", 12, "C2002", squadron = "55 Sqn") |>
     add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> to("air assignment") |>
-    fly_mission("55 Sqn", "C2005", "reconnaissance") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
+    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
     to("flak")
 }
 
@@ -208,10 +208,10 @@ test_that("46.0, 46.27: flak fires at the groups its owner names, in his order (
   expect_length(shots(one), 1)
   expect_match(shots(one), "day other bomb")
   expect_equal(sum(one$planes$count[one$planes$squadron == "55 Sqn"]), 12)
-  two <- fire_flak(game, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other reconnaissance", "day fighter"))
-  expect_match(shots(two)[1], "reconnaissance")
+  two <- fire_flak(game, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other mine", "day fighter"))
+  expect_match(shots(two)[1], "mine")
   expect_match(shots(two)[2], "fighter")
-  expect_equal(violation(fire_flak(game, "C2005", "axis", rolls = c(56, 11), groups = "day other mine")), "46.25")
+  expect_equal(violation(fire_flak(game, "C2005", "axis", rolls = c(56, 11), groups = "day other reconnaissance")), "46.25")
 })
 
 test_that("chart 46.3 note, erratum 46.4: the density shift may count the group fired at (V332)", {

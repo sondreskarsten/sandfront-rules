@@ -4,6 +4,18 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* No air mission is flown under an enemy patrol that was not fought or did not leave (40.26, 45.14). The new
+  `decline_air_combat()` sends all planes over a hex home when neither side wants to fight (45.14).
+* The fighters over a hex fight one first wave, and the screened planes are attacked only after it (45.18, 45.24).
+* The same planes reconnoitre a hex once, and no bombing is ordered over a hex that is reconnoitred (42.23, 42.25); dummy
+  tanks are reported as three points, and `reconnoitre_hex(misstated = )` lets the owner be two points off (42.24).
+* `scramble_planes()` leaves out the reserve (35.26), captured planes before their game-turn (35.27) and squadrons on
+  strategic missions (39.16). A second emergency flight is refused (37.35), and planes in major cities are not disturbed
+  by enemy units next to them (1979 erratum to 37.31 and 39.11).
+* A squadron does not transfer to a facility that is full (36.12, 36.2). Planes on the ground are lost by a share of all
+  of them, for the levels that were really destroyed (41.36). Transports carry one load, mines are laid once.
+* The Axis plans points for the second and third game-turns before The Race for Tobruk (61.44); 60.47 does not hold in the
+  full campaign.
 * `plan_replacements()` and `roll_production()` plan before play what the scenario asks for: the Axis points of November
   1941 in Crusader (62.47) and the Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). During play
   points are planned in the convoy schedule phase only (20.63).

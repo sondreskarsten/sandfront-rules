@@ -84,6 +84,7 @@ step_plan <- tribble(
   "air combat", "both", "jettison",
   "air combat", "both", "abort_mission",
   "air combat", "both", "fight_planes",
+  "air combat", "both", "decline_air_combat",
   "flak", "both", "fire_flak",
   "air missions", "both", "drop_bombs",
   "air missions", "both", "strafe_target",
@@ -218,6 +219,12 @@ ready_squadrons <- function(state, side) {
 }
 
 busy_planes <- function(state) state$planes[!is.na(state$planes$mission) & state$planes$mission != "aborted" & state$planes$count > 0, ]
+
+# 45.14: flights over which no enemy patrol waits
+cleared <- function(state, planes) {
+  open <- map2_lgl(planes$target, planes$side, \(hex, side) get_mark(state, hex, "air combat") > 0 || length(fighter_rows(state, hex, other_side(side))) == 0)
+  planes[open, ]
+}
 
 capable <- function(planes, mission) {
   if (nrow(planes) == 0) return(planes)
@@ -553,7 +560,7 @@ random_orders <- list(
     one_each(unlist(map(lanes, \(lane) c(sortie(state, side, "bomb", paste("lane", lane), role = 2), sortie(state, side, "CAP-O", paste("lane", lane), planes = lane_fighters(state, side), role = 2))), recursive = FALSE))
   },
   bomb_convoy = function(state, side) {
-    flown <- filter(busy_planes(state), .data$mission == "bomb", .data$side == .env$side, str_starts(.data$target, "lane "))
+    flown <- filter(busy_planes(state), .data$mission == "bomb", .data$side == .env$side, str_starts(.data$target, "lane ")) |> cleared(state = state)
     map(unique(flown$target), \(lane) {
       raid <- unique(flown$squadron[flown$target == lane])
       order_of("bomb_convoy", raid[1], as.numeric(str_remove(lane, "lane ")), with = raid[-1])
@@ -1023,11 +1030,24 @@ random_orders <- list(
     hexes <- unique(busy_planes(state)$target)
     out <- list()
     for (hex in hexes) {
-      mine <- unique(state$planes$squadron[fighter_rows(state, hex, side)])
+      own <- fighter_rows(state, hex, side)
+      fighters <- fighter_rows(state, hex, other_side(side))
+      mine <- unique(state$planes$squadron[own])
       foes <- filter(busy_planes(state), .data$side != .env$side, .data$target == .env$hex)
-      if (length(mine) > 0 && nrow(foes) > 0) out <- c(out, list(order_of("fight_planes", mine[1], foes$squadron[1])))
+      if (length(mine) == 0 || nrow(foes) == 0) next
+      met <- any(flight_mark(state, c(own, fighters), "first wave") > 0)
+      if (length(fighters) > 0 && !met) out <- c(out, list(order_of("fight_planes", mine, unique(state$planes$squadron[fighters]))))
+      screened <- setdiff(foes$squadron, state$planes$squadron[fighters])
+      free <- sum(state$planes$count[own]) - sum(state$planes$count[fighters]) - get_mark(state, paste(hex, side), "attacked screened planes")
+      if ((length(fighters) == 0 || met) && length(screened) > 0 && free > 0) out <- c(out, list(order_of("fight_planes", mine, screened, count = free)))
     }
     pick_some(out)
+  },
+  decline_air_combat = function(state, side) {
+    flown <- busy_planes(state)
+    hexes <- intersect(flown$target[flown$side == side], flown$target[flown$side != side])
+    hexes <- setdiff(hexes[get_mark(state, hexes, "air combat") == 0], flown$target[flown$mission == "CAP-O"])
+    map(hexes, \(hex) order_of("decline_air_combat", hex))
   },
   fire_flak = function(state, side) {
     flown <- filter(busy_planes(state), .data$side != .env$side)
@@ -1035,7 +1055,7 @@ random_orders <- list(
   },
   drop_bombs = function(state, side) {
     raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, !str_starts(.data$target, "lane "))
-    raid <- pick_row(raid)
+    raid <- pick_row(cleared(state, raid))
     if (nrow(raid) == 0) return(list())
     hex <- raid$target
     if (hex %in% malta_fields) return(list(order_of("drop_bombs", raid$squadron, "air facility")))
@@ -1051,7 +1071,7 @@ random_orders <- list(
   },
   strafe_target = function(state, side) {
     raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("strafe", "strafe and bomb"))
-    raid <- pick_row(raid[get_mark(state, flight_key(raid$squadron, raid$target), "strafed") == 0, ])
+    raid <- pick_row(cleared(state, raid[get_mark(state, flight_key(raid$squadron, raid$target), "strafed") == 0, ]))
     if (nrow(raid) == 0) return(list())
     foes <- filter(active_units(state, other_side(side)), .data$hex == raid$target)
     parked <- any(state$planes$base == raid$target & is.na(state$planes$mission) & state$planes$side != side & state$planes$count > 0)
@@ -1063,15 +1083,16 @@ random_orders <- list(
     list(order_of("strafe_target", raid$squadron, target, units = pick_some(foes$unit_id[foes$category %in% category], 2)))
   },
   reconnoitre_hex = function(state, side) {
-    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "reconnaissance")
+    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "reconnaissance") |> cleared(state = state)
+    flown <- flown[get_mark(state, flight_key(flown$squadron, flown$target), "reported") == 0, ]
     map(unique(flown$squadron), \(squadron) order_of("reconnoitre_hex", squadron))
   },
   lay_mines = function(state, side) {
-    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "mine")
+    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "mine", .data$armed > 0) |> cleared(state = state)
     map(unique(flown$squadron), \(squadron) order_of("lay_mines", squadron))
   },
   deliver_by_air = function(state, side) {
-    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "transport")
+    flown <- filter(busy_planes(state), .data$side == .env$side, .data$mission == "transport") |> cleared(state = state)
     map(unique(flown$squadron), \(squadron) order_of("deliver_by_air", squadron, stores = 1))
   },
   chariot_attack = function(state, side) {

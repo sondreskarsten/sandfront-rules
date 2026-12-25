@@ -141,6 +141,7 @@ test_that("60.32, 60.45, 60.47: the Italian scenarios hold back refits, ships an
   expect_equal(c(refit$closed_from, refit$closed_to), c(1, 1))
   points <- rules[rules$action == "replacements", ]
   expect_equal(points$closed_to, 3 * (date_turn(1940, 11, 1) - 1))
+  expect_false("replacements" %in% scenario_rules("Full campaign")$action)
   expect_equal(convoy_lanes_allowed("Graziani's Offensive", 1), c(2, 3, 6))
   expect_equal(convoy_lanes_allowed("The Race for Tobruk", 26), numeric())
 })

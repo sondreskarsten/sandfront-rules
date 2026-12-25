@@ -111,10 +111,12 @@ roll_production <- function(state, truck_rolls = roll_d6(3), infantry_roll = rol
   note(state, "20.73", if (length(points) == 0) "nothing" else paste(points, names(points), collapse = ", "), " will arrive in game-turn ", made$arrives_turn)
 }
 
+# 61.44: the Axis plans the convoys of the second and third game-turns, and what they carry, before The Race for Tobruk.
 # 62.47: the Axis plans the replacements of all of November 1941 before Crusader begins, and those of the game-turn after
 # it, whose schedule phase is past; 63.38: the Commonwealth those of game-turns 105 and 106 before The Long Retreat.
 replacements_before_play <- function(state, nation) {
   axis <- nation != "Commonwealth"
+  if (state$options$setup_group %in% 2 && axis) return(state$clock$turn + 1:2)
   if (state$options$setup_group %in% 3 && axis) return(state$clock$turn + 0:2)
   if (state$options$scenario %in% "The Long Retreat" && !axis) c(105, 106) else numeric()
 }
