@@ -10,7 +10,7 @@ withdrawals_listed(state)
 
 withdraw_formations(state, infantry = NULL, substitutes = NULL)
 
-return_formations(state, hex = "E1730")
+return_formations(state, hex = "E1730", refit = NULL)
 }
 \arguments{
 \item{state}{A game.}
@@ -23,6 +23,9 @@ out.}
 replace: \code{c("4th Hussars" = "10th Royal Hussars")}.}
 
 \item{hex}{Where the formations return: Cairo or Alexandria.}
+
+\item{refit}{Weapons of returning tank and gun units, named by the unit:
+\code{c("4th Hussars" = "A13 Cruiser")}.}
 }
 \value{
 \code{withdrawals_listed()} a tibble, the others a game.
@@ -44,7 +47,10 @@ and then from the truck convoys in the hex; with abstract supply trucks count
 as motorization points. \code{\link[=advance]{advance()}} calls it at the end of the stage if the
 player has not. \code{return_formations()} brings back what left, at full strength
 unless the schedule gives another, with the listed trucks or those it left
-with (20.76); \code{\link[=arrive]{arrive()}} calls it.
+with (20.76); \code{\link[=arrive]{arrive()}} calls it. By the note of the schedule a unit keeps the
+weapons it left with, a reconnaissance unit has the upgrade of 20.51 if it may
+have it, and a tank or gun unit may come with any weapon in production when it
+left, named in \code{refit}.
 }
 \examples{
 game <- game_new(example_map(), turn = 23, stage = 3, strict = FALSE) |>
@@ -57,6 +63,8 @@ tail(game_log(gone), 1)
 gone$clock[c("turn", "stage")] <- list(31, 1)
 back <- return_formations(gone)
 back$units[, c("name", "active", "heavy")]
+refitted <- return_formations(gone, refit = c("4th Hussars" = "A13 Cruiser"))
+refitted$strength[, c("unit_id", "model", "toe")]
 }
 \seealso{
 Other replacements: 

@@ -20,6 +20,15 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
       all go to one city. Chart 54.5: attached trucks beyond the strength points of the parent take room.
     * 60.31: two Autoblinda 40 points start in Tobruk. 61.36: ten Italian prisoner points start under guard at Benghazi.
       Chart 30.6: `place_setup_ship()` lets a cruiser and two destroyers start at Valletta.
+    * 61.41: `absorb_replacements()` rebuilds the six infantry battalions of the Sabratha Division, which start outside the
+      game. Chart 4.43a: `return_formations()` and `arrive()` bring units back at full strength with the weapons they left
+      with, or with those named in the new argument `refit`; the 42nd and 44th Royal Tank Regiment return with Scorpions.
+    * Of the coastal guns of the 2nd, 4th and 5th Tobruk group four, two and two points fire at land targets. The desert
+      patrols move and break down as units in medium trucks. The Ramcke battalions are infantry as targets.
+    * Addendum to 19.62: an eliminated unit of at most two strength points may be rebuilt (open point F45), and is
+      independent if its place has been taken.
+* 17.56: the dice of a surrender count for all points of the hex together, rounded down once. 28.18: trucks that carry
+  prisoners need room for the guards as well.
 * 24.79: a hex holds one flying boat facility and one other facility. A landing strip can become an airfield, and an
   alighting area a basin, and is out of use meanwhile.
 * 24.12: the builders of a project take no room on the road. 54.12: no dump is built in an In Transit box.

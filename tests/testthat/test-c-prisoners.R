@@ -97,12 +97,12 @@ test_that("28.16: prisoners that reach their departure point leave the game", {
 
 test_that("28.18: trucks carry prisoners", {
   game <- camp_game() |> form_guards("Rifles", 2) |>
-    add_custom_unit("Lorries", "Commonwealth", "C2004", category = "truck", trucks = c(0, 6, 0))
+    add_custom_unit("Lorries", "Commonwealth", "C2004", category = "truck", trucks = c(0, 8, 0))
   driven <- march_prisoners(game, "C2004", "C2001", convoy = "Lorries")
   expect_equal(driven$prisoners$hex, "C2001")
   expect_equal(unit_of(driven, "Lorries")$hex, "C2001")
   small <- camp_game() |> form_guards("Rifles", 2) |>
-    add_custom_unit("Lorries", "Commonwealth", "C2004", category = "truck", trucks = c(0, 2, 0))
+    add_custom_unit("Lorries", "Commonwealth", "C2004", category = "truck", trucks = c(0, 7, 0))
   expect_error(march_prisoners(small, "C2004", "C2001", convoy = "Lorries"), class = "rule_violation")
 })
 

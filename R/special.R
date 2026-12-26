@@ -816,8 +816,8 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
 #' back to their unit. `march_prisoners()` moves prisoners in the truck convoy
 #' segment of the captor for at most eight capability points, once in a stage
 #' (28.13), with one guard point for each five (28.17 with errata) and at most 40
-#' points in a hex (28.14); a truck convoy that can carry them takes them along
-#' (28.18). Those without a guard escape (28.23) and those that reach the Sirte
+#' points in a hex (28.14); a truck convoy that can carry them and their guards takes
+#' them along (28.18). Those without a guard escape (28.23) and those that reach the Sirte
 #' box, Alexandria or Cairo leave the game (28.16). Axis prisoners enter the
 #' `"Sirte"` box from hex A2802, where units leave the map, with a whole stage of
 #' movement (8.85); their guards and trucks stay in A2802. `release_unguarded()` lets the
@@ -893,8 +893,8 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   if (!is.null(convoy)) {
     trucks <- unit_of(state, convoy)
     room <- 0.5 * trucks$light + trucks$medium + 2 * trucks$heavy
-    require_rule(trucks$category == "truck" && trucks$side == group$side && trucks$hex == from && room >= group$points, "28.18",
-                 "The trucks cannot carry these prisoners.")
+    require_rule(trucks$category == "truck" && trucks$side == group$side && trucks$hex == from && room >= group$points + watch, "28.18",
+                 "The trucks cannot carry these prisoners and their guards.")
     mover <- unit_mover(state, trucks$unit_id)
     budget <- unit_cpa(state, trucks$unit_id) - trucks$cp_spent
   }

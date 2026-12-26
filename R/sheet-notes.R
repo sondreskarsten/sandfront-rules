@@ -120,6 +120,98 @@ coastal_points_left <- function(state, me, class) {
   if (class %in% "anti-air") 1 - get_mark(state, me$unit_id, "anti-air points added") else 0
 }
 
+# Sheet of the Tobruk garrison: of the six emplaced points of the 2nd, 4th and 5th group, only this many can fire at land targets.
+land_barrage_limit <- function(guns) {
+  limits <- c("2nd Tobruk CD Arty Group" = 4, "4th Tobruk CD Arty Group" = 2, "5th Tobruk CD Arty Group" = 2)
+  coalesce(unname(limits[guns$name]), Inf)
+}
+
+# 19.62 (addendum): a unit of at most one or two strength points is created again, and is independent if its place is taken.
+is_small_unit <- function(me) !me$headquarters & me$max_toe %in% 1:2 & me$unit_id %in% order_of_battle$unit_id
+
+place_taken <- function(state, me) {
+  parent <- me$assigned_to
+  if (!parent %in% state$units$unit_id) return(FALSE)
+  over <- unit_of(state, parent)
+  held <- state$units$unit_id[state$units$assigned_to %in% parent & state$units$active]
+  slots <- chart_slots(over, state$clock$turn)
+  if (is.null(slots)) return(length(held) >= max(1, sum(order_of_battle$parent %in% over$name)))
+  if (!any(slot_kinds(state, me) %in% slots$unit)) return(FALSE)
+  length(fill_slots(state, c(held, me$unit_id), slots)$placed) == length(fill_slots(state, held, slots)$placed)
+}
+
+# Sheet of the Ramcke Brigade: barrage and bombs treat its battalions as infantry although each has a gun.
+class_as_target <- function(state, me) {
+  ramcke <- order_of_battle$parent[match(me$unit_id, order_of_battle$unit_id)] %in% "Ramcke Bde HQ" && me$category == "infantry"
+  if (ramcke) "infantry" else target_class(strength_in(state, me$unit_id), me$category)
+}
+
+# Sheet of the unassigned Italian units: the 5th and 23rd Desert Patrol move as units in medium trucks.
+is_desert_patrol <- function(units) units$nation == "Italian" & units$id_code %in% "xx"
+
+# 61.41: the six infantry battalions of the Sabratha division are not in the set-up and may be rebuilt with replacements.
+sabratha_battalions <- function() order_of_battle$unit_id[order_of_battle$parent %in% c("85th Infantry Regt HQ", "86th Infantry Regt HQ") & order_of_battle$stacking_points %in% 1]
+
+enroll_sabratha <- function(state, unit) {
+  id <- if (is.numeric(unit)) unit else sheet_unit(unit)
+  if (!id %in% setdiff(sabratha_battalions(), state$units$unit_id) || !state$options$group %in% 2) return(state)
+  state <- add_units(state, id, "E1730") |> set_mark(id, "to be rebuilt", 1, "game")
+  state$strength$toe[state$strength$unit_id == id] <- 0
+  set_units(state, id, active = FALSE)
+}
+
+# Note 3 of the reinforcement schedule (chart 4.43a): a unit comes back at its full strength with the weapons it left with, a
+# recce unit with the upgrade of 20.51 if it may have it, and a tank or gun unit with any weapon in production when it left. The
+# 42nd and 44th Royal Tank Regiment return in game-turn 99 with Scorpions.
+returning_strength <- function(state, full, refit = NULL, stated = FALSE) {
+  title <- order_of_battle$name[match(full$unit_id, order_of_battle$unit_id)]
+  turn <- state$clock$turn
+  flails <- unique(full$unit_id[title %in% c("42nd Royal Tank Regt", "44th Royal Tank Regt") & turn == 99])
+  for (id in flails) full <- rearm(full, id, "Scorpion", turn)
+  asked <- map_int(names(refit), \(unit) find_unit(state, utils::type.convert(unit, as.is = TRUE)))
+  for (id in setdiff(unique(full$unit_id), flails)) {
+    sheet <- filter(full, .data$unit_id == .env$id)
+    left <- filter(strength_in(state, id), .data$toe > 0)
+    me <- unit_of(state, id)
+    most <- if (me$headquarters || stated && me$category == "infantry") sum(sheet$toe) else max(sum(sheet$toe), me$max_toe)
+    if (nrow(left) == 0) left <- sheet
+    first <- which.max(left$toe)
+    left$toe[first] <- left$toe[first] + most - sum(left$toe)
+    full <- bind_rows(filter(full, .data$unit_id != .env$id), left)
+    if (id %in% asked) full <- rearm(full, id, refit_weapon(state, id, sheet, unname(refit)[match(id, asked)]), turn)
+    full <- upgraded_recce(state, full, id)
+  }
+  full
+}
+
+rearm <- function(full, id, weapon, turn) {
+  own <- full$unit_id == id
+  new <- strength_of(weapon, sum(full$toe[own]), "Commonwealth", turn) |> mutate(unit_id = .env$id, .before = 1)
+  bind_rows(full[!own, ], new)
+}
+
+refit_weapon <- function(state, id, sheet, weapon) {
+  me <- unit_of(state, id)
+  left <- get_mark(state, id, "sent away in game-turn")
+  made <- map_chr(replacement_limits("Commonwealth", max(left, 1))$item, \(item) production_weapon("Commonwealth", item))
+  class <- weapons$class[weapons$weapon == weapon & weapons$nation == "Commonwealth"][1]
+  require_rule(!me$headquarters && me$category %in% c("tank", gun_classes) && class %in% sheet$class && weapon %in% made, "20.76",
+               paste(me$name, "may not return with", weapon))
+  weapon
+}
+
+upgraded_recce <- function(state, full, id) {
+  me <- unit_of(state, id)
+  own <- which(full$unit_id == id & full$class == "recce")
+  parent <- state$units[match(me$assigned_to, state$units$unit_id), ]
+  division <- parent$stacking %in% 5:9 && !str_detect(parent$name %|NA|% "", "(?i)armou?r")
+  if (length(own) == 0 || me$category != "recce") return(full)
+  if (!recce_upgrade_ok("Commonwealth", me$id_code, min(coalesce(full$anti_armor[own], 0)), "Stuart M3", division, state$clock$turn)) return(full)
+  full$anti_armor[own] <- 1
+  full$close_assault_attack[own] <- 3
+  full
+}
+
 fixed_guns <- function(state, table) {
   rows <- match(table$unit_id, state$units$unit_id)
   table$class %in% "artillery" & is_emplaced(state$units)[rows]

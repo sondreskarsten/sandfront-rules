@@ -284,7 +284,8 @@ barrage_load <- function(state, guns, toe = NULL) {
   }
   fired <- get_mark(state, guns$unit_id, "combat barrage toe")
   require_rule(!any(is_back(guns) & fired > 0), "12.16", "Artillery that is back may not split its fire.")
-  used <- pmap(list(guns$unit_id, toe %||% rep(Inf, nrow(guns)), fired), \(id, limit, skip) use_toe(strength_in(state, id), "barrage", limit, skip))
+  most <- pmin(toe %||% rep(Inf, nrow(guns)), pmax(0, land_barrage_limit(guns) - fired))
+  used <- pmap(list(guns$unit_id, most, fired), \(id, limit, skip) use_toe(strength_in(state, id), "barrage", limit, skip))
   raw <- sum(map_dbl(used, \(t) raw_points(t, "barrage")))
   require_rule(raw > 0, "12.0", "These units have no barrage points left.")
   list(used = used, raw = raw, fired = fired)
@@ -429,7 +430,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
   points <- actual_points(load$raw)
   ground <- hex_terrain(state$map, mark$hex)
   fort <- fort_level(state, mark$hex)
-  class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
+  class <- class_as_target(state, mark)[1]
   parent <- pick_rows(state$units, which(state$units$active & state$units$unit_id %in% mark$attached_to & state$units$hex == mark$hex))
   carriers <- bind_rows(mark, parent)
   lorries <- carriers$light + carriers$medium + carriers$heavy
@@ -1155,26 +1156,43 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
 #' surrender_units(game, "Foot", "commonwealth")$prisoners
 surrender_units <- function(state, units, captor = "commonwealth", destroy_first = NULL) {
   local_rulings(state)
+  on_foot <- c("infantry", "engineer", "construction", "headquarters")
+  wrecked <- c(arms = 0, trucks = 0)
+  if (!is.null(destroy_first)) {
+    ids <- map_int(units, \(unit) unit_of(state, unit)$unit_id)
+    arms <- filter(strength_in(state, ids), .data$toe > 0, !.data$class %in% .env$on_foot)
+    lorries <- filter(state$units, .data$unit_id %in% .env$ids, .data$category != "truck")
+    wrecked[["arms"]] <- destroy_materiel(sum(arms$toe), "tank or gun", destroy_first[1])
+    wrecked[["trucks"]] <- destroy_materiel(sum(lorries$light, lorries$medium, lorries$heavy), "truck", destroy_first[2])
+  }
   for (unit in units) {
     me <- unit_of(state, unit)
     table <- strength_in(state, me$unit_id) |> filter(.data$toe > 0)
     for (i in seq_len(nrow(table))) {
-      foot <- table$class[i] %in% c("infantry", "engineer", "construction", "headquarters")
+      foot <- table$class[i] %in% on_foot
       toe <- table$toe[i]
-      if (!foot && !is.null(destroy_first)) toe <- toe - destroy_materiel(toe, "tank or gun", destroy_first[1])
+      if (!foot) {
+        gone <- min(toe, wrecked[["arms"]])
+        wrecked[["arms"]] <- wrecked[["arms"]] - gone
+        toe <- toe - gone
+      }
       if (toe > 0) state <- capture(state, me$hex, captor, me$nation, table$model[i], table$class[i], toe)
     }
     spoilt <- list(all = me$light + me$medium + me$heavy, left = 0)
     for (type in c("light", "medium", "heavy")) {
       points <- me[[type]]
-      if (!is.null(destroy_first) && me$category != "truck") points <- points - destroy_materiel(points, "truck", destroy_first[2])
+      if (me$category != "truck") {
+        gone <- min(points, wrecked[["trucks"]])
+        wrecked[["trucks"]] <- wrecked[["trucks"]] - gone
+        points <- points - gone
+      }
       state <- drop_vehicles(state, me$hex, me$nation, paste(type, "truck"), "captured", points, captor)
       spoilt$left <- spoilt$left + points
     }
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
     kept <- if (!is.null(destroy_first) && me$category != "truck" && spoilt$all > 0) spoilt$left / spoilt$all else 1
     state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id)
-    if (me$headquarters || me$engineering) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
+    if (me$headquarters || me$engineering || is_small_unit(me)) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
     state <- note(state, "17.5", me$name, " surrenders")
   }
   state

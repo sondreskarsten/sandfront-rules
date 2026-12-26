@@ -16,7 +16,10 @@
 #' as motorization points. [advance()] calls it at the end of the stage if the
 #' player has not. `return_formations()` brings back what left, at full strength
 #' unless the schedule gives another, with the listed trucks or those it left
-#' with (20.76); [arrive()] calls it.
+#' with (20.76); [arrive()] calls it. By the note of the schedule a unit keeps the
+#' weapons it left with, a reconnaissance unit has the upgrade of 20.51 if it may
+#' have it, and a tank or gun unit may come with any weapon in production when it
+#' left, named in `refit`.
 #'
 #' @param state A game.
 #' @param hex Where the formations return: Cairo or Alexandria.
@@ -25,6 +28,8 @@
 #'   out.
 #' @param substitutes Units that go in place of due ones, named by the unit they
 #'   replace: `c("4th Hussars" = "10th Royal Hussars")`.
+#' @param refit Weapons of returning tank and gun units, named by the unit:
+#'   `c("4th Hussars" = "A13 Cruiser")`.
 #'
 #' @returns `withdrawals_listed()` a tibble, the others a game.
 #' @family replacements
@@ -40,6 +45,8 @@
 #' gone$clock[c("turn", "stage")] <- list(31, 1)
 #' back <- return_formations(gone)
 #' back$units[, c("name", "active", "heavy")]
+#' refitted <- return_formations(gone, refit = c("4th Hussars" = "A13 Cruiser"))
+#' refitted$strength[, c("unit_id", "model", "toe")]
 withdrawals_listed <- function(state) {
   local_rulings(state)
   listed <- filter(formation_moves, .data$turn == state$clock$turn, .data$stage == state$clock$stage)
@@ -119,6 +126,7 @@ send_away <- function(state, ids, name, share) {
   if (length(goes) > 0) {
     state$sent <- bind_rows(state$sent, tibble(unit_id = goes, hex = units$hex[there]))
     state <- set_mark(state, goes, "sent away", 1, "game") |>
+      set_mark(goes, "sent away in game-turn", state$clock$turn, "game") |>
       leave_play(goes) |>
       release_attached(goes) |>
       note("20.84", name, " is withdrawn with ", length(goes), " units")
@@ -168,7 +176,7 @@ send_trucks <- function(state, due) {
 
 #' @rdname withdrawals_listed
 #' @export
-return_formations <- function(state, hex = "E1730") {
+return_formations <- function(state, hex = "E1730", refit = NULL) {
   local_rulings(state)
   now <- filter(formation_moves, .data$action == "return", .data$turn == state$clock$turn, .data$stage == state$clock$stage)
   hex <- hex_id(hex)
@@ -188,6 +196,7 @@ return_formations <- function(state, hex = "E1730") {
     full <- unit_strength(ids, state$clock$turn)
     low <- now$infantry_toe[i]
     if (!is.na(low)) full$toe[full$class == "infantry"] <- pmin(full$toe[full$class == "infantry"], low)
+    full <- returning_strength(state, full, refit, !is.na(low))
     state$strength <- bind_rows(state$strength[!state$strength$unit_id %in% ids, ], full)
     state <- set_units(state, ids, active = TRUE, hex = hex, light = 0, medium = 0, heavy = 0, cohesion = 0, engaged = FALSE, pinned = FALSE,
                        attached_to = NA_integer_, cp_spent = 0, bp = 0) |>

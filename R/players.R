@@ -610,6 +610,8 @@ random_orders <- list(
       need <- training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
       if (from$training < need) next
       units <- filter(active_units(state, side), .data$hex == from$hex, .data$nation == from$nation, .data$category != "replacement", is.na(commando_kind(.data$name)))
+      gone <- pick_rows(state$units, which(!state$units$active & state$units$nation == from$nation & get_mark(state, state$units$unit_id, "eliminated") > 0))
+      units <- bind_rows(units, gone[gone$category == "engineer" | is_small_unit(gone), ])
       units <- units[map_lgl(units$category, \(category) replacement_fits(source$class[1], category)), ]
       units <- units[map_lgl(seq_len(nrow(units)), \(i) {
         price <- rebuild_price(state, units[i, ], source$class[1])

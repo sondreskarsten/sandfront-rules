@@ -206,11 +206,12 @@ derive_formations <- function(units, strength) {
   size <- tabulate(over, n)
   heavier <- sum_by((units$medium + units$heavy)[member], over, n)
   light <- sum_by(units$light[member], over, n)
+  recce <- units$category == "recce" & !is_desert_patrol(units)
   rides <- case_when(
     within(units$category == "truck") > 0 & heavier > 0 ~ "truck",
     within(units$category == "truck") > 0 ~ "light truck",
     light > 0 & within(units$category %in% c("infantry", "engineer")) > 0 ~ "light truck",
-    within(units$category == "recce") == size ~ "recce",
+    within(recce) == size ~ "recce",
     .default = "motorized"
   )
   list(over = over, member = member, cpa = cpa, size = size, rides = rides)
