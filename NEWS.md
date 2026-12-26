@@ -462,6 +462,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * `?rules` says what `status` in `rule_references` measures.
 * `vignette("sandfront")` shows the log sheet tables. The slow scenario examples of `?holds` and
   `?motorization_points` are in `\donttest{}`, so no help page takes more than five seconds.
+* `dplyr::pick()` and `dplyr::everything()` are imported; `R CMD check` noted them as undefined in `assault_hex()`.
 * `?move_unit` names the stacking limit for a stack that stops in an enemy zone of control (9.31).
 * `?water_use` says where the water of the railway ends (52.22, 52.25, 63.73).
 * `?send_patrol` follows the second round on patrols and dummy tanks (16.12, 16.33, 16.43, 16.51).
