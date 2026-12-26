@@ -26,6 +26,9 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
       with, or with those named in the new argument `refit`; the 42nd and 44th Royal Tank Regiment return with Scorpions.
     * Of the coastal guns of the 2nd, 4th and 5th Tobruk group four, two and two points fire at land targets. The desert
       patrols move and break down as units in medium trucks. The Ramcke battalions are infantry as targets.
+    * The 22nd Guards Brigade attached to an armored division is assigned as a motor brigade group and may follow the
+      organization of that game-turn. The artillery regiments of the brigades of the 10th Indian Division count against
+      the three artillery units of the division (`assign_unit()`, `free_slots()`).
     * Addendum to 19.62: an eliminated unit of at most two strength points may be rebuilt (open point F45), and is
       independent if its place has been taken.
 * 17.56: the dice of a surrender count for all points of the hex together, rounded down once. 28.18: trucks that carry

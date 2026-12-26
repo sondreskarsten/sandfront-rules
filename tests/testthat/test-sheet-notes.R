@@ -306,3 +306,42 @@ test_that("a unit of one or two points is rebuilt, and independent if its place 
   lost$rulings <- list(F45 = "B")
   expect_error(absorb_replacements(lost, coy, "Guns", 2), class = "rule_violation")
 })
+
+test_that("sheet of the 22nd Guards Brigade: a motor brigade group under an armored division", {
+  guards <- sheet_unit("22nd Guards Bde HQ")
+  under <- function(division, turn) {
+    game_new(example_map(), turn = turn, strict = FALSE) |>
+      add_units(c(sheet_unit(division), guards), "C2002") |>
+      attach_unit(guards, sheet_unit(division))
+  }
+  places <- function(state) with(free_slots(state, guards), rlang::set_names(count, unit))
+  armored <- assign_unit(under("7th Armored Div HQ", 75), guards, sheet_unit("7th Armored Div HQ"))
+  expect_false("support group" %in% filter(free_slots(armored, "7th Armored Div HQ"), .data$count > 0)$unit)
+  with_guns <- armored |>
+    add_custom_unit("Guns", "Commonwealth", "C2002", strength_of("25-pounder Gun", 6)) |>
+    edit_unit("Guns", attached_to = guards) |>
+    assign_unit("Guns", guards)
+  expect_equal(unit_of(with_guns, "Guns")$assigned_to, guards)
+  expect_equal(places(with_guns)[["infantry battalion"]], 3)
+  indian <- assign_unit(under("10th Indian Div HQ", 75), guards, sheet_unit("10th Indian Div HQ")) |>
+    add_custom_unit("Guns", "Commonwealth", "C2002", strength_of("25-pounder Gun", 6)) |>
+    edit_unit("Guns", attached_to = guards)
+  err <- expect_error(assign_unit(indian, "Guns", guards), class = "rule_violation")
+  expect_equal(err$case, "19.21")
+})
+
+test_that("sheet of the 10th Indian Division: the artillery of its brigades counts against the three", {
+  division <- sheet_unit("10th Indian Div HQ")
+  brigades <- sheet_unit(c("20th Indian Bde Group HQ", "21st Indian Bde Group HQ", "25th Indian Bde Group HQ"))
+  guns <- sheet_unit(c("97th Field Artillery Regt", "157th Field Arty Regt", "164th Field Arty Regt"))
+  game <- game_new(example_map(), turn = 88, strict = FALSE) |>
+    add_units(c(division, brigades, guns), "C2002") |>
+    add_custom_unit("Guns", "Commonwealth", "C2002", strength_of("25-pounder Gun", 6)) |>
+    edit_unit("Guns", attached_to = division)
+  expect_equal(unit_of(game, brigades[1])$assigned_to, division)
+  expect_equal(unit_of(game, guns[1])$assigned_to, brigades[1])
+  err <- expect_error(assign_unit(game, "Guns", division), class = "rule_violation")
+  expect_equal(err$case, "19.21")
+  one_lost <- edit_unit(game, guns[1], active = FALSE)
+  expect_equal(unit_of(assign_unit(one_lost, "Guns", division), "Guns")$assigned_to, division)
+})

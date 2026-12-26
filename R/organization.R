@@ -206,7 +206,11 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' `limit` sets a number for any parent. Commonwealth battalions pass
 #' from one brigade to another without being independent, and a battalion given
 #' in `swap` goes the other way (19.26); units assigned to a parent that never
-#' came to Africa move in no other way (19.27).
+#' came to Africa move in no other way (19.27). By the notes of the unit sheets
+#' the 22nd Guards Brigade attached to an armored division takes the place of a
+#' motor brigade group and may follow its row, and the artillery regiments of the
+#' brigades of the 10th Indian Division count against the three artillery units of
+#' the division they are assigned to.
 #' `form_battle_group()` forms an Axis battle group in the reorganization
 #' segment from units in one hex within the limits of [battle_group_ok()]: a new
 #' headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73) for
@@ -292,12 +296,14 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   }
   held <- state$units$unit_id[state$units$assigned_to %in% over$unit_id & state$units$active]
   limit <- limit %||% artillery_command(over) %|NA|% NULL
-  slots <- if (is.null(limit)) chart_slots(over, state$clock$turn)
+  slots <- if (is.null(limit)) parent_slots(state, over, c(held, me$unit_id))
   if (is.null(slots)) {
     most <- limit %||% (if (listed > 0) listed else max(ever, 1))
     require_rule(length(held) + 1 <= most, "19.21", paste(over$name, "may have", most, "units assigned."))
   } else {
-    fits <- length(fill_slots(state, c(held, me$unit_id), slots)$placed) > length(fill_slots(state, held, slots)$placed)
+    held <- c(held, brigade_guns(state, over, held))
+    joining <- c(me$unit_id, brigade_guns(state, over, me$unit_id))
+    fits <- length(fill_slots(state, c(held, joining), slots)$placed) >= length(fill_slots(state, held, slots)$placed) + length(joining)
     require_rule(fits, "19.21", paste(over$name, "has no free place for", me$name, "(chart 19.3)."))
   }
   state |>
@@ -310,10 +316,10 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
 free_slots <- function(state, parent) {
   local_rulings(state)
   over <- unit_of(state, parent)
-  slots <- chart_slots(over, state$clock$turn)
-  if (is.null(slots)) return(NULL)
   held <- state$units$unit_id[state$units$assigned_to %in% over$unit_id & state$units$active]
-  fill_slots(state, held, slots)$left
+  slots <- parent_slots(state, over, held)
+  if (is.null(slots)) return(NULL)
+  fill_slots(state, c(held, brigade_guns(state, over, held)), slots)$left
 }
 
 chart_formation <- function(unit) {
@@ -365,8 +371,7 @@ chart_formation <- function(unit) {
   )
 }
 
-chart_slots <- function(unit, turn = 1) {
-  formation <- chart_formation(unit)
+chart_slots <- function(unit, turn = 1, formation = chart_formation(unit)) {
   last_turn <- c(`tank group (Libyan Tank Command)` = 26, `support group` = 91)[formation]
   if (is.na(formation) || turn > coalesce(last_turn, Inf)) return(NULL)
   formation_chart(c(Commonwealth = "allied", Italian = "italian", German = "german")[[unit$nation]], formation, turn) |>
@@ -385,6 +390,7 @@ slot_kinds <- function(state, unit) {
     formation <- chart_formation(unit)
     return(c(
       str_remove(formation, " \\((18th|2nd Free).*"),
+      if (is_motor_brigade(unit)) "support group",
       if (formation %in% "Bersaglieri infantry regiment") "infantry regiment",
       if (str_detect(coalesce(formation, ""), "288th|361st|^Sahara")) "infantry regiment",
       if (str_detect(coalesce(formation, ""), "^Allied")) "infantry brigade",
