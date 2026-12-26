@@ -1124,6 +1124,7 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   if (nrow(found) == 0) return(character())
   cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
   goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)
+  goals <- goals[on_map(goals)]
   found$goal <- map_dbl(found$hex, \(h) if (length(goals) == 0) 0 else min(map_dbl(goals, \(g) hex_distance(h, g))))
   far <- min(hexes, max(found$distance))
   best <- found |>

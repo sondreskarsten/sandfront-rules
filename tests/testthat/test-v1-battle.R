@@ -61,6 +61,17 @@ test_that("15.82 (X03): a major city on the way ends the retreat", {
   expect_equal(v1_unit(game, "Fanti")$hex, "C2010")
 })
 
+test_that("15.82: a forced retreat goes toward the nearest dump, also with a dump in Tripoli", {
+  retreat_to <- function(near) {
+    game <- v1_melee() |> add_dump(near, "axis", fuel = 10) |> add_dump("Tripoli", "axis", fuel = 10)
+    v1_unit(v1_push(game), "Fanti")$hex
+  }
+  south <- retreat_to("C1804")
+  north <- retreat_to("C2204")
+  expect_equal(hex_distance(south, "C1804"), 1)
+  expect_equal(hex_distance(north, "C2204"), 1)
+})
+
 test_that("6.24 (V534, V553): units whose close assault empties the hex earn three reorganization points", {
   game <- v1_melee() |> edit_unit(c("Riflemen", "Sappers"), cohesion = -5)
   game <- v1_push(game)
