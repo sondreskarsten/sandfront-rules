@@ -56,7 +56,11 @@ on the chart has room for the number of units it was given at the start, and
 \code{limit} sets a number for any parent. Commonwealth battalions pass
 from one brigade to another without being independent, and a battalion given
 in \code{swap} goes the other way (19.26); units assigned to a parent that never
-came to Africa move in no other way (19.27).
+came to Africa move in no other way (19.27). By the notes of the unit sheets
+the 22nd Guards Brigade attached to an armored division takes the place of a
+motor brigade group and may follow its row, and the artillery regiments of the
+brigades of the 10th Indian Division count against the three artillery units of
+the division they are assigned to.
 \code{form_battle_group()} forms an Axis battle group in the reorganization
 segment from units in one hex within the limits of \code{\link[=battle_group_ok]{battle_group_ok()}}: a new
 headquarters to which the units are attached (19.7, 19.71, 19.72, 19.73) for

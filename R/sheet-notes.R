@@ -75,6 +75,28 @@ brigade_battalions_ok <- function(state, me, over) {
   under <= 6 && direct <= 3
 }
 
+# Sheet of the 22nd Guards Brigade: attached to an armored division it counts as a motor brigade group.
+is_motor_brigade <- function(unit) {
+  divisions <- order_of_battle$unit_id[order_of_battle$side == "commonwealth" & str_detect(order_of_battle$name, "Armored Div HQ")]
+  unit$unit_id %in% sheet_unit("22nd Guards Bde HQ") && unit$attached_to %in% divisions
+}
+
+# The places of a parent on the chart. The Guards may follow the row of a motor brigade group instead of their own.
+parent_slots <- function(state, over, ids) {
+  own <- chart_slots(over, state$clock$turn)
+  motor <- if (is_motor_brigade(over)) chart_slots(over, state$clock$turn, "support group")
+  if (is.null(motor) || length(fill_slots(state, ids, motor)$placed) <= length(fill_slots(state, ids, own)$placed)) own else motor
+}
+
+# Sheet of the 10th Indian Division: the artillery of its brigades counts against the three units of a Commonwealth division.
+brigade_guns <- function(state, over, ids) {
+  if (over$nation != "Commonwealth" || over$stacking < 5) return(integer())
+  guns <- sheet_unit(c("97th Field Artillery Regt", "157th Field Arty Regt", "164th Field Arty Regt"))
+  brigades <- sheet_unit(c("20th Indian Bde Group HQ", "21st Indian Bde Group HQ", "25th Indian Bde Group HQ"))
+  held <- state$units$unit_id %in% guns & state$units$active & state$units$assigned_to %in% intersect(ids, brigades)
+  state$units$unit_id[held]
+}
+
 # Sheet of the German artillery without a division: three units are assigned to an Afrika regiment, five are under ArKo 104.
 artillery_command <- function(unit) {
   case_when(
@@ -134,9 +156,10 @@ place_taken <- function(state, me) {
   if (!parent %in% state$units$unit_id) return(FALSE)
   over <- unit_of(state, parent)
   held <- state$units$unit_id[state$units$assigned_to %in% parent & state$units$active]
-  slots <- chart_slots(over, state$clock$turn)
+  slots <- parent_slots(state, over, held)
   if (is.null(slots)) return(length(held) >= max(1, sum(order_of_battle$parent %in% over$name)))
   if (!any(slot_kinds(state, me) %in% slots$unit)) return(FALSE)
+  held <- c(held, brigade_guns(state, over, held))
   length(fill_slots(state, c(held, me$unit_id), slots)$placed) == length(fill_slots(state, held, slots)$placed)
 }
 
