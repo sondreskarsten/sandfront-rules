@@ -1198,7 +1198,7 @@ random_orders <- list(
   react = function(state, side) {
     crews <- filter(active_units(state, side), get_mark(state, .data$unit_id, "exposed") == 1)
     if (nrow(crews) > 0) {
-      foes <- combat_units(state, other_side(side))
+      foes <- filter(combat_units(state, other_side(side)), on_map(.data$hex))
       away <- setdiff(intersect(hex_neighbours(crews$hex[1]), state$map$hexes$hex), c(enemy_controlled(state, side), active_units(state, other_side(side))$hex))
       away <- away[map_lgl(away, \(hex) !any(hex_distance(rep(hex, nrow(foes)), foes$hex) <= 1))]
       if (length(away) > 0) return(list(order_of("react", crews$unit_id[1], pick_some(away), foes$unit_id[which.min(hex_distance(rep(crews$hex[1], nrow(foes)), foes$hex))])))

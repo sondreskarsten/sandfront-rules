@@ -453,3 +453,17 @@ test_that("9.25, 9.31: a unit without stacking points leaves a hex that has six 
   expect_equal(nrow(overstacked(after)), 0)
   expect_equal(sandfront:::unit_of(after, "Battalion")$hex, "A2802")
 })
+
+test_that("35.12: a ground support unit that reacts alone leaves out enemy units in a box off the map", {
+  game <- game_new(printed_map(), logistics = FALSE, strict = FALSE) |>
+    add_custom_unit("Ground crew", "Commonwealth", "C2007", category = "sgsu") |>
+    add_custom_unit("Panzer", "German", "C2008", strength_of("s", 6, "German")) |>
+    add_custom_unit("Company", "Italian", "Tripoli", strength_of("s", 1, "Italian"))
+  crew <- sandfront:::unit_of(game, "Ground crew")$unit_id
+  game <- sandfront:::set_mark(game, crew, "exposed", 1, "segment")
+  expect_silent(orders <- sandfront:::random_orders$react(game, "commonwealth"))
+  expect_equal(orders[[1]]$arguments[[1]], crew)
+  expect_equal(hex_distance(orders[[1]]$arguments[[2]], "C2007"), 1)
+  expect_gt(hex_distance(orders[[1]]$arguments[[2]], "C2008"), 1)
+  expect_equal(orders[[1]]$arguments[[3]], sandfront:::unit_of(game, "Panzer")$unit_id)
+})
