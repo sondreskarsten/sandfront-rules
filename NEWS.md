@@ -4,6 +4,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `rail_move()` sets no units down in a hex over the stacking limit (8.77, 9.31).
 * Notes under the unit sheets, charts and scenario lists that no numbered case repeats, and that were stored as text
   without any function that followed them:
     * New `begin_refit()` and `finish_refit()`: the 102nd Anti-tank Regiment takes Deacons and one Royal Horse Artillery

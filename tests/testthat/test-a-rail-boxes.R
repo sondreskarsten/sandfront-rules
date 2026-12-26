@@ -53,6 +53,16 @@ test_that("8.74: one stack goes east and one west in a stage", {
   expect_equal(rail_move(game, "Three", c("C2008", "C2007"))$units$hex[3], "C2007")
 })
 
+test_that("8.77, 9.31: a train sets no unit down in a full hex", {
+  game <- base_game() |>
+    add_custom_unit("Foot", "Commonwealth", "C2002", foot())
+  limit <- stacking_limit(example_map()$hexes$terrain[example_map()$hexes$hex == "C2004"])
+  game <- add_custom_unit(game, "Division", "Commonwealth", "C2004", foot(), stacking = limit)
+  err <- expect_error(rail_move(game, "Foot", c("C2002", "C2003", "C2004")), class = "rule_violation")
+  expect_equal(err$case, "9.31")
+  expect_equal(unit_of(rail_move(game, "Foot", c("C2002", "C2003")), "Foot")$hex, "C2003")
+})
+
 test_that("8.75: rail movement carries at most two stacking points", {
   game <- base_game() |>
     add_custom_unit("Big", "Commonwealth", "C2002", foot(), stacking = 3) |>
