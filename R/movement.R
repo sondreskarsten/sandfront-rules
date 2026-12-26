@@ -1391,7 +1391,8 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' Commonwealth rail movement phase (8.7, 8.71, 8.72). Once in a stage a stack may
 #' go east and once a stack may go west (8.74), with at most two stacking points
 #' (8.75), where a truck point counts a tenth, a replacement point a fifth and a unit without
-#' stacking points a half (54.5). The units board and leave anywhere on the line (8.77), but they start
+#' stacking points a half (54.5). The units board and leave anywhere on the line where the stacking
+#' limit holds (8.77, 9.31), but they start
 #' on it, have spent no capability points in the stage and are not in an enemy
 #' zone of control, and the journey passes no enemy unit or zone (8.73). Hexes
 #' that are destroyed or not built carry no trains (8.47, 8.76), and no hex west
@@ -1472,6 +1473,7 @@ rail_move <- function(state, units, path) {
     set_mark(side, way, 1, "stage") |>
     set_mark(run, "troops", 1, "stage") |>
     set_mark(all_ids, "by rail", 1, "stage") |>
+    require_stacking(tail(path, 1)) |>
     note(if (axis) "54.44" else "8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
 }
 
