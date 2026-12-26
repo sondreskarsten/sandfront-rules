@@ -55,7 +55,7 @@ place_setup_ship(state, ship = "A", port = "Benghazi")
 \item{squadrons}{Fighter squadrons that receive the pilots, best pilot first;
 the largest squadrons if \code{NULL}.}
 
-\item{ship}{Name of a coastal ship, \code{"A"} to \code{"D"}.}
+\item{ship}{Name of a coastal ship, \code{"A"} to \code{"D"}, or of a warship.}
 
 \item{port}{Port.}
 }
@@ -85,7 +85,9 @@ and the tenth of the Axis planes that may be in Italy at El Alamein (63.46) are
 checked by \code{axis_basing_ok()}, which the first \code{\link[=advance]{advance()}} after set-up demands.
 The four Axis coastal ships of the counter sheets start empty in Tripoli, in
 Operation Crusader in Benghazi; \code{place_setup_ship()} puts one in another port the
-scenario allows (60.35, 62.46, 63.45).
+scenario allows (60.35, 62.46, 63.45). In a game from game-turn 1 it also lets one
+of the first cruisers and two of the first destroyers start at Valletta (note of
+chart 30.6).
 }
 \examples{
 scenario_planes("Operation Crusader")

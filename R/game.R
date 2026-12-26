@@ -119,7 +119,7 @@ add_units <- function(state, unit_id = 1, hex = "C2002") {
     list_rbind()
   state$units <- bind_rows(state$units, rows)
   state$strength <- bind_rows(state$strength, table)
-  state
+  untrained_horse(state, unit_id)
 }
 
 unit_category <- function(type) {

@@ -872,7 +872,7 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   }
   state$setup <- setup
   state <- start_raiders(state) |> start_squadrons() |> start_wrecks(group)
-  state <- start_supplies(state, group)
+  state <- start_supplies(state, group) |> start_prisoners(group) |> start_autoblinda(group)
   state <- start_works(state, group) |> start_facility_supplies(group)
   state <- start_fleet(state) |> start_coastal_ships()
   state$setup_pools <- setup_pool_table(group, logistics, air)
@@ -881,6 +881,31 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
   apply_scenario_initiative(state)
 }
+
+# 61.36, note: the Commonwealth holds ten Italian prisoner points in a camp at Benghazi with one guard point.
+start_prisoners <- function(state, group) {
+  if (group$group != 2) return(state)
+  camp <- port_hexes("Benghazi")[1]
+  limits <- prisoner_limits()
+  guard <- bind_rows(strength_of()[0, ], tibble(model = "guard", class = "infantry", toe = 1, close_assault_attack = limits$guard_attack,
+                                                close_assault_defense = limits$guard_defence, cpa = limits$guard_cpa))
+  state$prisoners <- bind_rows(state$prisoners, tibble(hex = camp, side = "commonwealth", nation = "Italian", points = 10, guards = 1))
+  add_custom_unit(state, "Guards 1", "Commonwealth", camp, guard, "infantry", 0) |>
+    note("61.36", "10 Italian prisoner points start under guard in ", camp)
+}
+
+# 60.31, note: two points of Autoblinda 40 start in Tobruk as trained replacement points, or with any two Axis units.
+start_autoblinda <- function(state, group) {
+  if (group$group != 1) return(state)
+  tobruk <- port_hexes("Tobruk")[1]
+  for (i in 1:2) {
+    state <- add_custom_unit(state, paste("Autoblinda 40 point", i), "Italian", tobruk, strength_of("ww", 1, "Italian"), "replacement", 0, basic_morale = -3)
+    state <- set_units(state, tail(state$units$unit_id, 1), training = training_stages("recce"))
+  }
+  note(state, "60.31", "2 Autoblinda 40 points start in Tobruk")
+}
+
+is_autoblinda <- function(me) str_starts(me$name, "Autoblinda 40 point")
 
 # 61.31: "one LRDG unit" is a raider that starts formed, not a unit of the order of battle.
 start_raiders <- function(state) {
@@ -1602,6 +1627,12 @@ setup_attach <- function(state, unit, parent, detach = FALSE) {
     return(note(set_units(state, me$unit_id, attached_to = NA_integer_), "59.2", me$name, " starts detached"))
   }
   over <- unit_of(state, parent)
+  if (is_autoblinda(me)) {
+    require_rule(over$side == "axis" && !over$category %in% c("truck", "sgsu", "replacement"), "60.31", "An Autoblinda 40 point goes to an Axis combat unit.")
+    require_rule(!any(is_autoblinda(state$units[state$units$attached_to %in% over$unit_id, ])), "60.31", "The two Autoblinda 40 points go to different units.")
+    state <- set_units(state, me$unit_id, hex = over$hex, category = "recce", basic_morale = over$basic_morale, morale = over$morale)
+    me <- unit_of(state, me$unit_id)
+  }
   require_rule(me$hex == over$hex && me$side == over$side, "59.2", "Only units set up in one hex may be organized together.")
   state |>
     set_units(me$unit_id, attached_to = over$unit_id) |>

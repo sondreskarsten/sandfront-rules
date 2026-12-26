@@ -152,6 +152,7 @@ train_units <- function(state, units = NULL) {
     gained <- stages %% training_stages("morale") == 0
     state <- set_units(state, id, training = stages, morale = train_morale(me$morale, me$basic_morale, if (gained) 6 else 0)) |>
       set_mark(id, "trained", 1, "stage") |>
+      convert_horse(id) |>
       note("17.34", me$name, " trains", if (gained) paste0(" and reaches morale ", me$morale + 1) else "")
   }
   state

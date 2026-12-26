@@ -376,6 +376,7 @@ enter_step <- function(state, rolls, recall = NULL) {
     weather = start_weather(state, rolls),
     stores = spend_stores(state),
     arrival = announce_arrivals(release_from_tripoli(land_convoys(state))),
+    reorganization = selby_force(drop_refits(state), disband = TRUE),
     reserve = set_units(state, state$units$unit_id[state$units$side %in% now$side], near_enemy = TRUE),
     `truck convoy` = keep_rolling_stock(state),
     maintenance = {
@@ -460,7 +461,7 @@ end_stage <- function(state) {
   # 17.33 and the projects (24.12, 52.2) read the capability points of the stage, so they come before
   # these are cleared. progress_construction() counts the stage for every row of state$projects, the
   # pipelines of start_project() among them; work_projects() would count the same rows a second time.
-  state <- interrupt_training(state)
+  state <- interrupt_training(drop_refits(state))
   state <- progress_construction(state) |>
     clear_minefields() |>
     check_squadrons()

@@ -54,7 +54,9 @@ axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 #' checked by `axis_basing_ok()`, which the first [advance()] after set-up demands.
 #' The four Axis coastal ships of the counter sheets start empty in Tripoli, in
 #' Operation Crusader in Benghazi; `place_setup_ship()` puts one in another port the
-#' scenario allows (60.35, 62.46, 63.45).
+#' scenario allows (60.35, 62.46, 63.45). In a game from game-turn 1 it also lets one
+#' of the first cruisers and two of the first destroyers start at Valletta (note of
+#' chart 30.6).
 #'
 #' @param name Name of a scenario.
 #' @param state A game started with [scenario_game()] with `air = TRUE`.
@@ -64,7 +66,7 @@ axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 #' @param count Planes to place; all that fit in one squadron if `NULL`.
 #' @param squadron Name of the squadron; made from the type if `NULL`.
 #' @param support Whether a ground support unit starts with the squadron.
-#' @param ship Name of a coastal ship, `"A"` to `"D"`.
+#' @param ship Name of a coastal ship, `"A"` to `"D"`, or of a warship.
 #' @param port Port.
 #' @param squadrons Fighter squadrons that receive the pilots, best pilot first;
 #'   the largest squadrons if `NULL`.
@@ -404,10 +406,23 @@ start_coastal_ships <- function(state) {
   state
 }
 
+berth_setup_ship <- function(state, ship, port) {
+  require_rule(setup_is_open(state), "30.6", "Warships change port before play begins.")
+  first <- filter(ship_arrivals(), .data$turn == 1, .data$stage == 1, .data$type != "BB")
+  require_rule(state$clock$turn == 1 && ship %in% first$ship && port %in% c("Alexandria", "Valletta"), "30.6", paste(ship, "may not start at", port))
+  alike <- first$ship[(first$type == "DD") == (first$type[first$ship == ship] == "DD")]
+  there <- setdiff(state$ships$ship[state$ships$hex == "Valletta"], ship)
+  most <- if (first$type[first$ship == ship] == "DD") 2 else 1
+  require_rule(port == "Alexandria" || sum(alike %in% there) < most, "30.6", "One cruiser and two destroyers may start at Valletta.")
+  state$ships$hex[state$ships$ship == ship] <- port
+  note(state, "30.6", ship, " starts at ", port)
+}
+
 #' @rdname scenario_planes
 #' @export
 place_setup_ship <- function(state, ship = "A", port = "Benghazi") {
   local_rulings(state)
+  if (ship %in% state$ships$ship) return(berth_setup_ship(state, ship, port))
   case <- c("60.35", "59.54", "62.46", "63.45", "59.54")[state$options$group]
   require_rule(setup_is_open(state), case, "Coastal ships are placed before play begins.")
   require_rule(port %in% coastal_start_ports(state$options$group), case, paste("No coastal ship starts at", port))

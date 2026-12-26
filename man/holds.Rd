@@ -77,8 +77,10 @@ the scenario of the game (60.81, 60.82, 61.8, 62.8, 63.91, 63.92, 64.7, 64.71,
 \details{
 The supply conditions of the victory cases are checked against the supplies in
 the hex when the logistics game is played: stores for the turns named,
-ammunition for the shots named, fuel for 20 capability points and, in the
-campaign, water for a week. A line of supply back to a base (60.81, 60.82,
+ammunition for the shots named, each gun at the rate of its class, fuel for 20
+capability points under 64.73, and water for a month under 62.8 and for a week
+under 64.73. The unit that holds the place needs them (62.8, 64.73); at El Alamein
+every combat unit in the place does (63.92). A line of supply back to a base (60.81, 60.82,
 64.71, 64.72) depends on the roads of the printed maps; \code{supply_line()} traces
 its first leg, from a hex to a dump of the side within a number of truck
 movement points over the map of the game. In the campaign that dump must itself

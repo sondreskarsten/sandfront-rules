@@ -19,7 +19,9 @@ A tibble with \code{unit_id}, \code{name}, \code{nation}, \code{arrives_turn} an
 units have another date on the reinforcement schedule than on their unit sheet
 (ruling F90), and four are dated on their sheet but missing from the schedule
 (ruling F91). In The Race for Tobruk the 18th Australian Brigade arrives in the
-first stage of April 1941 (61.38).
+first stage of April 1941 (61.38). The 11th Royal Horse Artillery of game-turn
+92 is not listed: its sheet calls it the refitted regiment of the 1st Armored
+Division and no unit of its own, see \code{\link[=begin_refit]{begin_refit()}}.
 }
 \examples{
 arrival_dates() |> dplyr::filter(arrives_turn == 22)

@@ -179,7 +179,8 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' A motorized unit on a road or track may not pass or join friendly units on it
 #' if more than five stacking points would be there; it may go round through the
 #' terrain of the hex, which is given in `off_road` (8.34, 9.33). A unit that
-#' entered a hex off the road does not count against units on the road.
+#' entered a hex off the road does not count against units on the road, nor do the
+#' builders of a project (24.12).
 #'
 #' A unit in Reserve I moves one hex and not into an enemy zone, a unit in
 #' Reserve II not at all (18.22). After release from Reserve I a unit does not
@@ -295,6 +296,7 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   require_step(state, if (convoy) "truck convoy" else "movement", me$side)
   require_released(state, me$unit_id)
   require_not_training(state, me)
+  require_garrison_freed(state, me)
   cpa <- unit_cpa(state, me$unit_id)
   mover <- unit_mover(state, me$unit_id)
   if (!convoy && state$options$strict) {
@@ -899,8 +901,9 @@ crowded_roads <- function(state, unit, hexes) {
   me <- unit_of(state, unit)
   ids <- with_attached(state, me$unit_id)
   own <- stack_points(state, me$hex, road = TRUE, units = ids)
+  builders <- unlist(state$projects$units)
   keep(hexes, \(there) {
-    others <- state$units$unit_id[which(state$units$active & state$units$hex == there & state$units$side == me$side & !state$units$unit_id %in% ids)]
+    others <- state$units$unit_id[which(state$units$active & state$units$hex == there & state$units$side == me$side & !state$units$unit_id %in% c(ids, builders))]
     on_road <- others[get_mark(state, others, "off road") == 0]
     length(on_road) > 0 && !road_room(stack_points(state, there, road = TRUE, units = on_road), own)
   })
@@ -1157,6 +1160,9 @@ formation_key <- function(unit) {
   else if (unit$stacking >= 5) c(allied = if (armor) "armor division" else "infantry division",
                                  german = if (armor) "armor division" else "infantry division",
                                  italian = if (armor) "armor division or tank group" else "infantry division")[[nation]]
+  else if (is_selby(unit)) "Selby Force"
+  else if (is_matruh(unit)) "Matruh garrison"
+  else if (nation == "german" && str_detect(unit$name, "Art\\w* (Regt|Command)")) "artillery brigade HQ"
   else c(allied = if (armor) "tank brigade" else "other brigade", german = "infantry or armor regiment", italian = "brigade or regiment")[[nation]]
   list(side = nation, formation = formation)
 }
@@ -1173,21 +1179,31 @@ attach_unit <- function(state, unit, parent) {
   require_rule(!over$unit_id %in% with_attached(state, me$unit_id), "19.14", paste(over$name, "is attached to", me$name))
   if (me$category == "replacement" && over$category == "truck") return(board_trucks(state, me, over))
   assigned <- me$assigned_to %in% over$unit_id
+  require_rule(!is_training_brigade(state, over), "19.0", paste(over$name, "is a training unit until game-turn 72 and no headquarters."))
+  require_rule(brigade_battalions_ok(state, me, over), "19.42", "The 15th Schutzen Brigade has at most six infantry battalions, three of them directly under it.")
   if (!assigned) {
     require_step(state, "reorganization")
+    require_rule(!over_organization(state, over), "19.42", paste(over$name, "is over its organization and attaches nothing."))
     key <- formation_key(over)
-    room <- attachment_room(key$side, key$formation, state$clock$turn)
+    turn <- if (key$formation == "Selby Force") max(13, state$clock$turn) else if (key$formation == "Matruh garrison") min(12, state$clock$turn) else state$clock$turn
+    room <- attachment_room(key$side, key$formation, turn)
     others <- filter(state$units, .data$active, .data$attached_to %in% over$unit_id, !.data$assigned_to %in% over$unit_id)
     if (is_battle_group(state, over$unit_id)) {
       require_rule(battle_group_fits(state, bind_rows(others, me), over$nation, over$unit_id), if (over$nation == "German") "19.72" else "19.73",
                    "The units exceed the limits of a battle group.")
       room <- Inf
     }
+    guns <- key$formation == "artillery brigade HQ"
+    if (guns) require_rule(me$category == "artillery", "19.42", paste(over$name, "attaches only artillery units (chart 19.5)."))
+    if (artillery_command(over) %in% 5) {
+      require_rule(sum(state$units$attached_to %in% over$unit_id & state$units$active) < 5, "19.42", paste(over$name, "holds at most five artillery units."))
+      room <- Inf
+    }
     missing <- sum(state$units$assigned_to %in% over$unit_id & !state$units$active)
-    weight <- function(stacking) if_else(key$side == "german" & over$stacking >= 5 & stacking >= 2, 3, 1)
-    fits <- sum(weight(others$stacking)) + weight(me$stacking) <= room + missing && (over$headquarters || me$stacking < 1)
+    extra <- legion_battalions(state, over, me)
+    fits <- attached_weight(c(others$stacking, me$stacking), key$side, over) <= room + missing + extra && (over$headquarters || me$stacking < 1)
     require_rule(fits, "19.42", paste(over$name, "may have", room, "units attached that are not assigned to it (chart 19.5)."))
-    kind_ok <- missing > 0 || is.infinite(room) || attachment_kind_ok(me$category, others$category, key$side, key$formation, state$clock$turn)
+    kind_ok <- missing > 0 || is.infinite(room) || attachment_kind_ok(attachment_kind(me), attachment_kind(others), key$side, key$formation, turn)
     require_rule(kind_ok, "19.42", paste(over$name, "may not have another", me$category, "unit attached (chart 19.5)."))
   }
   cost <- if (assigned) 1 else 2
@@ -1195,6 +1211,20 @@ attach_unit <- function(state, unit, parent) {
     spend_cp(c(me$unit_id, over$unit_id), cost) |>
     set_units(me$unit_id, attached_to = over$unit_id) |>
     note(if (assigned) "19.41" else "19.42", me$name, " is attached to ", over$name)
+}
+
+# Chart 19.5, modifications: a division or brigade attaches two companies free, and three companies count as a battalion.
+attached_weight <- function(stacking, side, over) {
+  company <- stacking < 1
+  if (!over$headquarters) return(length(stacking))
+  units <- if_else(side == "german" & over$stacking >= 5 & stacking[!company] >= 2, 3, 1)
+  sum(units) + max(0, sum(company) - 2) / 3
+}
+
+# Chart 19.5, key: machinegun and heavy weapons units are not infantry for the limits.
+attachment_kind <- function(units) {
+  symbol <- unit_symbol(units$unit_id)
+  if_else(units$category == "infantry" & symbol %in% c("mg", "motmg", "hw", "mothw"), "support infantry", units$category)
 }
 
 board_trucks <- function(state, me, over) {
@@ -1259,12 +1289,14 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
   me <- unit_of(state, unit)
   from <- unit_of(state, replacement)
   require_step(state, "reorganization")
+  source <- strength_in(state, from$unit_id)
   lost <- !me$active && me$category == "engineer" && get_mark(state, me$unit_id, "eliminated") > 0
   require_rule(me$active || lost && engineer_rebuild_ok(lost), "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
   if (lost) me$hex <- from$hex
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
-  source <- strength_in(state, from$unit_id)
-  require_rule(replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
+  coastal <- is_coastal_group(me)
+  require_rule(points <= coastal_points_left(state, me, source$class[1]), "19.61", paste(me$name, "takes one anti-air point in an operations stage and no artillery points."))
+  require_rule(coastal || replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
   commando <- commando_kind(me$name)
   special <- !is.na(commando) && source$class[1] == "infantry"
   special_case <- if (special) c(Layforce = "27.76", SAS = "27.89")[[commando]]
@@ -1295,6 +1327,7 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
     state$strength <- bind_rows(state$strength, mutate(source[1, ], unit_id = me$unit_id, toe = points))
     state
   }
+  if (coastal) state <- set_mark(state, me$unit_id, "anti-air points added", points, "stage")
   over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
   if (lost) {
     state <- set_units(state, me$unit_id, active = TRUE, hex = me$hex, attached_to = NA_integer_, cohesion = 0, cp_spent = 0, engaged = FALSE, pinned = FALSE) |>

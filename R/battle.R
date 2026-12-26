@@ -818,6 +818,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   defenders <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & state$units$side != side))
   require_rule(nrow(defenders) > 0, "15.21", paste("There is no enemy in", hex))
   fighting <- pick_rows(defenders, which(!defenders$category %in% c("truck", "sgsu")))
+  state <- note_garrison_assaulted(state, defenders)
   if (nrow(fighting) == 0) {
     state <- note(state, "17.5", "nothing in ", hex, " can fight")
     return(surrender_units(state, defenders$unit_id, side))
@@ -840,6 +841,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   attack <- pmap(list(units$unit_id, toe %||% rep(Inf, nrow(units)), spent), \(id, limit, skip) {
     use_toe(strength_in(state, id), "close_assault_attack", limit, skip, "anti_armor")
   }) |> list_rbind()
+  attack <- attack[!fixed_guns(state, attack), ]
   # 15.29: an attacker who chooses to commit nothing (`toe` of 0) makes no assault; units named with nothing to commit are refused.
   require_rule(sum(attack$toe) > 0 || !is.null(toe), "15.29",
                paste0(paste(units$name, collapse = ", "), " have no close assault points to commit against ", hex, "; there is no assault."))
@@ -979,7 +981,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
                        defender_losses)
   worn <- function(guns, attacking) {
     strength_in(state, guns$unit_id) |>
-      filter(.data$toe > 0) |>
+      filter(.data$toe > 0, !fixed_guns(.env$state, pick(everything()))) |>
       mutate(vulnerability = gun_vulnerability(.data$vulnerability, case_when(
         map_dbl(.data$unit_id, \(id) fired_toe(state, id)) > 0 & .data$class == "artillery" & !.data$unit_id %in% attack$unit_id[attack$toe > 0] ~ "anti-armor",
         .env$attacking & .data$unit_id %in% attack$unit_id[attack$toe > 0] ~ "assault",
