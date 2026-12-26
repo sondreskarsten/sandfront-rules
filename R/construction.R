@@ -408,6 +408,7 @@ begin_construction <- function(state, project = "minefield", units, hexes = NULL
                else if (hex %in% hostile && project %in% c("minefield", "dummy minefield")) "24.36"
                else if (hex %in% hostile && project == "temporary repair facility") "24.87"
                else if (project %in% names(site_case)) site_case[[project]] else "24.17", paste("A", project, "may not be built in", hex))
+  require_facility_site(state, project, hex)
   plan <- construction_plan(project, weather)
   needed <- plan$stages
   targets <- hex

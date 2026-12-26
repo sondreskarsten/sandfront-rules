@@ -117,6 +117,7 @@ rebuild_cp(5)
 }
 \seealso{
 Other reinforcements: 
+\code{\link{begin_refit}()},
 \code{\link{upgrade_recce}()}
 }
 \concept{reinforcements}

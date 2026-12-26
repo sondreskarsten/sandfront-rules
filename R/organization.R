@@ -92,7 +92,8 @@ attachment_kind_ok <- function(category = "infantry", held = character(), side =
     if (is.na(hit)) Inf else as.numeric(hit)
   }
   kind <- if (category %in% c("tank", "infantry", "recce")) category else "other"
-  if (kind == "other") return(TRUE)
+  guns <- c("artillery", "anti-tank", "anti-air")
+  if (kind == "other") return(!str_detect(limits, "1 gun class") || !category %in% guns || !any(held %in% guns))
   # "1 infantry or 1 tank" is one unit of either kind; "and/or" leaves each kind its own limit.
   either <- str_match(limits, "(\\d+) (\\w+) or \\d+ (\\w+)")
   shared <- if (!is.na(either[1, 1]) && !str_detect(limits, "and/or") && kind %in% either[1, 3:4]) either[1, 3:4] else kind
@@ -277,6 +278,7 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
   require_rule(!me$assigned_to %in% over$unit_id, "19.13", paste(me$name, "is assigned to", over$name, "already."))
   require_rule(me$attached_to %in% over$unit_id, "19.21", paste(me$name, "must be attached to", over$name, "to be assigned to it."))
+  require_rule(!is_matruh(over), "19.21", paste("No unit is assigned to", over$name))
   old <- state$units[match(me$assigned_to, state$units$unit_id), ]
   free <- is.na(me$assigned_to) || is.na(old$unit_id) || !old$active
   shuffle <- !free && me$nation == "Commonwealth" && me$stacking <= 1 && over$headquarters && over$stacking < 5
@@ -289,6 +291,7 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
     state <- set_units(state, other$unit_id, assigned_to = me$assigned_to)
   }
   held <- state$units$unit_id[state$units$assigned_to %in% over$unit_id & state$units$active]
+  limit <- limit %||% artillery_command(over) %|NA|% NULL
   slots <- if (is.null(limit)) chart_slots(over, state$clock$turn)
   if (is.null(slots)) {
     most <- limit %||% (if (listed > 0) listed else max(ever, 1))
@@ -323,7 +326,7 @@ chart_formation <- function(unit) {
     Commonwealth = case_when(
       division & has("Armored") ~ "armored division",
       division ~ "infantry division",
-      has("Garrison") ~ NA,
+      has("Garrison|Selby") ~ NA,
       has("Support Group|7th Motor Bde") ~ "support group",
       has("Armored|Tank") ~ "armored brigade",
       has("18th Aus|1st Free French|Polish") ~ "infantry brigade (18th Australian, 1st Free French, Polish)",
@@ -367,7 +370,9 @@ chart_slots <- function(unit, turn = 1) {
   last_turn <- c(`tank group (Libyan Tank Command)` = 26, `support group` = 91)[formation]
   if (is.na(formation) || turn > coalesce(last_turn, Inf)) return(NULL)
   formation_chart(c(Commonwealth = "allied", Italian = "italian", German = "german")[[unit$nation]], formation, turn) |>
-    mutate(unit = str_remove(.data$unit, " \\(type I+V?\\)"))
+    mutate(unit = str_remove(.data$unit, " \\(type I+V?\\)"),
+           # note to chart 19.32
+           count = .data$count + as.numeric(str_detect(!!unit$name, "Maletti") & .data$unit == "infantry regiment"))
 }
 
 slot_kinds <- function(state, unit) {
@@ -398,7 +403,9 @@ slot_kinds <- function(state, unit) {
       if (has("Pioneer")) "engineer battalion",
       if (has("Bersaglieri") && battalion) "Bersaglieri infantry battalion",
       if (has("Bersaglieri") && unit$id_code %in% "n") "Bersaglieri motorcycle infantry battalion",
-      if (heavy_drop) "heavy weapons parachute infantry battalion"
+      if (heavy_drop) "heavy weapons parachute infantry battalion",
+      # its sheet: the Central India Horse is assigned to the 4th Indian Division before it is trained as reconnaissance
+      if (unit$unit_id %in% sheet_unit("Central India Horse")) "armored reconnaissance unit"
     ),
     artillery = c(if (battalion) "artillery unit", if (has("Regt")) "artillery regiment", if (battalion || type == "artillery battalion") "artillery battalion"),
     `anti-tank` = c(

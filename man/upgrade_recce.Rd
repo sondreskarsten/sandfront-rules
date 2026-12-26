@@ -154,6 +154,7 @@ rifles$strength[, c("model", "toe", "close_assault_attack", "close_assault_defen
 }
 \seealso{
 Other reinforcements: 
+\code{\link{begin_refit}()},
 \code{\link{replacement_limits}()}
 }
 \concept{reinforcements}

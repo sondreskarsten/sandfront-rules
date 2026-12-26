@@ -99,7 +99,8 @@ surrenders when an enemy combat unit moves next to it (6.26).
 A motorized unit on a road or track may not pass or join friendly units on it
 if more than five stacking points would be there; it may go round through the
 terrain of the hex, which is given in \code{off_road} (8.34, 9.33). A unit that
-entered a hex off the road does not count against units on the road.
+entered a hex off the road does not count against units on the road, nor do the
+builders of a project (24.12).
 
 A unit in Reserve I moves one hex and not into an enemy zone, a unit in
 Reserve II not at all (18.22). After release from Reserve I a unit does not

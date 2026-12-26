@@ -147,7 +147,12 @@ transport_points <- function(state, ids) {
   value <- if_else(value == 0, 0.5, value)
   men <- map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe))
   value <- case_when(here$category == "truck" ~ 0.1 * (here$light + here$medium + here$heavy), here$category == "replacement" ~ 0.2 * men, .default = value)
-  round(sum(value), 6)
+  # key of chart 54.5: attached trucks count beyond the strength points of the parent and what is attached to it
+  over <- map_dbl(here$unit_id[here$category != "truck"], \(id) {
+    inside <- state$units[state$units$unit_id %in% c(id, with_attached(state, id)), ]
+    max(0, sum(inside$light + inside$medium + inside$heavy) - sum(strength_in(state, inside$unit_id)$toe))
+  })
+  round(sum(value) + 0.1 * sum(over), 6)
 }
 
 #' @rdname stack_points

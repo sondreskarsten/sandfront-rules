@@ -178,7 +178,7 @@ add_planes <- function(state, plane = "Hurricane Mk. I", count = 12, base = "C20
   } else {
     require_rule(squadron_takes(nation, plane_spec(plane)$nation[1], NA, plane), "35.28", paste("A", nation, "squadron does not take", plane))
   }
-  place <- facility_at(state, base)
+  place <- facility_at(state, base, plane)
   if (!is.null(place)) require_rule(facility_takes(plane, place$kind), "34.4", paste(plane, "may not use a", place$kind))
   if (base == "Ethiopia") require_rule(offmap_facility("Ethiopia", state$clock$turn)$open, "36.53", "Ethiopia opens in game-turn 35.")
   state$planes <- bind_rows(state$planes, tibble(
@@ -286,9 +286,15 @@ planes_of <- function(state, squadron, flying = FALSE, plane = NULL) {
 
 air_facilities <- c("airfield", "landing strip", "flying boat basin", "alighting area")
 
-facility_at <- function(state, hex) {
+# 24.79 (addendum): a hex may hold one flying boat facility and one other, so the plane tells which is meant. One that is
+# being upgraded is out of use.
+facility_at <- function(state, hex, plane = NULL) {
   rows <- which(state$works$hex == hex & state$works$kind %in% air_facilities)
-  if (length(rows) == 0) NULL else pick_rows(state$works, rows[1])
+  if (length(rows) == 0) return(NULL)
+  if (!is.null(plane)) rows <- rows[order(!map_lgl(state$works$kind[rows], \(kind) facility_takes(plane[1], kind)))]
+  place <- pick_rows(state$works, rows[1])
+  if (any(state$projects$hex == hex & state$projects$project %in% facility_upgrades[place$kind])) place$level <- 0
+  place
 }
 
 sgsu_at <- function(state, hex, side) filter(state$units, .data$active, .data$category == "sgsu", .data$hex == .env$hex, .data$side == .env$side)
@@ -379,7 +385,7 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
     crew <- if (any(own) && !other_squadron) crews[which(own)[1], ] else crews[order(own)[1], ]
     other_squadron <- crew$name != squadron
     crew_nation <- crew$nation
-    place <- facility_at(state, mine$base)
+    place <- facility_at(state, mine$base, mine$plane)
     if (!is.null(place)) {
       busy <- filter(state$marks, .data$mark == paste("readied at", mine$base))$subject
       require_rule(squadron %in% busy || facility_handles(place$kind, place$level, length(busy)), "36.13",
@@ -509,7 +515,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
     limit <- squadron_capacity(mine$nation, state$clock$turn)[["ready"]]
     require_rule(aloft + count <= limit, "37.24", paste(squadron, "flies", limit, "planes at a time; the others are its reserve."))
   }
-  place <- facility_at(state, mine$base)
+  place <- facility_at(state, mine$base, mine$plane)
   if (!is.null(place)) {
     busy <- filter(state$marks, .data$mark == paste("flew from", mine$base))$subject
     require_rule(squadron %in% busy || facility_handles(place$kind, place$level, length(busy)), "37.24",
@@ -523,7 +529,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   require_rule(flight_allowed(mine$plane, configuration, range, one_way), "37.11", paste(hex, "is out of range."))
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   if (transfer || identical(aim, "stay") || mission == "transport") {
-    landing <- facility_at(state, hex)
+    landing <- facility_at(state, hex, mine$plane)
     if (on_map(hex)) require_rule(!is.null(landing) && landing$level > 0, if (transfer) "42.11" else "42.33", paste(hex, "has no air facility."))
     if (!is.null(landing)) require_rule(facility_takes(mine$plane, landing$kind), "36.3", paste(mine$plane, "may not use a", landing$kind))
     if (!is.null(landing) && one_way) require_facility_room(state, squadron, hex)
@@ -1711,7 +1717,7 @@ emergency_flight_from <- function(state, squadron, to, rolls = NULL, distance = 
   require_rule(range <= 2 * plane_spec(mine$plane, 1)$range, "37.34", paste(to, "is out of range."))
   storms <- map_chr(keep(c(mine$base, to), on_map), \(h) weather_over(state, h))
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
-  landing <- facility_at(state, to)
+  landing <- facility_at(state, to, mine$plane)
   if (on_map(to)) require_rule(!is.null(landing) && landing$level > 0, "42.11", paste(to, "has no air facility."))
   if (!is.null(landing)) require_rule(facility_takes(mine$plane, landing$kind), "36.3", paste(mine$plane, "may not use a", landing$kind))
   require_facility_room(state, squadron, to)
@@ -1742,7 +1748,7 @@ land_elsewhere <- function(state, squadron, to = NULL) {
       next
     }
     there <- hex_id(to)
-    landing <- facility_at(state, there)
+    landing <- facility_at(state, there, mine$plane)
     require_rule(!on_map(there) || (!is.null(landing) && landing$level > 0 && facility_takes(mine$plane, landing$kind)), "36.13", paste(there, "has no facility for these planes."))
     reach <- if (on_map(there) && on_map(mine$target)) hex_distance(mine$target, there) else 0
     require_rule(reach <= plane_spec(mine$plane, mine$configuration)$range, "34.11", paste(there, "is out of range."))

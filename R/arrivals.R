@@ -102,6 +102,10 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   # 20.74: the Commonwealth points of a game-turn, all types together, come in three shares as even as possible.
   ours <- which(state$pool$arrives_turn == turn & state$pool$nation == "Commonwealth")
   share <- if (stage %in% 1:3) sum(split_by_stage(sum(state$pool$points[ours]))[seq_len(stage)]) - sum(state$pool$landed[ours]) else Inf
+  # chart 20.78: the infantry points of a game-turn all go to the city where the first of them landed
+  city <- hex_id(commonwealth) %in% hexes_of("Alexandria")
+  chosen <- get_mark(state, "commonwealth", paste("infantry city", turn))
+  men_at <- if (chosen %in% c(0, 1 + city)) commonwealth else hexes_of(c("Cairo", "Alexandria")[chosen])[1]
   for (row in points) {
     batch <- state$pool[row, ]
     by_convoy <- state$options$logistics && !batch$lane %in% c(NA, 0)
@@ -109,7 +113,8 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
     landing <- if (by_convoy) port_hexes(convoy_lanes(batch$arrives_turn)$port[convoy_lanes(batch$arrives_turn)$lane == batch$lane])[1] else axis
     now <- if (batch$nation == "Commonwealth") min(left, share) else left
     if (batch$nation == "Commonwealth") share <- share - now
-    if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation == "Commonwealth") commonwealth else landing)
+    if (now > 0) state <- add_replacements(state, batch$nation, batch$item, now, if (batch$nation != "Commonwealth") landing else if (batch$item == "Infantry") men_at else commonwealth)
+    if (now > 0 && batch$nation == "Commonwealth" && batch$item == "Infantry" && chosen == 0) state <- set_mark(state, "commonwealth", paste("infantry city", turn), 1 + city, "game")
     state$pool$landed[row] <- batch$landed + now
     state$pool$arrived[row] <- state$pool$landed[row] >= batch$points - batch$lost
   }
@@ -140,6 +145,7 @@ announce_arrivals <- function(state) {
 # old one belongs to the new one. A new counter whose old one is out of play arrives as a reinforcement. With the 21st Panzer Division come the 104th and 155th Regiments, and the II/155 takes
 # the place of the I/75.
 replace_counters <- function(state) {
+  state <- selby_force(state)
   row <- match(names(taken_over), order_of_battle$name)
   now <- c(state$clock$turn, current_step(state)$stage)
   if (!now[2] %in% 1:3) return(state)
@@ -384,7 +390,9 @@ replacement_instructed <- function(state, me) {
 #' units have another date on the reinforcement schedule than on their unit sheet
 #' (ruling F90), and four are dated on their sheet but missing from the schedule
 #' (ruling F91). In The Race for Tobruk the 18th Australian Brigade arrives in the
-#' first stage of April 1941 (61.38).
+#' first stage of April 1941 (61.38). The 11th Royal Horse Artillery of game-turn
+#' 92 is not listed: its sheet calls it the refitted regiment of the 1st Armored
+#' Division and no unit of its own, see [begin_refit()].
 #'
 #' @param scenario Name of the scenario that is played, or `NA`.
 #'
@@ -409,7 +417,7 @@ arrival_dates <- function(scenario = NA) {
   )
   unlisted <- c("146th Field Artillery Regt", "27th Light AA Regt", "14th Bde Anti-tank Coy", "16th Bde Anti-tank Coy")
   dates <- order_of_battle |>
-    filter(!is.na(.data$arrives_turn), !.data$details_on_other_sheet) |>
+    filter(!is.na(.data$arrives_turn), !.data$details_on_other_sheet, .data$name != "11th Royal Horse Arty Regt") |>
     select("unit_id", "name", "nation", "arrives_turn", "arrives_stage")
   if (ruling("F90") == "A") {
     row <- match(dates$name, schedule$name)

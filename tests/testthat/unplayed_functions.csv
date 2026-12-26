@@ -1,9 +1,11 @@
 name,where
 advance_to,entry point: goes to a step
 ammunition_load,read-out of ammunition_loads()
+begin_refit,"sheet notes of the 102nd Anti-tank Regt and the 1st Armoured Div, the simulated player refits nothing"
 commando_in_supply,read-out of the supply test for commandos
 edit_unit,editor for tests and examples
 exerts_zoc_into,read-out of the zones
+finish_refit,"end of begin_refit(), which the simulated player does not give"
 free_slots,read-out of the free assignments
 game_log,read-out of the log
 game_units,read-out of the units

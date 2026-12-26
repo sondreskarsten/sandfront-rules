@@ -4,6 +4,28 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Notes under the unit sheets, charts and scenario lists that no numbered case repeats, and that were stored as text
+  without any function that followed them:
+    * New `begin_refit()` and `finish_refit()`: the 102nd Anti-tank Regiment takes Deacons and one Royal Horse Artillery
+      regiment takes Bishops in Cairo. The 11th Royal Horse Artillery of game-turn 92 is that refitted regiment; it
+      arrived as an extra unit.
+    * The Mersa Matruh garrison holds six units, stays in place, becomes the Selby Force in game-turn 12 and is disbanded
+      in game-turn 21. The 1st Armored Brigade trains until game-turn 72. The Central India Horse is infantry until it is
+      trained. ArKo 104, the Afrika regiments, the 15th Schützen Brigade, the 1st Free French Brigade, the 7th Blackshirt
+      Legion and the Maletti Group have the limits of their sheets.
+    * Chart 19.5: two companies attach free, three count as a battalion, and machine gun and heavy weapons units are not
+      infantry for the limits.
+    * Coastal guns take no artillery points, one anti-air point in a stage, and are not lost to an assault.
+    * Chart 20.66: French guns are called up in Tunis, without a convoy. Chart 20.78: the infantry points of a game-turn
+      all go to one city. Chart 54.5: attached trucks beyond the strength points of the parent take room.
+    * 60.31: two Autoblinda 40 points start in Tobruk. 61.36: ten Italian prisoner points start under guard at Benghazi.
+      Chart 30.6: `place_setup_ship()` lets a cruiser and two destroyers start at Valletta.
+* 24.79: a hex holds one flying boat facility and one other facility. A landing strip can become an airfield, and an
+  alighting area a basin, and is out of use meanwhile.
+* 24.12: the builders of a project take no room on the road. 54.12: no dump is built in an In Transit box.
+* 21.14: every Commonwealth recce point has the breakdown adjustment of an armored car.
+* 62.8, 64.73: `victory_points()` asks the supplies of the unit that holds a place, not of all units there (all of them
+  only at El Alamein, 63.92). Under 62.8 the water is for a month, and guns count at the rate of their class.
 * `move_unit()` refuses to stop a stack in an enemy zone of control when the stack alone is over the stacking limit of the
   hex (9.31, 10.23).
 * Seven errata of 1979 that were stored and not followed: tanks, armoured cars, reconnaissance units and infantry in armoured
@@ -385,7 +407,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * 8.53: the unit that reacts compares its allowance with that of the whole moving formation.
 * 15.3: heavy weapons and machine gun units are known by the symbol of the counter, new column `symbol` in
   `order_of_battle`. The name found 33 of 54.
-* 21.14: Commonwealth recce vehicles that are not armored cars have no breakdown adjustment.
+* 21.14: Commonwealth recce vehicles that are not armored cars have no breakdown adjustment. (Wrong, corrected above:
+  they have the same one column to the left.)
 * 32.65: the second division in the abstract game is the second westernmost complete one.
 * 4.43: the truck points of the reinforcement tracks arrive, 2,076 for the Commonwealth, 885 for the Italians
   and 562 for the Germans. No function read them. The remarks of the schedule are in `reinforcements$note`.

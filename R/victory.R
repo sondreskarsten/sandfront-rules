@@ -11,8 +11,10 @@
 #'
 #' The supply conditions of the victory cases are checked against the supplies in
 #' the hex when the logistics game is played: stores for the turns named,
-#' ammunition for the shots named, fuel for 20 capability points and, in the
-#' campaign, water for a week. A line of supply back to a base (60.81, 60.82,
+#' ammunition for the shots named, each gun at the rate of its class, fuel for 20
+#' capability points under 64.73, and water for a month under 62.8 and for a week
+#' under 64.73. The unit that holds the place needs them (62.8, 64.73); at El Alamein
+#' every combat unit in the place does (63.92). A line of supply back to a base (60.81, 60.82,
 #' 64.71, 64.72) depends on the roads of the printed maps; `supply_line()` traces
 #' its first leg, from a hex to a dump of the side within a number of truck
 #' movement points over the map of the game. In the campaign that dump must itself
@@ -95,18 +97,29 @@ has_unit <- function(state, hex, side = "axis", least = 1) {
 
 place_hexes <- function(place) hexes_of(place)
 
-place_supplied <- function(state, place, side, turns = 1, shots = 1, fuel_cp = 20, water_weeks = 0) {
+place_supplied <- function(state, place, side, turns = 1, shots = 1, fuel_cp = 20, water_weeks = 0, every = FALSE) {
   if (!state$options$logistics) return(TRUE)
-  all(map_lgl(place_hexes(place), \(hex) {
+  # 63.92 asks the supplies of every combat unit in the place, 62.8 and 64.73 only of the unit that holds it
+  every_hex <- str_detect(place, "both hexes")
+  fed <- \(hex) {
     units <- filter(state$units, .data$active, .data$side == .env$side, .data$hex == .env$hex, !.data$category %in% non_combat)
-    if (nrow(units) == 0) return(TRUE)
-    table <- strength_in(state, units$unit_id)
-    have <- stock(state, hex, side)
-    shot <- if_else(coalesce(table$barrage, 0) > 0, ammunition_use(table$toe, "barrage"), ammunition_use(table$toe, "assault", table$class))
-    thirst <- water_weeks * water_use(sum(units$category == "infantry"), sum(table$toe[table$fuel_rate > 0]))
-    have$stores >= sum(stores_use(table$toe)) * turns && have$ammunition >= sum(shot) * shots &&
-      have$fuel >= fuel_use(table, fuel_cp, sum(units$light + units$medium + units$heavy)) && have$water >= thirst
-  }))
+    if (nrow(units) == 0) return(every && !every_hex)
+    if (every) return(unit_supplied(state, units, hex, side, turns, shots, fuel_cp, water_weeks))
+    any(map_lgl(seq_len(nrow(units)), \(i) unit_supplied(state, units[i, ], hex, side, turns, shots, fuel_cp, water_weeks)))
+  }
+  supplied <- map_lgl(place_hexes(place), fed)
+  if (every || every_hex) all(supplied) else any(supplied)
+}
+
+unit_supplied <- function(state, units, hex, side, turns, shots, fuel_cp, water_weeks) {
+  table <- strength_in(state, units$unit_id)
+  have <- stock(state, hex, side)
+  shot <- case_when(coalesce(table$barrage, 0) > 0 ~ ammunition_use(table$toe, "barrage"),
+                    coalesce(table$anti_armor, 0) > 0 & !table$anti_armor_paren %in% TRUE ~ ammunition_use(table$toe, "anti-armor"),
+                    .default = ammunition_use(table$toe, "assault", table$class))
+  thirst <- 3 * water_weeks * water_use(sum(units$category == "infantry"), sum(table$toe[table$fuel_rate > 0]))
+  have$stores >= sum(stores_use(table$toe)) * turns && have$ammunition >= sum(shot) * shots &&
+    have$fuel >= fuel_use(table, fuel_cp, sum(units$light + units$medium + units$heavy)) && have$water >= thirst
 }
 
 #' @rdname holds
@@ -133,7 +146,7 @@ victory_points <- function(state, in_supply = NULL) {
   local_rulings(state)
   table <- victory_table(state$options$scenario)
   if (nrow(table) == 0) return(tibble(place = character(), side = character(), points = numeric(), held = logical(), known = logical()))
-  needs <- switch(table$case[1], `62.8` = c(4, 3, 0, 0), `63.92` = c(1, 2, 20, 0), `64.73` = c(1, 3, 20, 1), c(0, 0, 0, 0))
+  needs <- switch(table$case[1], `62.8` = c(4, 3, 0, 4), `63.92` = c(1, 2, 20, 0), `64.73` = c(1, 3, 20, 1), c(0, 0, 0, 0))
   least <- if (table$case[1] == "62.8") 0 else 1
   map(seq_len(nrow(table)), \(i) {
     place <- table$place[i]
@@ -141,7 +154,7 @@ victory_points <- function(state, in_supply = NULL) {
     whole <- str_detect(place, "both hexes")
     map(c("axis", "commonwealth"), \(side) {
       held <- known && garrisoned(state, place, side, whole, least) && !isFALSE(unname(in_supply[place])) &&
-        (all(needs == 0) || place_supplied(state, place, side, needs[1], needs[2], needs[3], needs[4]))
+        (all(needs == 0) || place_supplied(state, place, side, needs[1], needs[2], needs[3], needs[4], table$case[1] == "63.92"))
       tibble(place = place, side = side, points = table[[side]][i], held = held, known = known)
     }) |> list_rbind()
   }) |>

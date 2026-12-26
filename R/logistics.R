@@ -413,6 +413,7 @@ build_dump <- function(state, unit, kind = "dump") {
   me <- unit_of(state, unit)
   require_step(state, "construction", NULL)
   require_rule(!me$hex %in% enemy_controlled(state, me$side), "24.9", "A dump may not be built in an enemy zone of control.")
+  require_rule(!str_starts(me$hex, "in transit"), "54.12", "The In Transit boxes hold no dumps.")
   weather <- weather_over(state, me$hex)
   require_rule(weather_effects(weather)$construction, if (weather == "sandstorm") "29.42" else "29.54", paste("There is no construction in a", weather))
   plan <- construction_plan(if (kind == "dump") "dump" else "dummy dump")
@@ -932,6 +933,7 @@ start_project <- function(state, project = "minefield", units) {
     require_rule(get_mark(state, side, "pipeline started") == 0, "52.24", "One hex of pipeline is built in an operations stage.")
     state <- set_mark(state, side, "pipeline started", 1, "stage")
   }
+  require_facility_site(state, project, hex)
   plan <- construction_plan(project, weather_at(state$weather, hex, spot$terrain))
   if (state$options$logistics) {
     state <- take_supplies(state, hex, crew$side[1], plan$ammunition, plan$fuel, plan$stores, plan$water, holder = crew$unit_id, case = "24.13")
@@ -963,6 +965,7 @@ pmap_lgl_safe <- function(rows, f) unlist(pmap(rows, f))
 finish_project <- function(state, job) {
   kind <- str_remove(job$project, "^rebuild ")
   if (kind == "pipeline") state$works <- filter(state$works, !(.data$hex == job$hex & .data$kind == "destroyed pipeline"))
+  if (kind %in% facility_upgrades) state$works <- filter(state$works, !(.data$hex == job$hex & .data$kind %in% names(facility_upgrades)[facility_upgrades == .env$kind]))
   built <- which(state$works$hex == job$hex & state$works$kind == kind)
   if (length(built) > 0) {
     state$works$level[built] <- pmin(state$works$level[built] + 1, max(state$works$max_level[built]))
@@ -1407,8 +1410,11 @@ plan_replacements <- function(state, nation = "German", item = "Infantry", point
                  month = map_lgl(planned_turn, \(t) turn_date(t)$month == month && turn - t < 6))
   require_rule(is.na(limits$max) || sum(booked$points[span]) + points <= limits$max, "20.61", paste0("At most ", limits$max, " ", item, " per ", str_replace(limits$per, "_", " ")))
   require_rule(sum(booked$points) + points <= limits$total, "20.61", paste("The pool holds", limits$total, item, "for the whole game."))
-  state$pool <- bind_rows(state$pool, tibble(nation = nation, item = item, points = points, arrives_turn = turn + replacement_lead(nation), arrived = FALSE,
+  local <- item %in% french_guns
+  state$pool <- bind_rows(state$pool, tibble(nation = nation, item = item, points = points, arrives_turn = turn + replacement_lead(nation), arrived = local,
                                            lane = NA_real_, lost = 0))
+  # note to chart 20.66: the French guns stand in the Tunis box and are called up without delay or convoy
+  if (local) return(add_replacements(state, nation, item, points, "Tunis") |> note("20.66", points, " ", item, " points are called up in Tunis"))
   note(state, "20.63", points, " ", nation, " ", item, " planned")
 }
 

@@ -22,10 +22,10 @@ test_that("15.4, 50.2: machine gun and heavy weapons units are known by the symb
   expect_false(heavy_infantry(add_units(free_game(), 15, "C2102"), 15))
 })
 
-test_that("21.14: only armored cars of the Commonwealth shift the breakdown column", {
+test_that("21.14: armored cars and recce vehicles of the Commonwealth shift the breakdown column", {
   bar <- function(name) unit_strength(order_of_battle$unit_id[match(name, order_of_battle$name)])$bar
   expect_equal(bar("Kings Dragoon Guards"), -1)
-  expect_equal(bar("11th Hussars"), 0)
+  expect_equal(bar("11th Hussars"), -1)
 })
 
 assault <- function(logistics, ammunition = 0, ...) {
