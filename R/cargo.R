@@ -174,7 +174,7 @@ release_attached <- function(state, ids) {
 pass_on_trucks <- function(state, id) {
   me <- state$units[match(id, state$units$unit_id), ]
   trucks <- trucks_of(state, id)
-  if (me$headquarters || me$engineering) state <- set_mark(state, id, "eliminated", 1, "game")
+  if (me$headquarters || me$engineering || is_small_unit(me)) state <- set_mark(state, id, "eliminated", 1, "game")
   if (sum(trucks) == 0) return(leave_play(state, id))
   over <- state$units[state$units$active & state$units$unit_id %in% me$attached_to & state$units$hex == me$hex, ]
   if (nrow(over) == 0 && ruling("F203") == "A") return(leave_play(state, id) |> note("19.62", "the trucks of ", me$name, " leave play with it"))

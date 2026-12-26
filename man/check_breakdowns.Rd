@@ -110,7 +110,10 @@ attached to the first of them, for the points of the detachments alone
 a unit in the reorganization segment, also in an enemy zone of control (19.61,
 19.68, 20.41, 20.43, 20.49): points of a class the unit can use (19.64, 19.65),
 never above the maximum of the unit (19.6) and never to a unit that was
-eliminated (19.62). A strength point costs what chart 20.3 says for the counter,
+eliminated (19.62), save engineers (23.12), units of at most two strength
+points (addendum to 19.62) and, in the games of section 61, the infantry
+battalions of the Sabratha Division (61.41), which come back in the hex of the
+points. A strength point costs what chart 20.3 says for the counter,
 so heavy weapons take gun points from \code{guns} beside infantry points. \code{split_trucks()} attaches trucks of a convoy to a unit, or
 takes them off, in the organization phase; between a parent and a unit it has
 just detached it also works during movement and combat (8.96, 8.97, 8.56).

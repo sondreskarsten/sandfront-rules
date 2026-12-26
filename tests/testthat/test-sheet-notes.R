@@ -210,3 +210,99 @@ test_that("62.8, 63.92, 64.73: whose supplies count for a place", {
   all <- purrr::detect(some, \(n) need(add_dump(game, "C2002", ammunition = n), TRUE))
   expect_gt(all, first)
 })
+
+test_that("only some of the coastal guns of Tobruk fire at land targets (sheet)", {
+  game <- game_new(example_map(), turn = 5, strict = FALSE) |> add_units(unit_no(c("2nd Tobruk CD Arty Group", "3rd Tobruk CD Arty Group", "5th Tobruk CD Arty Group")), "C2002")
+  points <- function(name, toe = NULL, state = game) sum(barrage_load(state, unit_of(state, name), toe)$used[[1]]$toe)
+  held <- function(name) sum(strength_in(game, unit_no(name))$toe[strength_in(game, unit_no(name))$barrage %in% 1:99])
+  expect_equal(points("2nd Tobruk CD Arty Group"), 4)
+  expect_equal(points("5th Tobruk CD Arty Group"), 2)
+  expect_equal(points("3rd Tobruk CD Arty Group"), held("3rd Tobruk CD Arty Group"))
+  fired <- set_mark(game, unit_no("2nd Tobruk CD Arty Group"), "combat barrage toe", 3, "stage")
+  expect_equal(points("2nd Tobruk CD Arty Group", state = fired), 1)
+})
+
+test_that("the desert patrols move as units in medium trucks (sheet)", {
+  game <- game_new(example_map(), turn = 5, strict = FALSE) |> add_units(unit_no("5th Desert Patrol"), "C2002")
+  expect_equal(unit_mover(game, unit_no("5th Desert Patrol")), "motorized")
+  expect_equal(strength_in(game, unit_no("5th Desert Patrol"))$bar, -2)
+  expect_equal(unit_cpa(game, unit_no("5th Desert Patrol")), 35)
+})
+
+test_that("returning units come at full strength with the weapons they left with (note of chart 4.43a)", {
+  game <- game_new(example_map(), turn = 23, stage = 3, strict = FALSE) |>
+    add_units(14:16, "E1730") |>
+    edit_unit("1st Armored Bde HQ", heavy = 20)
+  row <- which(game$strength$unit_id == 15)[1]
+  game$strength <- game$strength[-setdiff(which(game$strength$unit_id == 15), row), ]
+  game$strength[row, ] <- dplyr::mutate(strength_of("Matilda Mk.II", 8, "Commonwealth"), unit_id = 15L, .before = 1)[names(game$strength)]
+  gone <- withdraw_formations(game)
+  gone$clock[c("turn", "stage")] <- list(31, 1)
+  back <- return_formations(gone)$strength
+  expect_equal(back$model[back$unit_id == 15], "Matilda Mk.II")
+  expect_equal(back$toe[back$unit_id == 15], 10)
+  other <- return_formations(gone, refit = c("4th Hussars" = "A13 Cruiser"))$strength
+  expect_equal(other$model[other$unit_id == 15], "A13 Cruiser")
+  expect_error(return_formations(gone, refit = c("4th Hussars" = "Grant M3")), class = "rule_violation")
+  expect_error(return_formations(gone, refit = c("4th Hussars" = "25-pounder Gun")), class = "rule_violation")
+  expect_error(return_formations(gone, refit = c("1st Armored Bde HQ" = "Valentine Mk.II")), class = "rule_violation")
+})
+
+test_that("a returning reconnaissance unit has its upgrade, not one of an infantry division (note of chart 4.43a, 20.51)", {
+  game <- game_new(example_map(), turn = 58, strict = FALSE) |> add_units(255, "E1730")
+  full <- unit_strength(255, 58)
+  alone <- game
+  alone$units$assigned_to <- NA_integer_
+  expect_equal(unique(upgraded_recce(alone, full, 255)$anti_armor), 1)
+  division <- add_units(game, 242, "E1730")
+  expect_equal(upgraded_recce(division, full, 255), full)
+})
+
+test_that("two tank regiments return with Scorpions in game-turn 99 (chart 4.43a)", {
+  game <- game_new(example_map(), turn = 99, strict = FALSE) |> add_units(100:101, "E1730") |> set_mark(100:101, "sent away", 1, "game")
+  game$clock$stage <- 1
+  back <- return_formations(leave_play(game, 100:101))
+  expect_equal(back$strength$model, rep("Scorpion", 2))
+  expect_equal(back$strength$toe, c(10, 10))
+})
+
+test_that("the infantry of the Sabratha division is rebuilt with replacements in the games of section 61 (61.41)", {
+  game <- game_new(example_map(), turn = 26, strict = FALSE) |>
+    add_custom_unit("Drafts", "Italian", "C2002", strength_of("u", 9, "Italian"), category = "replacement", stacking = 0) |>
+    edit_unit("Drafts", training = 9)
+  expect_error(absorb_replacements(game, "I/85 Infantry Bn", "Drafts", 3))
+  game$options$group <- 2
+  back <- absorb_replacements(game, "I/85 Infantry Bn", "Drafts", 3)
+  unit <- unit_of(back, "I/85 Infantry Bn")
+  expect_true(unit$active)
+  expect_equal(unit$hex, hex_id("C2002"))
+  expect_equal(sum(strength_in(back, unit$unit_id)$toe), 3)
+  expect_equal(sum(strength_in(back, unit_of(back, "Drafts")$unit_id)$toe), 6)
+  expect_error(absorb_replacements(leave_play(back, unit$unit_id), "I/85 Infantry Bn", "Drafts", 1), class = "rule_violation")
+})
+
+test_that("the battalions of the Ramcke Brigade are infantry as targets (sheet)", {
+  game <- game_new(example_map(), turn = 95, strict = FALSE) |> add_units(c(967, 973), "C2002")
+  expect_equal(class_as_target(game, unit_of(game, 967)), "infantry")
+  expect_equal(target_class(strength_in(game, 967), "infantry"), "gun")
+})
+
+test_that("a unit of one or two points is rebuilt, and independent if its place is taken (addendum to 19.62, F45)", {
+  coy <- unit_no("14th Bde Anti-tank Coy")
+  game <- game_new(example_map(), turn = 60, strict = FALSE) |>
+    add_units(c(unit_no("14th Infantry Bde HQ"), coy), "C2002") |>
+    add_custom_unit("Guns", "Commonwealth", "C2002", strength_of("2-pounder", 4), category = "replacement", stacking = 0) |>
+    edit_unit("Guns", training = 9)
+  lost <- lose_toe(game, coy, 9)
+  expect_false(unit_of(lost, coy)$active)
+  back <- absorb_replacements(lost, coy, "Guns", 2)
+  expect_true(unit_of(back, coy)$active)
+  expect_equal(unit_of(back, coy)$assigned_to, unit_no("14th Infantry Bde HQ"))
+  brigade <- add_units(game, 124:126, "C2002")
+  small <- leave_play(edit_unit(brigade, coy, category = "infantry", id_code = "m", stacking = 1), coy)
+  expect_true(place_taken(small, unit_of(small, coy)))
+  small$units$active[small$units$unit_id == 124] <- FALSE
+  expect_false(place_taken(small, unit_of(small, coy)))
+  lost$rulings <- list(F45 = "B")
+  expect_error(absorb_replacements(lost, coy, "Guns", 2), class = "rule_violation")
+})

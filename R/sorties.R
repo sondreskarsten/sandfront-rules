@@ -913,7 +913,7 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   state$planes$armed[c(rows, if (target == "port") strafers)] <- 0
   state <- set_mark(state, flight_key(state$planes$squadron[rows], hex), "acted", 1, "stage")
   if (target == "port" && length(strafers) > 0) state <- set_mark(state, flight_key(state$planes$squadron[strafers], hex), "guns fired", 1, "stage")
-  tanks <- length(ids) > 0 && all(map_lgl(ids, \(id) all(target_class(strength_in(state, id), unit_of(state, id)$category) == "armor")))
+  tanks <- length(ids) > 0 && all(map_lgl(ids, \(id) all(class_as_target(state, unit_of(state, id)) == "armor")))
   shift <- if (on_map(hex)) bombing_shift(target, fort_level(state, hex), spot$place %in% "major city", target == "units" && tanks) else 0
   result <- if (points > 0) bombard(target, points, "bombs", shift, target == "units" && tanks, roll) else 0
   state <- note(state, "41.5", points, " bomb points on ", target, " in ", hex, ", roll ", roll, ": ", result)
@@ -974,7 +974,7 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
       state$supplies[[kind]][rows] <<- if_else(is.finite(amount), amount - ceiling_safe(amount * percent / 100), amount)
     }
   }
-  is_armor <- map_lgl(ids, \(id) target %in% "units" && all(target_class(strength_in(state, id), unit_of(state, id)$category) == "armor"))
+  is_armor <- map_lgl(ids, \(id) target %in% "units" && all(class_as_target(state, unit_of(state, id)) == "armor"))
   switch(
     target,
     units = for (id in ids) {
@@ -1086,7 +1086,7 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   power <- sum(map2_dbl(rows, state$planes$count[rows], \(r, n) n * coalesce(as.numeric(plane_spec(state$planes$plane[r], state$planes$configuration[r])$tacair), 0)))
   city <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city"
   ids <- map_int(units, \(u) find_unit(state, u))
-  classes <- map(ids, \(id) target_class(strength_in(state, id), unit_of(state, id)$category))
+  classes <- map(ids, \(id) class_as_target(state, unit_of(state, id)))
   if (target == "infantry") require_rule(all(map_lgl(classes, \(k) "infantry" %in% k)), "40.54", "Only infantry-type units are strafed as infantry.")
   if (target == "armor") require_rule(all(map_lgl(classes, \(k) "armor" %in% k)), "40.65", "Only units with an armor protection rating are strafed as armor.")
   if (target == "pipeline") {
@@ -2153,7 +2153,7 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
   points <- if (on_map(mine$hex)) ship_bombardment(mine$current, mine$type, hex_distance(mine$hex, mark$hex)) else 0
   require_rule(points > 0, "30.21", paste(ship, "cannot reach", mark$hex))
   fort <- fort_level(state, mark$hex)
-  class <- target_class(strength_in(state, mark$unit_id), mark$category)[1]
+  class <- class_as_target(state, mark)[1]
   hit <- barrage(points, class, barrage_shift(hex_terrain(state$map, mark$hex), fort, class), roll, ignore_pins = fort >= 3)
   state$ships$fired[row] <- TRUE
   if (mine$type != "SG") state <- set_mark(state, ship, "bombarded", stage_index(state), "game")

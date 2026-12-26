@@ -90,16 +90,16 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9348341
+#> [1] 0.9354265
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        118
+#> 1 inferred        119
 #> 2 ruling needed    19
 #> 3 unverifiable      3
 #> 4 verified          9
-#> 5 <NA>             19
+#> 5 <NA>             18
 ```
 
 `vignette("sandfront")` walks through the tables, the rule functions and

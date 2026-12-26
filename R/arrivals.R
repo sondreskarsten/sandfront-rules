@@ -40,6 +40,7 @@
 #'   `German` and `Italian` (34.83); rolled if left out.
 #' @param planes Tibble of `plane`, `base` and `count` for the planes that go
 #'   elsewhere than the default base (34.81).
+#' @param refit Weapons of the units that return, see [return_formations()].
 #' @param unit Unit number or name.
 #' @param voluntary Whether the withdrawal is made for victory points.
 #' @param hex Hex of Cairo or Alexandria where the returning unit arrives.
@@ -67,7 +68,7 @@
 #' away$clock$turn <- 44
 #' return_unit(away, "Bn")$units[, c("name", "active", "hex")]
 #' withdrawals_due(game_new(example_map(), turn = 35, air = TRUE))
-arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL, planes = NULL) {
+arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL, pilot_rolls = NULL, planes = NULL, refit = NULL) {
   local_rulings(state)
   require_step(state, "arrival")
   turn <- state$clock$turn
@@ -76,7 +77,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
   state <- land_pilots(state, turn, stage, pilot_rolls)
   state <- land_planes(state, turn, stage, planes)
   state <- land_ships(state, turn, stage)
-  state <- return_formations(state, if (hex_id(commonwealth) %in% home_bases()) commonwealth else "E1730")
+  state <- return_formations(state, if (hex_id(commonwealth) %in% home_bases()) commonwealth else "E1730", refit)
   due <- filter(arrival_dates(state$options$scenario), .data$arrives_turn == .env$turn, .data$arrives_stage == .env$stage, !.data$unit_id %in% state$units$unit_id)
   if (!is.null(units)) due <- filter(due, .data$unit_id %in% units)
   if (hex_id(axis) %in% c("Benghazi", port_hexes("Benghazi"))) require_benghazi(state, due[due$nation != "Commonwealth", ])

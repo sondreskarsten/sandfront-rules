@@ -184,6 +184,15 @@ test_that("17.55, 17.56: tanks and unit trucks may be destroyed first, convoys m
   expect_equal(sum(game$vehicles$toe[game$vehicles$model == "medium truck"]), 10)
 })
 
+test_that("17.56: the die counts for all points together, rounded down once", {
+  game <- parley() |> add_custom_unit("Altri carri", "Italian", "C2004", tanks(5))
+  left <- voluntary_surrender(game, "C2004", "Riflemen", destroy_first = c(5, 1))
+  expect_equal(sum(left$vehicles$toe[left$vehicles$model == "tank"]), 9)
+  game <- parley() |> add_custom_unit("Pochi carri", "Italian", "C2004", tanks(5)) |> add_custom_unit("Ultimi carri", "Italian", "C2004", tanks(5))
+  left <- voluntary_surrender(game, "C2004", "Riflemen", destroy_first = c(2, 1))
+  expect_equal(sum(left$vehicles$toe[left$vehicles$model == "tank"]), 18)
+})
+
 test_that("17.52: no voluntary surrender in the middle of a combat segment", {
   expect_error(voluntary_surrender(phase(parley(), "anti-armor", "commonwealth"), "C2004", "Riflemen"), class = "rule_violation")
   expect_no_error(voluntary_surrender(phase(parley(), "movement", "commonwealth"), "C2004", "Riflemen"))

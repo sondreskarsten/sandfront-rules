@@ -14,7 +14,8 @@ arrive(
   axis = "Tripoli",
   units = NULL,
   pilot_rolls = NULL,
-  planes = NULL
+  planes = NULL,
+  refit = NULL
 )
 
 withdraw_unit(state, unit, voluntary = FALSE)
@@ -37,6 +38,8 @@ withdrawals_due(state)
 
 \item{planes}{Tibble of \code{plane}, \code{base} and \code{count} for the planes that go
 elsewhere than the default base (34.81).}
+
+\item{refit}{Weapons of the units that return, see \code{\link[=return_formations]{return_formations()}}.}
 
 \item{unit}{Unit number or name.}
 

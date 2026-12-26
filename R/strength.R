@@ -57,7 +57,7 @@ strength_of <- function(model = "Matilda Mk.II", toe = 1, nation = NULL, turn = 
     out$class <- class
     # 49.12: a headquarters with its strength in parentheses uses no fuel.
     out$fuel_rate <- if (row$cpa > 10 && !(class == "headquarters" && row$max_toe_paren %in% TRUE)) 1 else 0
-    out$bar <- if (vehicle) coalesce(row$bar, -1) else NA_real_
+    out$bar <- if (vehicle) coalesce(row$bar, -1) else if (nation == "Italian" && model == "xx") -2 else NA_real_
   }
   out$toe <- toe
   as_tibble(out[c("model", "class", "toe", columns, "cpa", "fuel_rate", "bar")])

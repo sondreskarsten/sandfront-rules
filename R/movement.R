@@ -955,7 +955,10 @@ crowded_roads <- function(state, unit, hexes) {
 #' a unit in the reorganization segment, also in an enemy zone of control (19.61,
 #' 19.68, 20.41, 20.43, 20.49): points of a class the unit can use (19.64, 19.65),
 #' never above the maximum of the unit (19.6) and never to a unit that was
-#' eliminated (19.62). A strength point costs what chart 20.3 says for the counter,
+#' eliminated (19.62), save engineers (23.12), units of at most two strength
+#' points (addendum to 19.62) and, in the games of section 61, the infantry
+#' battalions of the Sabratha Division (61.41), which come back in the hex of the
+#' points. A strength point costs what chart 20.3 says for the counter,
 #' so heavy weapons take gun points from `guns` beside infantry points. `split_trucks()` attaches trucks of a convoy to a unit, or
 #' takes them off, in the organization phase; between a parent and a unit it has
 #' just detached it also works during movement and combat (8.96, 8.97, 8.56).
@@ -1286,12 +1289,15 @@ detach_together <- function(state, units, halts = c("unit", "parent")) {
 #' @export
 absorb_replacements <- function(state, unit, replacement, points = 1, guns = NULL) {
   local_rulings(state)
+  state <- enroll_sabratha(state, unit)
   me <- unit_of(state, unit)
   from <- unit_of(state, replacement)
   require_step(state, "reorganization")
   source <- strength_in(state, from$unit_id)
-  lost <- !me$active && me$category == "engineer" && get_mark(state, me$unit_id, "eliminated") > 0
-  require_rule(me$active || lost && engineer_rebuild_ok(lost), "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
+  small <- is_small_unit(me) && ruling("F45") == "A"
+  wrecked <- !me$active && (me$category == "engineer" || small) && get_mark(state, me$unit_id, "eliminated") > 0
+  lost <- wrecked || !me$active && get_mark(state, me$unit_id, "to be rebuilt") > 0
+  require_rule(me$active || lost && (!wrecked || small || engineer_rebuild_ok(wrecked)), "19.62", paste(me$name, "was eliminated and may not be rebuilt."))
   if (lost) me$hex <- from$hex
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   coastal <- is_coastal_group(me)
@@ -1330,8 +1336,10 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
   if (coastal) state <- set_mark(state, me$unit_id, "anti-air points added", points, "stage")
   over <- me$assigned_to[me$assigned_to %in% state$units$unit_id]
   if (lost) {
+    if (small && place_taken(state, me)) state <- set_units(state, me$unit_id, assigned_to = NA_integer_)
     state <- set_units(state, me$unit_id, active = TRUE, hex = me$hex, attached_to = NA_integer_, cohesion = 0, cp_spent = 0, engaged = FALSE, pinned = FALSE) |>
-      set_mark(me$unit_id, "eliminated", 0, "game")
+      set_mark(me$unit_id, "eliminated", 0, "game") |>
+      set_mark(me$unit_id, "to be rebuilt", 0, "game")
   }
   state |>
     spend_cp(c(me$unit_id, over), rebuild_cp(points)) |>
