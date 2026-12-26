@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `simulate_game()`: a ground support unit that reacts alone (35.12) looks only at enemy units on the map. A game stopped
+  when the other side had units in a box off the map.
 * A forced retreat goes toward the nearest dump or city also when the side holds a dump in a box off the map (15.82).
 * `rail_move()` sets no units down in a hex over the stacking limit (8.77, 9.31).
 * Notes under the unit sheets, charts and scenario lists that no numbered case repeats, and that were stored as text
