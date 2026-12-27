@@ -2264,7 +2264,8 @@ sail <- function(state, ship, hex, sea_hexes = 0, commandos = NULL) {
   require_rule(sea_hexes <= 100 && hex_xy(hex)$x >= hex_xy("B0129")$x, "30.15", paste(hex, "is out of reach."))
   require_rule(mine$type != "SG", "30.17", "The San Giorgio may not move.")
   require_rule(get_mark(state, ship, "port change") == 0, "30.18", paste(ship, "has come into port this stage."))
-  require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex, mending), "30.16", paste(ship, "must stay in port."))
+  require_rule(ship_may_sail(mine$gun, mine$current, mine$in_port, mine$at_sea, mine$hex, mending) && port_stages_served(state, ship, mine$in_port, mine$at_sea),
+               "30.16", paste(ship, "must stay in port."))
   state <- set_mark(state, ship, "repair stages", 0, "game") |> set_mark(ship, "worked on", 0, "game")
   state$ships$hex[row] <- hex
   state$ships$at_sea[row] <- if (mine$hex == "Alexandria") 0 else mine$at_sea
@@ -2339,6 +2340,14 @@ go_ashore <- function(state, id) {
 require_ashore <- function(state, me) {
   aboard <- state$marks$subject == me$unit_id & str_starts(state$marks$mark, "aboard ")
   require_rule(!any(aboard), "30.36", paste(me$name, "is aboard a warship."))
+}
+
+# 30.16, 30.25, F148: the two stages in Alexandria after a bombardment count towards the stages in port that the time in
+# action asks for (A); under reading B they come on top.
+port_stages_served <- function(state, ship, in_port, at_sea) {
+  fired <- get_mark(state, ship, "bombarded")
+  if (played_reading("F148") != "B" || fired == 0 || fired != stage_index(state) - in_port - 1) return(TRUE)
+  in_port - 2 >= 2 * min(at_sea, 3)
 }
 
 # A ship that bombarded is due in port for the two stages after that one (30.25).
