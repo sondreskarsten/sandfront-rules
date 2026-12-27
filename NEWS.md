@@ -16,6 +16,13 @@
 
 ## Rule corrections and new rule functions
 
+* The Axis runs trains on the captured railway in the naval convoy stage, once a game-turn (54.43). `rail_supplies()`,
+  `rail_move()` and the simulated player did so in its truck convoy movement phase of each operations stage. The case, read
+  again on the scan, says "Convoy Stage", and everywhere else a convoy stage is the naval one. The print does not settle it
+  beyond that word, so ruling F206, now read by the functions, has reading B as its default, and reading A keeps the earlier
+  behaviour. The simulated Axis player now sends its train to a dump on the line, and no more than fits there; before, the
+  order was refused where the easternmost hex had no dump. Found in Valefisk's published errata to his play-through video.
+
 * Three more open points are read by the functions. Under ruling F124 reading B a battalion attached to a force it is
   not assigned to uses the morale of that force (17.1). Under F126 reading B the light tanks of 16.11 count as recce
   for the -1 on the patrol survival table (16.33). Under F161 reading B an interrupted stage of training starts the

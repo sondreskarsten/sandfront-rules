@@ -106,3 +106,47 @@ test_that("32.54: infantry that was motorized historically is carried first", {
   expect_equal(expect_error(split_trucks(game, "Leg", "Truck"), class = "rule_violation")$case, "32.54")
   expect_equal(unit_of(split_trucks(split_trucks(game, "Mobile", "Truck"), "Leg", "Truck"), "Leg")$medium, 1)
 })
+
+at_key <- function(game, key, stage) {
+  game$options$strict <- TRUE
+  game$clock$player_a <- "axis"
+  game$clock$step <- which(sequence_of_play(logistics = TRUE)$key == key)[1]
+  game$clock$stage <- stage
+  game
+}
+
+test_that("54.43, F206: the Axis runs its trains in the naval convoy stage, under reading A in its truck convoy movement phase", {
+  game <- add_dump(held_line(), "C2008", "axis")
+  convoys <- at_key(game, "convoy resolution", 0)
+  trucks <- at_key(game, "truck convoy", 1)
+  expect_equal(unit_of(rail_move(convoys, "Schuetzen", line), "Schuetzen")$hex, "C2008")
+  expect_equal(stock(rail_supplies(convoys, "C2002", "C2008", "stores", 300, side = "axis"), "C2008", "axis")$stores, 300)
+  expect_equal(expect_error(rail_move(trucks, "Schuetzen", line), class = "rule_violation")$case, "5.2")
+  expect_equal(expect_error(rail_supplies(trucks, "C2002", "C2008", "stores", 300, side = "axis"), class = "rule_violation")$case, "5.2")
+  expect_error(rail_supplies(rail_supplies(convoys, "C2002", "C2008", "stores", 900, side = "axis"), "C2002", "C2008", "stores", 1, side = "axis"), class = "rule_violation")
+
+  expect_equal(unit_of(rail_move(set_rulings(trucks, F206 = "A"), "Schuetzen", line), "Schuetzen")$hex, "C2008")
+  expect_error(rail_move(set_rulings(convoys, F206 = "A"), "Schuetzen", line), class = "rule_violation")
+})
+
+test_that("8.73 errata, F206: a unit that went by rail in the naval convoy stage may reorganize in the stage that follows", {
+  convoys <- at_key(held_line(), "convoy resolution", 0)
+  id <- unit_of(convoys, "Schuetzen")$unit_id
+  after <- rail_move(convoys, "Schuetzen", line)
+  expect_equal(sandfront:::get_mark(sandfront:::clear_marks(after, "segment"), id, "by rail"), 0)
+  other <- rail_move(set_rulings(at_key(held_line(), "truck convoy", 1), F206 = "A"), "Schuetzen", line)
+  expect_equal(sandfront:::get_mark(sandfront:::clear_marks(other, "segment"), id, "by rail"), 1)
+})
+
+test_that("54.43, F206: the simulated Axis player runs its trains in the step the ruling names", {
+  ran <- function(game, key, stage, ...) {
+    at <- set_rulings(at_key(game, key, stage), ...)
+    set.seed(3)
+    sum(game_log(play_step(at, tries = 1)$state)$case %in% c("54.35", "54.44"))
+  }
+  game <- add_dump(held_line(), "C2008", "axis")
+  expect_gt(ran(game, "convoy resolution", 0), 0)
+  expect_equal(ran(game, "truck convoy", 1), 0)
+  expect_equal(ran(game, "convoy resolution", 0, F206 = "A"), 0)
+  expect_gt(ran(game, "truck convoy", 1, F206 = "A"), 0)
+})

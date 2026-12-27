@@ -6,7 +6,7 @@ rule_sources <- tribble(
   "cna-living-d4fae30", "Living Rules (basmith7/cna)", "revision d4fae30", NA, "https://github.com/basmith7/cna", "not recorded", "ruling number and option number only", "variant",
   "text-edition-2021", "Rulebook edition in the Vassal module (Stone, Kirk)", "July 2021, in module 2.1.0", "2021-07", "https://vassalengine.org/library/projects/The_Campaign_for_North_Africa_The_Desert_War_1940-43", "not recorded", "case numbers and own wording only", "variant",
   "vassal-2.1.0", "Vassal module", "2.1.0, August 2025", "2025-08-24", "https://vassalengine.org/library/projects/The_Campaign_for_North_Africa_The_Desert_War_1940-43", "not recorded", "values and own wording only", "variant",
-  "valefisk-video", "Valefisk, play-through video", "The 1,500 Hour Board Game", NA, NA, "not recorded", "time stamps and own wording only", "variant"
+  "valefisk-video", "Valefisk, play-through video", "The 1,500 Hour Board Game, with his errata of 22 December 2026", NA, NA, "not recorded", "time stamps and own wording only", "variant"
 )
 
 rule_versions <- tribble(
@@ -58,7 +58,8 @@ listed <- tribble(
   "F204", "A", "cna-living-d4fae30", "lists", "R-015 option 1", "is-print",
   "F204", "B", "cna-living-d4fae30", "lists", "R-015 option 3", "departs",
   "F130", "B", "text-edition-2021", "decides", "11.32 of the edition", "departs",
-  "F130", "A", "valefisk-video", "decides", "claim V472, 5:33:29", "is-print"
+  "F130", "A", "valefisk-video", "decides", "claim V472, 5:33:29", "is-print",
+  "F206", "B", "valefisk-video", "decides", "his errata of 22 December 2026, section M", "is-print"
 )
 
 rule_holders <- rule_readings |>

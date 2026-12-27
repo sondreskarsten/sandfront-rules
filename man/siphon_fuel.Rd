@@ -117,7 +117,7 @@ was named, the last operations stage of the month (54.34). The Axis uses the
 line with rolling stock it bought
 with \code{buy_rolling_stock()}: 250 stores and 100 fuel at a rail hex for 300 tons a
 stage, on at least five connected hexes it controls (those its combat units went
-through last, 54.41, F207), in its truck convoy movement phase (F206), never on the Barce line
+through last, 54.41, F207), in the naval convoy stage (54.43, F206), never on the Barce line
 and never with new track (54.4, 54.42, 54.43, 54.45, 54.46). \code{rail_load_ok()} is
 the test of what a train carries.
 
