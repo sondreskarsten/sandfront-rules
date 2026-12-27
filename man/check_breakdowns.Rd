@@ -45,7 +45,7 @@ units that stopped in one hex.}
 
 \item{released}{Whether the unit has been released.}
 
-\item{halts}{Which of the two stops when a detachment is made during movement (19.44).}
+\item{halts}{Which of the two stops when a unit that is not assigned is detached during movement (19.44).}
 
 \item{units}{Unit numbers or names; the others end up attached to the first.}
 

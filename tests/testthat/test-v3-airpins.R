@@ -46,7 +46,7 @@ test_that("40.54, 40.65: only planes with the cannon strafe armor, and infantry 
     add_custom_unit("Panzer", "German", "C2004", strength_of("Pz III H", 5), category = "tank") |>
     add_planes("Hurricane Mk. IID", 1, "C2002", squadron = "6") |>
     add_planes("Hurricane Mk. I", 12, "C2002", squadron = "73") |>
-    fly_mission("6", "C2004", "strafe") |>
+    fly_mission("6", "C2004", "strafe", configuration = 2) |>
     fly_mission("73", "C2004", "strafe")
   expect_equal(case_of(strafe_target(game, c("6", "73"), "armor", "Panzer")), "40.54")
   expect_equal(case_of(strafe_target(game, "73", "infantry", "Panzer")), "40.54")

@@ -165,13 +165,14 @@ test_that("19.5: the attachment chart", {
   expect_true(attachment_kind_ok("artillery", held = "artillery", side = "allied", formation = "infantry division"))
 })
 
-test_that("19.43, 19.44: detaching costs 1 point each, and in a movement segment one of the two stops", {
+test_that("19.43, 19.44: detaching costs 1 point each, and in a movement segment one of the two stops if the unit is not assigned", {
   game <- brigade() |>
     attach_unit("1 Bn", "Bde HQ")
   apart <- detach_unit(game, "1 Bn")
   expect_true(is.na(apart$units$attached_to[2]))
   expect_equal(apart$units$cp_spent[1:2], c(2, 2))
-  moving <- detach_unit(at_step(game, "movement"), "1 Bn", halts = "parent")
+  expect_false(any(detach_unit(at_step(game, "movement"), "1 Bn", halts = "parent")$units$halted))
+  moving <- edit_unit(game, "1 Bn", assigned_to = NA) |> at_step("movement") |> detach_unit("1 Bn", halts = "parent")
   expect_equal(moving$units$halted, c(TRUE, FALSE, FALSE))
   expect_equal(tail(moving$log$case, 1), "19.44")
   err <- expect_error(move_unit(moving, "Bde HQ", "C2103"), class = "rule_violation")

@@ -56,7 +56,8 @@ fight_planes(
   rolls = NULL,
   night = FALSE,
   pairing = NULL,
-  count = NULL
+  count = NULL,
+  replies = NULL
 )
 
 fire_flak(
@@ -134,7 +135,9 @@ holds one roll for each waiting plane, or the dice are rolled.}
 
 \item{night}{Whether the mission is flown at night.}
 
-\item{aim}{Kind of target the planes are sent against (40.52, 41.12, 30.33).}
+\item{aim}{Kind of target the planes are sent against (40.52, 41.12, 30.33): a
+target of \code{\link[=bombard]{bombard()}} for bombers, of \code{\link[=strafe]{strafe()}} for strafers. In a game that
+keeps to the sequence of play every bombing and strafing mission names it.}
 
 \item{pilots}{Numbers of the pilots in \code{state$pilots} who fly; the best free
 pilots of the squadron if left out (35.24, 40.16).}
@@ -143,6 +146,9 @@ pilots of the squadron if left out (35.24, 40.16).}
 
 \item{pairing}{For each attacking plane the number of the defending plane it
 attacks; see \code{\link[=match_up]{match_up()}}.}
+
+\item{replies}{For each defending plane the number of the attacking plane it fires
+at (45.24); the first that attacks it if left out or \code{NA}.}
 
 \item{side}{Side that fires.}
 

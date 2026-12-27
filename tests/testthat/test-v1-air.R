@@ -196,7 +196,7 @@ flak_game <- function() {
   strict_air() |> add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "45 Sqn") |> add_planes("167 Maryland", 12, "C2002", squadron = "55 Sqn") |>
     add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> to("air assignment") |>
-    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
+    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb", aim = "units") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
     to("flak")
 }
 

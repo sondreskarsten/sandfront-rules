@@ -4,6 +4,18 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Four independent checkers read 300 findings of the chapter by chapter check again. The faults they found in the package:
+    * Prisoners without a guard are gone at the end of the stage (28.17, 28.23), and detaching a unit from the formation it is
+      assigned to stops neither of them (19.43, 19.44).
+    * The side that is not phasing blows up a dump only when it retreats (54.14).
+    * Replacements are planned in the arrival phase when air or logistics are played, otherwise in the convoy schedule phase (20.63, ruling F129).
+    * `fly_mission()` needs `aim` for a bombing or strafing mission in a strict game (41.12). An offensive patrol attacks the
+      planes that fly into its zone (40.26). Both sides set squadrons aside before the Axis rolls for Malta (33.0).
+    * `air_battle()` and `fight_planes()` take `replies`, the attacker that a defending plane fires at (45.24). An abort no
+      longer multiplies the armed planes (38.43).
+    * `strafe()` takes `configuration`: only configuration 2 of the Hurricane Mk. IID strafes armor (4.44, 40.54).
+    * Flak short of ammunition fires the points it can pay for (50.2). Planes that crash land wait a stage, and the pilot of a
+      lost plane dies or comes back (37.23).
 * A stack that does not fit where it is driven splits: each formation retreats where it finds room, and what finds none
   stands and takes the extra losses (9.35). In a strict game an attached unit moves only with its parent or after
   `detach_unit()`, and a headquarters counts only the units in its own hex as attached (19.12, 19.43). A raider without

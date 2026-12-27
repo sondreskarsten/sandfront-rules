@@ -991,7 +991,7 @@ crowded_roads <- function(state, unit, hexes) {
 #' @param unit,parent,convoy Unit numbers or names; for `check_breakdowns()` also several
 #'   units that stopped in one hex.
 #' @param units Unit numbers or names; the others end up attached to the first.
-#' @param halts Which of the two stops when a detachment is made during movement (19.44).
+#' @param halts Which of the two stops when a unit that is not assigned is detached during movement (19.44).
 #' @param rolls Two dice (11 to 66) for each vehicle type, rating and column of the stack.
 #' @param replacement Unit number or name of the replacement points.
 #' @param guns Unit number or name of the gun points that heavy weapons units need
@@ -1288,7 +1288,8 @@ detach_unit <- function(state, unit, halts = c("unit", "parent")) {
     set_mark(me$unit_id, "split from", over$unit_id, "stage") |>
     note("19.43", me$name, " is detached from ", over$name) |>
     disband_battle_group(over$unit_id)
-  if (current_step(state)$key != "movement") return(state)
+  # 19.43, 19.44: only the detachment of a unit that is not assigned stops one of the two
+  if (current_step(state)$key != "movement" || me$assigned_to %in% over$unit_id) return(state)
   stops <- if (halts == "unit") me else over
   state |>
     set_units(stops$unit_id, halted = TRUE) |>

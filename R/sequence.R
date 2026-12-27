@@ -464,7 +464,9 @@ end_stage <- function(state) {
   # these are cleared. count_construction() counts the stage for every row of state$projects, the
   # pipelines of start_project() among them; work_projects() would count the same rows a second time.
   state <- interrupt_training(drop_refits(state))
+  # 28.17, 28.23: prisoners whom nobody guards when the stage ends escape, not only those left in a retreat
   state <- count_construction(state) |>
+    release_unguarded() |>
     clear_minefields() |>
     check_squadrons()
   # 62.32: whether 42 RTR moved in the stage before its tanks come
