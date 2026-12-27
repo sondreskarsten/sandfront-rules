@@ -398,10 +398,11 @@ train_replacements <- function(state) {
 }
 
 # 20.43 with 17.35: infantry-type points need an infantry battalion at its basic morale in the hex, tank
-# points a tank battalion. Gun points are uncrated, not trained (20.43), and 17.35 names no battalion for them.
+# points a tank battalion. Gun points are uncrated, not trained (20.43), and 17.35 names no battalion for them:
+# open point F155, played as A; under B they need the battalion that instructors() finds for them.
 replacement_instructed <- function(state, me) {
   class <- strength_in(state, me$unit_id)$class
-  if (length(class) > 0 && all(class %in% gun_classes)) return(TRUE)
+  if (length(class) > 0 && all(class %in% gun_classes) && played_reading("F155") == "A") return(TRUE)
   length(instructors(state, me)) > 0
 }
 

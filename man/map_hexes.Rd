@@ -18,7 +18,7 @@ with land on at least a hundredth of it is a land hex. \code{map_sides}: \code{f
 hexside that lies wholly in the sea between two coast hexes (10.21). \code{map_routes}:
 \code{from}, \code{to}, \code{type}, \code{state}.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2220 rows and 3 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2226 rows and 3 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2467 rows and 4 columns.
 }

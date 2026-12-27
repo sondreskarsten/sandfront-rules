@@ -14,7 +14,8 @@ game_new(
   stage = 1,
   logistics = FALSE,
   air = FALSE,
-  strict = TRUE
+  strict = TRUE,
+  version = "spi-1979"
 )
 
 add_units(state, unit_id = 1, hex = "C2002")
@@ -43,6 +44,9 @@ game_log(state, n = 20)
 \item{logistics, air}{Whether the logistics and air games are played.}
 
 \item{strict}{Whether actions are allowed only in their own segment.}
+
+\item{version}{Name of a version of the game, see \code{\link[=versions]{versions()}}; the game
+starts with its readings as rulings.}
 
 \item{state}{A game.}
 
@@ -96,6 +100,7 @@ game$units[game$units$name == "1 Test", c("name", "hex", "cp_spent")]
 \seealso{
 Other game state: 
 \code{\link{crusader_level}()},
+\code{\link{fill_log_sheets}()},
 \code{\link{game_units}()},
 \code{\link{holds}()},
 \code{\link{overstacked}()},

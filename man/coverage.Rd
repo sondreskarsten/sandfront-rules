@@ -28,6 +28,7 @@ dplyr::count(coverage_ledger("15"), disposition)
 \seealso{
 Other rulebook: 
 \code{\link{rule}()},
-\code{\link{rulings}()}
+\code{\link{rulings}()},
+\code{\link{versions}()}
 }
 \concept{rulebook}

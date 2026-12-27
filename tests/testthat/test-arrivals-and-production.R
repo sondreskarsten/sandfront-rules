@@ -115,3 +115,17 @@ test_that("21.61, 21.66: vehicles are not towed from an enemy zone or after a fa
   near <- add_custom_unit(game, "Panzer", "German", "C2101", strength_of("Pz III H", 10), stacking = 3)
   expect_equal(case_of(tow_vehicles(near, "C2102", "Matilda Mk.II", "C2103")), "21.61")
 })
+
+test_that("20.66: a limit per two weeks runs over the first and second, and the third and fourth, weeks of a month", {
+  game <- game_new(turn = 47, logistics = TRUE, strict = FALSE) |> plan_replacements("German", "Armored recce", 2)
+  second <- game
+  second$clock$turn <- 48
+  expect_error(plan_replacements(second, "German", "Armored recce", 1), class = "rule_violation")
+  third <- game
+  third$clock$turn <- 48
+  third <- suppressWarnings(tryCatch(plan_replacements(third, "German", "Armored recce", 1), error = \(e) third))
+  third$clock$turn <- 49
+  third$pool$arrives_turn[third$pool$item == "Armored recce"] <- 48 + sandfront:::replacement_lead("German")
+  expect_no_error(plan_replacements(third, "German", "Armored recce", 2))
+  expect_error(plan_replacements(third, "German", "Armored recce", 3), class = "rule_violation")
+})

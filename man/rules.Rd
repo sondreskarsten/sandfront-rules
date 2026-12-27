@@ -89,7 +89,8 @@ Other rulebook data:
 \code{\link{charts}},
 \code{\link{log_sheets}},
 \code{\link{open_points}},
-\code{\link{order_of_battle}}
+\code{\link{order_of_battle}},
+\code{\link{rule_readings}}
 }
 \concept{rulebook data}
 \keyword{datasets}

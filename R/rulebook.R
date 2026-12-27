@@ -115,10 +115,24 @@ is_d66 <- function(x) !is.na(x) & x == floor(x) & (x %/% 10) %in% 1:6 & (x %% 10
 #' options, `set_rulings()` records other choices in a game and `ruling()` returns
 #' the choice in force. `local_rulings()` puts choices in force until the calling
 #' function ends, which is how the rule functions that take no game are tried
-#' with another reading. A function that reaches a point without a reading stops
+#' with another reading. Given a game, it puts exactly the choices of that game
+#' in force: a function that takes a game plays by the rulings the game records
+#' and by no others. A function that reaches a point without a reading stops
 #' with an error of class `ruling_needed`. A point may have readings and no
 #' default: that is so where the documentation supports none of them, and
 #' `rulings(open = TRUE)` lists those points.
+#'
+#' Every choice has a `standing`, so that a reading that is not the print's is
+#' never taken for one: `print` (an erratum, a chart value or the wording of a
+#' case settles the point), `print-inferred` (settled by the order of authority),
+#' `own-fill` (the print settles nothing and the package follows the literal
+#' wording), `alternative` (another reading that the print bears, which the
+#' package does not follow), `print-open` (a reading at a point that the print
+#' leaves open) and `none`. `held_by` names the other sources that decide for the
+#' choice, from [rule_holders], and `label` puts standing and sources in words.
+#' `effect` is `code` where a function reads the point and `none` where none
+#' does: at such a point the package plays its default whatever is chosen, and
+#' the label of another choice says so.
 #'
 #' @param state A game, or `NULL` for the readings of the package.
 #' @param ... Named choices such as `F13 = "A"`. Where the ruling is a number,
@@ -146,8 +160,35 @@ rulings <- function(state = NULL, open = FALSE) {
   chosen <- if (is.null(state)) active_rulings() else as.list(state$rulings)
   out <- open_points |>
     filter(!is.na(.data$question)) |>
-    mutate(choice = map2_chr(.data$flag, .data$default, \(f, d) as.character(chosen[[f]] %||% d)))
+    mutate(choice = map2_chr(.data$flag, .data$default, \(f, d) as.character(chosen[[f]] %||% d))) |>
+    label_rulings()
   if (open) filter(out, is.na(.data$choice)) else out
+}
+
+standing_labels <- c(
+  print = "Print", "print-inferred" = "Print, our reading", "own-fill" = "Sandfront fill", alternative = "Other reading of the print",
+  "print-open" = "Not settled by the print", variant = "Variant", "optional-print" = "Optional (print)", none = "No reading chosen"
+)
+
+label_rulings <- function(table) {
+  valued <- table$flag %in% rule_points$flag[rule_points$kind == "value"]
+  key <- if_else(valued, "value", table$choice)
+  standing <- rule_readings$standing[match(paste(table$flag, key), paste(rule_readings$flag, rule_readings$reading))]
+  changed <- !is.na(table$choice) & (is.na(table$default) | table$choice != table$default)
+  standing[valued & changed] <- "alternative"
+  standing[is.na(table$choice)] <- "none"
+  holds <- filter(rule_holders, .data$role == "decides", !.data$source %in% c("spi-1979", "sandfront"))
+  held <- map2_chr(table$flag, key, \(f, k) {
+    at <- match(holds$source[holds$flag == f & holds$reading %in% k], rule_sources$source)
+    if (length(at) == 0) NA_character_ else paste(paste0(rule_sources$name[at], ", ", rule_sources$edition[at]), collapse = "; ")
+  })
+  label <- unname(standing_labels[standing])
+  named <- !is.na(held) & !standing %in% c("print", "print-inferred")
+  label[named] <- paste0(label[named], ": ", held[named])
+  effect <- rule_points$effect[match(table$flag, rule_points$flag)]
+  unplayed <- effect == "none" & changed
+  label[unplayed] <- paste0(label[unplayed], " (not played: no function reads this point)")
+  mutate(table, standing = standing, held_by = held, effect = effect, label = label)
 }
 
 #' @rdname rulings
@@ -171,10 +212,11 @@ set_rulings <- function(state, ...) {
 #' @rdname rulings
 #' @export
 ruling <- function(flag = "F9") {
-  row <- filter(open_points, .data$flag == .env$flag, !is.na(.data$question))
-  if (nrow(row) == 0) abort(paste0("There is no open point ", flag, "."), class = "unknown_ruling")
-  choice <- as.character(active_rulings()[[flag]] %||% row$default)
+  defaults <- default_rulings()
+  if (!flag %in% names(defaults)) abort(paste0("There is no open point ", flag, "."), class = "unknown_ruling")
+  choice <- as.character(active_rulings()[[flag]] %||% defaults[[flag]])
   if (!is.na(choice)) return(choice)
+  row <- filter(open_points, .data$flag == .env$flag, !is.na(.data$question))
   options <- c(A = row$a, B = row$b, C = row$c)
   options <- options[!is.na(options)]
   abort(
@@ -185,16 +227,87 @@ ruling <- function(flag = "F9") {
   )
 }
 
+ruling_store <- new.env(parent = emptyenv())
+
+played_readings <- function() {
+  if (is.null(ruling_store$played)) ruling_store$played <- set_names(coalesce(rule_points$default, rule_points$played_as), rule_points$flag)
+  ruling_store$played
+}
+
+played_reading <- function(flag) as.character(active_rulings()[[flag]] %||% played_readings()[[flag]])
+
+default_rulings <- function() {
+  if (is.null(ruling_store$defaults)) ruling_store$defaults <- set_names(rule_points$default, rule_points$flag)
+  ruling_store$defaults
+}
+
+#' Versions of the game
+#'
+#' A version is the print of 1979 with its errata, or that print as another
+#' edition or table reads it: a named set of readings of open points, each with
+#' the source that holds it. `versions()` lists them with what they change:
+#' `readings` counts the points at which the version departs from the print and
+#' `played` those of them that a function reads, so that a game shows them.
+#' `version_rulings()` gives the readings of one version as [set_rulings()] takes
+#' them. [game_new()], [scenario_game()] and [simulate_game()] take `version`; a
+#' game records it and its rulings carry the readings, on top of which single
+#' rulings may be set.
+#'
+#' @param version Name of a version, see `versions()`.
+#'
+#' @returns `versions()` a tibble, `version_rulings()` a named list.
+#' @family rulebook
+#' @export
+#' @examples
+#' versions()
+#' version_rulings("vassal-2.1.0")
+#' rulings(game_new(version = "vassal-2.1.0"))[rulings()$flag == "F130", c("choice", "label")]
+versions <- function() {
+  changes <- left_join(version_readings, select(rule_points, "flag", "effect"), by = "flag")
+  rule_versions |>
+    mutate(readings = map_int(.data$version, \(v) sum(changes$version == v)),
+           played = map_int(.data$version, \(v) sum(changes$version == v & changes$effect == "code")))
+}
+
+#' @rdname versions
+#' @export
+version_rulings <- function(version = "spi-1979") {
+  if (!version %in% rule_versions$version) abort(paste0("There is no version ", version, "."), class = "unknown_version")
+  mine <- filter(version_readings, .data$version == .env$version)
+  if (nrow(mine) == 0) return(list())
+  as.list(set_names(mine$reading, mine$flag))
+}
+
 #' @rdname rulings
 #' @export
 local_rulings <- function(choices = list(), frame = parent.frame()) {
-  if (inherits(choices, "sandfront_game")) choices <- as.list(choices$rulings)
   active <- active_rulings()
+  if (inherits(choices, "sandfront_game")) {
+    own <- as.list(choices$rulings)
+    if (identical(active, own)) return(invisible(active))
+    rlang::local_options(sandfront.rulings = own, .frame = frame)
+    return(invisible(active))
+  }
   if (length(choices) == 0 || identical(active[names(choices)], as.list(choices))) return(invisible(active))
   rlang::local_options(sandfront.rulings = utils::modifyList(active, as.list(choices)), .frame = frame)
 }
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
+
+resolved_rulings <- function(state, played = FALSE) {
+  table <- rulings(state)
+  if (played) table <- filter(table, .data$effect == "code")
+  set_names(table$choice, table$flag)
+}
+
+rules_hash <- function(resolved) {
+  path <- tempfile()
+  on.exit(unlink(path))
+  link <- file(path, "wb")
+  writeLines(sort(paste0(names(resolved), "=", resolved)), link, sep = "\n")
+  close(link)
+  unname(tools::md5sum(path))
+}
 
 #' Rule coverage
 #'

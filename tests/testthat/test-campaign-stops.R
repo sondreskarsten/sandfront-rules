@@ -467,3 +467,56 @@ test_that("35.12: a ground support unit that reacts alone leaves out enemy units
   expect_gt(hex_distance(orders[[1]]$arguments[[2]], "C2008"), 1)
   expect_equal(orders[[1]]$arguments[[3]], sandfront:::unit_of(game, "Panzer")$unit_id)
 })
+
+test_that("22.31, 22.65: the simulated player repairs vehicles in the Tripoli box and does not tow them out of it", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Tank Recovery Squadron", "German", "Tripoli", strength_of()[0, ], "tank recovery", 0) |>
+    add_dump("Tripoli", "axis", fuel = 10, stores = 10)
+  game$vehicles <- tibble::tibble(hex = "Tripoli", nation = "Italian", model = "M 13/40", status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
+  expect_equal(sandfront:::random_orders$squadron_tow(game, "axis"), list())
+  orders <- sandfront:::random_orders$repair_hex(game, "axis")
+  expect_length(orders, 1)
+  expect_equal(orders[[1]]$arguments[[1]], "Tripoli")
+  expect_equal(sandfront:::random_orders$repair_hex(game, "commonwealth"), list())
+  mended <- repair_hex(game, "Tripoli", "axis")
+  expect_equal(sandfront:::random_orders$repair_hex(mended, "axis"), list())
+})
+
+test_that("59.41, 61.33, 61.42, 61.43, 61.6: the simulated player places every pool of the set-up, also after one that is full", {
+  skip_on_cran()
+  game <- scenario_game("Short campaign", printed_map(), logistics = TRUE, air = TRUE)
+  game <- setup_player(sandfront:::place_free_setup(game)$state)$state
+  counts <- c("real", "dummy", "ammunition", "fuel", "stores", "water", "light", "medium", "heavy")
+  expect_equal(sum(as.matrix(setup_pools(game)[counts]), na.rm = TRUE), 0)
+  axis <- dplyr::filter(game$works, side == "axis")
+  expect_setequal(axis$kind, c("airfield", "landing strip"))
+  expect_true(all(hex_xy(axis$hex)$x < hex_xy("A1816")$x))
+  forts <- game$works$hex[game$works$kind == "fortification" & game$works$level > 0]
+  expect_gte(sum(hex_distance(forts, rep("C4807", length(forts))) <= 2), 4)
+  convoys <- dplyr::filter(game$units, category == "truck", side == "commonwealth")
+  expect_equal(c(sum(convoys$light), sum(convoys$medium), sum(convoys$heavy)), c(70, 275, 60))
+})
+
+test_that("62.34: the trucks near Tobruk are a limit on the listed trucks and no pool of their own", {
+  pools <- setup_pools(scenario_game("Operation Crusader", printed_map(), logistics = TRUE, air = TRUE))
+  expect_false(any(grepl("max_within", pools$pool)))
+  trucks <- dplyr::filter(pools, side == "commonwealth", kind == "trucks")
+  expect_equal(c(sum(trucks$light), sum(trucks$medium), sum(trucks$heavy)), c(150, 480, 170))
+})
+
+test_that("63.76, 63.77: the simulated player lays all minefields of The Last Chance, also those listed in rough hexes", {
+  skip_on_cran()
+  game <- sandfront:::place_free_setup(scenario_game("The Last Chance", printed_map(), logistics = TRUE, air = TRUE))$state
+  game$setup_pools <- dplyr::filter(game$setup_pools, kind == "minefield")
+  repeat {
+    orders <- sandfront:::setup_orders$works(game)
+    if (length(orders) == 0) break
+    game <- sandfront:::carry_out(game, orders[[1]])$state
+  }
+  expect_equal(sum(game$setup_pools$real + game$setup_pools$dummy), 0)
+  mines <- dplyr::filter(game$works, grepl("minefield", kind))
+  expect_equal(c(table(mines$kind, mines$side)), c(7, 18, 5, 10))
+  listed <- c("D3233", "D3133", "D3032", "D2933", "D2833", "D2733", "D2632", "D2633", "D2533", "D2429", "D2433", "D2831", "D2832", "D2731")
+  expect_true(all(listed %in% mines$hex[mines$side == "axis"]))
+  expect_equal(construction_site_ok("minefield", "rough"), FALSE)
+})

@@ -23,6 +23,7 @@ overstacked(game_new())
 \seealso{
 Other game state: 
 \code{\link{crusader_level}()},
+\code{\link{fill_log_sheets}()},
 \code{\link{game_new}()},
 \code{\link{game_units}()},
 \code{\link{holds}()},

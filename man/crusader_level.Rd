@@ -71,6 +71,7 @@ may_withdraw_again(turn = 59, returned_turn = 36)
 }
 \seealso{
 Other game state: 
+\code{\link{fill_log_sheets}()},
 \code{\link{game_new}()},
 \code{\link{game_units}()},
 \code{\link{holds}()},

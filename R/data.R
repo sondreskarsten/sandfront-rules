@@ -92,6 +92,62 @@
 #' @rdname open_points
 "resolutions"
 
+#' Readings of the open points and who holds them
+#'
+#' The catalogue behind the labels of [rulings()]. `rule_points` has one row for
+#' each open point with a question: its `kind` (`reading` for a choice between
+#' readings, `value` where the ruling is a number), `status`, `default`,
+#' `basis`, `played_as` (the reading the package plays at a point that has no
+#' default, until a ruling is set) and `effect`: `code` where a function reads the point, `none` where
+#' the choice changes nothing in a game yet. `rule_readings` has one row for each reading of a point, in the
+#' words of this package, with its `standing`:
+#'
+#' * `print`: an erratum, a chart value or the wording of a case settles it.
+#' * `print-inferred`: the order of authority settles it.
+#' * `own-fill`: the print settles nothing; the package follows this reading,
+#'   the literal wording, so that a game can be played.
+#' * `alternative`: the print bears the reading and the package does not follow
+#'   it.
+#' * `print-open`: a reading at a point that the print leaves open.
+#'
+#' `rule_sources` lists the editions that readings are taken from, with `url`,
+#' `licence`, what of their text may be used (`text_use`) and `authority`:
+#' `base` for the print and its errata, `fill` for this package, `variant` for
+#' every other source. `rule_holders` has one row for each source and reading:
+#' `role` is `decides` where the source follows the reading and `lists` where
+#' it names it among others, `locator` says where, and `verdict` how the
+#' reading stands to the print (`is-print`, `is-erratum`, `departs`,
+#' `print-silent`, `misreading`, `not-compared`). A reading that several
+#' sources share has several rows. Only a source of authority `base` or `fill`
+#' gives a default. `rule_versions` names the versions of the game, see
+#' [versions()], and `version_readings` the readings in which each departs from
+#' the print, with the source that decides for the reading. The same tables are in the folder `variants` of the
+#' installed package as text files, for other programs.
+#'
+#' @format Tibbles.
+#' @source `data-raw/variants.R`.
+#' @family rulebook data
+#' @examples
+#' dplyr::count(rule_readings, standing)
+#' rule_holders[rule_holders$flag == "F20", ]
+#' rulings()[rulings()$flag == "F20", c("flag", "choice", "standing", "held_by", "label")]
+"rule_readings"
+
+#' @rdname rule_readings
+"rule_points"
+
+#' @rdname rule_readings
+"rule_sources"
+
+#' @rdname rule_readings
+"rule_holders"
+
+#' @rdname rule_readings
+"rule_versions"
+
+#' @rdname rule_readings
+"version_readings"
+
 #' Charts and tables
 #'
 #' `charts` holds the 78 charts as printed, by number; chart 4.44 holds the key
@@ -167,8 +223,9 @@
 #' The 13 printed forms on which players keep their records (4.5), as data:
 #' `log_sheets` has the forms, `log_sheet_fields` everything printed on them. The
 #' cover of the sheets calls the forms suggestions. The state of a game holds
-#' the values itself; no function fills in a form. `held_in` names the column of a
-#' game (`table$column`) or the function that gives the value.
+#' the values itself, and [fill_log_sheets()] writes them out as tables. `held_in` names the
+#' column of a game (`table$column`) or the function that gives the value, `filled_in` the
+#' column of the filled sheets.
 #'
 #' The truck capacities printed on the form `"trucks"` equal those of chart 54.2
 #' and are left out.
@@ -182,8 +239,9 @@
 #'   as printed), `type`, `symbol` (of a unit box), `rows` (rows to write in), `copies`
 #'   (times the column is printed), `lines` (writing lines in a row), `note`,
 #'   `held_in` (missing for blank cells, the number of a dump, which has no effect
-#'   (4.55), and the requisition form, a message between players of one side) and
-#'   `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
+#'   (4.55), and the requisition form, a message between players of one side),
+#'   `filled_in` (missing for the numbers of dump and prisoner markers, which the game
+#'   does not hold) and `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
 #'   print leaves unclear; `one_per`, `type` and `note` are this package's words.
 #' @source The log sheets of the 1979 game, read from scans; `data-raw/log-sheets.R`.
 #' @family rulebook data

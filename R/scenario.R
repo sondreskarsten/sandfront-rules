@@ -25,6 +25,9 @@
 #' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
 #' @param map A map, see [campaign_map()].
 #' @param logistics,air,strict See [game_new()].
+#' @param rulings Named list of choices on open points, as for [set_rulings()];
+#'   the scenario is set up by them and the game records them.
+#' @param version Name of a version of the game, see [versions()].
 #'
 #' @returns A tibble; `scenario_game()` a game.
 #' @family game state
@@ -859,12 +862,14 @@ start_supplies <- function(state, group) {
 
 #' @rdname scenario_list
 #' @export
-scenario_game <- function(name = "Graziani's Offensive", map = example_map(), logistics = FALSE, air = FALSE, strict = TRUE) {
+scenario_game <- function(name = "Graziani's Offensive", map = example_map(), logistics = FALSE, air = FALSE, strict = TRUE, rulings = list(), version = "spi-1979") {
   listed <- scenario_list()
   row <- match(name, listed$name)
   group <- scenario_group(name)
   setup <- scenario_setup(name)
-  state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict)
+  state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict, version)
+  state <- do.call(set_rulings, c(list(state), rulings))
+  local_rulings(state)
   state$options$scenario <- name
   state$options$group <- listed$group[row]
   state$options$setup_group <- group$group
@@ -1376,6 +1381,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     }
     for (label in names(convoys)) {
       if (!is.list(convoys[[label]]) || is.null(convoys[[label]]$medium)) next
+      # 62.34: this entry is the most of the listed trucks that may start near Tobruk, not trucks of its own.
+      if (str_starts(label, "max_within")) next
       airfield <- str_detect(label, "air facilit")
       if (airfield && !air) next
       add(side, paste("trucks:", label), "trucks", if (!air && number == 2) "61.71" else cases$trucks[[side]], truck_area(label), trucks = convoys[[label]],
@@ -1489,8 +1496,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
 #' `place_setup_work()` places fortifications, air facilities, repair facilities
 #' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
-#' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
-#' minefield could be built. `setup_open_items()` lists what must still be done,
+#' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not
+#' list by number must be one where a minefield could be built. `setup_open_items()` lists what must still be done,
 #' and `require_setup_complete()` stops play until all dumps are placed (61.36).
 #' All of them stop with a rule violation once play has begun (59.2).
 #'
@@ -1858,7 +1865,7 @@ place_setup_work <- function(state, side = "commonwealth", pool = "fortification
   require_rule(if (dummy) spec$dummy >= 1 else spec$real >= 1, spec$case, "Nothing of that kind is left in this pool.")
   kind <- if (dummy) paste("dummy", spec$kind) else spec$kind
   require_rule(!any(state$works$hex == hex & state$works$kind %in% c(spec$kind, paste("dummy", spec$kind))), spec$case, paste("There is one in", hex, "already."))
-  if (spec$kind == "minefield" && hex %in% state$map$hexes$hex) {
+  if (spec$kind == "minefield" && hex %in% state$map$hexes$hex && !hex %in% setup_area(spec$area)$hexes) {
     place <- state$map$hexes[match(hex, state$map$hexes$hex), ]
     require_rule(construction_site_ok(kind, place$terrain, place$place, place$coastal), "63.77", paste("No minefield can be built in", hex))
   }
@@ -2723,6 +2730,13 @@ place_free_setup <- function(state) {
 #'   one was saved to, to play on from; `NULL` starts a new game.
 #' @param file Path of a file the run is saved to with [saveRDS()] after every
 #'   operations stage, or `NULL` to save nothing.
+#' @param version Name of a version of the game, see [versions()]. `settings`
+#'   record it.
+#' @param rulings Named list of choices on open points, as for [set_rulings()].
+#'   The game records them, and `settings` holds the choice in force at every
+#'   point (`rulings`), a hash of those that a function reads (`rules_hash`) and how many of them have
+#'   which standing (`standings`, see [rulings()]). `simulate_game()` stops
+#'   when rulings are in force that no game records.
 #' @param place_free Whether the set-up entries without a printed hex are
 #'   placed at random before play; `FALSE` leaves them off the map.
 #' @param state A game.
@@ -2757,14 +2771,17 @@ place_free_setup <- function(state) {
 #' more$stages
 #' }
 simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = Inf, max_units = Inf, combat = TRUE,
-                          resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player) {
+                          resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player, rulings = list(), version = "spi-1979") {
+  if (length(active_rulings()) > 0) {
+    abort(c("Rulings are set outside the game.", i = "Give them as `rulings`, so that the game records them."), class = "ambient_rulings")
+  }
   dice <- if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (is.null(dice)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", dice, envir = globalenv()))
   run <- if (is.character(resume)) readRDS(resume) else resume
   if (is.null(run)) {
     set.seed(seed, "Mersenne-Twister", "Inversion", "Rejection")
     choices <- choice_stream()
-    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices)
+    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings, version)
   } else {
     assign(".Random.seed", run$rng, envir = globalenv())
     choices <- choice_stream(run$choices)
@@ -2785,8 +2802,8 @@ choice_stream <- function(seed = NULL) {
   stream
 }
 
-simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices) {
-  state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air)
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings = list(), version = "spi-1979") {
+  state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air, rulings = rulings, version = version)
   placement <- NULL
   tally <- NULL
   if (place_free) {
@@ -2829,7 +2846,8 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   state$options$play <- list(budget = budget, combat = combat, tries = moves)
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
   list(scenario = name, game = state, invariants = checks, units = units, orders = tally, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
-       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share),
+       settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share,
+                       version = state$version, rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE)), standings = table(rulings(state)$standing)),
        rng = get(".Random.seed", envir = globalenv()), choices = choices$seed, placement = placement)
 }
 

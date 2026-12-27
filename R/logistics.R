@@ -226,12 +226,13 @@ ammunition_loads <- function(state, ids) {
   table <- state$strength[which(state$strength$unit_id %in% ids & state$strength$toe > 0), ]
   heavy <- heavy_infantry(state, ids)[match(table$unit_id, ids)]
   can <- function(rating) coalesce(table[[rating]], 0) > 0
-  rate <- pmax(
+  rates <- list(
     if_else(can("barrage"), ammunition_use(1, "barrage"), 0),
     if_else(can("anti_armor"), ammunition_use(1, "anti-armor"), 0),
     if_else(can("anti_air"), ammunition_use(1, "anti-air"), 0),
     if_else(can("close_assault_attack") | can("close_assault_defense"), ammunition_use(1, "assault", table$class, heavy), 0)
   )
+  rate <- if (played_reading("F154") == "B") reduce(rates, `+`) else do.call(pmax, rates)
   need <- sum_by(rate * table$toe, match(table$unit_id, ids), length(ids))
   if_else(units$category %in% c("truck", "sgsu", "replacement", "raider"), 0, need)
 }
@@ -1440,7 +1441,9 @@ plan_replacements <- function(state, nation = "German", item = "Infantry", point
   booked <- filter(state$pool, .data$nation == .env$nation, .data$item == .env$item, !.data$lane %in% 0)
   planned_turn <- booked$arrives_turn - replacement_lead(nation)
   month <- turn_date(turn)$month
-  span <- switch(limits$per, game_turn = planned_turn == turn, two_weeks = planned_turn >= turn - 1,
+  half <- ceiling(turn_date(turn)$week / 2)
+  span <- switch(limits$per, game_turn = planned_turn == turn,
+                 two_weeks = map_lgl(planned_turn, \(t) turn_date(t)$month == month && ceiling(turn_date(t)$week / 2) == half && abs(turn - t) < 4),
                  month = map_lgl(planned_turn, \(t) turn_date(t)$month == month && turn - t < 6))
   require_rule(is.na(limits$max) || sum(booked$points[span]) + points <= limits$max, "20.61", paste0("At most ", limits$max, " ", item, " per ", str_replace(limits$per, "_", " ")))
   require_rule(sum(booked$points) + points <= limits$total, "20.61", paste("The pool holds", limits$total, item, "for the whole game."))
