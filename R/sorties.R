@@ -520,7 +520,8 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   if (!transfer && !extra) {
     aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
     limit <- squadron_capacity(mine$nation, state$clock$turn)[["ready"]]
-    require_rule(aloft + count <= limit, "37.24", paste(squadron, "flies", limit, "planes at a time; the others are its reserve."))
+    busy <- scramblers(state, squadron)
+    require_rule(aloft + busy + count <= limit, "37.24", paste(squadron, "flies", limit, "planes at a time; the others are its reserve."))
   }
   place <- facility_at(state, mine$base, mine$plane)
   if (!is.null(place)) {
@@ -594,6 +595,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
     homeward <- !bomber_shares_ok(before) && base_region(hex) %in% if (state$clock$turn < 35) c("Italy", "Sicily", "Crete") else "Crete"
     require_rule(homeward, "43.1", "Too few German bombers would be based in Italy, Sicily and Crete.")
   }
+  if (transfer) state <- set_mark(state, squadron, paste("in transfer to", hex), count, "segment")
   key <- flight_key(squadron, hex)
   if (night && !transfer) state <- set_mark(state, key, "night", 1, "stage")
   if (!is.null(aim) && !transfer) state <- set_mark(state, key, paste("aim", aim), 1, "stage")
@@ -1684,6 +1686,12 @@ decline_air_combat <- function(state, hex) {
   note(state, "45.14", "neither side starts air combat over ", hex, "; all planes go home and their missions are cancelled")
 }
 
+# Planes of a squadron that wait to scramble, and those that scrambled without contact in this stage.
+scramblers <- function(state, squadron) {
+  waiting <- filter(state$marks, .data$mark == "scramble assigned", .data$subject %in% paste(.env$squadron, state$planes$plane[state$planes$squadron == .env$squadron]))
+  sum(waiting$value) + get_mark(state, squadron, "scrambled in vain")
+}
+
 #' @rdname add_sgsu
 #' @export
 assign_scramble <- function(state, squadron, count = NULL, night = FALSE, plane = NULL) {
@@ -1694,8 +1702,9 @@ assign_scramble <- function(state, squadron, count = NULL, night = FALSE, plane 
   require_rule(able, if (night) "41.46" else "40.31", paste(mine$plane, "may not scramble", if (night) "at night." else "by day."))
   require_rule(get_mark(state, squadron, "role") %in% c(0, 1), "39.16", paste(squadron, "flies strategic missions this game-turn."))
   held <- get_mark(state, paste(squadron, mine$plane), "scramble assigned")
+  mending <- get_mark(state, squadron, paste("repaired", state$clock$turn))
   aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
-  ready <- min(mine$fuelled, mine$refitted, squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft) - held
+  ready <- min(min(mine$fuelled, mine$refitted, mine$count - mending) - held, squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft - scramblers(state, squadron))
   count <- count %||% ready
   require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", max(ready, 0), "planes ready."))
   set_mark(state, paste(squadron, mine$plane), "scramble assigned", held + count, "stage") |>
@@ -1730,6 +1739,8 @@ scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALS
   require_rule(!any(storms %in% c("sandstorm", "rainstorm")), "37.22", "No plane flies into or out of a storm.")
   require_rule(get_mark(state, squadron, "role") %in% c(0, 1), "39.16", paste(squadron, "flies strategic missions this game-turn."))
   require_rule(state$clock$turn >= get_mark(state, squadron, "usable from"), "35.27", paste(squadron, "flies a game-turn after its capture."))
+  elsewhere <- filter(state$marks, .data$subject == .env$squadron, str_starts(.data$mark, "scrambled to "), .data$mark != paste("scrambled to", .env$hex))
+  require_rule(nrow(elsewhere) == 0, "40.34", paste(squadron, "scrambles to one hex and is not split."))
   mending <- get_mark(state, squadron, paste("repaired", state$clock$turn))
   aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
   room <- squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft - get_mark(state, squadron, "scrambled in vain")
@@ -1739,7 +1750,8 @@ scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALS
   require_rule(assigned > 0 || !state$options$strict, "40.32", paste("Only planes assigned to scramble may take off; see assign_scramble() for", squadron))
   if (assigned > 0) ready <- min(ready, assigned)
   require_rule(ready > 0, "37.15", paste(squadron, "has no planes ready."))
-  state <- set_mark(state, paste(squadron, mine$plane), "scramble assigned", 0, "stage")
+  state <- set_mark(state, paste(squadron, mine$plane), "scramble assigned", 0, "stage") |>
+    set_mark(squadron, paste("scrambled to", hex), 1, "stage")
   made <- scramble(hex_distance(mine$base, hex), roll, night)
   state$planes$refitted[row] <- mine$refitted - ready
   state$planes$fuelled[row] <- mine$fuelled - ready
@@ -1767,15 +1779,29 @@ intercept_mission <- function(state, squadron, target, path, rolls = NULL, pairi
   mates <- fighter_rows(state, at, state$planes$side[a[1]])
   zone <- air_zone(sum(state$planes$count[mates][state$planes$mission[mates] == "CAP-O"]), any(flight_mark(state, a, "night") > 0))
   require_rule(zone, "40.23", "Three fighters on offensive patrol by day have an air zone.")
+  # 42.12: planes on a transfer land at once, and are met on their way in the segment in which they fly
+  moved <- in_transfer(state, target)
+  state$planes[moved, c("mission", "target")] <- list("transfer", state$planes$base[moved])
   d <- flying_rows(state, target)
   require_rule(all(flight_mark(state, d, "night") == 0), "39.44", "Night missions are not intercepted.")
   crossed <- keep(hex_id(path), on_map)
   require_rule(length(crossed) > 0 && any(map_lgl(crossed, \(h) hex_distance(at, h) <= 1)), "40.27", "The path stays out of the air zone.")
   require_rule(get_mark(state, squadron, "intercepted") == 0, "40.27", paste(squadron, "has intercepted a mission this stage."))
-  state |>
+  state <- state |>
     set_mark(squadron, "intercepted", 1, "stage") |>
     note("40.27", squadron, " intercepts ", paste(target, collapse = ", ")) |>
     meet_mission(a, d, rolls, pairing)
+  state$planes[state$planes$mission %in% "transfer", c("mission", "target")] <- NA_character_
+  state
+}
+
+in_transfer <- function(state, squadrons) {
+  sent <- filter(state$marks, .data$subject %in% .env$squadrons, str_starts(.data$mark, "in transfer to "))
+  rows <- map_int(seq_len(nrow(sent)), \(i) {
+    landed <- state$planes$squadron == sent$subject[i] & state$planes$base == str_remove(sent$mark[i], "in transfer to ") & is.na(state$planes$mission)
+    max(which(landed), 0L)
+  })
+  rows[rows > 0]
 }
 
 # 45.15, 45.18: an intercepted mission is met with its escort. The fighters fight a first wave in which the larger side is

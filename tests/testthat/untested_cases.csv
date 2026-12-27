@@ -20,22 +20,18 @@ case,reason,see
 5.1,description,
 6.0,description,
 6.12,chart,
-6.16,description,
 6.2,heading,
 6.25,same as,17.22
 7.0,heading,
 7.13,chart,
-7.15,same as,7.14
 8.2,heading,
 8.49,same as,15.35
 8.5,heading,
-8.81,same as,8.85
+8.81,partly,8.85
 8.99,counters and records,
 9.11,counters and records,
-9.15,same as,9.16
 9.22,chart,
 9.23,description,
-9.24,chart,
 10.16,nothing is forbidden,
 11.11,description,
 11.12,description,
@@ -44,68 +40,55 @@ case,reason,see
 11.3,heading,
 11.31,same as,11.32
 11.36,counters and records,
-12.21,same as,12.22
+12.21,partly,12.22
 12.35,nothing is forbidden,
 12.41,same as,12.46
-12.42,same as,12.46
 12.52,same as,12.51
-13.21,same as,13.22
+13.21,partly,13.22
 13.27,description,
 14.24,same as,50.14
 14.25,nothing is forbidden,
-14.31,same as,14.34
 14.41,same as,14.43
 14.42,description,
 14.46,counters and records,
-14.54,same as,14.53
 14.55,description,
 15.11,same as,15.54
 15.14,description,
 15.31,same as,15.35
 15.5,heading,
-15.55,same as,19.41
 15.6,heading,
-15.61,same as,15.62
+15.61,partly,15.62
 15.71,same as,15.73
 15.72,same as,15.73
 15.75,same as,15.73
-15.76,same as,15.74
-15.86,same as,15.87
 15.94,counters and records,
-16.0,description,
-16.31,same as,16.33
+16.31,partly,16.33
 17.0,description,
 17.31,description,
 17.37,description,
-17.53,same as,17.54
-19.14,same as,19.13
-19.22,same as,19.21
-19.24,same as,24.79
+19.24,not built,
 19.4,description,
 19.67,description,
 20.0,description,
 20.13,same as,20.12
 20.2,description,
 20.22,description,
-20.23,description,
-20.24,description,
-20.48,same as,20.45
+20.23,same as,20.66
+20.24,same as,20.78
 20.6,heading,
 20.71,description,
 20.75,nothing is forbidden,
 20.8,same as,20.82
-21.13,same as,21.12
 21.21,chart,
 21.42,counters and records,
 21.51,description,
 22.0,description,
 22.4,same as,22.41
 24.0,description,
-24.14,same as,24.24
 24.41,same as,24.42
-24.47,no function allows it,
+24.47,no order does it,
 24.5,description,
-24.6,description,
+24.6,same as,24.66
 26.0,description,
 26.12,description,
 27.0,description,
@@ -114,21 +97,18 @@ case,reason,see
 27.51,description,
 28.21,same as,28.22
 30.0,description,
-30.21,same as,30.25
-30.31,same as,30.32
+30.31,partly,30.32
 32.2,heading,
-32.31,same as,32.36
+32.31,partly,32.36
 32.41,chart,
 32.51,description,
 32.53,same as,32.54
-32.56,same as,32.55
+32.56,partly,32.55
 32.71,same as,32.73
 34.14,description,
-34.16,description,
-34.17,description,
+34.17,same as,38.21
 34.19,description,
 34.22,same as,34.21
-34.23,same as,40.13
 34.32,description,
 34.36,description,
 34.71,counters and records,
@@ -137,138 +117,95 @@ case,reason,see
 34.74,counters and records,
 34.75,counters and records,
 34.8,description,
-35.0,description,
+35.0,same as,35.21
 35.11,same as,35.12
 35.13,same as,34.82
 35.15,description,
-35.16,same as,24.13
 35.24,description,
-35.25,same as,35.22
+35.25,partly,35.22
 35.29,counters and records,
 36.0,description,
 36.11,description,
 36.16,description,
 37.0,description,
-37.12,same as,37.13
 37.14,description,
 38.0,description,
 38.1,description,
 38.3,same as,38.31
-38.33,same as,38.35
-38.42,same as,38.43
+38.33,partly,38.35
 38.46,counters and records,
-38.47,same as,38.44
 39.0,description,
 39.12,counters and records,
-39.14,same as,39.16
 39.17,counters and records,
-39.38,same as,39.35
 39.41,same as,39.42
-39.43,same as,41.37
-40.0,description,
 40.3,heading,
-40.51,same as,40.53
-40.64,same as,40.62
 40.71,same as,40.74
-40.72,same as,40.74
+40.72,same as,46.24
 40.73,same as,40.74
-40.76,same as,40.74
-40.94,same as,39.44
 41.15,same as,45.12
 41.3,heading,
 41.43,counters and records,
-41.44,same as,41.47
 41.61,description,
-41.68,same as,41.67
 41.71,description,
-41.82,same as,41.81
 41.83,same as,41.81
-41.84,same as,41.36
 41.86,same as,41.81
 41.9,heading,
-42.12,same as,42.11
-42.15,counters and records,
-42.26,same as,42.52
 42.51,description,
 42.55,description,
 42.56,same as,42.52
 43.0,description,
 43.21,same as,43.22
 44.0,description,
-44.3,no function allows it,
-45.13,same as,5.2
 45.15,same as,45.33
 45.21,description,
 45.22,counters and records,
-45.31,same as,45.32
+45.31,partly,45.32
 45.35,description,
 45.61,description,
-45.64,same as,45.63
 46.11,description,
-46.12,same as,15.17
-46.15,description,
-46.23,same as,5.2
 46.25,same as,46.27
 47.0,description,
-47.52,same as,47.51
-47.53,chart,
+47.52,same as,59.62
+47.53,partly,47.51
 47.6,heading,
-47.63,same as,47.62
+47.63,partly,47.62
 49.0,description,
 49.11,description,
 51.0,description,
-51.14,same as,24.24
 52.0,description,
 53.0,description,
 53.13,description,
 54.11,description,
 54.4,heading,
 54.46,same as,54.45
-55.16,same as,55.15
+55.16,same as,56.27
 55.2,heading,
 56.0,description,
 56.13,same as,41.67
 56.26,same as,41.67
 56.3,heading,
-58.1,heading,
 58.2,heading,
-58.41,same as,58.42
 59.12,description,
 59.33,same as,59.32
 59.34,description,
 59.35,same as,36.12
 59.51,description,
-59.61,same as,58.42
 59.64,same as,19.41
-59.65,same as,32.16
+59.65,partly,32.16
 60.21,description,
-60.33,chart,
-60.41,chart,
-60.43,chart,
-60.5,chart,
+60.41,description,
 60.91,description,
 61.1,description,
-61.34,chart,
-61.35,chart,
 61.45,same as,20.12
-61.71,chart,
 62.33,same as,59.31
-62.36,chart,
 62.38,same as,20.12
 62.43,same as,59.31
-62.44,chart,
 62.61,description,
 63.1,description,
-63.34,chart,
-63.35,same as,63.45
-63.36,same as,62.47
-63.37,chart,
-63.44,chart,
 63.75,same as,63.76
-63.81,chart,
+63.81,partly,63.35
 64.1,description,
 64.3,description,
-64.4,same as,7.14
+64.4,partly,7.14
 64.51,nothing is forbidden,
-64.52,same as,44.28
-64.6,same as,58.42
+64.6,partly,58.42

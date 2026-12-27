@@ -503,6 +503,7 @@ random_orders <- list(
     list(order_of("send_malta_flak", pick_some(malta_fields), heavy = 1))
   },
   rebuild_air_facility = function(state, side) {
+    if (!scenario_allows(state, "malta construction", "commonwealth")) return(list())
     hurt <- filter(state$works, .data$hex %in% malta_fields, .data$level < .data$max_level)
     map(hurt$hex, \(field) order_of("rebuild_air_facility", field))
   },
@@ -1069,7 +1070,8 @@ random_orders <- list(
   intercept_mission = function(state, side) {
     flown <- busy_planes(state)
     mine <- filter(flown, .data$side == .env$side, .data$mission == "CAP-O", on_map(.data$target), .data$count >= 3)
-    foes <- filter(flown, .data$side != .env$side, on_map(.data$target), on_map(.data$base))
+    moved <- in_transfer(state, unique(state$planes$squadron[state$planes$side != side]))
+    foes <- bind_rows(flown, mutate(state$planes[moved, ], target = .data$base)) |> filter(.data$side != .env$side, on_map(.data$target), on_map(.data$base))
     out <- list()
     for (i in seq_len(nrow(mine))) {
       near <- foes[hex_distance(rep(mine$target[i], nrow(foes)), foes$target) <= 1, ]

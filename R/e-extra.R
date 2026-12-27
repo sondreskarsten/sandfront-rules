@@ -331,6 +331,7 @@ rebuild_air_facility <- function(state, facility = "Luqa", standard = 6, roll = 
     levels <- charts[["44.5"]]$levels_built_or_repaired[[roll]]
     return(set_mark(state, facility, "levels to build", levels, "turn") |> note("36.5", levels, " levels may be rebuilt at the Commonwealth off-map fields"))
   }
+  require_scenario(state, "malta construction", "commonwealth")
   row <- which(state$works$hex == facility & state$works$kind %in% air_facilities)
   require_rule(length(row) == 1, "44.12", paste(facility, "is no air facility on Malta; none may be built."))
   after <- rebuild_malta(state$works$level[row], min(standard, state$works$max_level[row]), roll)

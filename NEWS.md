@@ -11,9 +11,13 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   the printed page. Units with a parenthesized close assault rating that take part take at most a quarter of the losses, by
   raw points, and only if their owner names them (15.17). The Axis lays no new railway (54.42). `assign_scramble()` keeps
   fighters back for a scramble: they fly nothing else in the stage, and in a strict game only they may scramble (40.31,
-  40.32); `simulate_game()` plays it.
-* Every rule case now has a test under its number or a row in `tests/testthat/untested_cases.csv` with the reason: a
-  description, a heading, a matter of counters and records, a chart, or another case with the same rule, which is named.
+  40.32); `simulate_game()` plays it, and a squadron scrambles to one hex (40.34).
+* Four faults found by reading each untested case against the code: nobody builds on Malta before the date of the scenario
+  (61.34, 60.46); in an assault from two hexes a unit alone in one of them uses its rating in parentheses (15.17); The Last
+  Chance gives the Commonwealth ten supply dumps, five at most at the front and one at each of three named hexes, and not
+  fifteen (63.35); `intercept_mission()` meets planes on a transfer in the segment in which they fly (42.12).
+* Every rule case has a test that names it or a row in `tests/testthat/untested_cases.csv` with the reason: a description,
+  a heading, a matter of counters and records, a chart, or another case whose test holds the same rule, wholly or partly.
 * Three things printed on sheet A and on chart 54.12 were missing; all were found by comparing the package with the Vassal module of the game and then read on the scan of the print. Malta has four airfields, each of level 6, and two places for flying boats: Safi, the flying boat basin of Kalafrana (3) and the alighting area of Valetta (1) are now set up beside Luqa, Takali and Hal Far (44.11, 44.12), so that a scenario that starts with Malta at full capacity has 24 airfield levels and not 18. The four off-map boxes carry printed anti-aircraft points, Tunis 15, Gabes 10, Tripoli 26 and Tripolitania 10: `scenario_game()` now sets them and `fire_flak()` adds them to the guns in the box (8.87, 46.21). The first row of chart 54.12 stands for each of the four boxes and not for Tunis and Tripoli only; `dump_capacity()` already treated every box alike, the row is renamed and the note on drawing water is added.
 * Versions of the game: `versions()` lists `spi-1979` (the print with its errata), `vassal-2.1.0` (the Vassal module with its rulebook edition of July 2021) and `valefisk-video`, each with the number of readings in which it departs from the print and how many of them a function plays. `game_new()`, `scenario_game()` and `simulate_game()` take `version`; the game starts with the version's readings as rulings and `settings$version` records it. New tables `rule_versions` and `version_readings`.
 * Ruling F130 (11.32) is now a choice the functions read: under B, which the edition of 2021 holds, `actual_points()` multiplies raw points by ten. `anti_armor_fire()` converts through `actual_points()`. Default A is unchanged; the same seed gives 1 damage under the print and 25 under `vassal-2.1.0` in the first anti-armor fire of "Graziani's Offensive".
