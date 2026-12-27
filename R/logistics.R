@@ -226,12 +226,13 @@ ammunition_loads <- function(state, ids) {
   table <- state$strength[which(state$strength$unit_id %in% ids & state$strength$toe > 0), ]
   heavy <- heavy_infantry(state, ids)[match(table$unit_id, ids)]
   can <- function(rating) coalesce(table[[rating]], 0) > 0
-  rate <- pmax(
+  rates <- list(
     if_else(can("barrage"), ammunition_use(1, "barrage"), 0),
     if_else(can("anti_armor"), ammunition_use(1, "anti-armor"), 0),
     if_else(can("anti_air"), ammunition_use(1, "anti-air"), 0),
     if_else(can("close_assault_attack") | can("close_assault_defense"), ammunition_use(1, "assault", table$class, heavy), 0)
   )
+  rate <- if (played_reading("F154") == "B") reduce(rates, `+`) else do.call(pmax, rates)
   need <- sum_by(rate * table$toe, match(table$unit_id, ids), length(ids))
   if_else(units$category %in% c("truck", "sgsu", "replacement", "raider"), 0, need)
 }
