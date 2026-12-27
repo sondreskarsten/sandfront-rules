@@ -23,6 +23,11 @@
   behaviour. The simulated Axis player now sends its train to a dump on the line, and no more than fits there; before, the
   order was refused where the easternmost hex had no dump. Found in Valefisk's published errata to his play-through video.
 
+* Three more open points are read by the functions. Under ruling F124 reading B a battalion attached to a force it is
+  not assigned to uses the morale of that force (17.1). Under F126 reading B the light tanks of 16.11 count as recce
+  for the -1 on the patrol survival table (16.33). Under F161 reading B an interrupted stage of training starts the
+  count of training stages again (17.33). The defaults are unchanged.
+
 * Two more open points are read by the functions. Under ruling F121 reading B every headquarters survives the loss of
   its own points as a non-combat headquarters, not only one whose points were guns or vehicles (3.34, 19.63). Under
   F151 reading B a pinned battalion holds the other units of its formation from anti-armor fire and close assault

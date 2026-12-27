@@ -89,6 +89,23 @@ test_that("15.63, 17.1: the largest unit decides, and a battalion with its paren
   expect_equal(differential(joined) - differential(alone), 4)
 })
 
+test_that("17.1, F124: under reading B a battalion attached to a force it is not assigned to uses the morale of that force", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Brigade", "Commonwealth", "C2003", foot(10), stacking = 2, basic_morale = 2) |>
+    add_custom_unit("Battalion", "Commonwealth", "C2003", foot(10), basic_morale = -2) |>
+    add_custom_unit("Fanti", "Italian", "C2004", foot(10)) |>
+    phase("assault", "commonwealth")
+  lent <- edit_unit(game, "Battalion", attached_to = unit(game, "Brigade")$unit_id)
+  local_rulings(lent)
+  expect_equal(sandfront:::unit_morale(lent, "Battalion"), -2)
+  other <- set_rulings(lent, F124 = "B")
+  local_rulings(other)
+  expect_equal(sandfront:::unit_morale(other, "Battalion"), 2)
+  assault <- \(g) close_assault(g, "Battalion", "C2004", attacker_roll = 66, defender_roll = 66, morale_rolls = c(46, 46))
+  differential <- function(g) as.numeric(sub(".*differential (-?[0-9]+),.*", "\\1", game_log(g)$text[game_log(g)$case == "15.79"]))
+  expect_equal(differential(assault(other)) - differential(assault(lent)), 4)
+})
+
 test_that("17.34: six stages raise morale by one, never past the basic rating", {
   expect_equal(train_morale(arrival = -1, basic = 1, stages = 6), 0)
   expect_equal(train_morale(arrival = 1, basic = 2, stages = 6), 2)

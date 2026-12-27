@@ -8,6 +8,17 @@ test_that("16.5: two patrol points and a roll of 4 describe two units", {
   expect_equal(patrol(2, rolls = c(1, 4, 1))$described, 2)
 })
 
+test_that("16.33, F126: under reading B a patrol of light tanks has the -1 of recce on the survival table", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Lights", "Commonwealth", "C2003", strength_of("Mark VI Light", 6), category = "tank") |>
+    add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian"))
+  lost <- \(state) tail(state$log$text[state$log$case == "16.33"], 1)
+  plain <- send_patrol(game, "Lights", "C2004", points = 1, rolls = c(5, 4, 1))
+  expect_match(lost(plain), "1 killed and 0 captured")
+  other <- send_patrol(set_rulings(game, F126 = "B"), "Lights", "C2004", points = 1, rolls = c(5, 4, 1))
+  expect_match(lost(other), "0 killed and 1 captured")
+})
+
 test_that("16.12: two recce points go from hex A against occupied hex B", {
   after <- send_patrol(patrol_game(), "Cars", "C2004", points = 2, rolls = c(1, 4, 1))
   expect_equal(get_mark(after, "C2003", "patrol points sent"), 2)
