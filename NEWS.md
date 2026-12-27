@@ -16,6 +16,14 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   (61.34, 60.46); in an assault from two hexes a unit alone in one of them uses its rating in parentheses (15.17); The Last
   Chance gives the Commonwealth ten supply dumps, five at most at the front and one at each of three named hexes, and not
   fifteen (63.35); `intercept_mission()` meets planes on a transfer in the segment in which they fly (42.12).
+* Faults found when a second reader broke the behaviour behind each new test: a squadron scrambles only from a facility that
+  can still handle it (37.24); planes are not sent against coastal shipping or a kind of target the charts do not list
+  (41.34, 41.12, 40.52); regular missions over a hex are resolved before the night ones (41.44); with abstract supply
+  `reconnoitre_lane()` tells the cargo of a convoy it finds and not a tonnage (47.63); Operation Crusader gives the
+  Commonwealth two landing strips to place in the Giarabub oasis, read as C1014 and the two oases of that name on sheet C
+  (62.33); The Last Chance without logistics no longer sets up the thirteen front line supply units twice, asks for one at
+  each named hex and keeps the two in the rear more than two hexes from the front (63.82); `place_setup_dump()` adds
+  supplies to a dump of the same pool without counting a second dump.
 * Every rule case has a test that names it or a row in `tests/testthat/untested_cases.csv` with the reason: a description,
   a heading, a matter of counters and records, a chart, or another case whose test holds the same rule, wholly or partly.
 * Three things printed on sheet A and on chart 54.12 were missing; all were found by comparing the package with the Vassal module of the game and then read on the scan of the print. Malta has four airfields, each of level 6, and two places for flying boats: Safi, the flying boat basin of Kalafrana (3) and the alighting area of Valetta (1) are now set up beside Luqa, Takali and Hal Far (44.11, 44.12), so that a scenario that starts with Malta at full capacity has 24 airfield levels and not 18. The four off-map boxes carry printed anti-aircraft points, Tunis 15, Gabes 10, Tripoli 26 and Tripolitania 10: `scenario_game()` now sets them and `fire_flak()` adds them to the guns in the box (8.87, 46.21). The first row of chart 54.12 stands for each of the four boxes and not for Tunis and Tripoli only; `dump_capacity()` already treated every box alike, the row is renamed and the note on drawing water is added.

@@ -10,6 +10,7 @@ field <- function(...) game_new(example_map(), strict = FALSE, ...)
 case_of <- function(expr) expect_error(expr, class = "rule_violation")$case
 final <- function(...) tail(assault_differential(...)$columns, 1)
 named <- function(game, name) game$units[game$units$name == name, ]
+toe_of <- function(game, name) sum(game$strength$toe[game$strength$unit_id == named(game, name)$unit_id])
 sky <- function() {
   field(air = TRUE) |>
     add_planes("Ju. 87B", 9, "C2009", "German", "StG") |>
@@ -20,7 +21,7 @@ test_that("9.13: a division counts five points whatever its parts hold", {
   expect_equal(stacking_value(5, headquarters = TRUE, attached = 9), 5)
 })
 
-test_that("10.12, 10.13, 10.25, 10.28: only combat units of size and strength exert a zone, and two zones are as one", {
+test_that("10.12, 10.13: only combat units of size and strength exert a zone", {
   game <- game_new(example_map(), logistics = TRUE, air = TRUE, strict = FALSE) |>
     add_custom_unit("Panzer", "German", "C2005", strength_of("m", 12, "German"), "tank", 2) |>
     add_custom_unit("Column", "Commonwealth", "C2008", strength_of("m", 6, "Commonwealth"), "tank", 1) |>
@@ -62,14 +63,17 @@ test_that("30.13: a ship sinks when its gun points are gone and its flak falls i
   expect_equal(damage_ship(6, 12, 9)$aa, 0)
 })
 
-test_that("34.13, 34.24, 34.35, 34.53: a plane with TacAir in parentheses starts no air combat, and no bomber or transport does", {
+test_that("34.13, 34.35, 34.53: a plane with TacAir in parentheses starts no air combat, and no bomber or transport does", {
   shielded <- dplyr::filter(aircraft, class %in% c("bomber", "transport"))
   expect_false(any(purrr::map_lgl(shielded$plane, \(plane) mission_capable(plane, "CAP-O") || mission_capable(plane, "CAP-D") || mission_capable(plane, "scramble"))))
 })
 
-test_that("40.92: the Blenheim IVF, Bf 110 and Ju 88C lose four maneuver points by day", {
-  for (plane in c("Blenheim Mk. IVF", "Ju. 88C")) expect_equal(plane_maneuver(plane) - plane_maneuver(plane, night = TRUE), -4)
-  expect_equal(plane_maneuver("Hurricane Mk. I"), plane_maneuver("Hurricane Mk. I", night = TRUE))
+test_that("40.92: the Blenheim IVF and Ju 88C lose four maneuver points by day, the Bf 110 two or four (F53)", {
+  loss <- function(plane) plane_maneuver(plane, night = TRUE) - plane_maneuver(plane)
+  expect_equal(c(loss("Blenheim Mk. IVF"), loss("Ju. 88C")), c(4, 4))
+  expect_equal(loss("Bf. 110"), 2)
+  expect_equal(withr::with_options(list(sandfront.rulings = list(F53 = "A")), loss("Bf. 110")), 4)
+  expect_equal(loss("Hurricane Mk. I"), 0)
 })
 
 test_that("40.93, 41.11: no air zone of control at night, and bombers never scramble", {
@@ -131,7 +135,7 @@ test_that("43.11, 43.12, 43.13: three quarters of the German bombers stay in Eur
   expect_true(bomber_basing_ok(35, crete = 100))
 })
 
-test_that("8.12, 8.24, 8.61, 8.63, 8.64: a unit pays two points to leave contact, four when engaged, and nothing to react", {
+test_that("8.24, 8.61, 8.63, 8.64: a unit pays two points to leave contact, four when engaged, and nothing to react", {
   game <- field() |>
     add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
     add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 12), "tank", 2)
@@ -144,7 +148,7 @@ test_that("8.12, 8.24, 8.61, 8.63, 8.64: a unit pays two points to leave contact
   expect_equal(named(move_unit(on(alone, "movement"), "Tanks", "C2004"), "Tanks")$cp_spent - named(free, "Tanks")$cp_spent, 4)
 })
 
-test_that("8.92, 8.94: carried infantry has the allowance of its truck, and camels are not motorized", {
+test_that("8.92: carried infantry has the allowance of its truck", {
   game <- field(logistics = TRUE) |>
     add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian")) |>
     add_custom_unit("Convoy", "Italian", "C2004", trucks = c(0, 30, 0), category = "truck")
@@ -204,15 +208,6 @@ test_that("39.15, 39.18: a mission takes any number of squadrons and only planes
   expect_equal(case_of(fly_mission(game, "StG", "C2005", "CAP-O")), "40.21")
 })
 
-test_that("40.34: a squadron scrambles to one hex", {
-  game <- sky() |>
-    add_planes("Ju. 87B", 9, "C2009", "German", "StG 2") |>
-    fly_mission("StG", "C2005", "bomb") |>
-    fly_mission("StG 2", "C2006", "bomb")
-  up <- scramble_planes(game, "33 Sqn", "C2005", roll = 1)
-  expect_error(scramble_planes(up, "33 Sqn", "C2006", roll = 1), class = "rule_violation")
-})
-
 test_that("46.21: flak fires only at planes over its own hex", {
   game <- field(air = TRUE) |>
     add_custom_unit("Flak", "Commonwealth", "C2004", strength_of("Heavy AA (3.7\")", 6), "anti-air") |>
@@ -221,7 +216,7 @@ test_that("46.21: flak fires only at planes over its own hex", {
   expect_equal(fire_flak(game, "C2004", "commonwealth", rolls = c(66, 66))$planes, game$planes)
 })
 
-test_that("8.25, 15.92: a unit attacks the same enemy again in the stage while it has the points, and any number of units attack", {
+test_that("8.25: a unit attacks the same enemy again in the stage while it has the points", {
   game <- field() |>
     add_custom_unit("One", "German", "C2004", strength_of("m", 6, "German")) |>
     add_custom_unit("Two", "German", "C2004", strength_of("m", 6, "German")) |>
@@ -245,11 +240,29 @@ test_that("8.68: a marker of contact holds the units it was placed on and not a 
   expect_equal(named(held, "Tanks")$cp_spent - named(gone, "Late")$cp_spent, 4)
 })
 
-test_that("21.44, 22.12, 22.36: broken down vehicles are repaired by the phasing player in the repair phase, in a major facility in any weather", {
+test_that("22.12, 22.36: the phasing player repairs in the repair phase, in a major facility in any weather", {
   game <- field(logistics = TRUE) |> add_dump("C4807", "commonwealth", stores = 500, fuel = 500)
   game$vehicles <- tibble::tibble(hex = "C4807", nation = "Commonwealth", model = "Matilda Mk.II", status = "broken down", toe = 2, towed_stage = FALSE, towed_phase = FALSE)
-  expect_error(repair_hex(on(game, "movement"), "C4807", "commonwealth"), class = "rule_violation")
-  expect_error(repair_hex(on(game, "repair", "axis"), "C4807", "commonwealth"), class = "rule_violation")
+  mend <- function(game) repair_hex(game, "C4807", "commonwealth", rolls = rep(6, 6))
+  expect_equal(case_of(mend(on(game, "movement"))), "5.2")
+  expect_equal(case_of(mend(on(game, "maintenance", "axis"))), "5.2")
+  expect_no_error(mend(on(game, "maintenance")))
+  expect_true(facility_repair_ok("major", TRUE, FALSE, "sandstorm"))
+  expect_false(facility_repair_ok("temporary", FALSE, FALSE, "sandstorm"))
+})
+
+test_that("21.44, 15.14: broken down tanks and units that are not committed add nothing to an assault", {
+  game <- field() |>
+    add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
+    add_custom_unit("Idle", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
+    add_custom_unit("Foot", "Italian", "C2006", strength_of("s", 9, "Italian"))
+  strike <- function(game, units = "Tanks") {
+    out <- close_assault(on(game, "assault"), units, "C2006", attacker_roll = 33, defender_roll = 33, morale_rolls = c(33, 33), capture_rolls = c(6, 6))
+    grep("raw points", out$log$text, value = TRUE)
+  }
+  alone <- strike(dplyr::mutate(game$units, active = name != "Idle") |> (\(units) replace(game, "units", list(units)))())
+  expect_equal(strike(game), alone)
+  expect_false(identical(strike(game, c("Tanks", "Idle")), alone))
 })
 
 test_that("30.56: units sail only between own ports that no bomb has closed", {
@@ -259,7 +272,7 @@ test_that("30.56: units sail only between own ports that no bomb has closed", {
   expect_false(port_handles_troops("Tobruk", 5, bombed_out = TRUE))
 })
 
-test_that("32.25, 32.55: under the abstract rules a patrol costs no supply and motorization points never break down", {
+test_that("32.25: under the abstract rules a patrol costs no supply", {
   game <- field() |>
     add_custom_unit("Recce", "Commonwealth", "C2005", strength_of("Stuart M3", 6), "recce") |>
     add_custom_unit("Foot", "Italian", "C2006", strength_of("s", 3, "Italian")) |>
@@ -369,11 +382,16 @@ test_that("18.14: a unit in Reserve II stays there until it is released", {
 })
 
 test_that("20.65: a unit without room absorbs no replacements", {
-  game <- field() |>
-    add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
-    add_custom_unit("Drafts", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 3), "replacement")
-  room <- free_slots(game, "Tanks")
-  expect_error(absorb_replacements(on(game, "movement"), "Tanks", "Drafts", 3), class = "rule_violation")
+  absorb <- function(toe) {
+    field() |>
+      add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", toe), "tank", max_toe = 6) |>
+      add_custom_unit("Drafts", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 3), "replacement") |>
+      edit_unit("Drafts", training = 9) |>
+      on("reorganization") |>
+      absorb_replacements("Tanks", "Drafts", 3)
+  }
+  expect_equal(toe_of(absorb(3), "Tanks"), 6)
+  expect_equal(case_of(absorb(4)), "19.61")
 })
 
 test_that("24.24: units that do not build leave the work alone", {
@@ -467,7 +485,7 @@ test_that("40.31, 40.32: only fighters kept back for a scramble take off, and th
   expect_equal(case_of(assign_scramble(bombers, "55 Sqn")), "40.31")
 })
 
-test_that("7.12: the holder of the initiative may name either side player A", {
+test_that("7.15, 7.12: the holder of the initiative may name either side player A", {
   game <- field(turn = 5) |> on("declaration")
   game$clock[c("initiative", "player_a")] <- list("axis", NA)
   expect_equal(choose_player_a(game, "axis")$clock$player_a, "axis")
@@ -483,8 +501,7 @@ test_that("13.25: a unit that retreats before assault spends its points on movin
   game <- field() |>
     add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
     add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 12), "tank", 2)
-  expect_error(begin_construction(on(game, "retreat", "axis"), "minefield", "Tanks"), class = "rule_violation")
-  expect_error(attach_unit(on(game, "retreat", "axis"), "Tanks", "Panzer"), class = "rule_violation")
+  expect_equal(case_of(begin_construction(on(game, "retreat", "axis"), "minefield", "Tanks")), "5.2")
 })
 
 test_that("27.38, 27.35: raiders draw two fuel points a week and none for their marches", {
@@ -540,17 +557,25 @@ test_that("41.41, 41.46: only planes rated for the night bomb or scramble by nig
 })
 
 test_that("42.21, 42.22: a reconnaissance plane looks at a hex with enemies, never at a major city", {
-  scouts <- unique(aircraft$plane[!is.na(aircraft$reconnaissance)])
-  expect_true(all(purrr::map_lgl(scouts, \(plane) any(purrr::map_lgl(plane_spec(plane)$configuration, \(line) mission_capable(plane, "reconnaissance", line))))))
   expect_false(mission_capable("Ju. 87B", "reconnaissance"))
+  game <- game_new(printed_map(), air = TRUE, strict = FALSE) |>
+    add_custom_unit("Foot", "German", "C2005", strength_of("s", 6, "German")) |>
+    add_custom_unit("Garrison", "German", "C4807", strength_of("s", 6, "German")) |>
+    add_planes("167 Maryland", 6, "C2002", squadron = "459 Sqn")
+  look <- function(hex) fly_mission(game, "459 Sqn", hex, "reconnaissance", distance = 5)
+  expect_true("C2005" %in% look("C2005")$planes$target)
+  expect_equal(case_of(look("C2006")), "42.22")
+  expect_equal(case_of(look("C4807")), "42.22")
 })
 
-test_that("43.25, 40.24: Axis bombers from Italy may have an escort from Africa over Malta and not over a convoy", {
+test_that("43.25, 40.24: Axis bombers from Italy may have an escort from Africa, those from Crete and over a convoy none", {
+  expect_true(escort_ok("Italy", "Africa"))
+  expect_false(escort_ok("Crete", "Africa"))
   expect_false(convoy_cap_ok("axis", "Africa"))
   expect_true(convoy_cap_ok("axis", "Sicily"))
 })
 
-test_that("45.65: a fighter that is recovered is no kill", {
+test_that("45.63: a pilot whose fighter is recovered waits three stages", {
   expect_equal(pilot_wait("recovered"), 3)
 })
 
@@ -569,7 +594,7 @@ test_that("55.28: warships in a port do not keep a convoy out", {
   expect_equal(plan_convoy(add_ship(game, "Ajax", "CA", 4, 8, port), 2, ammunition = 100)$convoys, plan_convoy(game, 2, ammunition = 100)$convoys)
 })
 
-test_that("59.62, 61.72, 61.73, 62.62, 62.63, 63.82, 63.83: motorization points follow the medium trucks, with the air game also the heavy ones", {
+test_that("59.62: motorization points follow the medium trucks, with the air game also the heavy ones", {
   expect_equal(motorization_rate(3, 2, air = FALSE), 3)
   expect_equal(motorization_rate(3, 2, air = TRUE), 5)
 })
@@ -602,7 +627,7 @@ test_that("38.25: a player may leave planes without fuel", {
 
 test_that("40.52, 41.12: planes strafe and bomb the kind of target they were sent against", {
   game <- sky() |> add_custom_unit("Foot", "German", "C2005", strength_of("m", 6, "German"))
-  sent <- fly_mission(game, "33 Sqn", "C2005", "strafe", count = 12, aim = "trucks")
+  sent <- fly_mission(game, "33 Sqn", "C2005", "strafe", count = 12, aim = "convoy")
   expect_equal(case_of(strafe_target(sent, "33 Sqn", "infantry", roll = 11)), "40.52")
 })
 

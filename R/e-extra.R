@@ -388,8 +388,22 @@ reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66(), answe
   convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
   if (found) state$convoys$spotted[convoy] <- TRUE
   state <- set_mark(state, paste("lane", lane), "searched", as.numeric(found), "turn")
-  size <- if (found && length(convoy) > 0) paste0(": a convoy, ", match.arg(answer, convoy_size_answers(sum(state$convoys$tons[convoy])))) else if (found) ": no convoy" else ""
-  note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
+  size <- if (found && length(convoy) > 0 && !state$options$logistics) ": a convoy" else if (found && length(convoy) > 0) paste0(": a convoy, ", match.arg(answer, convoy_size_answers(sum(state$convoys$tons[convoy])))) else if (found) ": no convoy" else ""
+  state <- note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
+  if (found && length(convoy) > 0 && !state$options$logistics) tell_abstract_cargo(state, lane) else state
+}
+
+# 47.63: with abstract supply a search that succeeds learns the totals of the cargo, not its tonnage
+tell_abstract_cargo <- function(state, lane) {
+  turn <- state$clock$turn
+  held <- map_dbl(c("supply units", "depots", "motorization"), \(item) get_mark(state, convoy_key(turn, lane), item))
+  pool <- shipping_columns(state$pool)
+  pool <- pool[at_sea(pool, turn), ]
+  pool <- pool[pool$lane %in% lane, ]
+  kinds <- c("tanks", "infantry", "guns", "recce")
+  points <- map_dbl(kinds, \(kind) sum(pool$points[cargo_type_of(pool$nation, pool$item) == kind]))
+  note(state, "47.63", "the convoy in lane ", lane, " carries ", held[1], " regular supply units, ", held[2], " depots, ", held[3], " motorization points and replacement points: ",
+       paste(points, kinds, collapse = ", "))
 }
 
 #' @rdname malta_raid

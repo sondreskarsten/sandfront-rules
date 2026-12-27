@@ -1,6 +1,7 @@
 # A rule counts as built when a test holds a function to it. A case is tested when a test names it in its title
 # or expects a rule violation with its number. The others stand in untested_cases.csv with the reason, or with the
-# case (`see`) whose test holds the same rule; "partly" when that test holds only a part of it.
+# case (`see`) whose test holds the same rule; "partly" when that test holds only a part of it,
+# "overruled" when the case contradicts it and the ruling follows the other. "not built" is a gap that is known.
 between_cases <- function(text, ids) {
   parts <- str_extract_all(text, "\\d{1,2}\\.\\d{1,2}(\\s*(to|-)\\s*\\d{1,2}\\.\\d{1,2})?")[[1]]
   map(parts, \(part) {
@@ -34,11 +35,11 @@ test_that("the list of cases without a test has no stale row", {
   expect_equal(intersect(listed$case, tested_cases(test_path())), character())
   expect_equal(setdiff(listed$case, rule_cases()), character())
   expect_equal(anyDuplicated(listed$case), 0)
-  expect_setequal(listed$reason, c("chart", "counters and records", "description", "heading", "no order does it", "not built", "nothing is forbidden", "partly", "same as"))
+  expect_setequal(listed$reason, c("chart", "counters and records", "description", "heading", "no order does it", "not built", "nothing is forbidden", "overruled", "partly", "same as"))
 })
 
 test_that("a case that is the same as another points to one that has a test", {
-  same <- listed$reason %in% c("partly", "same as")
+  same <- listed$reason %in% c("overruled", "partly", "same as")
   expect_equal(setdiff(listed$see[same], tested_cases(test_path())), character())
   expect_true(all(listed$see[!same] == ""))
 })

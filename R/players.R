@@ -1126,7 +1126,9 @@ random_orders <- list(
   },
   drop_bombs = function(state, side) {
     raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, !str_starts(.data$target, "lane "))
-    raid <- pick_row(cleared(state, raid))
+    raid <- cleared(state, raid)
+    late <- get_mark(state, flight_key(raid$squadron, raid$target), "night") > 0
+    raid <- pick_row(raid[!(late & raid$target %in% raid$target[!late]), ])
     if (nrow(raid) == 0) return(list())
     hex <- raid$target
     if (hex %in% malta_fields) return(list(order_of("drop_bombs", raid$squadron, "air facility")))
