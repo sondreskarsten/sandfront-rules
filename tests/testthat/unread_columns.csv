@@ -1,0 +1,24 @@
+table,column,why
+order_of_battle,sheet_nation,"heading of the printed sheet, the rules go by nation"
+order_of_battle,toe_paren,"mark of the print, the strength itself is read"
+order_of_battle,stacking_paren,"mark of the print, the stacking points themselves are read"
+order_of_battle,deployed,"mark of the print, the set-up comes from the scenario lists"
+weapons,cpa_plus,"mark 0+ of the two Italian flak guns: they move only on assigned trucks (F96), as any gun of allowance 0"
+weapons,barrage_paren,no weapon has the mark
+weapons,armor_protection_paren,no weapon has the mark
+weapons,anti_air_paren,no weapon has the mark
+weapons,vulnerability_paren,"one weapon has the mark, the value itself is read"
+unit_types,barrage_paren,no unit type has the mark
+unit_types,vulnerability_paren,no unit type has the mark
+unit_types,armor_protection_paren,"one unit type has the mark, the value itself is read"
+unit_types,anti_air_paren,no unit type has the mark
+unit_types,armor_only_when_trucked,"applied for every infantry unit with armor protection in armor_rows() (14.48)"
+unit_types,at_augmentation_from_turn_75,"applied by unit category in augment_anti_tank() (19.91)"
+terrain,cp_non_motorized,"text of the chart, cp_non_motorized_value is read"
+terrain,cp_motorized,"text of the chart, cp_motorized_value is read"
+locations,assigned_garrison,"mark of the printed index, garrisons come from the scenario lists"
+locations,victory_condition,"mark of the printed index, victory() has the places of each scenario"
+map_hexes,printed_name,"second reading of the names, joined into name"
+map_hexes,black_dot,"mark of the print, place says what stands there"
+map_hexes,scan_terrain,"first reading of the scan, terrain is the settled one"
+map_hexes,scan_coastal,"first reading of the scan, coastal is the settled one"
