@@ -145,6 +145,29 @@ test_that("4.46: units are rebuilt to the maximum of their chart line, American 
   expect_equal(case_of(absorb_replacements(tanks(9), 15, "Spares", 1)), "4.46")
 })
 
+test_that("4.46: a unit takes the weapons that its line of the chart lists, and no more points of each", {
+  add <- function(name, weapon, points, toe = 0) {
+    id <- order_of_battle$unit_id[match(name, order_of_battle$name)]
+    nation <- order_of_battle$nation[id]
+    game <- free_game() |>
+      add_units(id, "C2102") |>
+      add_custom_unit("Spares", nation, "C2102", strength_of(weapon, 12), category = "replacement", stacking = 0) |>
+      edit_unit("Spares", training = 9)
+    game$strength$toe[game$strength$unit_id == id] <- toe
+    absorb_replacements(game, id, "Spares", points)
+  }
+  expect_no_error(add("73rd Anti-tank Regt", "2-pounder", 8))
+  expect_equal(case_of(add("73rd Anti-tank Regt", "2-pounder", 9)), "4.46")
+  expect_no_error(add("73rd Anti-tank Regt", "25-pounder Gun", 3))
+  expect_equal(case_of(add("73rd Anti-tank Regt", "25-pounder Gun", 4)), "4.46")
+  expect_no_error(add("613 Flak Bn", "Light (20mm and 37mm Flak)", 3))
+  expect_equal(case_of(add("613 Flak Bn", "Light (20mm and 37mm Flak)", 4)), "4.46")
+  expect_equal(case_of(add("613 Flak Bn", "Heavy (88mm Flak)", 1)), "4.46")
+  expect_no_error(add("I Bn (Kroh)", "7.5cm (IG18) Light Infantry Gun", 1))
+  expect_equal(case_of(add("I Bn (Kroh)", "7.5cm (IG18) Light Infantry Gun", 2)), "4.46")
+  expect_equal(case_of(add("I Bn (Kroh)", "5cm Pak 38", 1)), "4.46")
+})
+
 depot <- function(unit, points, toe = 2, class = "m", training = 9) {
   game <- free_game() |>
     add_units(unit, "C2102") |>

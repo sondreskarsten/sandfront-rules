@@ -10,6 +10,13 @@ test_that("28.0, 28.11: infantry points become prisoner points, tanks and guns d
   expect_equal(camp_game()$prisoners$points, 6)
 })
 
+test_that("3.36: a captured headquarters without combat values is one prisoner point", {
+  staff <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Staff", "Italian", "C2004", NULL, category = "headquarters") |>
+    surrender_units("Staff", "commonwealth")
+  expect_equal(staff$prisoners$points, 1)
+})
+
 test_that("28.12: fresh prisoners move three hexes, clear of the enemy", {
   game <- camp_game() |> add_custom_unit("Panzer", "German", "C2008", strength_of("Pz III H", 12), stacking = 2)
   moved <- move_prisoners_free(game, "C2004", "C2001")

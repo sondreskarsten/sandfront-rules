@@ -54,7 +54,8 @@ test_that("19.64, 19.65: which points rebuild which units", {
   expect_true(replacement_fits("artillery", "artillery"))
   expect_false(replacement_fits("artillery", "anti-tank"))
   expect_true(replacement_fits("anti-tank", "anti-tank"))
-  expect_true(replacement_fits("anti-tank", "infantry"))
+  expect_false(replacement_fits("anti-tank", "infantry"))
+  expect_false(replacement_fits("tank", "headquarters"))
 })
 
 test_that("19.68, 20.49: a unit absorbs trained points in its hex in the reorganization segment for 1 point per two", {

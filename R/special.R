@@ -344,7 +344,8 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #'   add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
 #'     strength_of("m", 4, "Commonwealth"))
 #' commando_in_supply(commandos, layforce)
-#' ashore <- add_ship(commandos, "Ajax", "CA", 4, 8, hex = "C2305") |>
+#' ashore <- add_ship(commandos, "Ajax", "CA", 4, 8) |>
+#'   sail("Ajax", "C2305", sea_hexes = 60, commandos = layforce) |>
 #'   land_commandos(layforce, "C2305", sea_hexes = 60)
 #' commando_in_supply(ashore, layforce)
 #' home <- reembark_commandos(ashore, layforce)
@@ -555,7 +556,7 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
     (target == "airfield" && get_mark(state, hex, "airfield raid") == 1)
   allowed <- raid_allowed(target, nrow(guards) > 0, spot$place %in% "major city", if (length(fields) > 0) fields else "none", repeated, nrow(guards) > 0)
   require_rule(allowed, cases[[target]], paste(me$name, "may not raid the", target, "in", hex))
-  dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy")]
+  dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy", supply_kinds)]
   trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck"]
   if (!is.null(convoy)) trucks <- intersect(trucks, unit_of(state, convoy)$unit_id)
   prey <- if (target == "convoy") paste(me$unit_id, "convoy", trucks[1])
@@ -568,7 +569,7 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
   state <- enter_to_raid(state, me, hex, cost, spot_roll)
   if (!unit_of(state, me$unit_id)$active) return(state)
   if (target == "dump" && is.null(guard) && nrow(guards) > 0) guard <- raw_points(strength_in(state, guards$unit_id), "close_assault_defense", alone = TRUE)
-  dummy <- target == "dump" && !"dump" %in% dumps
+  dummy <- target == "dump" && !any(dumps %in% c("dump", "supply unit", "depot"))
   replacements <- replacements %||% if (target == "convoy") men_aboard(state, trucks[1]) else "none"
   done <- raid(target, roll, guard, guard_roll, replacements, second_roll, dummy)
   state <- spend_cp(state, me$unit_id, cost, raider_values()$cpa)
@@ -578,7 +579,7 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
   if (target == "airfield") state <- set_mark(state, hex, "airfield raid", 1, until = "turn")
   state <- note(state, cases[[target]], me$name, " raids ", target, " in ", hex, ", roll ", roll, ": ", done$effect)
   if (done$dummy_revealed) {
-    state$supplies <- filter(state$supplies, !(.data$hex == .env$hex & .data$side == .env$foe & .data$kind == "dummy"))
+    state$supplies <- filter(state$supplies, !(.data$hex == .env$hex & .data$side == .env$foe & .data$kind %in% c("dummy", "dummy supply unit")))
     state <- note(state, "27.56", "the dump in ", hex, " is a dummy")
   }
   if (done$success) {
@@ -729,12 +730,15 @@ land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"
     ground <- step_cost(spot$terrain, mover = "foot", weather = weather)
     require_rule(any(state$ships$hex == hex & state$ships$type != "SG" & state$ships$current > 0), if (who == "Layforce") "27.77" else "27.83",
                  paste("No Commonwealth ship stands off", hex))
+    require_rule(ruling("F213") != "A" || me$unit_id %in% commandos_aboard(state, state$ships$ship[state$ships$hex == hex]), "30.36",
+                 paste(me$name, "did not go aboard a ship that stands off", hex))
     require_rule(ground$allowed, "8.37", paste("No unit may enter the", spot$terrain, "of", hex, "without a road or railroad."))
     cost <- commando_landing_cp(sea_hexes) + if (who == "Layforce") ground$cp else 0
   }
   state |>
     spend_cp(me$unit_id, cost) |>
     set_units(me$unit_id, hex = hex) |>
+    go_ashore(me$unit_id) |>
     set_mark(me$unit_id, "landed", repair_stage_index(state), until = "game") |>
     note(if (who == "Layforce") "27.73" else "27.83", me$name, " lands in ", hex, " by ", by, " for ", cost, " points")
 }

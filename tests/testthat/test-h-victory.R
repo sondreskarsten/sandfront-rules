@@ -40,10 +40,11 @@ test_that("60.82: Tobruk is 50 to the Italians, Derna 30 to the Commonwealth, an
   expect_equal(second$winner, "commonwealth")
 })
 
-test_that("61.8: Benghazi, Tobruk, Bardia and two places in Egypt are strategic, without Benghazi decisive", {
-  game <- end_state("The Race for Tobruk", 38) |> hold("German", "Tobruk", "Bardia", "Sollum", "Siwa")
+test_that("61.8: Benghazi, Tobruk, Bardia and two villages in Egypt are strategic; an oasis or a bir is no village", {
+  game <- end_state("The Race for Tobruk", 38) |> hold("German", "Tobruk", "Bardia", "Sollum", "Siwa", "Benghazi")
   expect_equal(outcome(game), list(winner = "axis", level = "decisive"))
-  expect_equal(outcome(hold(game, "German", "Benghazi")), list(winner = "axis", level = "strategic"))
+  expect_equal(outcome(hold(game, "German", "Bir Scheferzen")), list(winner = "axis", level = "decisive"))
+  expect_equal(outcome(hold(game, "German", "Sidi Barrani")), list(winner = "axis", level = "strategic"))
   british <- end_state("The Race for Tobruk", 38) |> hold("Commonwealth", "Tobruk", "Bardia") |> hold("German", "Benghazi")
   expect_equal(outcome(british), list(winner = "commonwealth", level = "victory"))
 })

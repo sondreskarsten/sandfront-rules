@@ -935,6 +935,7 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
     }
     return(state)
   }
+  if (target == "dump") state <- reveal_dummies(state, hex, other_side(side))
   hit_target(state, hex, if (target == "flak") "guns" else target, result, other_side(side), ids)
 }
 
@@ -959,6 +960,28 @@ spread_evenly <- function(gone, held) {
   lost
 }
 
+# 32.12: a supply unit is a supply dump on the map
+dump_rows <- function(state, hex, side) {
+  which(state$supplies$hex == hex & state$supplies$side == side &
+          (is.na(state$supplies$holder) | state$supplies$kind %in% c("supply unit", "depot")))
+}
+
+# 54.12, 32.18: a dummy that is bombed or strafed is discovered
+reveal_dummies <- function(state, hex, side) {
+  dummy <- state$supplies$hex == hex & state$supplies$side == side & state$supplies$kind %in% c("dummy", "dummy supply unit")
+  if (!any(dummy)) return(state)
+  case <- if (any(state$supplies$kind[dummy] == "dummy")) "54.12" else "32.18"
+  state$supplies <- state$supplies[!dummy, ]
+  note(state, case, "a dummy in ", hex, " is revealed and removed")
+}
+
+# 32.15: a supply unit without ammunition and fuel is removed
+drop_empty_supply <- function(state) {
+  empty <- state$supplies$kind %in% c("supply unit", "depot") & state$supplies$ammunition + state$supplies$fuel <= 0
+  state$supplies <- state$supplies[!empty, ]
+  state
+}
+
 hit_target <- function(state, hex, target, result, side, ids = integer()) {
   if (result <= 0) return(state)
   state <- set_mark(state, hex, "bombarded", 1, "stage")
@@ -968,11 +991,12 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
     length(rows) > 0
   }
   damage_dump <- function(percent) {
-    rows <- which(state$supplies$hex == hex & state$supplies$side == side & is.na(state$supplies$holder))
+    rows <- dump_rows(state, hex, side)
     for (kind in c("ammunition", "fuel", "stores", "water")) {
       amount <- state$supplies[[kind]][rows]
       state$supplies[[kind]][rows] <<- if_else(is.finite(amount), amount - ceiling_safe(amount * percent / 100), amount)
     }
+    state <<- drop_empty_supply(state)
   }
   is_armor <- map_lgl(ids, \(id) target %in% "units" && all(class_as_target(state, unit_of(state, id)) == "armor"))
   switch(
@@ -1099,6 +1123,7 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   state$planes$armed[rows[state$planes$mission[rows] == "strafe"]] <- 0
   state <- set_mark(state, keys, "strafed", 1, "stage") |> set_mark(keys, "acted", 1, "stage") |> set_mark(keys, "guns fired", 1, "stage")
   state <- note(state, "40.8", power, " TacAir on ", target, " in ", hex, ", roll ", roll, ": ", result)
+  if (target == "dump") state <- reveal_dummies(state, hex, side)
   if (result == 0) return(state)
   if (target == "infantry") {
     carried <- ids[map_lgl(ids, \(id) unit_mover(state, id) != "foot")] |> map_int(\(id) carrier_of(state, id))
@@ -1108,11 +1133,12 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   }
   if (target %in% c("convoy", "first line trucks")) return(hit_target(state, hex, "trucks", result, side, ids))
   if (target == "dump") {
-    rows <- which(state$supplies$hex == hex & state$supplies$side == side & is.na(state$supplies$holder))
+    rows <- dump_rows(state, hex, side)
     for (kind in c("ammunition", "fuel", "stores", "water")) {
       amount <- state$supplies[[kind]][rows]
       state$supplies[[kind]][rows] <- if_else(is.finite(amount), amount - ceiling_safe(amount * result / 100), amount)
     }
+    state <- drop_empty_supply(state)
     return(note(state, "40.64", result, "% of the dump in ", hex, " is destroyed"))
   }
   if (target == "pipeline") {
@@ -1972,6 +1998,9 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
     require_rule(air_cargo_ok(me$category, trucks, special, airborne), "42.37", paste(me$name, "may not be carried by air."))
     if (drop) {
       require_rule(airborne, "42.41", paste(me$name, "is no airborne unit."))
+      guns <- filter(strength_in(state, ids), .data$toe > 0, .data$class %in% gun_classes)
+      grounded <- setdiff(guns$model, weapons$weapon[weapons$airdroppable %in% TRUE])
+      require_rule(length(grounded) == 0, "42.41", paste("The chart does not let", paste(grounded, collapse = ", "), "be dropped."))
       last <- get_mark(state, me$unit_id, "dropped", NA)
       require_rule(is.na(last) || airdrop_due(stage_index(state) - last), "42.48", paste(me$name, "was dropped less than twelve stages ago."))
     }
@@ -2020,7 +2049,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' leaves port loses the repair work done on it (30.37). From Alexandria it also takes
 #' a ship to Valletta, which holds five, and from there only back; the stage of the
 #' trip is neither time in port nor time at sea (30.18). A ship that fell below half its
-#' guns stays in port until it has more than half again (30.36). Ships are assigned
+#' guns stays in port until it has more than half again (30.36). `commandos` go aboard in
+#' Alexandria as the ship is assigned, and are lost if it sinks before they land (30.36, ruling F213). Ships are assigned
 #' before the harbour is attacked in the stage (30.43, 32.73). `bombard_from_sea()`
 #' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 #' the unit joins the combat record as barraged, the hex counts as barraged
@@ -2044,6 +2074,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' @param gun,aa Gun and flak ratings.
 #' @param hex Port or hex.
 #' @param sea_hexes Distance from Alexandria in sea hexes.
+#' @param commandos Layforce, the SAS or both, by number or name: they go aboard in Alexandria as the ship is
+#'   assigned, and are lost if it sinks before they land (30.36).
 #' @param target,unit Unit number or name.
 #' @param damage Damage points, see [bombard()].
 #' @param from,to Ports.
@@ -2092,7 +2124,7 @@ ship_row <- function(state, ship) {
 
 #' @rdname add_ship
 #' @export
-sail <- function(state, ship, hex, sea_hexes = 0) {
+sail <- function(state, ship, hex, sea_hexes = 0, commandos = NULL) {
   local_rulings(state)
   require_step(state, "fleet")
   require_scenario(state, "fleet", "commonwealth")
@@ -2137,7 +2169,11 @@ sail <- function(state, ship, hex, sea_hexes = 0) {
   state <- set_mark(state, ship, "repair stages", 0, "game") |> set_mark(ship, "worked on", 0, "game")
   state$ships$hex[row] <- hex
   state$ships$at_sea[row] <- if (mine$hex == "Alexandria") 0 else mine$at_sea
-  note(state, "30.15", ship, " sails to ", hex)
+  state <- note(state, "30.15", ship, " sails to ", hex)
+  if (is.null(commandos)) return(state)
+  require_rule(mine$hex == "Alexandria", "30.15", paste(ship, "takes commandos aboard in Alexandria only."))
+  require_rule(spot$coastal %in% TRUE, "27.72", paste(hex, "is no coastal hex."))
+  reduce(commandos, \(state, unit) board_commandos(state, unit, ship), .init = state)
 }
 
 #' @rdname add_ship
@@ -2167,6 +2203,32 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
   if (hit$pinned) state <- set_units(state, mark$unit_id, pinned = TRUE)
   if (hit$toe_loss > 0) state <- add_mark(state, mark$unit_id, "combat barrage loss", hit$toe_loss)
   state
+}
+
+# 30.36 (addendum), F213: commandos go aboard when the ship is assigned and are lost if it sinks before they land.
+board_commandos <- function(state, unit, ship) {
+  me <- unit_of(state, unit)
+  who <- commando_kind(me$name)
+  require_rule(!is.na(who), "27.7", paste(me$name, "is no commando unit."))
+  require_rule(me$hex %in% c("Alexandria", port_hexes("Alexandria")), "27.72", paste(me$name, "goes aboard in Alexandria."))
+  require_rule(me$light + me$medium + me$heavy == 0, if (who == "Layforce") "27.75" else "27.81", paste(me$name, "takes no trucks to sea."))
+  set_mark(state, me$unit_id, paste("aboard", ship), 1, "stage") |>
+    note("27.77", me$name, " goes aboard ", ship)
+}
+
+commandos_aboard <- function(state, ship) {
+  ids <- state$units$unit_id[state$units$active & !is.na(commando_kind(state$units$name))]
+  ids[ids %in% state$marks$subject[state$marks$mark %in% paste("aboard", ship)]]
+}
+
+go_ashore <- function(state, id) {
+  state$marks <- filter(state$marks, !(.data$subject == as.character(id) & str_starts(.data$mark, "aboard ")))
+  state
+}
+
+require_ashore <- function(state, me) {
+  aboard <- state$marks$subject == me$unit_id & str_starts(state$marks$mark, "aboard ")
+  require_rule(!any(aboard), "30.36", paste(me$name, "is aboard a warship."))
 }
 
 # A ship that bombarded is due in port for the two stages after that one (30.25).
@@ -2205,6 +2267,8 @@ hit_ship <- function(state, ship, damage = 1) {
   state <- note(state, "30.34", ship, " takes ", damage, " damage", if (after$sunk) " and sinks" else "")
   if (after$gun < 0.5 * state$ships$gun[row]) state <- set_mark(state, ship, "below half", 1, "game")
   if (after$sunk) state$ships <- state$ships[-row, ]
+  lost <- if (after$sunk) commandos_aboard(state, ship)
+  for (id in lost) state <- note(state, "30.36", state$units$name[match(id, state$units$unit_id)], " is lost with ", ship) |> leave_play(id)
   state
 }
 

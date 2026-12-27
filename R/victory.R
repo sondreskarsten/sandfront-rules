@@ -356,7 +356,7 @@ victory <- function(state, in_supply = NULL, unused_replacements = NULL, withdra
     if (has("Tobruk", "commonwealth")) return(result("commonwealth", if (has(c("Bardia", "Benghazi"), "commonwealth")) "smashing" else "victory"))
     if (!has("Tobruk", "axis")) return(result("commonwealth", "victory"))
     towns <- locations$place[map_lgl(locations$hex, \(h) length(unlist(h)) > 0 && all(nzchar(unlist(h))) && in_country(hex_id(unlist(h)[1]), "Egypt"))]
-    towns <- setdiff(towns, "Halfaya Pass")
+    towns <- towns[map_lgl(towns, \(p) any(map_hexes$place[match(place_hexes(p), map_hexes$hex)] %in% c("village", "major city")))]
     villages <- filter(state$map$hexes, .data$place %in% "village", !.data$hex %in% unlist(map(towns, place_hexes)))$hex
     villages <- villages[in_country(villages, "Egypt", state$map)]
     egypt <- sum(map_lgl(towns, \(p) has(p, "axis"))) + sum(map_lgl(villages, \(hex) has_unit(state, hex, "axis")))

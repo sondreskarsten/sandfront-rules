@@ -4,6 +4,17 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A supply unit is a supply dump on the map (32.12): desert raiders raid it (27.55) and planes bomb and strafe it (41.35), and
+  it goes when its ammunition and fuel are gone (32.15). Before, only supply units of a set-up without a name were hurt.
+* A dummy dump or dummy supply unit that is bombed or strafed is revealed and removed, whatever the roll (54.12, 32.18).
+* Commandos and raiders go aboard a warship in port before they can land from it, and they are lost with the ship when it
+  is sunk (27.72, 27.83, 30.36, flag F213). `sail()` has a new argument `commandos`; a unit aboard does not move on land.
+* `replacement_limits()` and `absorb_replacements()` keep to the weapons and maximum strengths printed in a unit's line on
+  its sheet (4.46): infantry units no longer take guns, and a headquarters takes infantry points only.
+* Only weapons marked as airdroppable go with an airdrop (42.41).
+* A captured headquarters without combat values counts as one prisoner point (3.36). Before, it counted for none.
+* `victory()` for the race for Tobruk (61.8) counts villages and major cities in Egypt only, not the oasis of Siwa, Bir
+  Scheferzen or places without a printed village.
 * The map (`map_hexes`, `map_sides`, `map_routes`) was compared hex by hex with a second, separate reading, and all 937
   differences were settled on the printed sheets. `coastal` is now measured on the sheets: a hex with printed sea on it,
   or a port. New side feature `"sea"`: the hexside between two coast hexes that lies wholly in the sea; no unit and no

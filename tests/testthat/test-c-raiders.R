@@ -347,7 +347,8 @@ commando_game <- function() {
   game_new(example_map(), turn = 20, strict = FALSE) |>
     add_custom_unit("\"A\" Bn, Special Service Bde", "Commonwealth", "Alexandria", strength_of("m", 6, "Commonwealth")) |>
     add_custom_unit("Special Air Service Bde", "Commonwealth", "C2003", strength_of("m", 4, "Commonwealth")) |>
-    add_ship("Ajax", "CA", 4, 8, hex = "C2305")
+    add_ship("Ajax", "CA", 4, 8) |>
+    sail("Ajax", "C2305", sea_hexes = 60, commandos = "\"A\" Bn, Special Service Bde")
 }
 
 test_that("27.72, 27.73, 27.75: Layforce lands from Alexandria in a coastal hex", {
@@ -428,7 +429,9 @@ test_that("8.37, 27.73, 27.83: a landing needs a hex that a unit on foot may ent
   game <- commando_game()
   swamp <- game
   swamp$map$hexes$terrain[swamp$map$hexes$hex == "C2305"] <- "swamp"
-  aboard <- edit_unit(game, "Special Air Service Bde", hex = "Alexandria")
+  aboard <- edit_unit(game, "Special Air Service Bde", hex = "Alexandria") |>
+    add_ship("Ajax II", "CA", 4, 8) |>
+    sail("Ajax II", "C2305", sea_hexes = 60, commandos = "Special Air Service Bde")
   expect_error(land_commandos(swamp, "\"A\" Bn, Special Service Bde", "C2305"), "8.37", class = "rule_violation")
   ashore <- land_commandos(aboard, "Special Air Service Bde", "C2305", sea_hexes = 60)
   expect_equal(unit_of(ashore, "Special Air Service Bde")$cp_spent, 10)
@@ -440,6 +443,27 @@ test_that("27.77, 27.83, 30.15: a Commonwealth ship carries the commandos", {
   expect_error(land_commandos(game, "Special Air Service Bde", "C2305"), "27.83", class = "rule_violation")
   game$ships$hex <- "Alexandria"
   expect_error(land_commandos(game, layforce, "C2305"), "27.77", class = "rule_violation")
+})
+
+test_that("30.36: a commando unit aboard a warship is lost when it sinks", {
+  game <- commando_game()
+  layforce <- "\"A\" Bn, Special Service Bde"
+  hurt <- hit_ship(game, "Ajax", 3)
+  expect_true(hurt$units$active[game$units$name == layforce])
+  expect_error(move_unit(game, layforce, "C2305"), "30.36", class = "rule_violation")
+  sunk <- hit_ship(game, "Ajax", 4)
+  expect_false(sunk$units$active[game$units$name == layforce])
+  expect_true("30.36" %in% sunk$log$case)
+  ashore <- land_commandos(game, layforce, "C2305") |> hit_ship("Ajax", 4)
+  expect_true(ashore$units$active[game$units$name == layforce])
+  left <- game_new(example_map(), turn = 20, strict = FALSE) |>
+    add_custom_unit(layforce, "Commonwealth", "Alexandria", strength_of("m", 6, "Commonwealth")) |>
+    add_ship("Ajax", "CA", 4, 8) |>
+    sail("Ajax", "C2305", sea_hexes = 60)
+  expect_error(land_commandos(left, layforce, "C2305"), "30.36", class = "rule_violation")
+  expect_true(hit_ship(left, "Ajax", 4)$units$active[1])
+  expect_error(sail(edit_unit(left, layforce, medium = 2) |> add_ship("Leander", "CL", 4, 8), "Leander", "C2305", 60, layforce), "27.75", class = "rule_violation")
+  expect_error(sail(add_ship(left, "Leander", "CL", 4, 8), "Leander", "C2305", 60, "Special Air Service Bde"))
 })
 
 test_that("27.83, 42.43 to 42.48: the SAS is dropped as other airborne units are", {
