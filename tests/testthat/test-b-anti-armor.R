@@ -251,3 +251,12 @@ test_that("14.48, 8.96, 12.46: halftrack infantry rides in the trucks of its hea
   away <- set_units(loaded, id[1], hex = "C2208")
   expect_true(is.na(carrier_of(away, id[2])))
 })
+
+test_that("8.37, note 12: a fortification shifts anti-armor fire for every target, barrage on armor only in a major city", {
+  expect_equal(anti_armor_shift("clear", fortification = 1), -1)
+  expect_equal(anti_armor_shift("clear", fortification = 2), -2)
+  expect_equal(anti_armor_shift("major city", fortification = 3), -2)
+  expect_equal(barrage_shift("clear", fortification = 2, target = "armor"), 0)
+  expect_equal(barrage_shift("major city", fortification = 2, target = "armor"), -2)
+  expect_equal(barrage_shift("clear", fortification = 2, target = "infantry"), -2)
+})

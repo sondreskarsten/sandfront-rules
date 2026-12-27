@@ -129,3 +129,26 @@ test_that("20.66: a limit per two weeks runs over the first and second, and the 
   expect_no_error(plan_replacements(third, "German", "Armored recce", 2))
   expect_error(plan_replacements(third, "German", "Armored recce", 3), class = "rule_violation")
 })
+
+test_that("20.3, key f: an eliminated construction unit comes back in the sixth operations stage after", {
+  game <- arrival(60, 1) |> add_units(366, "D3020")
+  lost <- game
+  lost$strength$toe[lost$strength$unit_id == 366] <- 0
+  lost <- sandfront:::check_eliminated(lost, 366)
+  expect_false(lost$units$active[lost$units$unit_id == 366])
+  expect_equal(sandfront:::get_mark(lost, 366, "comes back"), sandfront:::stage_index(game) + 6)
+  early <- lost
+  early$clock$turn <- 61
+  early <- arrive(early, units = integer())
+  expect_false(early$units$active[early$units$unit_id == 366])
+  late <- lost
+  late$clock$turn <- 62
+  late <- arrive(late, units = integer())
+  back <- late$units[late$units$unit_id == 366, ]
+  expect_true(back$active)
+  expect_equal(back$hex, "E1730")
+  expect_equal(sum(late$strength$toe[late$strength$unit_id == 366]), 1)
+  expect_match(tail(game_log(late)$text[game_log(late)$case == "20.3"], 1), "comes back")
+  foot <- add_custom_unit(game, "Points", "Commonwealth", "D3020", strength_of("m", 3, "Commonwealth"), category = "replacement", stacking = 0)
+  expect_false(replacement_fits("infantry", foot$units$category[foot$units$unit_id == 366]))
+})

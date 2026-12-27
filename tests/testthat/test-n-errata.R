@@ -138,3 +138,20 @@ test_that("23.11: engineers enter an enemy zone of control where a friendly unit
   held <- add_custom_unit(game, "Staff", "Commonwealth", "C2004", category = "headquarters")
   expect_equal(move_unit(held, "Sappers", "C2004")$units$hex[1], "C2004")
 })
+
+test_that("3.4, key of chart 4.46: a unit without ammunition stops a rating in parentheses unless ruling F216 is B", {
+  paren <- strength_of("m", 3, "Italian")
+  paren$close_assault_attack_paren <- TRUE
+  game <- game_new(example_map(), turn = 50, logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Soft", "Italian", "C2103", paren) |>
+    add_custom_unit("Foot", "Italian", "C2103", strength_of("m", 3, "Italian"))
+  plain <- \(state) {
+    sandfront:::local_rulings(state)
+    sandfront:::plain_rating(state, "C2103", "axis", "close_assault_attack")
+  }
+  expect_true(plain(game))
+  expect_false(plain(set_rulings(game, F216 = "B")))
+  stocked <- add_dump(game, "C2103", "axis", ammunition = 10)
+  expect_true(plain(set_rulings(stocked, F216 = "B")))
+  expect_false(plain(set_rulings(edit_unit(stocked, "Foot", category = "replacement"), F216 = "B")))
+})

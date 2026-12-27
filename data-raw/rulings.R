@@ -58,6 +58,7 @@ options <- tribble(
   "F213", "When does a commando unit go aboard the warship that carries it (27.72, 27.83, 30.36)?", "in Alexandria, as the ship is assigned in the fleet phase; it is lost if the ship sinks before it lands", "as it lands, so that a sunk ship never carries one", NA, NA,
   "F214", "Can the Axis tow broken down vehicles to the major repair facility in the Tripoli box (21.63, 22.31, 8.84)?", "yes, from hex A2802 as a unit with an allowance of 10, six stages on chart 8.89", "no; vehicles are towed on the map only", NA, NA,
   "F215", "How much may one of the seven Axis dumps at El Alamein hold (63.45)?", "a third of the supplies of its line, rounded up", "33% exactly; the points that find no room are lost", NA, NA,
+  "F216", "Does a unit without ammunition stop a rating in parentheses from being used in its hex (15.17, key of chart 4.46)?", "yes: the rating counts only where no unit in the hex has the rating without parentheses (erratum to 3.4, 15.17)", "no: only units that have ammunition stop it (key of charts 4.46 to 4.49)", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -232,6 +233,7 @@ resolved <- tribble(
   "F213", "A", "inferred", "The addendum to 30.36 eliminates a commando unit aboard a sunk warship, and that can happen only between the assignment of the ship and the landing.",
   "F214", "A", "inferred", "22.31 puts a major facility in the Tripoli box and 21.67 sends towed vehicles to the nearest facility. 21.63 moves a marker 10 points in a repair phase, and the third column of chart 8.89 is for allowances under 15.",
   "F215", "A", "inferred", "63.45 hands out both totals, and four dumps on map D leave three for the other maps. At 33% exactly those three could not take what the case gives.",
+  "F216", "A", "inferred", "The keys of charts 4.46 to 4.49 bar the rating while a unit in the hex has ammunition and the rating without parentheses. The erratum to 3.4 of September 1979 allows it only to a unit that is alone or stacked with units that have only such ratings, and names no ammunition; 15.17 and the erratum to 23.11 say the same. The errata come first.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

@@ -14,8 +14,7 @@ anti_armor_shift(
   terrain = "clear",
   fortification = 0,
   sides = character(),
-  minefield = "none",
-  target = "armor"
+  minefield = "none"
 )
 
 close_assault_shift(
@@ -39,8 +38,10 @@ anti_armor_barred(sides = character(), route = "none")
 
 \item{fortification}{Fortification level, or city level.}
 
-\item{target}{Target class for barrage and anti-armor: armor uses fortifications
-only in a major city (note 12).}
+\item{target}{Target class for barrage: armor has the barrage shift of a
+fortification only in a major city (note 12, printed on the barrage shifts
+alone; the anti-armor and close assault shifts of a fortification count for
+every target).}
 
 \item{sides}{Hexside features seen from the attacker, one entry for each path.}
 
