@@ -93,7 +93,7 @@ test_that("10.31, 60.34, 9.14: the open points asked for in round 1 are recorded
   expect_true(all(open$status == "ruling needed"))
   expect_equal(point("F143")$default, "A")
   expect_equal(point("F157")$default, "A")
-  expect_true(is.na(point("F158")$default))
+  expect_equal(point("F158")$default, "A")
   expect_match(point("F158")$basis, "C4507", fixed = TRUE)
   expect_no_error(set_rulings(game_new(), F158 = "B", F144 = "A"))
 })

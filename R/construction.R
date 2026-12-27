@@ -348,7 +348,10 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 #' by choice (24.16). Dumps are built with [build_dump()] (24.9).
 #'
 #' `progress_construction()` reads the capability points spent in the stage, so it
-#' is called in the last step before the stage ends. A stage does not count when a
+#' is called in the last step before the stage ends. [advance()] counts the stage
+#' there too, but finishes the work at the start of the next construction segment
+#' (24.11, 24.32, 24.42), so a new airfield or railroad hex does not serve in the
+#' phases before it. A stage does not count when a
 #' storm lies on the hex of the crew or on the hex worked on (24.22).
 #'
 #' @param state A game.
@@ -494,6 +497,10 @@ open_road <- function(state, hex) {
 progress_construction <- function(state) {
   local_rulings(state)
   require_step(state, c("patrol", "stage end"))
+  finish_construction(count_construction(state))
+}
+
+count_construction <- function(state) {
   jobs <- state$projects
   keep <- rep(TRUE, nrow(jobs))
   for (i in seq_len(nrow(jobs))) {
@@ -510,12 +517,19 @@ progress_construction <- function(state) {
       all(map_lgl(weather_over(state, unique(c(spot, job$hex))), \(kind) weather_effects(kind)$construction))
     jobs$done[i] <- job$done + worked
     if (!worked) state <- note(state, "24.12", "the stage does not count for the ", job$project, " in ", job$hex)
-    if (jobs$done[i] >= job$needed) {
-      keep[i] <- FALSE
-      state <- complete_construction(state, job, spot)
-    }
   }
   state$projects <- jobs[keep, ]
+  state
+}
+
+finish_construction <- function(state) {
+  ready <- state$projects$done >= state$projects$needed
+  jobs <- state$projects[ready, ]
+  state$projects <- state$projects[!ready, ]
+  for (i in seq_len(nrow(jobs))) {
+    job <- jobs[i, ]
+    state <- complete_construction(state, job, state$units$hex[match(job$units[[1]][1], state$units$unit_id)])
+  }
   state
 }
 

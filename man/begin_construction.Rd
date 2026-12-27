@@ -46,7 +46,10 @@ by choice (24.16). Dumps are built with \code{\link[=build_dump]{build_dump()}} 
 }
 \details{
 \code{progress_construction()} reads the capability points spent in the stage, so it
-is called in the last step before the stage ends. A stage does not count when a
+is called in the last step before the stage ends. \code{\link[=advance]{advance()}} counts the stage
+there too, but finishes the work at the start of the next construction segment
+(24.11, 24.32, 24.42), so a new airfield or railroad hex does not serve in the
+phases before it. A stage does not count when a
 storm lies on the hex of the crew or on the hex worked on (24.22).
 }
 \examples{

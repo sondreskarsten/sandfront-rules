@@ -296,3 +296,20 @@ test_that("22.34: a facility of either kind in a city that lost levels repairs l
   expect_equal(repair("tank", place = "major", toe = 20, roll = 1, city_levels_lost = 3), repair("tank", place = "major", toe = 20, roll = 3))
   expect_equal(repair("tank", place = "temporary", toe = 20, roll = 6, city_levels_lost = 2)$repaired, 2)
 })
+
+test_that("24.11, 24.32: work of the stage is finished at the start of the next construction segment", {
+  key <- function(game) current_step(game)$key
+  onward <- function(game, to) {
+    game <- advance(game)
+    while (key(game) != to) game <- advance(game)
+    game
+  }
+  game <- build_game()
+  if (key(game) != "construction") game <- onward(game, "construction")
+  night <- begin_construction(game, "minefield", "RE") |> onward("stage end")
+  expect_equal(night$projects$done, 1)
+  expect_false("minefield" %in% night$works$kind)
+  morning <- onward(night, "construction")
+  expect_equal(nrow(morning$projects), 0)
+  expect_true("minefield" %in% morning$works$kind)
+})

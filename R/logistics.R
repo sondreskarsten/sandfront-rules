@@ -182,7 +182,7 @@ fuelled_strength <- function(state, id) {
   table
 }
 
-burn_fuel <- function(state, me, ids, moving, stages = 1) {
+burn_fuel <- function(state, me, ids, moving, stages = 1, chosen = TRUE) {
   if (!state$options$logistics) return(abstract_move_fuel(state, me, ids, moving))
   if (me$category == "sgsu") return(state)
   require_rule(me$no_water == 0 || unit_mover(state, me$unit_id) == "foot", "52.51", paste(me$name, "has no water for its vehicles and may not move."))
@@ -190,7 +190,7 @@ burn_fuel <- function(state, me, ids, moving, stages = 1) {
     over <- me$cp_spent + moving > unit_cpa(state, me$unit_id)
     for (id in ids) {
       limits <- supply_limits(state, id)
-      barred <- over && !limits$may_exceed_cpa && limits$case %in% c("52.52", "52.6")
+      barred <- chosen && over && !limits$may_exceed_cpa && limits$case %in% c("52.52", "52.6")
       require_rule(!barred, limits$case, paste0(unit_of(state, id)$name, " lacks ", limits$lacks, " and may not choose to pass its allowance."))
     }
     state <- charge_vehicle_water(state, ids)
