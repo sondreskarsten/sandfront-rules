@@ -17,7 +17,6 @@ patrol_report,read-out of a patrol
 place_setup_ship,"60.35, the simulated player keeps the port of the set-up"
 progress_construction,"entry point: counts a stage and finishes at once, the played game counts at the end of the stage and finishes in the next construction segment (24.11)"
 sail_convoys,"41.66 by hand, bomb_convoy() sets the losses in a played game"
-set_rulings,choice of rulings
 setup_motorization,read-out of the set-up
 setup_pools,read-out of the set-up
 spend_abstract_fuel,"32.23 by hand, burn_fuel() charges it in a move"

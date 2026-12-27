@@ -15,7 +15,8 @@ scenario_game(
   map = example_map(),
   logistics = FALSE,
   air = FALSE,
-  strict = TRUE
+  strict = TRUE,
+  rulings = list()
 )
 }
 \arguments{
@@ -26,6 +27,9 @@ scenario_game(
 \item{map}{A map, see \code{\link[=campaign_map]{campaign_map()}}.}
 
 \item{logistics, air, strict}{See \code{\link[=game_new]{game_new()}}.}
+
+\item{rulings}{Named list of choices on open points, as for \code{\link[=set_rulings]{set_rulings()}};
+the scenario is set up by them and the game records them.}
 }
 \value{
 A tibble; \code{scenario_game()} a game.
