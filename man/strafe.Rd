@@ -12,7 +12,8 @@ strafe(
   major_city = FALSE,
   plane = NULL,
   roll = roll_d66(),
-  dice = roll_d6(3)
+  dice = roll_d6(3),
+  configuration = 2
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ and still shelters infantry (25.16), \code{NULL} where there is none.}
 \item{roll}{Two dice, 11 to 66.}
 
 \item{dice}{Dice for planes and armor.}
+
+\item{configuration}{Configurations of the planes, see \code{\link[=plane_spec]{plane_spec()}}; armor is
+strafed in configuration 2 (4.44, 40.54).}
 }
 \value{
 A number: strength points, truck points, percent of the dump, planes,

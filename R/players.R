@@ -69,6 +69,9 @@ step_plan <- tribble(
   "tactical shipping", "commonwealth", "ship_supplies",
   "arrival", "commonwealth", "receive_supply_units",
   "arrival", "both", "add_sgsu",
+  "arrival", "axis", "plan_replacements",
+  "arrival", "commonwealth", "plan_commonwealth",
+  "arrival", "commonwealth", "roll_production",
   "arrival", "commonwealth", "release_from_base",
   "arrival", "commonwealth", "return_squadron",
   "arrival", "commonwealth", "ship_supply_unit",
@@ -247,7 +250,38 @@ sortie <- function(state, side, mission, hexes, aim = NULL, planes = ready_squad
   hexes <- hexes[far <= range]
   if (length(hexes) == 0) return(list())
   limit <- squadron_capacity(planes$nation, state$clock$turn)[["ready"]]
+  # 41.12, 40.52: the kind of target is named with the mission
+  if (is.null(aim) && mission %in% c("bomb", "strafe", "strafe and bomb") && !str_starts(hexes[1], "lane ")) {
+    seen <- if (mission == "strafe") strafe_aims(state, side, hexes[1], planes$plane, load) else bomb_aims(state, side, hexes[1])
+    if (length(seen) == 0) return(list())
+    aim <- pick_some(seen)
+  }
   list(order_of("fly_mission", planes$squadron, hexes[1], mission, count = min(planes$ready, limit), configuration = load, aim = aim))
+}
+
+# F129: whether the arrivals of replacement points are planned in this step; the simulated player does it once a game-turn
+plans_now <- function(state) {
+  now <- current_step(state)
+  now$key == planning_step(state) && (now$key != "arrival" || state$clock$stage == 1)
+}
+
+bomb_aims <- function(state, side, hex) {
+  foes <- filter(active_units(state, other_side(side)), .data$hex == .env$hex)
+  dump <- hex %in% dumps_of(state, other_side(side))$hex
+  field <- hex %in% state$works$hex[state$works$kind %in% air_facilities & state$works$level > 0]
+  c(if (nrow(foes) > 0) "units", if (dump) "dump", if (field) "air facility", if (any(foes$category == "truck")) "trucks")
+}
+
+strafe_aims <- function(state, side, hex, plane, configuration) {
+  foes <- filter(active_units(state, other_side(side)), .data$hex == .env$hex)
+  parked <- any(state$planes$base == hex & is.na(state$planes$mission) & state$planes$side != side & state$planes$count > 0)
+  hunter <- plane == "Hurricane Mk. IID" && configuration == 2
+  c(if (any(foes$category == "infantry")) "infantry", if (hunter && any(foes$category == "tank")) "armor", if (any(foes$category == "truck")) "convoy",
+    if (hex %in% dumps_of(state, other_side(side))$hex) "dump", if (parked) "planes")
+}
+
+aim_of <- function(state, squadron, hex) {
+  str_remove(filter(state$marks, .data$subject == flight_key(.env$squadron, .env$hex), str_starts(.data$mark, "aim "))$mark, "^aim ")
 }
 
 lane_fighters <- function(state, side) {
@@ -482,7 +516,7 @@ random_orders <- list(
     if (open && sample(20, 1) == 1) list(order_of("cancel_malta_raid")) else list()
   },
   designate_strategic = function(state, side) {
-    if (side == "axis" && get_mark(state, "Malta", "raid level") > 0) return(list())
+    if (get_mark(state, "Malta", "raid level") > 0) return(list())
     planes <- filter(ready_squadrons(state, side), .data$role == 0)
     home <- planes[base_region(planes$base) %in% (if (side == "axis") c("Sicily", "Italy") else "Malta"), ]
     scouts <- if (side == "commonwealth") capable(planes, "convoy reconnaissance")
@@ -502,6 +536,7 @@ random_orders <- list(
   },
   roll_bizerta = function(state, side) if (state$clock$turn >= 35 && get_mark(state, "Bizerta", "open") == 0) list(order_of("roll_bizerta")) else list(),
   plan_replacements = function(state, side) {
+    if (!plans_now(state)) return(list())
     nation <- pick_some(c("German", "Italian", "trucks"))
     limits <- replacement_limits(nation, state$clock$turn)
     if (nation == "trucks" && !state$options$logistics) limits <- limits[limits$item == "Medium", ]
@@ -509,11 +544,12 @@ random_orders <- list(
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", nation, item, 1))
   },
   plan_commonwealth = function(state, side) {
+    if (!plans_now(state)) return(list())
     limits <- replacement_limits("Commonwealth", state$clock$turn)
     if (is.null(limits) || nrow(limits) == 0) return(list())
     map(pick_some(limits$item, 2), \(item) order_of("plan_replacements", "Commonwealth", item, 1))
   },
-  roll_production = function(state, side) if (get_mark(state, "commonwealth", paste("production rolled for", state$clock$turn)) > 0) list() else list(order_of("roll_production")),
+  roll_production = function(state, side) if (!plans_now(state) || get_mark(state, "commonwealth", paste("production rolled for", state$clock$turn)) > 0) list() else list(order_of("roll_production")),
   roll_convoy_tonnage = function(state, side) {
     sails <- state$clock$turn + 1
     if (!state$options$logistics || is.na(convoy_level(sails)) || !is.na(convoy_tonnage_rolled(state, sails))) return(list())
@@ -1088,9 +1124,9 @@ random_orders <- list(
     if (hex %in% malta_fields) return(list(order_of("drop_bombs", raid$squadron, "air facility")))
     foes <- filter(active_units(state, other_side(side)), .data$hex == .env$hex)
     if (get_mark(state, flight_key(raid$squadron, hex), "aim fleet") > 0) return(if (hex %in% state$ships$hex) list(order_of("drop_bombs", raid$squadron, "fleet")) else list())
-    dump <- hex %in% dumps_of(state, other_side(side))$hex
-    field <- hex %in% state$works$hex[state$works$kind %in% air_facilities & state$works$level > 0]
-    targets <- c(if (nrow(foes) > 0) "units", if (dump) "dump", if (field) "air facility", if (any(foes$category == "truck")) "trucks")
+    aim <- aim_of(state, raid$squadron, hex)
+    targets <- bomb_aims(state, side, hex)
+    if (length(aim) > 0) targets <- intersect(targets, aim)
     if (length(targets) == 0) return(list())
     target <- pick_some(targets)
     ids <- if (target == "units") pick_some(foes$unit_id, 3) else if (target == "trucks") foes$unit_id[foes$category == "truck"]
@@ -1101,9 +1137,9 @@ random_orders <- list(
     raid <- pick_row(cleared(state, raid[get_mark(state, flight_key(raid$squadron, raid$target), "strafed") == 0, ]))
     if (nrow(raid) == 0) return(list())
     foes <- filter(active_units(state, other_side(side)), .data$hex == raid$target)
-    parked <- any(state$planes$base == raid$target & is.na(state$planes$mission) & state$planes$side != side & state$planes$count > 0)
-    targets <- c(if (any(foes$category == "infantry")) "infantry", if (any(foes$category == "tank")) "armor", if (any(foes$category == "truck")) "convoy",
-                 if (raid$target %in% dumps_of(state, other_side(side))$hex) "dump", if (parked) "planes")
+    aim <- aim_of(state, raid$squadron, raid$target)
+    targets <- strafe_aims(state, side, raid$target, raid$plane, raid$configuration)
+    if (length(aim) > 0) targets <- targets[targets %in% aim | (raid$mission == "strafe and bomb" & bombed_as(targets) %in% aim)]
     if (length(targets) == 0) return(list())
     target <- pick_some(targets)
     category <- c(infantry = "infantry", armor = "tank", convoy = "truck")[target]

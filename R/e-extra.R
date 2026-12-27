@@ -298,8 +298,7 @@ commitment_row <- function(state) {
 designate_strategic <- function(state, squadron) {
   local_rulings(state)
   require_step(state, "air planning")
-  sides <- unique(state$planes$side[planes_of(state, squadron)])
-  require_rule(!"axis" %in% sides || get_mark(state, "Malta", "raid level") == 0, "33.0", "The Axis sets its squadrons aside before it rolls for Malta.")
+  require_rule(get_mark(state, "Malta", "raid level") == 0, "33.0", "Both sides set their squadrons aside before the Axis rolls for Malta.")
   require_rule(!any(table_squadron(squadron)), "44.22", "The planes of the availability table fly only in the raid on Malta.")
   set_mark(state, squadron, "role", 2, "turn") |>
     note("41.0", paste(squadron, collapse = ", "), " set aside for strategic missions this game-turn")

@@ -23,7 +23,7 @@ raid_v2 <- function() {
     fly_to("air assignment") |>
     fly_mission("Hurri A", "C2005", "CAP-O") |> fly_mission("Hurri B", "C2005", "CAP-O") |>
     fly_mission("JG 27", "C2005", "CAP-D") |> fly_mission("150a", "C2005", "CAP-D") |>
-    fly_mission("KG 30", "C2005", "bomb") |>
+    fly_mission("KG 30", "C2005", "bomb", aim = "units") |>
     fly_to("air combat")
 }
 
@@ -62,7 +62,7 @@ flak_v2 <- function() {
   strict_v2() |> add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 4, "German")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "45 Sqn") |> add_planes("167 Maryland", 12, "C2002", squadron = "55 Sqn") |>
     add_planes("Hurricane Mk. I", 6, "C2002", squadron = "33 Sqn") |> fly_to("air assignment") |>
-    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
+    fly_mission("55 Sqn", "C2005", "mine") |> fly_mission("45 Sqn", "C2005", "bomb", aim = "units") |> fly_mission("33 Sqn", "C2005", "CAP-O") |>
     fly_to("flak")
 }
 flak_down <- function(game, squadron = "45 Sqn") 12 - planes_in(game, squadron)
@@ -217,7 +217,7 @@ bomb_v2 <- function(zone = TRUE) {
   game <- strict_v2() |> add_custom_unit("Foot", "Italian", "C2005", strength_of("s", 6, "Italian")) |>
     add_planes("Blenheim Mk. IV", 12, "C2002", squadron = "55 Sqn")
   if (zone) game <- add_custom_unit(game, "Guards", "Commonwealth", "C2004", strength_of("Matilda Mk.II", 12), stacking = 3)
-  game |> fly_to("air assignment") |> fly_mission("55 Sqn", "C2005", "bomb") |> fly_to("air missions")
+  game |> fly_to("air assignment") |> fly_mission("55 Sqn", "C2005", "bomb", aim = "units") |> fly_to("air missions")
 }
 
 test_that("41.31: bombs on units need the units named (R2-A-18)", {

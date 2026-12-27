@@ -430,6 +430,8 @@ demolish_dump <- function(state, unit, extra_thirds = 0, just_captured = NULL, e
   local_rulings(state)
   me <- unit_of(state, unit)
   require_rule(!me$category %in% c("artillery", "anti-tank", "anti-air"), "54.14", "A gun unit may not blow up a dump.")
+  phasing <- phasing_side(state)
+  require_rule(!state$options$strict || retreating || is.na(phasing) || me$side == phasing, "54.14", "Only a phasing unit, or one that retreats before combat, may blow up a dump.")
   mark <- paste("blow dump", me$hex)
   require_rule(!mark %in% state$done, "54.14", "An attempt was made on this dump.")
   require_rule(extra_thirds %in% 0:2 && !(retreating && extra_thirds > 0), "54.14", "A retreating unit spends one third of its allowance, others up to three thirds.")

@@ -492,6 +492,8 @@ air_pin <- function(cpa = 20, player = "A", part = "A") {
 #'   and still shelters infantry (25.16), `NULL` where there is none.
 #' @param major_city Whether the hex is a major city, where strafing is barred.
 #' @param plane Names of the planes; only the Hurricane Mk. IID strafes armor.
+#' @param configuration Configurations of the planes, see [plane_spec()]; armor is
+#'   strafed in configuration 2 (4.44, 40.54).
 #' @param roll Two dice, 11 to 66.
 #' @param dice Dice for planes and armor.
 #'
@@ -503,10 +505,10 @@ air_pin <- function(cpa = 20, player = "A", part = "A") {
 #' strafe(28, "convoy", roll = 63)
 #' strafe(20, "planes", roll = 65, dice = c(4, 6, 1))
 strafe <- function(tacair = 12, target = c("infantry", "convoy", "first line trucks", "dump", "planes", "armor", "pipeline"),
-                   fortification = NULL, major_city = FALSE, plane = NULL, roll = roll_d66(), dice = roll_d6(3)) {
+                   fortification = NULL, major_city = FALSE, plane = NULL, roll = roll_d66(), dice = roll_d6(3), configuration = 2) {
   target <- match.arg(target)
   require_rule(!major_city, "40.55", "Planes may not strafe in a major city.")
-  require_rule(target != "armor" || (length(plane) > 0 && all(plane == "Hurricane Mk. IID")), "40.54", "Only the Hurricane Mk. IID strafes tanks.")
+  require_rule(target != "armor" || (length(plane) > 0 && all(plane == "Hurricane Mk. IID") && all(configuration == 2)), "40.54", "Only the Hurricane Mk. IID in configuration 2 strafes tanks.")
   fort <- if (is.null(fortification)) 0
   else if (target == "infantry" && fortification >= 2) -2
   else if (target == "infantry") -1
@@ -1098,6 +1100,8 @@ tripoli_target_ok <- function(target = "port") target %in% c("port", "air facili
 #' @param pairing For each attacking plane the number of the defending plane it
 #'   attacks.
 #' @param screened Whether the defenders are screened planes.
+#' @param replies For each defending plane the number of the attacking plane it fires
+#'   at (45.24); the first that attacks it if `NULL` or `NA`.
 #' @param rolls Two dice, 11 to 66, used in order: two for a single pair, one for
 #'   the lone fighter and one for each of several attackers, two for each
 #'   attacker of a screened plane.
@@ -1132,7 +1136,7 @@ match_up <- function(attackers = 1, defenders = 1, free = FALSE) {
 air_battle <- function(attackers = tibble(tacair = 4, pilot = 0, maneuver = 30, fighter = TRUE, armed = TRUE),
                        defenders = tibble(tacair = 4, pilot = 0, maneuver = 30, fighter = TRUE, armed = TRUE, bonus = 0, dive = FALSE),
                        pairing = match_up(nrow(attackers), nrow(defenders), screened), screened = FALSE,
-                       rolls = roll_d66(2 * nrow(attackers) + nrow(defenders))) {
+                       rolls = roll_d66(2 * nrow(attackers) + nrow(defenders)), replies = NULL) {
   require_rule(length(pairing) == nrow(attackers) && all(pairing %in% seq_len(nrow(defenders))), "45.19", "Each attacking plane is matched with one defending plane.")
   require_rule(screened || all(seq_len(nrow(defenders)) %in% pairing), "45.23", "Every defending fighter must be attacked by at least one fighter.")
   bonus <- coalesce(defenders[["bonus"]] %||% rep(0, nrow(defenders)), 0)
@@ -1156,6 +1160,11 @@ air_battle <- function(attackers = tibble(tacair = 4, pilot = 0, maneuver = 30, 
   for (j in seq_len(nrow(defenders))) {
     foes <- which(pairing == j)
     if (length(foes) == 0) next
+    # 45.24: the owner of the defending plane chooses which of the planes that attack it is fired at
+    if (!is.null(replies) && !is.na(replies[j])) {
+      require_rule(replies[j] %in% foes, "45.24", "A defending plane fires at one of the planes that attack it.")
+      foes <- c(replies[j], setdiff(foes, replies[j]))
+    }
     if (!screened && length(foes) == 1) {
       i <- foes
       a <- attackers[i, ]

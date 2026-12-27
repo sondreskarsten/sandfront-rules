@@ -122,11 +122,17 @@ replacements_before_play <- function(state, nation) {
   if (state$options$scenario %in% "The Long Retreat" && !axis) c(105, 106) else numeric()
 }
 
+# F129: the outline of each game names the phase in which arrivals are planned (5.2, 33.0, 48.0).
+planning_step <- function(state) {
+  local_rulings(state)
+  switch(ruling("F129"), B = "convoy schedule", C = "arrival", if (state$options$air || state$options$logistics) "arrival" else "convoy schedule")
+}
+
 # The game-turn whose line of the charts is used: the one of the planning, the lead of 20.63 or 20.72 before the arrival.
 production_turn <- function(state, nation, arrival = NULL) {
   lead <- replacement_lead(nation)
   if (!setup_is_open(state)) {
-    require_step(state, "convoy schedule")
+    require_step(state, planning_step(state))
     require_rule(is.null(arrival) || arrival == state$clock$turn + lead, "20.63", paste("Points are planned", lead, "game-turns ahead."))
     return(state$clock$turn)
   }

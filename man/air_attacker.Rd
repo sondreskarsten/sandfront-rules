@@ -16,7 +16,8 @@ air_battle(
     bonus = 0, dive = FALSE),
   pairing = match_up(nrow(attackers), nrow(defenders), screened),
   screened = FALSE,
-  rolls = roll_d66(2 * nrow(attackers) + nrow(defenders))
+  rolls = roll_d66(2 * nrow(attackers) + nrow(defenders)),
+  replies = NULL
 )
 }
 \arguments{
@@ -39,6 +40,9 @@ attacks.}
 \item{rolls}{Two dice, 11 to 66, used in order: two for a single pair, one for
 the lone fighter and one for each of several attackers, two for each
 attacker of a screened plane.}
+
+\item{replies}{For each defending plane the number of the attacking plane it fires
+at (45.24); the first that attacks it if \code{NULL} or \code{NA}.}
 }
 \value{
 \code{air_attacker()} a text, \code{match_up()} a vector, \code{air_battle()} a tibble
