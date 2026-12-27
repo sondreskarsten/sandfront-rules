@@ -63,5 +63,6 @@ trucks_needed,applied,54.2 in load_supplies()
 unit_abbreviation,lookup,tables and entry points for the user
 unit_ratings,lookup,tables and entry points for the user
 vehicle_bar,applied,21.14 in the strength rows
+versions,lookup,read-out of the versions and what they change
 voluntary_withdrawal_points,applied,64.75 in withdraw_unit() and victory()
 withdrawal_choice,applied,20.81 in withdraw_formations()

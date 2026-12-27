@@ -21,7 +21,8 @@ simulate_game(
   logistics = TRUE,
   air = TRUE,
   player = random_player,
-  rulings = list()
+  rulings = list(),
+  version = "spi-1979"
 )
 
 game_invariants(state, since = NULL)
@@ -74,6 +75,9 @@ The game records them, and \code{settings} holds the choice in force at every
 point (\code{rulings}), a hash of those that a function reads (\code{rules_hash}) and how many of them have
 which standing (\code{standings}, see \code{\link[=rulings]{rulings()}}). \code{simulate_game()} stops
 when rulings are in force that no game records.}
+
+\item{version}{Name of a version of the game, see \code{\link[=versions]{versions()}}. \code{settings}
+record it.}
 
 \item{state}{A game.}
 

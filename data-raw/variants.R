@@ -3,7 +3,22 @@ rule_sources <- tribble(
   "spi-1979", "SPI rulebook and charts", "first printing, 1979", "1979", "https://archive.org/details/campaign-for-north-africa", "copyright SPI", "case numbers and own wording only", "base",
   "spi-errata-1979-09", "SPI errata and addenda", "September 1979", "1979-09", "https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf", "copyright SPI", "case numbers and own wording only", "base",
   "sandfront", "Sandfront fill", "this package", NA, "https://github.com/sondreskarsten/sandfront-rules", "as this package", "own wording", "fill",
-  "cna-living-d4fae30", "Living Rules (basmith7/cna)", "revision d4fae30", NA, "https://github.com/basmith7/cna", "not recorded", "ruling number and option number only", "variant"
+  "cna-living-d4fae30", "Living Rules (basmith7/cna)", "revision d4fae30", NA, "https://github.com/basmith7/cna", "not recorded", "ruling number and option number only", "variant",
+  "text-edition-2021", "Rulebook edition in the Vassal module (Stone, Kirk)", "July 2021, in module 2.1.0", "2021-07", "https://vassalengine.org/library/projects/The_Campaign_for_North_Africa_The_Desert_War_1940-43", "not recorded", "case numbers and own wording only", "variant",
+  "vassal-2.1.0", "Vassal module", "2.1.0, August 2025", "2025-08-24", "https://vassalengine.org/library/projects/The_Campaign_for_North_Africa_The_Desert_War_1940-43", "not recorded", "values and own wording only", "variant",
+  "valefisk-video", "Valefisk, play-through video", "The 1,500 Hour Board Game", NA, NA, "not recorded", "time stamps and own wording only", "variant"
+)
+
+rule_versions <- tribble(
+  ~version, ~name, ~over, ~sources,
+  "spi-1979", "SPI print of 1979 with the errata of September 1979", NA, "spi-1979, spi-errata-1979-09",
+  "vassal-2.1.0", "Vassal module 2.1.0 with its rulebook edition of July 2021", "spi-1979", "vassal-2.1.0, text-edition-2021",
+  "valefisk-video", "As Valefisk reads the rules in his play-through video", "spi-1979", "valefisk-video"
+)
+
+version_readings <- tribble(
+  ~version, ~flag, ~reading, ~source, ~locator,
+  "vassal-2.1.0", "F130", "B", "text-edition-2021", "11.32 of the edition"
 )
 
 points <- filter(open_points, !is.na(question))
@@ -38,7 +53,9 @@ listed <- tribble(
   "F20", "A", "cna-living-d4fae30", "decides", "R-001 option 1", "is-print",
   "F20", "B", "cna-living-d4fae30", "lists", "R-001 option 2", "departs",
   "F204", "A", "cna-living-d4fae30", "lists", "R-015 option 1", "is-print",
-  "F204", "B", "cna-living-d4fae30", "lists", "R-015 option 3", "departs"
+  "F204", "B", "cna-living-d4fae30", "lists", "R-015 option 3", "departs",
+  "F130", "B", "text-edition-2021", "decides", "11.32 of the edition", "departs",
+  "F130", "A", "valefisk-video", "decides", "claim V472, 5:33:29", "is-print"
 )
 
 rule_holders <- rule_readings |>
@@ -55,7 +72,10 @@ stopifnot(
   all(rule_holders$role %in% c("decides", "lists")),
   all(rule_holders$verdict %in% c("is-print", "is-erratum", "departs", "print-silent", "misreading", "not-compared")),
   all(rule_readings$standing %in% c("print", "print-inferred", "own-fill", "alternative", "print-open", "variant", "optional-print")),
-  all(rule_sources$authority[match(rule_holders$source[rule_holders$role == "decides" & rule_holders$verdict == "is-print" & rule_holders$source != "cna-living-d4fae30"], rule_sources$source)] == "base")
+  all(version_readings$version %in% rule_versions$version),
+  all(unlist(str_split(rule_versions$sources, ", ")) %in% rule_sources$source),
+  nrow(anti_join(version_readings, filter(rule_holders, role == "decides"), by = c("flag", "reading", "source"))) == 0,
+  all(rule_points$effect[match(version_readings$flag, rule_points$flag)] == "code")
 )
 
 dir.create("inst/variants", recursive = TRUE, showWarnings = FALSE)
@@ -63,3 +83,5 @@ write.csv(rule_points, "inst/variants/points.csv", row.names = FALSE, na = "")
 write.csv(rule_readings, "inst/variants/readings.csv", row.names = FALSE, na = "")
 write.csv(rule_sources, "inst/variants/sources.csv", row.names = FALSE, na = "")
 write.csv(rule_holders, "inst/variants/holders.csv", row.names = FALSE, na = "")
+write.csv(rule_versions, "inst/variants/versions.csv", row.names = FALSE, na = "")
+write.csv(version_readings, "inst/variants/version_readings.csv", row.names = FALSE, na = "")

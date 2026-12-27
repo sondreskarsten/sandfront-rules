@@ -212,10 +212,11 @@ set_rulings <- function(state, ...) {
 #' @rdname rulings
 #' @export
 ruling <- function(flag = "F9") {
-  row <- filter(open_points, .data$flag == .env$flag, !is.na(.data$question))
-  if (nrow(row) == 0) abort(paste0("There is no open point ", flag, "."), class = "unknown_ruling")
-  choice <- as.character(active_rulings()[[flag]] %||% row$default)
+  defaults <- default_rulings()
+  if (!flag %in% names(defaults)) abort(paste0("There is no open point ", flag, "."), class = "unknown_ruling")
+  choice <- as.character(active_rulings()[[flag]] %||% defaults[[flag]])
   if (!is.na(choice)) return(choice)
+  row <- filter(open_points, .data$flag == .env$flag, !is.na(.data$question))
   options <- c(A = row$a, B = row$b, C = row$c)
   options <- options[!is.na(options)]
   abort(
@@ -224,6 +225,50 @@ ruling <- function(flag = "F9") {
       i = paste0("Set it with set_rulings(state, ", flag, " = ...).")),
     class = "ruling_needed", flag = flag
   )
+}
+
+ruling_store <- new.env(parent = emptyenv())
+
+default_rulings <- function() {
+  if (is.null(ruling_store$defaults)) ruling_store$defaults <- set_names(rule_points$default, rule_points$flag)
+  ruling_store$defaults
+}
+
+#' Versions of the game
+#'
+#' A version is the print of 1979 with its errata, or that print as another
+#' edition or table reads it: a named set of readings of open points, each with
+#' the source that holds it. `versions()` lists them with what they change:
+#' `readings` counts the points at which the version departs from the print and
+#' `played` those of them that a function reads, so that a game shows them.
+#' `version_rulings()` gives the readings of one version as [set_rulings()] takes
+#' them. [game_new()], [scenario_game()] and [simulate_game()] take `version`; a
+#' game records it and its rulings carry the readings, on top of which single
+#' rulings may be set.
+#'
+#' @param version Name of a version, see `versions()`.
+#'
+#' @returns `versions()` a tibble, `version_rulings()` a named list.
+#' @family rulebook
+#' @export
+#' @examples
+#' versions()
+#' version_rulings("vassal-2.1.0")
+#' rulings(game_new(version = "vassal-2.1.0"))[rulings()$flag == "F130", c("choice", "label")]
+versions <- function() {
+  changes <- left_join(version_readings, select(rule_points, "flag", "effect"), by = "flag")
+  rule_versions |>
+    mutate(readings = map_int(.data$version, \(v) sum(changes$version == v)),
+           played = map_int(.data$version, \(v) sum(changes$version == v & changes$effect == "code")))
+}
+
+#' @rdname versions
+#' @export
+version_rulings <- function(version = "spi-1979") {
+  if (!version %in% rule_versions$version) abort(paste0("There is no version ", version, "."), class = "unknown_version")
+  mine <- filter(version_readings, .data$version == .env$version)
+  if (nrow(mine) == 0) return(list())
+  as.list(set_names(mine$reading, mine$flag))
 }
 
 #' @rdname rulings

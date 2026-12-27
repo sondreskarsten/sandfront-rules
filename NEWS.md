@@ -4,6 +4,9 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Versions of the game: `versions()` lists `spi-1979` (the print with its errata), `vassal-2.1.0` (the Vassal module with its rulebook edition of July 2021) and `valefisk-video`, each with the number of readings in which it departs from the print and how many of them a function plays. `game_new()`, `scenario_game()` and `simulate_game()` take `version`; the game starts with the version's readings as rulings and `settings$version` records it. New tables `rule_versions` and `version_readings`.
+* Ruling F130 (11.32) is now a choice the functions read: under B, which the edition of 2021 holds, `actual_points()` multiplies raw points by ten. `anti_armor_fire()` converts through `actual_points()`. Default A is unchanged; the same seed gives 1 damage under the print and 25 under `vassal-2.1.0` in the first anti-armor fire of "Graziani's Offensive".
+* `ruling()` looks its default up in a table kept for the session instead of filtering the open points on each call.
 * Every reading of an open point has a standing and its holders: `rule_points`, `rule_readings`, `rule_sources` and
   `rule_holders`, also as text files in the folder `variants` of the installed package. `rulings()` shows `standing`, `held_by`
   and `label` for each choice, so that a reading from another source is never taken for the print's. Only the print, its
