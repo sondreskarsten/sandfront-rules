@@ -183,6 +183,13 @@ test_that("26.26, chart 8.37 note 13 (X02): one shift for the defender's own fie
   expect_equal(v1_differential(both), plain - 1)
 })
 
+test_that("26.26, F146: under B the defender shifts in a field that the attacker laid too", {
+  plain <- v1_differential(v1_melee())
+  laid <- v1_field(v1_melee(), "C2004", "commonwealth")
+  expect_equal(v1_differential(laid), plain)
+  expect_equal(v1_differential(set_rulings(laid, F146 = "B")), plain - 1)
+})
+
 v1_released <- function(game, unit, from = 2) set_mark(game, v1_unit(game, unit)$unit_id, "released from", from, "stage")
 
 test_that("18.24 (X04): a unit released from Reserve II earns one disorganization point when it assaults", {
