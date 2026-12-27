@@ -174,7 +174,8 @@ label_rulings <- function(table) {
   valued <- table$flag %in% rule_points$flag[rule_points$kind == "value"]
   key <- if_else(valued, "value", table$choice)
   standing <- rule_readings$standing[match(paste(table$flag, key), paste(rule_readings$flag, rule_readings$reading))]
-  standing[valued & !is.na(table$choice) & !table$choice %in% table$default] <- "alternative"
+  changed <- !is.na(table$choice) & (is.na(table$default) | table$choice != table$default)
+  standing[valued & changed] <- "alternative"
   standing[is.na(table$choice)] <- "none"
   holds <- filter(rule_holders, .data$role == "decides", !.data$source %in% c("spi-1979", "sandfront"))
   held <- map2_chr(table$flag, key, \(f, k) {
@@ -185,7 +186,7 @@ label_rulings <- function(table) {
   named <- !is.na(held) & !standing %in% c("print", "print-inferred")
   label[named] <- paste0(label[named], ": ", held[named])
   effect <- rule_points$effect[match(table$flag, rule_points$flag)]
-  unplayed <- effect == "none" & !is.na(table$choice) & !table$choice %in% table$default
+  unplayed <- effect == "none" & changed
   label[unplayed] <- paste0(label[unplayed], " (not played: no function reads this point)")
   mutate(table, standing = standing, held_by = held, effect = effect, label = label)
 }

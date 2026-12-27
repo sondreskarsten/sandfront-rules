@@ -27,7 +27,7 @@ test_that("the rulings of the package are labelled by standing, and other source
   expect_match(base$held_by[base$flag == "F20"], "Living Rules")
   changed <- rulings(set_rulings(game_new(), F20 = "B", F26 = "40", F112 = "B"))
   expect_identical(changed$standing[match(c("F20", "F26", "F112"), changed$flag)], c("alternative", "alternative", "print-open"))
-  expect_identical(changed$label[changed$flag == "F112"], "Not settled by the print")
+  expect_match(changed$label[changed$flag == "F112"], "^Not settled by the print")
 })
 
 test_that("every open point that a function asks for is in the catalogue, with every reading", {
