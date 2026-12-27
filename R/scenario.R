@@ -155,7 +155,7 @@ split_top <- function(x, sep = ";") {
   depth <- cumsum(chars %in% c("(", "[")) - cumsum(chars %in% c(")", "]"))
   cut <- chars == sep & depth == 0
   parts <- split(chars, cumsum(cut))
-  str_squish(map_chr(parts, \(p) paste(p[p != sep | seq_along(p) > 1], collapse = "")))
+  unname(str_squish(map_chr(parts, \(p) paste(p[p != sep | seq_along(p) > 1], collapse = ""))))
 }
 
 #' Notation of a set-up entry

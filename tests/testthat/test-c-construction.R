@@ -306,6 +306,7 @@ test_that("24.11, 24.32: work of the stage is finished at the start of the next 
   }
   game <- build_game()
   if (key(game) != "construction") game <- onward(game, "construction")
+  game$weather <- list(kind = "normal", sections = LETTERS[1:5])
   night <- begin_construction(game, "minefield", "RE") |> onward("stage end")
   expect_equal(night$projects$done, 1)
   expect_false("minefield" %in% night$works$kind)
