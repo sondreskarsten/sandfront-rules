@@ -9,6 +9,15 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five
   entries of `held_in` are corrected.
 * `march_prisoners()` records the capability points the prisoners spend in the stage, which the prisoner log asks for (4.53).
+* Six hexsides had no height and carry one on the printed sheets: slopes between B3901 and B3902 and on the west side of
+  B1201, B1401, B1601 and B2201 (join of sheets A and B), and a ridge between C4515 and C4615 (8.3). On the join sheet B
+  draws the slope and sheet A, where these hexes are unnumbered part hexes, does not: sheet B is followed. The earlier
+  settlement took sheet A's heights as a group. The redrawn map of the Vassal module has all six.
+* Four hexsides are ridges and were stored as slopes: C4406 and C4506 by El Adem, C4515 and C4516 and C4610 and C4611
+  between Tobruk and Gambut, D2827 and D2928 (8.3, printed sheets C and D). The earlier settlement had only asked whether a
+  height stood there. The redrawn map of the Vassal module has the same four ridges.
+* The player of `simulate_game()` repairs vehicles in the Tripoli box and no longer tows them out of it with a recovery
+  squadron (22.31, 22.65), which stopped the Full campaign at game-turn 38.
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
   and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
   so twelve dumps and six dummies could be placed.
