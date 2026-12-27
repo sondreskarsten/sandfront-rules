@@ -643,7 +643,7 @@ resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, 
   require_rule(all(hunted) || !any(hunted), "45.18", "Fighters are fought first, screened planes in a second round.")
   screened <- !any(hunted)
   foes <- fighter_rows(state, hex, two$side[1])
-  own <- union(fighter_rows(state, hex, one$side[1]), a[starts(one)])
+  own <- if (met) a[starts(one)] else union(fighter_rows(state, hex, one$side[1]), a[starts(one)])
   # 45.18, 45.24: the fighters fight one first wave, and the screened planes are attacked after it
   fought <- function(rows) flight_mark(state, rows, "first wave") > 0
   if (screened) {
@@ -676,7 +676,7 @@ resolve_air_combat <- function(state, attacker = a, defender = d, rolls = NULL, 
   } else {
     require_rule(met || !any(fought(c(a, d))), "45.24", "These fighters have fought in this hex; name all that fight in one order.")
     more <- sum(state$planes$count[own])
-    fewer <- sum(state$planes$count[foes])
+    fewer <- if (met) sum(two$count) else sum(state$planes$count[foes])
     lead <- state$clock$initiative
     require_rule(more > fewer || (more == fewer && (is.na(lead) || lead == one$side[1])), "45.16", "The side with more fighters in the hex is the attacker.")
   }
@@ -1325,7 +1325,9 @@ return_planes <- function(state, rolls = NULL) {
 #' night fighters against a night mission (40.91, 41.46). Planes that fail have
 #' flown all the same (40.33). `intercept_mission()` lets three or more fighters on
 #' offensive patrol fight a mission whose path enters their air zone, once a
-#' stage and not at night (40.23, 40.27, 39.44, 42.12). `search_at_night()` rolls
+#' stage and not at night (40.23, 40.27, 39.44, 42.12): its escort first, with the
+#' larger side as the attacker (45.16, 45.18), then the screened planes with the
+#' fighters in excess (45.32). `search_at_night()` rolls
 #' for patrolling fighters to find night bombers in their own hex (41.46, 41.47).
 #' `jettison()` drops extra tanks or bombs (38.26, 41.16, 45.7): the plane fights
 #' at its better maneuver rating, a fighter-bomber becomes a fighter and bombs
@@ -1747,7 +1749,30 @@ intercept_mission <- function(state, squadron, target, path, rolls = NULL, pairi
   state |>
     set_mark(squadron, "intercepted", 1, "stage") |>
     note("40.27", squadron, " intercepts ", paste(target, collapse = ", ")) |>
-    resolve_air_combat(a, d, rolls, FALSE, pairing, met = TRUE)
+    meet_mission(a, d, rolls, pairing)
+}
+
+# 45.15, 45.18: an intercepted mission is met with its escort. The fighters fight a first wave in which the larger side is
+# the attacker (45.16), and only patrol fighters in excess of the escort that is left attack the screened planes (45.32).
+meet_mission <- function(state, a, d, rolls, pairing) {
+  fights <- function(rows) rows[map_lgl(rows, \(r) may_start_air_combat(state$planes$plane[r], state$planes$configuration[r], state$planes$mission[r]))]
+  planes <- function(rows) sum(state$planes$count[rows])
+  guards <- fights(d)
+  screened <- setdiff(d, guards)
+  if (length(screened) > 0) {
+    region <- base_region(state$planes$base[screened[1]])
+    guards <- union(guards, keep(fighter_rows(state, state$planes$target[d[1]], state$planes$side[d[1]]), \(r) escort_ok(region, base_region(state$planes$base[r]))))
+  }
+  if (planes(guards) == 0) return(resolve_air_combat(state, a, d, rolls, FALSE, pairing, met = TRUE))
+  lead <- state$clock$initiative
+  larger <- planes(a) > planes(guards) || (planes(a) == planes(guards) && (is.na(lead) || lead == state$planes$side[a[1]]))
+  hunters <- if (larger) a else guards
+  prey <- if (larger) guards else a
+  used <- 2 * planes(hunters) + planes(prey)
+  state <- resolve_air_combat(state, hunters, prey, rolls, FALSE, pairing, met = TRUE)
+  free <- screened_attackers(planes(a), planes(guards))
+  if (length(screened) == 0 || free == 0) return(state)
+  resolve_air_combat(state, a[state$planes$count[a] > 0], screened, if (is.null(rolls)) NULL else tail(rolls, -used), FALSE, met = TRUE, count = free)
 }
 
 #' @rdname add_sgsu
