@@ -4,6 +4,9 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Four hexsides are ridges and were stored as slopes: C4406 and C4506 by El Adem, C4515 and C4516 and C4610 and C4611
+  between Tobruk and Gambut, D2827 and D2928 (8.3, printed sheets C and D). The earlier settlement had only asked whether a
+  height stood there. The redrawn map of the Vassal module has the same four ridges.
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
   and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
   so twelve dumps and six dummies could be placed.

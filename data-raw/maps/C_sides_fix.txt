@@ -31,10 +31,10 @@ set slope C0733 C0633
 set slope C3629 C3730
 set slope C3632 C3733
 set slope C4220 C4221
-set slope C4406 C4506
-set slope C4515 C4516
+set ridge C4406 C4506
+set ridge C4515 C4516
 set slope C4608 C4709
-set slope C4611 C4610
+set ridge C4611 C4610
 set slope C4611 C4711
 set slope C4615 C4715
 set slope C4615 C4716
