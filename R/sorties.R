@@ -485,7 +485,8 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   if (mission %in% c("bomb", "strafe and bomb", "mine")) require_rule(mine$armed > 0, "41.14", paste(squadron, "is not armed."))
   require_rule(state$clock$turn >= get_mark(state, squadron, "usable from"), "35.27", paste(squadron, "flies a game-turn after its capture."))
   mending <- get_mark(state, squadron, paste("repaired", state$clock$turn))
-  ready <- max(0, min(if (transfer) mine$fuelled else min(mine$fuelled, mine$refitted), mine$count - mending))
+  waiting <- get_mark(state, paste(squadron, mine$plane), "scramble assigned")
+  ready <- max(0, min(if (transfer) mine$fuelled else min(mine$fuelled, mine$refitted), mine$count - mending) - waiting)
   if (mission %in% c("bomb", "strafe and bomb", "mine")) ready <- min(ready, mine$armed)
   count <- count %||% ready
   require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", ready, "planes ready."))
@@ -1318,11 +1319,12 @@ return_planes <- function(state, rolls = NULL) {
 #' 45.14): all or some (39.34), fighters within ten maneuver points of the best
 #' enemy patrol fighter (39.35), others behind a sufficient screen (39.36, 39.37),
 #' never fighters on offensive patrol or those that screen (39.37, 40.26). The
-#' fuel and the bombs are spent (39.33, 41.13). `scramble_planes()` rolls for a
-#' squadron on the ground to reach enemy planes (37.14, 40.3, 40.32 to 40.34): the
-#' whole ready part of one squadron, never its reserve (35.26), not one set aside
-#' for strategic missions (39.16), by night only
-#' night fighters against a night mission (40.91, 41.46). Planes that fail have
+#' fuel and the bombs are spent (39.33, 41.13). `assign_scramble()` keeps
+#' fighters on the ground for a scramble (40.31): they fly no other mission in that
+#' stage, and in a strict game only they may scramble (40.32). `scramble_planes()`
+#' rolls for a squadron on the ground to reach enemy planes (37.14, 40.3, 40.32 to
+#' 40.34): the whole ready or assigned part of one squadron, never its reserve
+#' (35.26), not one set aside for strategic missions (39.16), by night only night fighters against a night mission (40.91, 41.46). Planes that fail have
 #' flown all the same (40.33). `intercept_mission()` lets three or more fighters on
 #' offensive patrol fight a mission whose path enters their air zone, once a
 #' stage and not at night (40.23, 40.27, 39.44, 42.12): its escort first, with the
@@ -1398,6 +1400,7 @@ return_planes <- function(state, rolls = NULL) {
 #'   add_planes("Ju. 87B", 9, "C2009", "German", "I/StG 1") |>
 #'   fly_mission("I/StG 1", "C2004", "bomb") |>
 #'   abort_mission("I/StG 1", count = 3) |>
+#'   assign_scramble("33 Sqn") |>
 #'   scramble_planes("33 Sqn", "C2004", roll = 2)
 #' game$planes
 #' game_log(game)
@@ -1683,6 +1686,25 @@ decline_air_combat <- function(state, hex) {
 
 #' @rdname add_sgsu
 #' @export
+assign_scramble <- function(state, squadron, count = NULL, night = FALSE, plane = NULL) {
+  local_rulings(state)
+  require_step(state, "air assignment")
+  mine <- state$planes[planes_of(state, squadron, plane = plane)[1], ]
+  able <- any(map_lgl(seq_len(nrow(plane_spec(mine$plane))), \(line) mission_capable(mine$plane, "scramble", line, night)))
+  require_rule(able, if (night) "41.46" else "40.31", paste(mine$plane, "may not scramble", if (night) "at night." else "by day."))
+  require_rule(get_mark(state, squadron, "role") %in% c(0, 1), "39.16", paste(squadron, "flies strategic missions this game-turn."))
+  held <- get_mark(state, paste(squadron, mine$plane), "scramble assigned")
+  aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
+  ready <- min(mine$fuelled, mine$refitted, squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft) - held
+  count <- count %||% ready
+  require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", max(ready, 0), "planes ready."))
+  set_mark(state, paste(squadron, mine$plane), "scramble assigned", held + count, "stage") |>
+    set_mark(squadron, "role", 1, "turn") |>
+    note("40.31", count, " planes of ", squadron, " wait on the ground to scramble")
+}
+
+#' @rdname add_sgsu
+#' @export
 scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALSE, path = NULL, configuration = NULL, plane = NULL) {
   local_rulings(state)
   require_step(state, "air assignment")
@@ -1713,7 +1735,11 @@ scramble_planes <- function(state, squadron, hex, roll = roll_d6(), night = FALS
   room <- squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft - get_mark(state, squadron, "scrambled in vain")
   require_rule(room > 0, "35.26", paste(squadron, "has flown what it may; its reserve does not scramble."))
   ready <- min(mine$fuelled, mine$refitted, mine$count - mending, room)
+  assigned <- get_mark(state, paste(squadron, mine$plane), "scramble assigned")
+  require_rule(assigned > 0 || !state$options$strict, "40.32", paste("Only planes assigned to scramble may take off; see assign_scramble() for", squadron))
+  if (assigned > 0) ready <- min(ready, assigned)
   require_rule(ready > 0, "37.15", paste(squadron, "has no planes ready."))
+  state <- set_mark(state, paste(squadron, mine$plane), "scramble assigned", 0, "stage")
   made <- scramble(hex_distance(mine$base, hex), roll, night)
   state$planes$refitted[row] <- mine$refitted - ready
   state$planes$fuelled[row] <- mine$fuelled - ready

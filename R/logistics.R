@@ -932,6 +932,7 @@ start_project <- function(state, project = "minefield", units) {
     nation = crew$nation, toe = map_dbl(crew$unit_id, \(id) sum(strength_in(state, id)$toe))
   )
   require_rule(construction_crew_ok(project, kinds), "24.17", paste("These units cannot build a", project))
+  require_rule(project != "railroad" || crew$side[1] == "commonwealth", "54.42", "The Axis lays no new track.")
   if (project == "pipeline") {
     side <- crew$side[1]
     require_rule(!spot$place %in% "oasis" && pipeline_site_ok(state, hex, side), "52.21",

@@ -81,6 +81,7 @@ step_plan <- tribble(
   "fleet", "axis", "chariot_attack",
   "air assignment", "both", "transfer_planes",
   "air assignment", "both", "fly_mission",
+  "air assignment", "both", "assign_scramble",
   "air assignment", "both", "scramble_planes",
   "air assignment", "both", "intercept_mission",
   "air combat", "both", "search_at_night",
@@ -218,7 +219,7 @@ ready_squadrons <- function(state, side) {
   planes <- state$planes[state$planes$side == side & is.na(state$planes$mission) & state$planes$count > 0 & !table_squadron(state$planes$squadron), ]
   mending <- get_mark(state, planes$squadron, paste("repaired", state$clock$turn))
   usable <- get_mark(state, planes$squadron, "usable from") <= state$clock$turn
-  planes$ready <- pmin(planes$fuelled, planes$refitted, planes$count - mending)
+  planes$ready <- pmin(planes$fuelled, planes$refitted, planes$count - mending) - get_mark(state, paste(planes$squadron, planes$plane), "scramble assigned")
   planes$role <- get_mark(state, planes$squadron, "role")
   planes[usable & planes$ready > 0, ]
 }
@@ -1053,12 +1054,17 @@ random_orders <- list(
     if (side == "axis" && mission == "bomb" && length(ships) > 0 && stats::runif(1) < 0.5) return(sortie(state, side, mission, ships, "fleet"))
     sortie(state, side, mission, unique(foes$hex))
   },
+  assign_scramble = function(state, side) {
+    planes <- pick_row(filter(capable(ready_squadrons(state, side), "scramble"), on_map(.data$base), .data$role %in% c(0, 1)))
+    if (nrow(planes) == 0) return(list())
+    list(order_of("assign_scramble", planes$squadron, plane = planes$plane))
+  },
   scramble_planes = function(state, side) {
     flown <- filter(busy_planes(state), .data$side != .env$side, on_map(.data$target))
-    planes <- filter(capable(ready_squadrons(state, side), "scramble"), on_map(.data$base), .data$role %in% c(0, 1))
-    planes <- pick_row(planes)
+    planes <- filter(state$planes, .data$side == .env$side, is.na(.data$mission), on_map(.data$base))
+    planes <- pick_row(planes[get_mark(state, paste(planes$squadron, planes$plane), "scramble assigned") > 0, ])
     if (nrow(planes) == 0 || nrow(flown) == 0) return(list())
-    list(order_of("scramble_planes", planes$squadron, flown$target[order(hex_distance(planes$base, flown$target))][1]))
+    list(order_of("scramble_planes", planes$squadron, flown$target[order(hex_distance(planes$base, flown$target))][1], plane = planes$plane))
   },
   intercept_mission = function(state, side) {
     flown <- busy_planes(state)
