@@ -16,6 +16,11 @@
 
 ## Rule corrections and new rule functions
 
+* Three more open points are read by the functions. Under ruling F62 reading A a unit draws on the cargo of every truck
+  in its hex, not only on first line trucks (49.16, 50.15). Under F134 reading B the line from Benghazi to Barce
+  carries water for the Commonwealth (52.22). Under F143 reading B any barrage meets the duty to attack (10.31).
+  The defaults are unchanged.
+
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
 * Rulings F131 and F145 are read by the functions. F131 (30.36): under A, the default, a ship under repair sails only above half of its gun rating; under B `ship_may_sail()` lets it sail at exactly half. F145 (18.24): under A every fire of a unit released from Reserve II earns the disorganization point, return fire included; under B only fights that its side starts as the phasing player.
