@@ -413,7 +413,9 @@ ready_planes <- function(state, squadron, other_squadron = FALSE, roll = roll_d6
   groups <- if (boxed) refit_groups(waiting) else waiting
   rolls <- c(roll, if (length(groups) > length(roll)) roll_d6(length(groups) - length(roll)))[seq_along(groups)]
   if (by_plane) rolls <- if (length(roll) == waiting) roll else replicate(waiting, roll_2d6())
-  mended <- if (by_plane) sum(map_lgl(rolls, \(dice) refit_plane(plane_spec(mine$plane, 1)$nation, other_squadron, dice))) else min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, plane_spec(mine$plane, 1)$nation, other_squadron, die))))
+  # 38.35, note to chart 38.37, F116: the planes' nation sets the modifier (A); under B that of the ground unit.
+  refit_nation <- if (ruling("F116") == "B") crew_nation else plane_spec(mine$plane, 1)$nation
+  mended <- if (by_plane) sum(map_lgl(rolls, \(dice) refit_plane(refit_nation, other_squadron, dice))) else min(waiting, sum(map2_dbl(groups, rolls, \(planes, die) refit_squadron(planes, refit_nation, other_squadron, die))))
   thirsty <- if (refuel) min(room("refuelled"), mine$count - mine$fuelled) else 0
   empty <- if (arm) mine$count - mine$armed else 0
   bombs <- coalesce(as.numeric(spec$bombload), 0) > 0 || coalesce(as.numeric(spec$torpedo), 0) > 0
