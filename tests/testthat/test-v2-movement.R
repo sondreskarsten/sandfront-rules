@@ -33,6 +33,8 @@ test_that("41.91 (R2-L-04, V344): the mark made with the air pin says whether th
   # pinned outside any zone; the enemy that stands there now does not hold it
   outside <- v2_mark(game, "Pinned", "air pinned in zone", 0)
   expect_equal(v2_unit(move_unit(outside, "Pinned", "C2003"), "Pinned")$hex, "C2003")
+  # F153 B: the zone the unit is in when it wants to move binds it, whenever it was pinned
+  expect_equal(v2_case(move_unit(set_rulings(outside, F153 = "B"), "Pinned", "C2003")), "41.91")
   # without the mark the units that have not moved since decide
   expect_equal(v2_case(move_unit(game, "Pinned", "C2003")), "41.91")
   expect_equal(v2_unit(move_unit(edit_unit(game, "Foe", moved_now = TRUE), "Pinned", "C2003"), "Pinned")$hex, "C2003")

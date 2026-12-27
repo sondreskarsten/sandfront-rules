@@ -2,7 +2,7 @@
  "charts": ["4.47", "4.48", "4.49"],
  "source": "https://archive.org/details/campaign-for-north-africa",
  "images": "n137-n139 (Commonwealth booklet), n171-n172 and n178 (Axis booklet)",
- "note": "Ratings per TOE point. Both booklets were compared and agree, except the armor protection of the A9 cruiser (missing in the Axis booklet). null = not applicable or zero. breakdown_adjustment: columns to the right (+) or left (-). All German tanks have +1 until the first operations stage of game-turn 31, and the chart value from then on. A US tank only matters for the maximum size of a Commonwealth tank battalion.",
+ "note": "Ratings per TOE point. Both booklets were compared and agree, except the armor protection of the A9 cruiser (missing in the Axis booklet). null = not applicable or zero. Replacement points in the hex do not stop a rating in parentheses from being used. breakdown_adjustment: columns to the right (+) or left (-). All German tanks have +1 until the first operations stage of game-turn 31, and the chart value from then on. A US tank only matters for the maximum size of a Commonwealth tank battalion.",
  "flags": {"F82": "4.49 Pz III E: the errata read '25, 1-4-3, 4/4, 3, 0', taken as CPA 25, anti-air 1, anti-armor 4, armor protection 3, close assault 4/4, fuel 3, breakdown 0.", "F83": "4.49 5cm Pak 38: close assault is printed '1½1' in both booklets. Probably 1/1 like the other towed anti-tank guns, but the errata do not mention it."},
  "weapons": [
   {"name": "A9 Cruiser", "nation": "Commonwealth", "class": "tank", "chart": "4.47", "cpa": 25, "anti_air": 1, "barrage": null, "anti_armor": 3, "vulnerability": null, "armor_protection": 1, "close_assault_attack": 3, "close_assault_defense": 3, "fuel_rate": 2, "breakdown_adjustment": 1},

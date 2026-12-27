@@ -80,7 +80,9 @@ motorization_needed <- function(kind = c("supply unit", "dummy", "depot")) {
 #' supply air facilities, rounded up (58.43); set-ups are cut the same way (58.41).
 #' `fuel_after_air_share()` leaves a quarter of the fuel landed (58.3).
 #' `abstract_convoy_bombs()` reads chart 32.66 for a lane and the westernmost
-#' Commonwealth division (32.64); the result goes to [bombard()] with target
+#' Commonwealth division (32.64): the row of the westernmost hexrow that the
+#' division is beyond, which a division standing in the hexrow is not (key of the
+#' chart); the result goes to [bombard()] with target
 #' `"axis convoy"`. `abstract_convoy_losses()` applies the percentage (32.65, 47.65):
 #' depots are spared, and from 30% one supply unit of either kind is lost, counted
 #' together, which the column `either` gives. `replacement_convoy_losses()` applies
@@ -138,7 +140,7 @@ abstract_convoy_bombs <- function(lane = 2, hex = "D3714") {
            limit = if (is.null(cell)) NA_real_ else hex_xy(sprintf("%s01%02d", cell$map, cell$column))$x)
   }) |>
     list_rbind() |>
-    filter(.data$limit >= .env$position)
+    filter(.data$limit > .env$position)
   if (nrow(lines) == 0) 0 else max(lines$bombs)
 }
 

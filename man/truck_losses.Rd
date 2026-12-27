@@ -80,7 +80,9 @@ spreads a percentage over the truck types in convoys and with units (58.42).
 supply air facilities, rounded up (58.43); set-ups are cut the same way (58.41).
 \code{fuel_after_air_share()} leaves a quarter of the fuel landed (58.3).
 \code{abstract_convoy_bombs()} reads chart 32.66 for a lane and the westernmost
-Commonwealth division (32.64); the result goes to \code{\link[=bombard]{bombard()}} with target
+Commonwealth division (32.64): the row of the westernmost hexrow that the
+division is beyond, which a division standing in the hexrow is not (key of the
+chart); the result goes to \code{\link[=bombard]{bombard()}} with target
 \code{"axis convoy"}. \code{abstract_convoy_losses()} applies the percentage (32.65, 47.65):
 depots are spared, and from 30\% one supply unit of either kind is lost, counted
 together, which the column \code{either} gives. \code{replacement_convoy_losses()} applies

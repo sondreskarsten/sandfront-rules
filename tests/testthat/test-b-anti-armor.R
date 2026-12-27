@@ -117,6 +117,13 @@ test_that("14.13: artillery that is back does not fire, anti-tank guns always fi
   expect_no_error(fire_anti_armor(game, "Anti-tank", "C2004", roll = 33))
 })
 
+test_that("12.11, F123: an anti-tank unit takes no back position under A and may under B", {
+  game <- phase(duel(), "position", "commonwealth")
+  expect_error(set_position(game, "Anti-tank", "back"), class = "rule_violation")
+  placed <- set_position(set_rulings(game, F123 = "B"), "Anti-tank", "back")
+  expect_true(placed$units$back[placed$units$name == "Anti-tank"])
+})
+
 test_that("12.44: pinned units do not fire anti-armor", {
   expect_error(fire_anti_armor(edit_unit(duel(), "Matildas", pinned = TRUE), "Matildas", "C2004", roll = 33), class = "rule_violation")
 })
@@ -250,4 +257,13 @@ test_that("14.48, 8.96, 12.46: halftrack infantry rides in the trucks of its hea
   expect_equal(nrow(armor_rows(loaded, loaded$units)), 1)
   away <- set_units(loaded, id[1], hex = "C2208")
   expect_true(is.na(carrier_of(away, id[2])))
+})
+
+test_that("8.37, note 12: a fortification shifts anti-armor fire for every target, barrage on armor only in a major city", {
+  expect_equal(anti_armor_shift("clear", fortification = 1), -1)
+  expect_equal(anti_armor_shift("clear", fortification = 2), -2)
+  expect_equal(anti_armor_shift("major city", fortification = 3), -2)
+  expect_equal(barrage_shift("clear", fortification = 2, target = "armor"), 0)
+  expect_equal(barrage_shift("major city", fortification = 2, target = "armor"), -2)
+  expect_equal(barrage_shift("clear", fortification = 2, target = "infantry"), -2)
 })

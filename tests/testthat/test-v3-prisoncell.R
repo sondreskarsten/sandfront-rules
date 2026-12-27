@@ -167,6 +167,22 @@ test_that("15.53: only the units that commit points count for the organization s
   expect_equal(fighting_size(game, all, committed("I", toe = 2)), "company")
 })
 
+test_that("15.53, 9.27: battalions that commit under half make their brigade a shell", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Bde", "German", "C2005", strength_of("h", 1, "German"), category = "headquarters", stacking = 2) |>
+    add_custom_unit("I", "German", "C2005", strength_of("h", 7, "German"), stacking = 1) |>
+    add_custom_unit("II", "German", "C2005", strength_of("h", 7, "German"), stacking = 1) |>
+    add_custom_unit("III", "German", "C2005", strength_of("h", 7, "German"), stacking = 1)
+  id <- \(name) game$units$unit_id[match(name, game$units$name)]
+  for (name in c("I", "II", "III")) game <- edit_unit(game, name, attached_to = id("Bde"), assigned_to = id("Bde"))
+  all <- game$units$unit_id
+  committed <- \(toe) tibble::tibble(unit_id = map_int(c("I", "II", "III"), id), toe = toe)
+  expect_equal(fighting_size(game, all, committed(7)), "brigade")
+  expect_equal(fighting_size(game, all, committed(c(7, 7, 3))), "brigade")
+  expect_equal(fighting_size(game, all, committed(3)), "battalion")
+  expect_equal(fighting_size(game, all, committed(c(7, 3, 3))), "battalion")
+})
+
 test_that("6.26: a unit at cohesion -26 fires no barrage and no anti-armor", {
   game <- edit_unit(line(), "Guns", cohesion = -26) |> edit_unit("Tanks", cohesion = -26) |> edit_unit("Panzer", cohesion = -26)
   expect_equal(case_of(fire_barrage(advance_to(game, "barrage", "commonwealth"), "Guns", "infantry 1", roll = 33)), "6.26")
