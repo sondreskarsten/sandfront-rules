@@ -1488,6 +1488,10 @@ rail_move <- function(state, units, path) {
   foes <- filter(state$units, .data$active, .data$side != .env$side, on_map(.data$hex))
   require_rule(!path[1] %in% controlled_hexes(state, other_side(side)), "8.73", "Units in an enemy zone of control do not go by rail.")
   require_rule(!any(path[-1] %in% c(foes$hex, enemy_controlled(state, side))), "8.73", "Trains enter no enemy-occupied hex and no enemy zone of control.")
+  # F135: 8.74 and 8.75 set no limit on passing friendly units on the line (A); under B a train passes none.
+  between <- head(path[-1], -1)
+  require_rule(ruling("F135") == "A" || !any(between %in% state$units$hex[state$units$active & state$units$side == side]), "8.74",
+               "The train does not pass friendly units that stand on the line.")
   require_rule(axis || !rail_barred(state, path), "8.78", "Rail hexes west of a rail hex held by an Axis combat unit are not used.")
   require_rule(!axis || all(path %in% axis_rails(state, path[1])), "54.41", "The Axis runs trains only over the connected rail hexes that it controls.")
   east <- hex_xy(tail(path, 1))$x > hex_xy(path[1])$x
@@ -1659,6 +1663,8 @@ part_from_pinned <- function(state, me) {
 # air missions come before all movement of the stage, so the zone is that of the
 # enemy units that have not moved since.
 air_pinned_in_zone <- function(state, me) {
+  # F153: the zone the unit was in when pinned (A); under B any enemy zone it is in when it wants to move.
+  if (ruling("F153") == "B") return(me$hex %in% enemy_controlled_from(state, me))
   marked <- get_mark(state, me$unit_id, "air pinned in zone", missing = NA)
   if (!is.na(marked)) return(marked > 0)
   moved <- state$units$unit_id[state$units$side != me$side & state$units$moved_now]
