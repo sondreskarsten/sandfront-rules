@@ -55,7 +55,9 @@ take the number printed for them (36.5). \code{facility_barrage_ok()} keeps arti
 off alighting areas (36.4). \code{malta_plane_capacity()} gives 18 planes for each
 level on Malta, where no ground support units are used (44.14).
 \code{offmap_facility()} reads chart 36.53 and tells whether the facility is open:
-Ethiopia opens in game-turn 35.
+Ethiopia opens in game-turn 35. In Operation Crusader the Commonwealth has
+Port Said and Kabrit as printed, Abu Seier and Fayid for one squadron each,
+and the facilities that 62.33 leaves out not at all (ruling F218).
 }
 \examples{
 facility_capacity("flying boat basin")

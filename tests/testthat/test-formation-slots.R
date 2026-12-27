@@ -72,7 +72,7 @@ test_that("19.71, 19.72: the notes of the German battle groups", {
 })
 
 test_that("19.71: a battle group is disbanded when its last unit of its own nation is detached", {
-  game <- game_new(example_map(), strict = FALSE) |>
+  game <- game_new(example_map(), turn = 75, strict = FALSE) |>
     add_custom_unit("I Pz", "German", "C2102", strength_of("Pz III H", 6)) |>
     add_custom_unit("Pio", "German", "C2102", strength_of("s", 6, "Italian"), category = "engineer") |>
     add_custom_unit("Fanti", "Italian", "C2102", strength_of("s", 6, "Italian"), category = "infantry") |>
@@ -92,7 +92,7 @@ test_that("19.71: a battle group is disbanded when its last unit of its own nati
 })
 
 test_that("19.81 to 19.87: an Axis infantry headquarters takes anti-tank points", {
-  game <- slot_game("155th Schutzen Regt HQ") |>
+  game <- slot_game("155th Schutzen Regt HQ", turn = 75) |>
     trained("Pak", "5cm Pak 38", 8, "German") |>
     trained("Old", "3.7cm Pak 35/36", 4, "German") |>
     trained("Elefantino", "47/32 Mod. 37", 4, "Italian")
@@ -111,8 +111,12 @@ test_that("19.81 to 19.87: an Axis infantry headquarters takes anti-tank points"
   weak <- add_units(game, number("39th Panzerjaeger Bn"), "C2103") |>
     edit_unit("39th Panzerjaeger Bn", max_toe = 100)
   expect_equal(case(augment_anti_tank(weak, hq, "Pak", 3)), "19.82")
-  tanks <- slot_game("5th Panzer Regt HQ") |> trained("Pak", "5cm Pak 38", 8, "German")
+  tanks <- slot_game("5th Panzer Regt HQ", turn = 75) |> trained("Pak", "5cm Pak 38", 8, "German")
   expect_equal(case(augment_anti_tank(tanks, "5th Panzer Regt HQ", "Pak", 3)), "19.81")
+  early <- slot_game(hq, turn = 74) |> trained("Pak", "5cm Pak 38", 8, "German")
+  expect_equal(case(augment_anti_tank(early, hq, "Pak", 4)), "19.8")
+  expect_length(sandfront:::random_orders$augment_anti_tank(early, "axis"), 0)
+  expect_length(sandfront:::random_orders$augment_anti_tank(game, "axis"), 1)
 })
 
 test_that("19.81: 53 Italian and 9 German headquarters of the unit sheets are infantry", {
