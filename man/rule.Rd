@@ -34,6 +34,7 @@ chart("15.89")$rows[[1]]
 \seealso{
 Other rulebook: 
 \code{\link{coverage}()},
-\code{\link{rulings}()}
+\code{\link{rulings}()},
+\code{\link{versions}()}
 }
 \concept{rulebook}

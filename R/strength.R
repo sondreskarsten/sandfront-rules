@@ -146,7 +146,9 @@ unit_strength <- function(unit_id = 1, turn = 1) {
 #' rows of the table together, so that the raw points of every unit that acts on
 #' one target are added up before they are divided (11.34); each separate barrage or
 #' assault is worked out on its own (11.35). `actual_points()` divides by ten and
-#' rounds halves up (11.32); four or fewer raw points give 0 (11.33).
+#' rounds halves up (11.32); four or fewer raw points give 0 (11.33). Under
+#' reading B of ruling F130, the erratum to 11.32 read literally, raw points are
+#' multiplied by ten instead.
 #' `assault_points()` does this for both sides of a close assault, where raw points
 #' count as actual points if both sides have fewer than ten (15.28). Anti-aircraft
 #' points stay raw (11.37). Vulnerability and armor protection are never multiplied
@@ -174,7 +176,7 @@ raw_points <- function(strength = strength_of(), rating = "close_assault_attack"
 
 #' @rdname raw_points
 #' @export
-actual_points <- function(raw = 10) if_else(raw <= 4, 0, round_half_up(raw / 10))
+actual_points <- function(raw = 10) if_else(raw <= 4, 0, if (ruling("F130") == "B") raw * 10 else round_half_up(raw / 10))
 
 #' @rdname raw_points
 #' @export

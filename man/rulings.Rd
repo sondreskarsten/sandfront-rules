@@ -47,6 +47,19 @@ with an error of class \code{ruling_needed}. A point may have readings and no
 default: that is so where the documentation supports none of them, and
 \code{rulings(open = TRUE)} lists those points.
 }
+\details{
+Every choice has a \code{standing}, so that a reading that is not the print's is
+never taken for one: \code{print} (an erratum, a chart value or the wording of a
+case settles the point), \code{print-inferred} (settled by the order of authority),
+\code{own-fill} (the print settles nothing and the package follows the literal
+wording), \code{alternative} (another reading that the print bears, which the
+package does not follow), \code{print-open} (a reading at a point that the print
+leaves open) and \code{none}. \code{held_by} names the other sources that decide for the
+choice, from \link{rule_holders}, and \code{label} puts standing and sources in words.
+\code{effect} is \code{code} where a function reads the point and \code{none} where none
+does: at such a point the package plays its default whatever is chosen, and
+the label of another choice says so.
+}
 \examples{
 rulings()[, c("flag", "question", "choice", "status")]
 game <- set_rulings(game_new(), F13 = "A")
@@ -61,6 +74,7 @@ with_a()
 \seealso{
 Other rulebook: 
 \code{\link{coverage}()},
-\code{\link{rule}()}
+\code{\link{rule}()},
+\code{\link{versions}()}
 }
 \concept{rulebook}

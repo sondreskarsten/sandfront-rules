@@ -5,6 +5,16 @@
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
 * Three things printed on sheet A and on chart 54.12 were missing; all were found by comparing the package with the Vassal module of the game and then read on the scan of the print. Malta has four airfields, each of level 6, and two places for flying boats: Safi, the flying boat basin of Kalafrana (3) and the alighting area of Valetta (1) are now set up beside Luqa, Takali and Hal Far (44.11, 44.12), so that a scenario that starts with Malta at full capacity has 24 airfield levels and not 18. The four off-map boxes carry printed anti-aircraft points, Tunis 15, Gabes 10, Tripoli 26 and Tripolitania 10: `scenario_game()` now sets them and `fire_flak()` adds them to the guns in the box (8.87, 46.21). The first row of chart 54.12 stands for each of the four boxes and not for Tunis and Tripoli only; `dump_capacity()` already treated every box alike, the row is renamed and the note on drawing water is added.
+* Versions of the game: `versions()` lists `spi-1979` (the print with its errata), `vassal-2.1.0` (the Vassal module with its rulebook edition of July 2021) and `valefisk-video`, each with the number of readings in which it departs from the print and how many of them a function plays. `game_new()`, `scenario_game()` and `simulate_game()` take `version`; the game starts with the version's readings as rulings and `settings$version` records it. New tables `rule_versions` and `version_readings`.
+* Ruling F130 (11.32) is now a choice the functions read: under B, which the edition of 2021 holds, `actual_points()` multiplies raw points by ten. `anti_armor_fire()` converts through `actual_points()`. Default A is unchanged; the same seed gives 1 damage under the print and 25 under `vassal-2.1.0` in the first anti-armor fire of "Graziani's Offensive".
+* `ruling()` looks its default up in a table kept for the session instead of filtering the open points on each call.
+* Every reading of an open point has a standing and its holders: `rule_points`, `rule_readings`, `rule_sources` and
+  `rule_holders`, also as text files in the folder `variants` of the installed package. `rulings()` shows `standing`, `held_by`
+  and `label` for each choice, so that a reading from another source is never taken for the print's. Only the print, its
+  errata and, where they settle nothing, the package itself give a default; `test-n-variants-base.R` fails otherwise. The
+  `settings` of `simulate_game()` count the standings of the rules a game was played by.
+  `effect` tells whether any function reads a point: 53 of the 114 points are read by none, so that another choice there
+  changes nothing in a game. `rulings()` labels such a choice "not played" and `rules_hash` leaves those points out.
 * New `fill_log_sheets()` fills in the printed log sheets (4.52 to 4.55) from a running game, as 17 linked tables with a row
   per counter, box, truck load, convoy, plane, dump and so on, and not as pages. With `earlier` it redoes only the tables whose
   part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five

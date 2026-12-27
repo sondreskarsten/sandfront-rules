@@ -96,7 +96,7 @@ holds_off <- function(points = 1, stacking = 1, category = "infantry") {
 #' absorb_damage(strength_of("Pz III H", 5), damage = 7)[, c("model", "toe", "lost")]
 anti_armor_fire <- function(raw = 50, shift = 0, phasing = TRUE, roll = roll_d66()) {
   if (raw < 1) return(0)
-  points <- if (raw <= 4) 0 else round_half_up(raw / 10)
+  points <- actual_points(raw)
   column <- min(points, 16) + shift
   column <- if (points > 0 && column < 1) (if (ruling("F104") == "A") 0 else 1) else max(column, 0)
   cells <- filter(chart_results, .data$chart == "14.6", .data$column == .env$column + 1) |> arrange(.data$low)
