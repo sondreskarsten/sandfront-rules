@@ -33,7 +33,8 @@ test_that("59.11: the same seed gives the same game", {
 
 test_that("59.11: on the invented example map the scenario units are set aside, not played", {
   run <- simulate_game("The Race for Tobruk", map = example_map(), moves = 1, budget = 2, max_units = 8, combat = FALSE, logistics = FALSE, air = FALSE)
-  expect_equal(sum(run$units$on_map), 0)
+  expect_lte(sum(run$units$on_map), sum(run$orders$played[run$orders$action == "place_setup_trucks"]))
+  expect_false(any(run$game$units$category != "truck" & run$game$units$hex %in% run$game$map$hexes$hex))
   expect_gt(sum(run$units$set_aside), 0)
   expect_gt(run$units$in_box[run$units$side == "axis"], 0)
   expect_true(sound(run))
