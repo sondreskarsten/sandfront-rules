@@ -335,6 +335,7 @@ rebuild_air_facility <- function(state, facility = "Luqa", standard = 6, roll = 
     levels <- charts[["44.5"]]$levels_built_or_repaired[[roll]]
     return(set_mark(state, facility, "levels to build", levels, "turn") |> note("36.5", levels, " levels may be rebuilt at the Commonwealth off-map fields"))
   }
+  require_scenario(state, "malta construction", "commonwealth")
   row <- which(state$works$hex == facility & state$works$kind %in% air_facilities)
   require_rule(length(row) == 1, "44.12", paste(facility, "is no air facility on Malta; none may be built."))
   after <- rebuild_malta(state$works$level[row], min(standard, state$works$max_level[row]), roll)
@@ -391,8 +392,22 @@ reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66(), answe
   convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
   if (found) state$convoys$spotted[convoy] <- TRUE
   state <- set_mark(state, paste("lane", lane), "searched", as.numeric(found), "turn")
-  size <- if (found && length(convoy) > 0) paste0(": a convoy, ", match.arg(answer, convoy_size_answers(sum(state$convoys$tons[convoy])))) else if (found) ": no convoy" else ""
-  note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
+  size <- if (found && length(convoy) > 0 && !state$options$logistics) ": a convoy" else if (found && length(convoy) > 0) paste0(": a convoy, ", match.arg(answer, convoy_size_answers(sum(state$convoys$tons[convoy])))) else if (found) ": no convoy" else ""
+  state <- note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
+  if (found && length(convoy) > 0 && !state$options$logistics) tell_abstract_cargo(state, lane) else state
+}
+
+# 47.63: with abstract supply a search that succeeds learns the totals of the cargo, not its tonnage
+tell_abstract_cargo <- function(state, lane) {
+  turn <- state$clock$turn
+  held <- map_dbl(c("supply units", "depots", "motorization"), \(item) get_mark(state, convoy_key(turn, lane), item))
+  pool <- shipping_columns(state$pool)
+  pool <- pool[at_sea(pool, turn), ]
+  pool <- pool[pool$lane %in% lane, ]
+  kinds <- c("tanks", "infantry", "guns", "recce")
+  points <- map_dbl(kinds, \(kind) sum(pool$points[str_detect(cargo_type_of(pool$nation, pool$item), paste0(kind, "$"))]))
+  note(state, "47.63", "the convoy in lane ", lane, " carries ", held[1], " regular supply units, ", held[2], " depots, ", held[3], " motorization points and replacement points: ",
+       paste(points, kinds, collapse = ", "))
 }
 
 #' @rdname malta_raid

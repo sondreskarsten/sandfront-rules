@@ -82,7 +82,7 @@ test_that("42.53 and 41.64: a convoy is bombed only after it is found", {
   needed <- charts[["42.53"]]$success[[4]]
   game <- reconnoitre_lane(game, "69 Sqn", 2, roll = needed)
   expect_true(game$convoys$spotted)
-  expect_equal(last_case(game), "42.53")
+  expect_true("42.53" %in% game$log$case)
   expect_equal(convoy_size_answers(4000), c("small", "medium"))
   expect_error(fly_mission(missed, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50), "41.65", fixed = TRUE, class = "rule_violation")
   game <- fly_mission(game, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50)

@@ -8,6 +8,7 @@
 \alias{withdraw_squadron}
 \alias{abort_mission}
 \alias{decline_air_combat}
+\alias{assign_scramble}
 \alias{scramble_planes}
 \alias{intercept_mission}
 \alias{search_at_night}
@@ -41,6 +42,8 @@ withdraw_squadron(state, squadron, type = NULL)
 abort_mission(state, squadron, count = NULL)
 
 decline_air_combat(state, hex)
+
+assign_scramble(state, squadron, count = NULL, night = FALSE, plane = NULL)
 
 scramble_planes(
   state,
@@ -115,16 +118,16 @@ deliver_by_air(
 \item{type}{Which of the withdrawals due the squadron counts for; the first it
 fits if \code{NULL}.}
 
-\item{roll, rolls}{Dice.}
-
 \item{night}{Whether the mission is flown at night.}
+
+\item{plane}{Type of plane in a squadron of several types.}
+
+\item{roll, rolls}{Dice.}
 
 \item{path}{Hexes of a flight path.}
 
 \item{configuration}{Line of the aircraft chart the planes fly with; the first
 that scrambles if left out.}
-
-\item{plane}{Type of plane in a squadron of several types.}
 
 \item{target}{Squadron that is intercepted.}
 
@@ -177,11 +180,12 @@ Commonwealth squadron with all its planes out of play from Malta or map section 
 45.14): all or some (39.34), fighters within ten maneuver points of the best
 enemy patrol fighter (39.35), others behind a sufficient screen (39.36, 39.37),
 never fighters on offensive patrol or those that screen (39.37, 40.26). The
-fuel and the bombs are spent (39.33, 41.13). \code{scramble_planes()} rolls for a
-squadron on the ground to reach enemy planes (37.14, 40.3, 40.32 to 40.34): the
-whole ready part of one squadron, never its reserve (35.26), not one set aside
-for strategic missions (39.16), by night only
-night fighters against a night mission (40.91, 41.46). Planes that fail have
+fuel and the bombs are spent (39.33, 41.13). \code{assign_scramble()} keeps
+fighters on the ground for a scramble (40.31): they fly no other mission in that
+stage, and in a strict game only they may scramble (40.32). \code{scramble_planes()}
+rolls for a squadron on the ground to reach enemy planes (37.14, 40.3, 40.32 to
+40.34): the whole ready or assigned part of one squadron, never its reserve
+(35.26), not one set aside for strategic missions (39.16), by night only night fighters against a night mission (40.91, 41.46). Planes that fail have
 flown all the same (40.33). \code{intercept_mission()} lets three or more fighters on
 offensive patrol fight a mission whose path enters their air zone, once a
 stage and not at night (40.23, 40.27, 39.44, 42.12): its escort first, with the
@@ -220,6 +224,7 @@ game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   add_planes("Ju. 87B", 9, "C2009", "German", "I/StG 1") |>
   fly_mission("I/StG 1", "C2004", "bomb") |>
   abort_mission("I/StG 1", count = 3) |>
+  assign_scramble("33 Sqn") |>
   scramble_planes("33 Sqn", "C2004", roll = 2)
 game$planes
 game_log(game)

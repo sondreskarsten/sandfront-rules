@@ -142,3 +142,27 @@ test_that("59.11: free placement is on by default and leaves no entry waiting", 
   expect_identical(more$placement, run$placement)
   expect_true(more$ok)
 })
+
+test_that("61.73: the simulated player places the supply unit of the air facilities before the roads fill them", {
+  state <- scenario_game("Short campaign", map = printed_map(), logistics = FALSE, air = TRUE) |>
+    place_setup_work("axis", "airfield", "A2703")
+  order <- withr::with_seed(1, sandfront:::setup_orders$supply_units(state))[[1]]
+  expect_equal(order$action, "place_setup_supply_unit")
+  expect_equal(unname(order$arguments[1:3]), list("axis", "air facilities", "A2703"))
+})
+
+test_that("63.35: the simulated player places each dump of a pool in a hex of its own", {
+  state <- scenario_game("The Last Chance", map = printed_map(), logistics = TRUE, air = FALSE)
+  state$setup_pools <- dplyr::filter(state$setup_pools, .data$kind == "dump", .data$side == "axis")
+  sites <- character()
+  for (i in 1:30) {
+    orders <- withr::with_seed(i, sandfront:::setup_orders$pools(state))
+    if (length(orders) == 0) break
+    done <- sandfront:::carry_out(state, orders[[1]])
+    if (is.na(done$case) && !isTRUE(orders[[1]]$arguments$dummy)) sites <- c(sites, paste(unlist(orders[[1]]$arguments[2:3]), collapse = " "))
+    state <- done$state
+  }
+  expect_gt(length(sites), 5)
+  expect_equal(anyDuplicated(sites), 0)
+  expect_equal(sum(state$setup_pools$real), 0)
+})

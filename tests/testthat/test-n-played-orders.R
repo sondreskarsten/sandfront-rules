@@ -294,7 +294,7 @@ test_that("34.12: the simulated player loads planes in every way the chart allow
 
 # Orders that whole games with the logistics, the air and the abstract rules carried out. A new order goes into `positions`.
 in_games <- c(
-  "absorb_replacements", "add_sgsu", "assign_pilot", "assign_unit", "attach_unit", "begin_construction", "bombard_from_sea", "build_dump",
+  "absorb_replacements", "add_sgsu", "assign_pilot", "assign_scramble", "assign_unit", "attach_unit", "begin_construction", "bombard_from_sea", "build_dump",
   "close_assault", "close_railway", "detach_together", "detach_unit", "draw_from_well", "drop_bombs", "fight_planes", "fill_tanks",
   "fire_anti_armor", "fire_at_ships", "fire_barrage", "fire_flak", "fly_mission", "fly_over_malta", "form_battle_group", "form_raiders",
   "haul_supplies", "intercept_mission", "issue_ammunition", "lay_mines", "load_supplies", "malta_raid", "march_prisoners", "motorize_supply_unit",

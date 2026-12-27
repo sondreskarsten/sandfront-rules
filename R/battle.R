@@ -65,7 +65,9 @@
 #' The owner removes the strength points that absorb his losses (15.83):
 #' `attacker_losses` and `defender_losses` name the units and the strength points
 #' each gives up, in that order, and only units that took part, or were pinned or
-#' withheld, may be named. What they leave open, and everything when they are left
+#' withheld, may be named. A unit whose rating stands in parentheses adds nothing beside
+#' combat units and absorbs losses only when it is named, a quarter of them at most
+#' (15.17). What they leave open, and everything when they are left
 #' out, is taken from the first rows of the strength tables that can absorb it,
 #' those of headquarters last.
 #' Destroyed tanks are left as markers after anti-armor fire (14.46).
@@ -756,7 +758,10 @@ group_morale <- function(state, ids, roll, role, own, enemy, own_defence = own, 
 toe_in <- function(state, ids) sum(strength_in(state, ids)$toe)
 
 plain_only <- function(table, rating, alone) {
-  if (!alone && nrow(table) > 0) table[[rating]][table[[paste0(rating, "_paren")]] %in% TRUE] <- 0
+  if (alone || nrow(table) == 0) return(table)
+  paren <- table[[paste0(rating, "_paren")]] %in% TRUE
+  table$lent <- if_else(paren, coalesce(table[[rating]], 0), 0)
+  table[[rating]][paren] <- 0
   table
 }
 
@@ -902,8 +907,8 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   available <- sum(mine$toe[coalesce(mine$close_assault_attack, 0) > 0])
   probe <- is_probe(sum(attack$toe) + sum(spent) + elsewhere, available)
   require_points_to_fight(state, units$unit_id, assault = !probe, probe = probe)
-  alone_a <- !plain_rating(state, from, side, "close_assault_attack")
-  raw_a <- raw_points(attack, "close_assault_attack", alone_a)
+  alone_a <- set_names(map_lgl(from, \(h) !plain_rating(state, h, side, "close_assault_attack")), from)
+  raw_a <- raw_points(attack, "close_assault_attack", alone_a[units$hex[match(attack$unit_id, units$unit_id)]])
 
   held <- is_withheld(state, fighting$unit_id) | is_back(fighting)
   # 41.92: a unit pinned from the air starts no fight, and defends when it is assaulted
@@ -975,7 +980,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   support <- \(t) t$class == "infantry" | t$unit_id %in% keep(unique(t$unit_id), \(id) heavy_infantry(state, id))
   per_hex <- map(from, \(h) {
     here <- pick_rows(attack, which(attack$unit_id %in% units$unit_id[units$hex == h]))
-    c(sum(here$toe[is_tank(here$class)]), sum(here$toe[support(here)]), raw_points(here, "close_assault_attack", alone_a))
+    c(sum(here$toe[is_tank(here$class)]), sum(here$toe[support(here)]), raw_points(here, "close_assault_attack", alone_a[[h]]))
   })
   unfueled <- state$options$logistics && any(is_tank(defence$class)) && stock(state, hex, defenders$side[1])$fuel <= 0
   steps <- assault_differential(
@@ -1021,16 +1026,17 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     short <- moved$short
   }
   recce_probe <- probe && all(units$category == "recce")
-  lost_a <- assault_loss_points(result$attacker_loss, raw_a, "attacker", recce_probe = recce_probe)
-  lost_d <- assault_loss_points(result$defender_loss, total_d, "defender", result$overrun, short)
+  by_hex <- map(from, \(h) plain_only(filter(attack, .data$unit_id %in% units$unit_id[units$hex == h]), "close_assault_attack", alone_a[[h]]))
+  whole <- list(plain_only(every, "close_assault_defense", alone_d))
+  lost_a <- assault_loss_points(result$attacker_loss, raw_a + lent_points(state, by_hex, attacker_losses), "attacker", recce_probe = recce_probe)
+  lost_d <- assault_loss_points(result$defender_loss, total_d + lent_points(state, whole, defender_losses), "defender", result$overrun, short)
   near_guns <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% from, .data$category %in% forward_gun_kinds(), !is_back(state$units))
   far_guns <- filter(fighting, .data$category %in% forward_gun_kinds(), !is_back(fighting) | result$overrun)
   before_a <- toe_in(state, union(units$unit_id, near_guns$unit_id))
   before_d <- toe_in(state, fighting$unit_id)
-  by_hex <- map(from, \(h) plain_only(filter(attack, .data$unit_id %in% units$unit_id[units$hex == h]), "close_assault_attack", alone_a))
   state <- take_losses(state, by_hex, split_losses(lost_a, map_dbl(per_hex, 3)), "close_assault_attack", result$attacker_captured, other_side(side), hex,
                        attacker_losses)
-  state <- take_losses(state, list(plain_only(every, "close_assault_defense", alone_d)), lost_d, "close_assault_defense", result$defender_captured, side, hex,
+  state <- take_losses(state, whole, lost_d, "close_assault_defense", result$defender_captured, side, hex,
                        defender_losses)
   worn <- function(guns, attacking) {
     strength_in(state, guns$unit_id) |>
@@ -1076,14 +1082,15 @@ take_losses <- function(state, tables, points, rating, captured, captor, hex, ch
   left <- sum(points)
   hit <- NULL
   if (!is.null(chosen)) {
-    chosen <- set_names(as.numeric(chosen), map_int(names(chosen), \(u) find_unit(state, if (str_detect(u, "^\\d+$")) as.integer(u) else u)))
-    took_part <- unlist(map(tables, \(t) t$unit_id[t$toe > 0 & coalesce(t[[rating]], 0) > 0]))
+    chosen <- named_losses(state, chosen)
+    took_part <- unlist(map(tables, \(t) t$unit_id[t$toe > 0 & (coalesce(t[[rating]], 0) > 0 | lent_rating(t) > 0)]))
     require_rule(all(names(chosen) %in% took_part), "15.83", "Only units that took part, or were pinned or withheld, absorb losses.")
   }
   for (i in seq_along(tables)) {
     share <- min(points[i], left)
     if (share <= 0 || nrow(tables[[i]]) == 0) next
-    part <- place_losses(state, tables[[i]], share, rating, chosen)
+    lent <- place_lent(tables[[i]], share, rating, chosen)
+    part <- bind_rows(lent, place_losses(state, tables[[i]], share - sum(lent$lost * lent[[rating]]), rating, chosen))
     left <- left - sum(part$lost * part[[rating]])
     hit <- bind_rows(hit, part)
   }
@@ -1101,6 +1108,35 @@ take_losses <- function(state, tables, points, rating, captured, captor, hex, ch
     if (taken > 0) state <- capture(state, hex, captor, owner$nation, hit$model[i], hit$class[i], taken)
   }
   state
+}
+
+named_losses <- function(state, chosen) {
+  set_names(as.numeric(chosen), map_int(names(chosen), \(u) find_unit(state, if (str_detect(u, "^\\d+$")) as.integer(u) else u)))
+}
+
+# 15.17: the points of a unit with a rating in parentheses count for the losses when the owner names it.
+lent_points <- function(state, tables, chosen = NULL) {
+  if (is.null(chosen)) return(0)
+  ids <- as.integer(names(keep(named_losses(state, chosen), \(points) points > 0)))
+  sum(map_dbl(tables, \(t) sum((t$toe * lent_rating(t))[t$unit_id %in% ids])))
+}
+
+lent_rating <- function(table) if ("lent" %in% names(table)) table$lent else rep(0, nrow(table))
+
+# 15.17: units with a rating in parentheses beside combat units absorb losses when the owner names them, a quarter at most.
+place_lent <- function(table, share, rating, chosen = NULL) {
+  table <- table[table$unit_id %in% as.integer(names(chosen)) & lent_rating(table) > 0, ]
+  if (nrow(table) == 0) return(mutate(table, lost = numeric()))
+  table[[rating]] <- table$lent
+  left <- share / 4
+  lost <- numeric(nrow(table))
+  for (i in seq_len(nrow(table))) {
+    mine <- as.character(table$unit_id[i])
+    lost[i] <- min(table$toe[i], chosen[[mine]], floor_safe(left / table$lent[i]))
+    chosen[[mine]] <- chosen[[mine]] - lost[i]
+    left <- left - lost[i] * table$lent[i]
+  }
+  filter(mutate(table, lost = .env$lost), .data$lost > 0)
 }
 
 place_losses <- function(state, table, share, rating, chosen = NULL) {
