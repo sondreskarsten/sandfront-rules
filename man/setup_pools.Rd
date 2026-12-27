@@ -129,8 +129,8 @@ depots and dummies instead of dumps, those that stand together in one order
 (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
 \code{place_setup_work()} places fortifications, air facilities, repair facilities
 and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
-63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
-minefield could be built. \code{setup_open_items()} lists what must still be done,
+63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not
+list by number must be one where a minefield could be built. \code{setup_open_items()} lists what must still be done,
 and \code{require_setup_complete()} stops play until all dumps are placed (61.36).
 All of them stop with a rule violation once play has begun (59.2).
 }

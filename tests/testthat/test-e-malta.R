@@ -101,3 +101,34 @@ test_that("40.24: Axis fighters in Africa fly no patrol over convoys", {
   expect_error(fly_mission(game, "JG 27", "lane 2", "CAP-D", distance = 30), class = "rule_violation")
   expect_no_error(fly_mission(game, "150a", "lane 2", "CAP-D", distance = 30))
 })
+
+test_that("44.11 and 44.12: Malta starts with the six facilities printed on sheet A", {
+  game <- scenario_game("The Last Chance", air = TRUE, strict = FALSE)
+  malta <- game$works[game$works$hex %in% c("Takali", "Luqa", "Safi", "Hal Far", "Kalafrana", "Valetta"), ]
+  expect_setequal(malta$hex, c("Takali", "Luqa", "Safi", "Hal Far", "Kalafrana", "Valetta"))
+  expect_equal(malta$max_level[match(c("Takali", "Luqa", "Safi", "Hal Far", "Kalafrana", "Valetta"), malta$hex)], c(6, 6, 6, 6, 3, 1))
+  expect_equal(malta$level, malta$max_level)
+  early <- scenario_game("Graziani's Offensive", air = TRUE, strict = FALSE)
+  expect_equal(sum(early$works$level[early$works$hex %in% malta$hex]), 5)
+  expect_equal(sandfront:::base_region("Safi"), "Malta")
+})
+
+test_that("8.87 and 46.21: the flak printed in the four off-map boxes fires at planes over them", {
+  game <- scenario_game("Graziani's Offensive", air = TRUE, strict = FALSE)
+  expect_equal(unname(vapply(c("Tunis", "Gabes", "Tripoli", "Tripolitania"), \(box) sandfront:::get_mark(game, box, "flak points"), 0)), c(15, 10, 26, 10))
+  bare <- sandfront:::set_mark(game, "Gabes", "flak points", 0, "game")
+  raid <- function(game) {
+    game |>
+      add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn") |>
+      fly_mission("37 Sqn", "Gabes", "bomb") |>
+      fire_flak("Gabes", "axis", rolls = c(66, 66))
+  }
+  shots <- function(game) game_log(game)$text[game_log(game)$case == "46.3"]
+  expect_match(shots(raid(game)), "^10 flak points over Gabes")
+  expect_match(shots(raid(bare)), "^0 flak points over Gabes")
+})
+
+test_that("54.12: each of the four boxes from Tripoli to Tunis is a dump without limit", {
+  game <- air_game()
+  expect_true(all(vapply(c("Tunis", "Gabes", "Tripoli", "Tripolitania"), \(box) all(is.infinite(unlist(dump_capacity(sandfront:::dump_place(game, box, "axis"))))), TRUE)))
+})

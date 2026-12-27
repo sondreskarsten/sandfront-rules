@@ -28,7 +28,9 @@ warships <- tribble(
   "Jervis", "DD", 1, 2, "Mohawk", "DD", 1, 2, "Nubian", "DD", 1, 2, "Airedale", "DD", 1, 1
 )
 
-malta_fields <- c("Luqa", "Takali", "Hal Far")
+malta_fields <- c("Luqa", "Takali", "Hal Far", "Safi")
+malta_boat_fields <- c(Kalafrana = "flying boat basin", Valetta = "alighting area")
+box_flak <- c(Tunis = 15, Gabes = 10, Tripoli = 26, Tripolitania = 10)
 off_map_fields <- c("Abu Seier", "Ismailia", "Fayid", "Deversoir", "Kabrit", "Port Said")
 axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 
@@ -43,7 +45,12 @@ axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 #' the start (60.45, 61.37, 62.37), the numbers of 63.36, and the San Giorgio while
 #' Tobruk is Italian (30.17). `ship_arrivals()` is chart 30.6 as a table.
 #'
-#' [scenario_game()] places what has a fixed base, Malta and the ships.
+#' [scenario_game()] places what has a fixed base, Malta and the ships. Malta gets
+#' the six facilities printed on sheet A: the airfields of Luqa, Takali, Hal Far and
+#' Safi, the flying boat basin of Kalafrana and the alighting area of Valetta (44.11,
+#' 44.12); the starting capacity of the scenario fills the airfields in that order.
+#' The four off-map boxes get the anti-aircraft points printed in them: Tunis 15,
+#' Gabes 10, Tripoli 26 and Tripolitania 10 (8.87).
 #' `setup_planes()` lists what the owner still places, `place_setup_planes()` puts
 #' planes of one type at an air facility of the side or in an off-map box as a
 #' squadron (59.33), with a ground support unit if the facility is on the map
@@ -188,7 +195,12 @@ start_air <- function(state, group) {
     room <- room - level
     state <- add_work(state, field, "airfield", level, "commonwealth", facility_capacity("airfield"))
   }
+  for (field in names(malta_boat_fields)) {
+    kind <- malta_boat_fields[[field]]
+    state <- add_work(state, field, kind, if (identical(malta$capacity, "full")) facility_capacity(kind) else 0, "commonwealth", facility_capacity(kind))
+  }
   state <- set_mark(state, "Malta", "flak points", malta$aa_points, "game")
+  for (box in names(box_flak)) state <- set_mark(state, box, "flak points", box_flak[[box]], "game")
   crews <- c(Italian = group$axis$air$sgsu %||% group$axis$air$sgsu_italian %||% group$axis$air$italian$sgsu, German = group$axis$air$german$sgsu %||% NA,
              Commonwealth = if (is.null(group$commonwealth$air$bases)) group$commonwealth$air$sgsu %||% NA else sum(map_dbl(group$commonwealth$air$bases, \(b) b$sgsu %||% 0)))
   state$setup_crews <- crews

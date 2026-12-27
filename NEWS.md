@@ -5,6 +5,7 @@
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
 * Three open points that the print does not settle and that the functions decided silently are now choices the functions read; `rule_points$played_as` names the reading played until a ruling is set, and the points keep having no default. F154 (50.0): under B a TOE point carries one fire of each kind instead of one of its costliest kind (the same seed takes 434 instead of 286 ammunition points as own loads in the first stage of "Graziani's Offensive"). F155 (20.43, 17.35): under B gun replacement points need an instruction battalion in the hex. F147 (30.42, 30.45): under B a raid on Alexandria that was planned and not made in its seventh stage may be planned again.
+* Three things printed on sheet A and on chart 54.12 were missing; all were found by comparing the package with the Vassal module of the game and then read on the scan of the print. Malta has four airfields, each of level 6, and two places for flying boats: Safi, the flying boat basin of Kalafrana (3) and the alighting area of Valetta (1) are now set up beside Luqa, Takali and Hal Far (44.11, 44.12), so that a scenario that starts with Malta at full capacity has 24 airfield levels and not 18. The four off-map boxes carry printed anti-aircraft points, Tunis 15, Gabes 10, Tripoli 26 and Tripolitania 10: `scenario_game()` now sets them and `fire_flak()` adds them to the guns in the box (8.87, 46.21). The first row of chart 54.12 stands for each of the four boxes and not for Tunis and Tripoli only; `dump_capacity()` already treated every box alike, the row is renamed and the note on drawing water is added.
 * Versions of the game: `versions()` lists `spi-1979` (the print with its errata), `vassal-2.1.0` (the Vassal module with its rulebook edition of July 2021) and `valefisk-video`, each with the number of readings in which it departs from the print and how many of them a function plays. `game_new()`, `scenario_game()` and `simulate_game()` take `version`; the game starts with the version's readings as rulings and `settings$version` records it. New tables `rule_versions` and `version_readings`.
 * Ruling F130 (11.32) is now a choice the functions read: under B, which the edition of 2021 holds, `actual_points()` multiplies raw points by ten. `anti_armor_fire()` converts through `actual_points()`. Default A is unchanged; the same seed gives 1 damage under the print and 25 under `vassal-2.1.0` in the first anti-armor fire of "Graziani's Offensive".
 * `ruling()` looks its default up in a table kept for the session instead of filtering the open points on each call.
@@ -32,6 +33,14 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Four hexsides are ridges and were stored as slopes: C4406 and C4506 by El Adem, C4515 and C4516 and C4610 and C4611
   between Tobruk and Gambut, D2827 and D2928 (8.3, printed sheets C and D). The earlier settlement had only asked whether a
   height stood there. The redrawn map of the Vassal module has the same four ridges.
+* The player of `simulate_game()` places every pool of a set-up (59.41, 61.42, 61.6). It took the first pool only and stopped
+  when that one had no place, so the Axis had no airfield, landing strip or ground support unit in the whole Short campaign
+  and in The Race for Tobruk, and the Commonwealth lacked strips, fortifications and about 360 truck points. It also lays the
+  dummy minefields (63.76, 63.77). The trucks allowed near Tobruk in Operation Crusader are a limit and were set up as a pool
+  of their own beside it (62.34).
+* `place_setup_work()` accepts the minefields that The Last Chance lists by hex number whatever their terrain (63.77). Three of
+  the fourteen Axis hexes are rough and were refused, since the construction chart does not allow a new minefield there
+  (ruling F37). The test of the ground is for the extra minefields the player chooses a hex for.
 * The player of `simulate_game()` repairs vehicles in the Tripoli box and no longer tows them out of it with a recovery
   squadron (22.31, 22.65), which stopped the Full campaign at game-turn 38.
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
