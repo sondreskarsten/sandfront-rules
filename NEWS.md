@@ -32,6 +32,14 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 * Four hexsides are ridges and were stored as slopes: C4406 and C4506 by El Adem, C4515 and C4516 and C4610 and C4611
   between Tobruk and Gambut, D2827 and D2928 (8.3, printed sheets C and D). The earlier settlement had only asked whether a
   height stood there. The redrawn map of the Vassal module has the same four ridges.
+* The player of `simulate_game()` places every pool of a set-up (59.41, 61.42, 61.6). It took the first pool only and stopped
+  when that one had no place, so the Axis had no airfield, landing strip or ground support unit in the whole Short campaign
+  and in The Race for Tobruk, and the Commonwealth lacked strips, fortifications and about 360 truck points. It also lays the
+  dummy minefields (63.76, 63.77). The trucks allowed near Tobruk in Operation Crusader are a limit and were set up as a pool
+  of their own beside it (62.34).
+* `place_setup_work()` accepts the minefields that The Last Chance lists by hex number whatever their terrain (63.77). Three of
+  the fourteen Axis hexes are rough and were refused, since the construction chart does not allow a new minefield there
+  (ruling F37). The test of the ground is for the extra minefields the player chooses a hex for.
 * The player of `simulate_game()` repairs vehicles in the Tripoli box and no longer tows them out of it with a recovery
   squadron (22.31, 22.65), which stopped the Full campaign at game-turn 38.
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
