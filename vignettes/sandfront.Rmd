@@ -74,6 +74,21 @@ log_sheets[, c("form", "title", "case")]
 dplyr::count(log_sheet_fields, form)
 ```
 
+`fill_log_sheets()` fills them in from a running game, as linked tables and not as pages: `filled_in`
+names the table and column of each printed field. Given the sheets of an earlier stage it redoes only
+the tables whose part of the game has changed.
+
+```{r fill-log-sheets}
+sheets <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+  add_custom_unit("Rifles", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth"), trucks = c(0, 10, 0)) |>
+  add_dump("C2002", "commonwealth", fuel = 1000) |>
+  load_supplies("Rifles", fuel = 240) |>
+  fill_log_sheets()
+names(sheets)
+sheets$counters[, c("counter", "hex", "cpa", "fuel", "fuel_need")]
+sheets$truck_loads[, c("unit_id", "truck", "cargo", "trucks", "points")]
+```
+
 The map of sections A to E is in `map_hexes`, `map_sides` and `map_routes`; `printed_map()` turns
 them into a map that a game can be played on. `?map_hexes` describes how the sheets were read and
 where the reading is uncertain.
