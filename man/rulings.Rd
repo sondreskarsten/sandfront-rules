@@ -74,6 +74,7 @@ with_a()
 \seealso{
 Other rulebook: 
 \code{\link{coverage}()},
-\code{\link{rule}()}
+\code{\link{rule}()},
+\code{\link{versions}()}
 }
 \concept{rulebook}

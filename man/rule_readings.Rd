@@ -6,15 +6,21 @@
 \alias{rule_points}
 \alias{rule_sources}
 \alias{rule_holders}
+\alias{rule_versions}
+\alias{version_readings}
 \title{Readings of the open points and who holds them}
 \format{
 Tibbles.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 114 rows and 7 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 4 rows and 8 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 7 rows and 8 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 109 rows and 6 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 111 rows and 6 columns.
+
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 3 rows and 4 columns.
+
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1 rows and 5 columns.
 }
 \source{
 \code{data-raw/variants.R}.
@@ -27,6 +33,10 @@ rule_points
 rule_sources
 
 rule_holders
+
+rule_versions
+
+version_readings
 }
 \description{
 The catalogue behind the labels of \code{\link[=rulings]{rulings()}}. \code{rule_points} has one row for
@@ -56,7 +66,9 @@ it names it among others, \code{locator} says where, and \code{verdict} how the
 reading stands to the print (\code{is-print}, \code{is-erratum}, \code{departs},
 \code{print-silent}, \code{misreading}, \code{not-compared}). A reading that several
 sources share has several rows. Only a source of authority \code{base} or \code{fill}
-gives a default. The same tables are in the folder \code{variants} of the
+gives a default. \code{rule_versions} names the versions of the game, see
+\code{\link[=versions]{versions()}}, and \code{version_readings} the readings in which each departs from
+the print, with the source that decides for the reading. The same tables are in the folder \code{variants} of the
 installed package as text files, for other programs.
 }
 \examples{

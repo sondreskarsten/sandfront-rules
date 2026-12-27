@@ -118,7 +118,9 @@
 #' reading stands to the print (`is-print`, `is-erratum`, `departs`,
 #' `print-silent`, `misreading`, `not-compared`). A reading that several
 #' sources share has several rows. Only a source of authority `base` or `fill`
-#' gives a default. The same tables are in the folder `variants` of the
+#' gives a default. `rule_versions` names the versions of the game, see
+#' [versions()], and `version_readings` the readings in which each departs from
+#' the print, with the source that decides for the reading. The same tables are in the folder `variants` of the
 #' installed package as text files, for other programs.
 #'
 #' @format Tibbles.
@@ -138,6 +140,12 @@
 
 #' @rdname rule_readings
 "rule_holders"
+
+#' @rdname rule_readings
+"rule_versions"
+
+#' @rdname rule_readings
+"version_readings"
 
 #' Charts and tables
 #'

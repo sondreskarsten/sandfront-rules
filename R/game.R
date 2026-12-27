@@ -17,6 +17,8 @@
 #' @param turn,stage Game-turn and operations stage of the start.
 #' @param logistics,air Whether the logistics and air games are played.
 #' @param strict Whether actions are allowed only in their own segment.
+#' @param version Name of a version of the game, see [versions()]; the game
+#'   starts with its readings as rulings.
 #' @param state A game.
 #' @param unit_id Unit numbers.
 #' @param hex Hex name, or an off-map box.
@@ -43,7 +45,7 @@
 #' # A correction that no rule is checked for
 #' game <- edit_unit(game, "1 Test", hex = "C2004", cp_spent = 3)
 #' game$units[game$units$name == "1 Test", c("name", "hex", "cp_spent")]
-game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE, air = FALSE, strict = TRUE) {
+game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE, air = FALSE, strict = TRUE, version = "spi-1979") {
   sequence <- sequence_of_play(logistics, air)
   step <- if (stage == 1) 1 else which(sequence$stage == stage)[1]
   structure(
@@ -51,7 +53,8 @@ game_new <- function(map = example_map(), turn = 1, stage = 1, logistics = FALSE
       clock = list(turn = turn, stage = if (stage == 1) sequence$stage[1] else stage, step = step, initiative = NA_character_,
                    player_a = NA_character_, commonwealth_rail = FALSE),
       options = list(logistics = logistics, air = air, strict = strict, scenario = NA_character_, group = NA_real_),
-      rulings = list(),
+      rulings = version_rulings(version),
+      version = version,
       map = map,
       weather = list(kind = "normal", sections = LETTERS[1:5]),
       units = tibble(

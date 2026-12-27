@@ -27,6 +27,7 @@
 #' @param logistics,air,strict See [game_new()].
 #' @param rulings Named list of choices on open points, as for [set_rulings()];
 #'   the scenario is set up by them and the game records them.
+#' @param version Name of a version of the game, see [versions()].
 #'
 #' @returns A tibble; `scenario_game()` a game.
 #' @family game state
@@ -861,12 +862,12 @@ start_supplies <- function(state, group) {
 
 #' @rdname scenario_list
 #' @export
-scenario_game <- function(name = "Graziani's Offensive", map = example_map(), logistics = FALSE, air = FALSE, strict = TRUE, rulings = list()) {
+scenario_game <- function(name = "Graziani's Offensive", map = example_map(), logistics = FALSE, air = FALSE, strict = TRUE, rulings = list(), version = "spi-1979") {
   listed <- scenario_list()
   row <- match(name, listed$name)
   group <- scenario_group(name)
   setup <- scenario_setup(name)
-  state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict)
+  state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict, version)
   state <- do.call(set_rulings, c(list(state), rulings))
   local_rulings(state)
   state$options$scenario <- name
@@ -2727,6 +2728,8 @@ place_free_setup <- function(state) {
 #'   one was saved to, to play on from; `NULL` starts a new game.
 #' @param file Path of a file the run is saved to with [saveRDS()] after every
 #'   operations stage, or `NULL` to save nothing.
+#' @param version Name of a version of the game, see [versions()]. `settings`
+#'   record it.
 #' @param rulings Named list of choices on open points, as for [set_rulings()].
 #'   The game records them, and `settings` holds the choice in force at every
 #'   point (`rulings`), a hash of those that a function reads (`rules_hash`) and how many of them have
@@ -2766,7 +2769,7 @@ place_free_setup <- function(state) {
 #' more$stages
 #' }
 simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = Inf, max_units = Inf, combat = TRUE,
-                          resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player, rulings = list()) {
+                          resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player, rulings = list(), version = "spi-1979") {
   if (length(active_rulings()) > 0) {
     abort(c("Rulings are set outside the game.", i = "Give them as `rulings`, so that the game records them."), class = "ambient_rulings")
   }
@@ -2776,7 +2779,7 @@ simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, m
   if (is.null(run)) {
     set.seed(seed, "Mersenne-Twister", "Inversion", "Rejection")
     choices <- choice_stream()
-    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings)
+    run <- simulation_start(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings, version)
   } else {
     assign(".Random.seed", run$rng, envir = globalenv())
     choices <- choice_stream(run$choices)
@@ -2797,8 +2800,8 @@ choice_stream <- function(seed = NULL) {
   stream
 }
 
-simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings = list()) {
-  state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air, rulings = rulings)
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings = list(), version = "spi-1979") {
+  state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air, rulings = rulings, version = version)
   placement <- NULL
   tally <- NULL
   if (place_free) {
@@ -2842,7 +2845,7 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
   list(scenario = name, game = state, invariants = checks, units = units, orders = tally, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
        settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share,
-                       rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE)), standings = table(rulings(state)$standing)),
+                       version = state$version, rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE)), standings = table(rulings(state)$standing)),
        rng = get(".Random.seed", envir = globalenv()), choices = choices$seed, placement = placement)
 }
 
