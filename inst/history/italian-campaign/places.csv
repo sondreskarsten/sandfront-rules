@@ -5,15 +5,15 @@ Sidi Barrani,C4131,locations table,game,high
 Bardia,C4321,locations table,game,high
 Sidi Omar,C3618,locations table,game,high
 Mersa Matruh,D3714,locations table,game,high
-Fort Capuzzo,C4020,"inferred: the village hex next to Sollum on the Libyan side, where 60.3 sets up 1st Libyan Division",game,low
-East of Buq Buq,C3927,"inferred: Buq Buq is taken as the coastal village hex C3926 where 60.4 sets up the French marine company; this is the next hex east on the road",Playfair XI,low
+Fort Capuzzo,C4020,name printed on map sheet C,game,high
+East of Buq Buq,C3927,"Buq Buq is printed on map sheet C in hex C3926; this is the next hex east on the road",Playfair XI,medium
 East of Sidi Barrani,C4132,inferred: the next hex east on the coast road,Playfair XI,medium
-Maktila,C4033,"inferred: 16 km beyond Sidi Barrani, two hexes along the coast road at about 7.5 km to the hex as the map spaces Sollum, Sidi Barrani, Bardia and Tobruk; another passage says 15 miles",WP Compass,low
-Nibeiwa,C3830,"inferred: 19 to 20 km south of Sidi Barrani and slightly west, at 31 23 N 25 53 E",WP Nibeiwa,low
+Maktila,C4033,"inferred, the name is not printed on map sheet C: 16 km beyond Sidi Barrani, two hexes along the coast road at about 7.5 km to the hex as the map spaces Sollum, Sidi Barrani, Bardia and Tobruk; another passage says 15 miles",WP Compass,low
+Nibeiwa,C3830,"inferred, the name is not printed on map sheet C: 19 to 20 km south of Sidi Barrani and slightly west, at 31 23 N 25 53 E",WP Nibeiwa,low
 Between Nibeiwa and Tummar,C3831,"inferred: the hex next to both camps on the side of the approach from Matruh. The rendezvous was south-west of Nibeiwa and the camp was entered at its north-west corner; a formation that comes from the east cannot pass between the camps to that side, as it may not go from one enemy zone of control into another (10.2)",Playfair XIV,low
 South of Nibeiwa,C3632,"inferred: 7th Armoured Division assembled farther south-west than 4th Indian Division, whose rendezvous was 15 miles from Nibeiwa; a hex two rows south of the camp outside its zone of control",Playfair XIV,low
-Tummar,C3931,"inferred: Tummar West and East lie between Nibeiwa and Maktila; one hex stands for both camps",WP Nibeiwa,low
-Sofafi,C3427,"inferred: the village hex on the escarpment south-west of Nibeiwa; stands for Sofafi and Rabia",Playfair XIV,low
+Tummar,C3931,"inferred, the name is not printed on map sheet C: Tummar West and East lie between Nibeiwa and Maktila; one hex stands for both camps",WP Nibeiwa,low
+Sofafi,C3427,"name printed on map sheet C; stands for Sofafi and Rabia, and Rabia is not printed",Playfair XIV,medium
 Sofafi to Halfaya escarpment,C3625,inferred: a rough hex midway between Sofafi and Halfaya; Wikipedia puts the division at Sidi Omar instead,Playfair XIV,low
 Coast road west of Sidi Barrani,C4029,inferred: two hexes west of Sidi Barrani on the road to Buq Buq,Playfair XIV,low
 Observation line,D4003,"inferred: on the coast road east of Maktila, out of contact; no source places the line",Playfair XI,low

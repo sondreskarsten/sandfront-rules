@@ -19,11 +19,14 @@
 * The Axis runs trains on the captured railway in the naval convoy stage, once a game-turn (54.43). `rail_supplies()`,
   `rail_move()` and the simulated player did so in its truck convoy movement phase of each operations stage. The case, read
   again on the scan, says "Convoy Stage", and everywhere else a convoy stage is the naval one. The print does not settle it
-  beyond that word, so ruling F206, now read by the functions, has reading B as its default and reading A keeps the earlier
-  behaviour. The simulated Axis player
-  now sends its train to a dump on the line and no more than fits there; before, the order was refused wherever the
-  easternmost hex had no dump. Found in Valefisk's published errata
-  to his play-through video.
+  beyond that word, so ruling F206, now read by the functions, has reading B as its default, and reading A keeps the earlier
+  behaviour. The simulated Axis player now sends its train to a dump on the line, and no more than fits there; before, the
+  order was refused where the easternmost hex had no dump. Found in Valefisk's published errata to his play-through video.
+
+* Two more open points are read by the functions. Under ruling F121 reading B every headquarters survives the loss of
+  its own points as a non-combat headquarters, not only one whose points were guns or vehicles (3.34, 19.63). Under
+  F151 reading B a pinned battalion holds the other units of its formation from anti-armor fire and close assault
+  (12.44). The defaults are unchanged.
 
 * Three more open points are read by the functions. Under ruling F62 reading A a unit draws on the cargo of every truck
   in its hex, not only on first line trucks (49.16, 50.15). Under F134 reading B the line from Benghazi to Barce
@@ -32,6 +35,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `simulate_game()` sets up a game without logistics and air as well: the supply units and motorization points that the scenario leaves to the players are placed by `setup_player()` (59.62, 59.63, 59.65, 59.66). Before, they stayed in their pools, so six Axis supply units of "The Italian Campaign" and every motorization point were missing from such a game. Games with `logistics = FALSE` and `air = FALSE` play differently from before with the same seed.
 * Rulings F131 and F145 are read by the functions. F131 (30.36): under A, the default, a ship under repair sails only above half of its gun rating; under B `ship_may_sail()` lets it sail at exactly half. F145 (18.24): under A every fire of a unit released from Reserve II earns the disorganization point, return fire included; under B only fights that its side starts as the phasing player.
 * Rulings F135 and F153 are read by the functions. F135 (8.74, 8.75): under A, the default, a rail move passes friendly units that stand on the line; under B `move_by_rail()` refuses it. F153 (41.91, point 3): under A a unit pinned from the air may not leave the enemy zone of control it was in when pinned; under B any enemy zone it is in when it wants to move.
 * Rulings F123 and F146 are read by the functions. F123 (12.11): under A, the default, an anti-tank unit takes no back position; under B `set_position()` places it back. F146 (26.26, chart 8.37 note 13): under A a defender in a minefield that the attacker laid gets no column shift; under B it gets one, in close assault and anti-armor fire.
