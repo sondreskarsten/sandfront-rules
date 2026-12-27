@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* New `fill_log_sheets()` fills in the printed log sheets (4.52 to 4.55) from a running game, as 17 linked tables with a row
+  per counter, box, truck load, convoy, plane, dump and so on, and not as pages. With `earlier` it redoes only the tables whose
+  part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five
+  entries of `held_in` are corrected.
+* `march_prisoners()` records the capability points the prisoners spend in the stage, which the prisoner log asks for (4.53).
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
   and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
   so twelve dumps and six dummies could be placed.
