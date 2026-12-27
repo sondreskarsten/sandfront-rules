@@ -1114,13 +1114,18 @@ capture <- function(state, hex, captor, nation, model, class, toe) {
 
 force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
   named <- !is.null(path)
-  if (is.null(path)) path <- find_retreat(state, ids, hex, hexes, from)
+  if (is.null(path)) {
+    path <- find_retreat(state, ids, hex, hexes, from)
+    reached <- if (length(path) == 0) 0 else min(hex_distance(c(hex, from), tail(path, 1)))
+    if (reached < hexes && length(retreat_parts(state, ids)) > 1) return(retreat_in_parts(state, ids, hex, hexes, NULL, from))
+  }
   if (length(path) == 0) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
   path <- if (path[1] == hex) hex_id(path) else c(hex, hex_id(path))
   if (named) {
     # 9.35: stacking limits hold in a forced retreat; a hex without room is not entered and counts as short.
     load <- stack_points(state, hex, units = ids)
     whole <- path
+    if (!stack_ok(state, tail(path, 1), load) && length(retreat_parts(state, ids)) > 1) return(retreat_in_parts(state, ids, hex, hexes, path, from))
     while (length(path) > 1 && !stack_ok(state, tail(path, 1), load)) path <- head(path, -1)
     if (length(path) < length(whole)) state <- note(state, "9.35", "no room in ", whole[length(path) + 1], " for the units retreating from ", hex)
     if (length(path) == 1) return(list(state = note(state, "15.82", "the defenders of ", hex, " stand"), short = hexes))
@@ -1136,10 +1141,34 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
     state <- set_units(state, id, hex = tail(path, 1), bp = unit$bp + sum(cost$breakdown)) |> note_storm(id, path, cost)
     state <- carry_cargo(state, id, tail(path, 1))
   }
-  state <- set_mark(state, hex, "vacated", 1, "stage") |>
-    release_unguarded() |>
+  if (!any(state$units$active & state$units$hex == hex & state$units$side == unit$side)) state <- set_mark(state, hex, "vacated", 1, "stage")
+  state <- release_unguarded(state) |>
     check_pasta(ids)
   list(state = note(state, "15.82", "the defenders of ", hex, " retreat to ", tail(path, 1)), short = short)
+}
+
+# 9.35: a stack that does not fit where it retreats to may split. Each formation goes with what is
+# attached to it, the largest first; a part without room stands, and the hexes it is short count for
+# its share of the raw points.
+retreat_parts <- function(state, ids) {
+  over <- state$units$attached_to[match(ids, state$units$unit_id)]
+  tops <- ids[!over %in% ids]
+  parts <- map(tops, \(id) intersect(with_attached(state, id), ids))
+  hex <- state$units$hex[match(ids[1], state$units$unit_id)]
+  parts[order(-map_dbl(parts, \(part) stack_points(state, hex, units = part)))]
+}
+
+retreat_in_parts <- function(state, ids, hex, hexes, path, from) {
+  own <- strength_in(state, ids)
+  raw <- own$toe * coalesce(own$close_assault_defense, 0)
+  short <- 0
+  for (part in retreat_parts(state, ids)) {
+    moved <- force_retreat(state, part, hex, hexes, path, from)
+    state <- moved$state
+    share <- if (sum(raw) > 0) sum(raw[own$unit_id %in% part]) / sum(raw) else length(part) / length(ids)
+    short <- short + moved$short * share
+  }
+  list(state = state, short = short)
 }
 
 find_retreat <- function(state, ids, hex, hexes, from = hex) {
@@ -1147,7 +1176,7 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) unique(unlist(map(ids, \(id) step_movers(state, id)))) else "motorized"
   closed <- c(foes, enemy_controlled(state, side))
-  load <- stack_points(state, hex, side)
+  load <- stack_points(state, hex, side, units = ids)
   held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)
   full <- held[!map_lgl(held, \(h) stack_ok(state, h, load))]
   found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)

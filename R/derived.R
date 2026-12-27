@@ -196,8 +196,11 @@ derive_units <- function(units, strength, led = character()) {
   }
   cycles <- unname(c(mcinf = "motorcycle", mcrec = "motorcycle recce")[unit_symbol(units$unit_id)])
   mover <- if_else(cpa <= 10, "foot", if_else(formed$size == 1 & !is.na(cycles), cycles, formed$rides))
+  # 19.12: only what stands with its parent counts for it.
+  together <- which(!units$category[formed$member] %in% non_combat & units$hex[formed$member] == units$hex[formed$over])
+  fighters <- tabulate(formed$over[together], length(units$unit_id)) > 0
   split <- unique(units$hex[formed$over[units$hex[formed$over] != units$hex[formed$member]]])
-  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, fighters = formed$fighters, split = split, led = led)
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, fighters = fighters, split = split, led = led)
 }
 
 derive_formations <- function(units, strength) {
@@ -219,8 +222,7 @@ derive_formations <- function(units, strength) {
     within(recce) == size ~ "recce",
     .default = "motorized"
   )
-  fighters <- within(!units$category %in% non_combat) > 0
-  list(over = over, member = member, cpa = cpa, size = size, rides = rides, fighters = fighters)
+  list(over = over, member = member, cpa = cpa, size = size, rides = rides)
 }
 
 fact_of <- function(state, id, fact) {

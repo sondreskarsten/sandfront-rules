@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A stack that does not fit where it is driven splits: each formation retreats where it finds room, and what finds none
+  stands and takes the extra losses (9.35). In a strict game an attached unit moves only with its parent or after
+  `detach_unit()`, and a headquarters counts only the units in its own hex as attached (19.12, 19.43). A raider without
+  stacking points no longer ends the allowance of a stack that the set-up puts over the limit (9.31), which stopped
+  `simulate_game("The Last Chance")`.
 * A second reading of every note and sentence that had only been marked as read, each run against the code, gave these corrections:
     * Headquarters. One without combat units attached attacks nothing (3.33), takes no stacking room (3.33) and is captured with
       its non-combat units (3.36, 10.29). The tanks of a headquarters fight only without combat units attached (3.35).

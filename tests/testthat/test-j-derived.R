@@ -88,7 +88,8 @@ row_mover <- function(state, unit) {
   if (all(rows$category == "recce")) "recce" else "motorized"
 }
 row_leads <- function(state, id) {
-  any(!state$units$category[match(row_attached(state, id), state$units$unit_id)] %in% sandfront:::non_combat)
+  rows <- match(row_attached(state, id), state$units$unit_id)
+  any(!state$units$category[rows] %in% sandfront:::non_combat & state$units$hex[rows] == state$units$hex[match(id, state$units$unit_id)])
 }
 row_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = NULL) {
 
@@ -260,7 +261,8 @@ test_that("a unit attached to a formation in another hex is no part of the enemy
   game$units$attached_to[2] <- game$units$unit_id[1]
   game$clock$player_a <- "commonwealth"
   game$clock$step <- which(sequence_of_play()$key == "assault")[1]
-  expect_true("C2103" %in% controlled_hexes(game, "axis"))
+  # 3.33, 19.12: a headquarters whose units stand elsewhere has none attached and exerts no zone.
+  expect_false("C2103" %in% controlled_hexes(game, "axis"))
   expect_identical(duty_to_attack(game), character())
   expect_same_facts(game)
   game$units$hex[2] <- "C2104"
