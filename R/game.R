@@ -359,7 +359,7 @@ check_eliminated <- function(state, id) {
         }
         next
       }
-      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated") |> pass_on_trucks(one)
+      state <- note(state, "19.62", unit_of(state, one)$name, " is eliminated") |> pass_on_trucks(one) |> await_return(one)
     }
   }
   state

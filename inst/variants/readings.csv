@@ -230,3 +230,5 @@
 "F214","B","no; vehicles are towed on the map only","alternative"
 "F215","A","a third of the supplies of its line, rounded up","print-inferred"
 "F215","B","33% exactly; the points that find no room are lost","alternative"
+"F216","A","yes: the rating counts only where no unit in the hex has the rating without parentheses (erratum to 3.4, 15.17)","print-inferred"
+"F216","B","no: only units that have ammunition stop it (key of charts 4.46 to 4.49)","alternative"

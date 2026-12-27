@@ -1,0 +1,5 @@
+side,pool,place,light,medium,heavy,source,note
+commonwealth,trucks: anywhere (map letters missing in print),Halfaya Pass,0,30,0,not historical,"a set-up choice 60.43 leaves to the player: motorization points with the coastal force, which start with a supply unit (59.66)"
+axis,trucks: anywhere in Libya,Fort Capuzzo,0,60,0,not historical,"a set-up choice 60.33 leaves to the player: motorization points with the divisions at the frontier, which start with supply units (59.66)"
+axis,trucks: anywhere in Libya,C3617,0,30,0,not historical,"a set-up choice 60.33 leaves to the player: motorization points with the Maletti group, which start with a supply unit (59.66)"
+commonwealth,trucks: any Cairo hex,E1829,0,30,0,not historical,"a set-up choice 60.43 leaves to the player: motorization points in Cairo with 16th Infantry Brigade, which start with a supply unit (59.66)"

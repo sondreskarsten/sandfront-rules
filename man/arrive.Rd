@@ -77,7 +77,11 @@ points in a permitted hex (20.43): Tripoli or a major city for the Axis, the
 places of 17.32 for the Commonwealth, and with an instructing battalion of
 their kind in the hex (17.35). The Commonwealth points planned for a game-turn
 arrive in three shares as even as possible, one in each operations stage,
-counted over all types together (20.74).
+counted over all types together (20.74). The South African road construction
+battalion and the two New Zealand railroad construction units take no
+replacement points: an eliminated one arrives again with the Commonwealth
+reinforcements of the sixth operations stage after it was eliminated (key of
+chart 20.3).
 }
 \details{
 Three headquarters take the place of another counter on their date: the 32nd

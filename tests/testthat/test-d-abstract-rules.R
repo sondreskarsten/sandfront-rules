@@ -142,3 +142,11 @@ test_that("32.66: bomb points by lane and position of the westernmost division",
   expect_gte(far_west, abstract_convoy_bombs(1, "E3030"))
   expect_equal(abstract_convoy_bombs(2, "E3232"), 0)
 })
+
+test_that("32.66: the row counts for a division beyond the hexrow, not for one standing in it", {
+  expect_equal(abstract_convoy_bombs(1, "C0101"), 0)
+  expect_equal(abstract_convoy_bombs(1, "B0134"), 0)
+  expect_equal(abstract_convoy_bombs(1, "B0133"), 21)
+  expect_equal(abstract_convoy_bombs(2, "C2116"), 21)
+  expect_equal(abstract_convoy_bombs(2, "C2115"), 41)
+})

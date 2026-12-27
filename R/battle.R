@@ -310,6 +310,7 @@ out_of_fuel <- function(state, id) {
 }
 
 # 15.17, 3.4 (1979 errata): strengths in parentheses count when no unit in the hex has the rating without them.
+# Key of chart 4.46: replacement points do not stop them; whether a unit without ammunition does is ruling F216.
 # 3.35: a headquarters with combat units attached does not fight with its own tanks.
 leads_combat_units <- function(state, id) fact_of(state, id, "fighters") %in% TRUE
 
@@ -332,6 +333,7 @@ require_led_attack <- function(state, units) {
 plain_rating <- function(state, hexes, side, rating) {
   ids <- state$units$unit_id[state$units$active & state$units$side == side & state$units$hex %in% hexes]
   ids <- setdiff(ids, state$units$unit_id[state$units$category == "replacement"])
+  if (ruling("F216") == "B") ids <- ids[!map_lgl(ids, \(id) out_of_ammunition(state, pick_rows(state$units, match(id, state$units$unit_id))))]
   own <- able_strength(state, ids)
   any(own$toe > 0 & coalesce(own[[rating]], 0) > 0 & !own[[paste0(rating, "_paren")]] %in% TRUE)
 }
@@ -674,7 +676,7 @@ group_size <- function(state, ids) {
   tops <- pick_rows(units, which(units$unit_id %in% ids & (is.na(units$attached_to) | !units$attached_to %in% ids)))
   whole <- !tops$headquarters | leads_combat_units(state, tops$unit_id)
   size <- if_else(whole, unit_size(tops$stacking), "company")
-  size <- effective_size(size, is_shell(size, map_dbl(tops$unit_id, \(id) unit_share(state, id)), tops$category))
+  size <- effective_size(size, whole & map_lgl(match(tops$unit_id, units$unit_id), \(row) shell_at(state, row)))
   points <- size_points(size)
   list(size = size[which.max(points)], largest = tops$unit_id[points == max(points)])
 }
@@ -705,7 +707,8 @@ fighting_size <- function(state, ids, table) {
   }
   for (i in seq_along(fighters)) {
     rows <- which(state$strength$unit_id == fighters[i])
-    state$strength$toe[rows] <- if_else(seq_along(rows) == 1, used[used > 0][i], 0)
+    counted <- which(state$strength$class[rows] != "anti-tank" | units$category[match(fighters[i], units$unit_id)] != "infantry")
+    state$strength$toe[rows] <- if_else(seq_along(rows) == c(counted, 1)[1], used[used > 0][i], 0)
   }
   same <- units$hex %in% units$hex[units$unit_id %in% fighters]
   led <- table(factor(units$attached_to[units$unit_id %in% staff], levels = staff))
@@ -1258,7 +1261,7 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
     }
     state$strength$toe[state$strength$unit_id == me$unit_id] <- 0
     kept <- if (!is.null(destroy_first) && me$category != "truck" && spoilt$all > 0) spoilt$left / spoilt$all else 1
-    state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id)
+    state <- surrender_cargo(state, me$unit_id, captor, kept) |> leave_play(me$unit_id) |> await_return(me$unit_id)
     if (me$headquarters || me$engineering || is_small_unit(me)) state <- set_mark(state, me$unit_id, "eliminated", 1, "game")
     state <- note(state, "17.5", me$name, " surrenders")
   }

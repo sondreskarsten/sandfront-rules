@@ -32,6 +32,9 @@ as units, so all 36 results from 11 to 66 are equally likely (3.1, 12.42).
 \details{
 Every function of the package that needs a roll takes it as an argument whose
 default rolls the dice, so a result can be fixed or replayed with \code{\link[=set.seed]{set.seed()}}.
+While \code{\link[=reenact_game]{reenact_game()}} plays, the three functions hand each roll to its reader of
+the dice, which notes it and may fix it to a face the dice can show; without a
+reader they draw as before.
 }
 \examples{
 set.seed(1)

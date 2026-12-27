@@ -1,0 +1,94 @@
+test_that("3.1: without a reader the dice draw as before", {
+  set.seed(4)
+  rolled <- list(roll_d6(3), roll_2d6(2), roll_d66(2))
+  set.seed(4)
+  die <- \(n) sample.int(6L, n, replace = TRUE)
+  expect_identical(rolled, list(die(3), die(2) + die(2), 10L * die(2) + die(2)))
+})
+
+test_that("3.1: a reader that fixes nothing leaves the dice and the generator as they were", {
+  journal <- reenactment_journal(history_script(), "live")
+  set.seed(4)
+  plain <- list(roll_d6(3), roll_2d6(2), roll_d66(2), weather_roll(1))
+  after <- .Random.seed
+  dice_box$read <- dice_reader(journal)
+  withr::defer(dice_box$read <- NULL)
+  set.seed(4)
+  read <- list(roll_d6(3), roll_2d6(2), roll_d66(2), weather_roll(1))
+  expect_identical(read, plain)
+  expect_identical(.Random.seed, after)
+  expect_equal(length(journal$rolls), 5)
+  expect_equal(journal$rolls[[4]]$site, "weather_roll")
+})
+
+test_that("3.1: a fixed roll is used once, at its site and stage, and only if the dice can show it", {
+  journal <- reenactment_journal(history_script(), "live")
+  journal$fixed <- tibble::tibble(turn = 1, stage = 1, site = "weather_roll", kind = "d66", value = c(67, 23), used = FALSE)
+  dice_box$read <- dice_reader(journal)
+  withr::defer(dice_box$read <- NULL)
+  rolls <- function() roll_d66()
+  set.seed(4)
+  free <- rolls()
+  set.seed(4)
+  expect_equal(weather_roll(1, location = 1)$kind, weather_roll(1, 23, 1)$kind)
+  expect_equal(journal$fixed$used, c(FALSE, TRUE))
+  expect_equal(rolls(), free)
+  expect_equal(sum(vapply(journal$rolls, \(roll) roll$scripted, logical(1))), 1)
+})
+
+test_that("59.2: the script names units of the scenario and hexes of the map", {
+  skip_on_cran()
+  script <- history_script()
+  game <- scenario_game(script$scenario, printed_map())
+  named <- unique(unlist(strsplit(script$orders$unit[!is.na(script$orders$unit)], "\\s*;\\s*")))
+  known <- c(game$units$name, arrival_dates(script$scenario)$name)
+  expect_equal(setdiff(named, known), character())
+  expect_true(all(script$places$hex %in% printed_map()$hexes$hex))
+  places <- c(script$orders$target, script$checkpoints$place, script$front$place)
+  expect_equal(setdiff(places[!startsWith(places, "unit:")], script$places$place), character())
+  expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "weather")))
+  expect_true(all(script$orders$outcome[script$orders$action == "assault"] %in% c("destroyed", "taken", "held")))
+  expect_false(anyNA(script$orders$source))
+  expect_false(anyDuplicated(script$orders$id) > 0)
+})
+
+test_that("59.11: a stage of the reenactment passes every order through the rules", {
+  skip_on_cran()
+  played <- reenact_game(stages = 1, moves = 2)
+  expect_null(played$stall)
+  expect_true(played$run$ok)
+  expect_equal(played$run$stages, 1)
+  expect_true(all(played$orders$result %in% c("played", "refused", "no order")))
+  expect_true(all(played$orders$action == "move_unit"))
+  expect_gt(sum(played$orders$result == "played"), 0)
+  expect_equal(nrow(played$measures), 1)
+  expect_true(all(played$run$game$log$case %in% c(rules$id, names(charts), sentences$rule_id) | sub("\\.0$", "", played$run$game$log$case) %in% as.character(rules$section)))
+  again <- reenact_game(stages = 1, moves = 2)
+  expect_identical(again$run$game$units$hex, played$run$game$units$hex)
+  expect_identical(again$orders, played$orders)
+})
+
+test_that("15.79: the search for the dice of an assault tries only faces and plays the order it found", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 Attack", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 6)) |>
+    add_custom_unit("1 Defence", "Italian", "C2003", strength_of("m", 2, "Italian")) |>
+    advance_to("assault", "commonwealth")
+  journal <- reenactment_journal(history_script(), "scripted")
+  line <- journal$script[1, ]
+  line$action <- "assault"
+  line$side <- "commonwealth"
+  line$unit <- "1 Attack"
+  line$target <- "C2003"
+  line$outcome <- "taken"
+  journal$script[1, ] <- line
+  journal$script$status[1] <- "open"
+  set.seed(2)
+  before <- .Random.seed
+  after <- reenact_order(game, line$id, "1 Attack", "assault", journal)
+  rolls <- dplyr::bind_rows(journal$overrides) |> dplyr::filter(step == "assault")
+  expect_true(all(rolls$value %in% d66_faces))
+  expect_equal(rolls$chart, c("15.79 attacker", "15.79 defender", "17.4 attacker", "17.4 defender"))
+  expect_equal(journal$orders[[1]]$result, "played")
+  expect_equal(unique(rolls$reachable), journal$script$status[1] == "done")
+  expect_true(any(grepl("^15\\.79", after$log$case)))
+})
