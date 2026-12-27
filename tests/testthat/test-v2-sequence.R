@@ -186,6 +186,13 @@ test_that("17.33 (V222, R2-L-15): a unit that trained and then spent capability 
   expect_true("17.33" %in% game_log(lost)$case)
 })
 
+test_that("17.33, F161: under reading B an interrupted stage starts the count of training stages again", {
+  game <- set_rulings(v2_camp(), F161 = "B")
+  lost <- advance_to(edit_unit(game, "Recruits", cp_spent = 2), "stage end")
+  expect_equal(v2_unit(lost, "Recruits")$training, 0)
+  expect_equal(v2_unit(advance_to(game, "stage end"), "Recruits")$training, 6)
+})
+
 test_that("59.0 (R2-L-35): advance() goes no further once the last stage of the scenario is over", {
   game <- game_new(example_map(), turn = 50)
   game$options$end <- c(50, 1)
