@@ -18,6 +18,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Rulings F135 and F153 are read by the functions. F135 (8.74, 8.75): under A, the default, a rail move passes friendly units that stand on the line; under B `move_by_rail()` refuses it. F153 (41.91, point 3): under A a unit pinned from the air may not leave the enemy zone of control it was in when pinned; under B any enemy zone it is in when it wants to move.
 * Rulings F123 and F146 are read by the functions. F123 (12.11): under A, the default, an anti-tank unit takes no back position; under B `set_position()` places it back. F146 (26.26, chart 8.37 note 13): under A a defender in a minefield that the attacker laid gets no column shift; under B it gets one, in close assault and anti-armor fire.
 * Ruling F116 (38.35, note to chart 38.37) is read by `ready_planes()`: under A, the default, the nation of the planes sets the modifier of the refit die; under B that of the ground unit that refits them.
 * Light trucks take the extra breakdown point of chart 54.2 on a track too: the note of the chart, read on the scan, gives it to light trucks that are not moved along a road, and its example moves along a track. Open point F152 is settled as B on the print (it was open and played as A, because the stored note said "off-road"); A stays a reading a game can be set to. With the same seed the first stage of "Graziani's Offensive" gives the light trucks of other units 22 such points instead of 8.
