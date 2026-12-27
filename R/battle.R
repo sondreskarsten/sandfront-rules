@@ -385,6 +385,10 @@ blind_target <- function(state, guns, target, hex = NULL) {
 
 dummy_hexes <- function(state, side) state$works$hex[state$works$kind == "dummy tanks" & !state$works$side %in% side]
 
+# 15.84(b), F119: forward anti-tank guns take the vulnerability losses as forward artillery does (A); under B
+# artillery alone takes them.
+forward_gun_kinds <- function() if (ruling("F119") == "B") "artillery" else c("artillery", "anti-tank")
+
 # 12.22, 16.4: a dummy tank formation is a target like any other, and nothing is lost there.
 shell_dummy <- function(state, guns, target, hex, toe, roll) {
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "12.31", "Artillery fires at adjacent hexes.")
@@ -1003,8 +1007,8 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   recce_probe <- probe && all(units$category == "recce")
   lost_a <- assault_loss_points(result$attacker_loss, raw_a, "attacker", recce_probe = recce_probe)
   lost_d <- assault_loss_points(result$defender_loss, total_d, "defender", result$overrun, short)
-  near_guns <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% from, .data$category %in% c("artillery", "anti-tank"), !is_back(state$units))
-  far_guns <- filter(fighting, .data$category %in% c("artillery", "anti-tank"), !is_back(fighting) | result$overrun)
+  near_guns <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% from, .data$category %in% forward_gun_kinds(), !is_back(state$units))
+  far_guns <- filter(fighting, .data$category %in% forward_gun_kinds(), !is_back(fighting) | result$overrun)
   before_a <- toe_in(state, union(units$unit_id, near_guns$unit_id))
   before_d <- toe_in(state, fighting$unit_id)
   by_hex <- map(from, \(h) plain_only(filter(attack, .data$unit_id %in% units$unit_id[units$hex == h]), "close_assault_attack", alone_a))
