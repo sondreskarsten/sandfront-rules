@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A function that takes a game plays by the rulings the game records and by no others. Rulings set for the session with
+  `options(sandfront.rulings = )` reached every game that had none of its own, so a game recorded without rulings could be
+  played by another reading. `scenario_game()` and `simulate_game()` take `rulings`; `simulate_game()` stops when rulings are
+  in force that no game records, and its `settings` hold the choice at every open point (`rulings`) and a hash of them
+  (`rules_hash`).
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
   and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
   so twelve dumps and six dummies could be placed.

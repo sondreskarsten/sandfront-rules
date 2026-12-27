@@ -20,7 +20,8 @@ simulate_game(
   place_free = TRUE,
   logistics = TRUE,
   air = TRUE,
-  player = random_player
+  player = random_player,
+  rulings = list()
 )
 
 game_invariants(state, since = NULL)
@@ -67,6 +68,11 @@ force. Without logistics the abstract supply rules of section 32 are.}
 
 \item{player}{A function of a game, the name of an action and a side that
 returns a list of orders, see \code{\link[=play_step]{play_step()}}.}
+
+\item{rulings}{Named list of choices on open points, as for \code{\link[=set_rulings]{set_rulings()}}.
+The game records them, and \code{settings} holds the choice in force at every
+point (\code{rulings}) and a hash of them (\code{rules_hash}). \code{simulate_game()} stops
+when rulings are in force that no game records.}
 
 \item{state}{A game.}
 

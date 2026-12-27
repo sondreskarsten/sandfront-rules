@@ -40,7 +40,9 @@ Every such reading can be changed. \code{rulings()} lists the points with their
 options, \code{set_rulings()} records other choices in a game and \code{ruling()} returns
 the choice in force. \code{local_rulings()} puts choices in force until the calling
 function ends, which is how the rule functions that take no game are tried
-with another reading. A function that reaches a point without a reading stops
+with another reading. Given a game, it puts exactly the choices of that game
+in force: a function that takes a game plays by the rulings the game records
+and by no others. A function that reaches a point without a reading stops
 with an error of class \code{ruling_needed}. A point may have readings and no
 default: that is so where the documentation supports none of them, and
 \code{rulings(open = TRUE)} lists those points.
