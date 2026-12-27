@@ -62,6 +62,7 @@ game_log(stage_events(crusader), 1)[, c("case", "text")]
 \seealso{
 Other scenarios: 
 \code{\link{game_actions}()},
+\code{\link{history_script}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{scenario_conditions}()},
