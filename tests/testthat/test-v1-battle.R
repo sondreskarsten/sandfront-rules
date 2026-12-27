@@ -145,6 +145,13 @@ test_that("10.33, 10.34 (V416): a barrage holds a hex off only with a point for 
   expect_equal(unmet_duty(v1_phase(short)), "C2004")
 })
 
+test_that("10.31, F143: under reading B any barrage meets the duty to attack", {
+  short <- fire_barrage(v1_contact("barrage"), "Gunners", "Fanti", toe = 1, roll = 66)
+  expect_equal(unmet_duty(v1_phase(short)), "C2004")
+  expect_equal(unmet_duty(set_rulings(v1_phase(short), F143 = "B")), character())
+  expect_equal(unmet_duty(set_rulings(v1_contact(), F143 = "B")), "C2004")
+})
+
 test_that("10.36 (V416): a unit that owed an attack retreats three hexes and earns 3 disorganization points", {
   game <- settle_duty(v1_contact())
   expect_equal(hex_distance("C2003", v1_unit(game, "Riflemen")$hex), 3)

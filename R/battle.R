@@ -1294,7 +1294,7 @@ unmet_duty <- function(state) {
     points <- sum(as.numeric(str_match(state$done, paste0("^held ", hex, " (.+)$"))[, 2]), na.rm = TRUE)
     foes <- filter(combat_units(state, other_side(side), hex), !.data$headquarters)
     size <- if_else(shells_among(state, foes), shell_points(foes$stacking), foes$stacking)
-    !(points > 0 && holds_off(points, size, foes$category))
+    !(points > 0 && (ruling("F143") == "B" || holds_off(points, size, foes$category)))
   })
 }
 
