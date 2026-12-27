@@ -131,6 +131,16 @@ test_that("10.36: a unit that can neither assault nor hold off retreats three he
   expect_error(fall_back(game, "Guns", c("C2205", "C2206", "C2207")), class = "rule_violation")
 })
 
+test_that("10.36, 52.52: infantry without water may not choose to pass its allowance, but does so in a retreat it is forced into", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Foot", "Commonwealth", "C2305", foot()) |>
+    add_custom_unit("Brigade", "German", "C2306", tanks(), stacking = 2)
+  game$units$no_water[1] <- 1
+  game$units$cp_spent[1] <- unit_cpa(game, "Foot")
+  expect_equal(expect_error(move_unit(game, "Foot", c("C2304", "C2303", "C2302")), class = "rule_violation")$case, "52.52")
+  expect_equal(fall_back(game, "Foot", c("C2304", "C2303", "C2302"))$units$hex[1], "C2302")
+})
+
 test_that("10.36: where the terrain bars the assault the retreat is one hex (ruling F13)", {
   game <- base_game() |>
     add_custom_unit("Guns", "Commonwealth", "C2305", matilda()) |>

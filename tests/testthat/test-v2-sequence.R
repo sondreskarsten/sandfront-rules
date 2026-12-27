@@ -98,7 +98,9 @@ test_that("24.12, 52.21 (R2-L-33): the end of the stage works on the projects on
   long <- v2_pipeline()
   long$projects$needed <- 3
   expect_equal(v2_to(long, "stage end")$projects$done, 1)
-  built <- v2_to(v2_pipeline(), "stage end")
+  expect_equal(v2_to(v2_pipeline(), "stage end")$projects$done, 1)
+  # 24.11: finished at the start of the next construction segment
+  built <- v2_pipeline() |> v2_to("stage end") |> v2_to("construction")
   expect_true(any(built$works$kind == "pipeline" & built$works$hex == "C2101"))
   expect_equal(nrow(built$projects), 0)
   expect_equal(v2_unit(built, "Pioniere")$cp_spent, 0)
@@ -106,8 +108,8 @@ test_that("24.12, 52.21 (R2-L-33): the end of the stage works on the projects on
   expect_false(any(busy$works$kind == "pipeline"))
   expect_equal(busy$projects$done, 0)
   expect_equal(v2_unit(busy, "Pioniere")$cp_spent, 0)
-  # the crew rests in the second stage and the pipeline is built then
-  expect_true(any(v2_to(busy, "stage end")$works$kind == "pipeline"))
+  # the crew rests in the second stage and the pipeline is built after it
+  expect_true(any(v2_to(v2_to(busy, "stage end"), "construction")$works$kind == "pipeline"))
 })
 
 v2_airfield <- function(...) {

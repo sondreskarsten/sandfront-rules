@@ -6,6 +6,10 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 * A supply unit is a supply dump on the map (32.12): desert raiders raid it (27.55) and planes bomb and strafe it (41.35), and
   it goes when its ammunition and fuel are gone (32.15). Before, only supply units of a set-up without a name were hurt.
+* A site or building project whose last stage of work is done is finished at the start of the next construction segment
+  (24.11). Before, it was finished at the end of the stage. Clearing a minefield still ends with the stage (23.22, 24.38).
+* Infantry without water, and Italian battalions without water for their pasta, may not choose to pass their allowance
+  (52.52, 52.6), but they do so in a retreat they are forced into (10.36). Before, `fall_back()` refused that retreat.
 * A dummy dump or dummy supply unit that is bombed or strafed is revealed and removed, whatever the roll (54.12, 32.18).
 * Commandos and raiders go aboard a warship in port before they can land from it, and they are lost with the ship when it
   is sunk (27.72, 27.83, 30.36, flag F213). `sail()` has a new argument `commandos`; a unit aboard does not move on land.

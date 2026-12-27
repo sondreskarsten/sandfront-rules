@@ -427,7 +427,7 @@ full_path <- function(me, path) {
 }
 
 walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, engineers = FALSE, convoy = FALSE, case = "8.0",
-                      off_road = character(), limit_case = "8.17", rolls = NULL, through_zoc = FALSE) {
+                      off_road = character(), limit_case = "8.17", rolls = NULL, through_zoc = FALSE, chosen = TRUE) {
   require_rule(collapsed_may("move", me$cohesion), "8.17", paste(me$name, "is at cohesion -26 or worse."))
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
   require_rule(!any(path[-1] %in% foes), "8.13", "The path enters an enemy-occupied hex.")
@@ -467,7 +467,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   spend <- moving + breaking
   require_rule(me$cp_spent + spend <= limit + 1e-9, if (me$category == "replacement") "20.42" else if (convoy) "53.22" else limit_case,
                paste0(me$name, " would spend ", me$cp_spent + spend, " points; the limit is ", limit, "."))
-  state <- burn_fuel(state, me, ids, moving)
+  state <- burn_fuel(state, me, ids, moving, chosen = chosen)
   state <- spend_cp(state, ids, spend, cpa)
   if (sum(cost$breakdown) > 0) state <- mark_start_near_enemy(state, me, ids, mover)
   rows <- match(ids, state$units$unit_id)
@@ -838,7 +838,7 @@ fall_back <- function(state, unit, path = NULL, barred = FALSE) {
   require_rule(clear, "10.36", paste("The retreat must end", hexes, "hexes from the enemy."))
   require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "10.36", "The retreat may not pass through an enemy zone of control.")
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
-  state <- walk_path(state, me, path, unit_mover(state, me$unit_id), unit_cpa(state, me$unit_id), breaking, case = "10.36")
+  state <- walk_path(state, me, path, unit_mover(state, me$unit_id), unit_cpa(state, me$unit_id), breaking, case = "10.36", chosen = FALSE)
   if (hexes < 3) return(state)
   rows <- match(ids, state$units$unit_id)
   state$units$cohesion[rows] <- change_cohesion(state$units$cohesion[rows], dp = 3)
