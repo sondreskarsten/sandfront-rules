@@ -61,6 +61,7 @@ test_that("41.12, 41.21: a bombing or strafing mission names its kind of target 
   sent <- fly_mission(game, "55 Sqn", "C2004", "bomb", aim = "units") |> at_key("air missions")
   expect_equal(case_of(drop_bombs(sent, "55 Sqn", "dump")), "41.12")
   expect_true("41.5" %in% game_log(drop_bombs(sent, "55 Sqn", "units", "Foot", roll = 66))$case)
+  expect_equal(sandfront:::bombed_as(c("armor", "dump", "planes")), c("units", "dump", "air facility"))
 })
 
 test_that("50.2: flak short of ammunition fires the points it can pay for", {

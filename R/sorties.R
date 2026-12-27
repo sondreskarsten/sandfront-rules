@@ -993,12 +993,13 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   hit_target(state, hex, if (target == "flak") "guns" else target, result, other_side(side), ids)
 }
 
-# 34.34, 39.2: a combined mission strafes and bombs one and the same target
 # 39.2: the kind of target of a bombing mission that a strafed target belongs to
 bombed_as <- function(target) {
-  c(infantry = "units", armor = "units", flak = "units", convoy = "trucks", `first line trucks` = "trucks", planes = "air facility")[target] %|NA|% target
+  kinds <- c(infantry = "units", armor = "units", flak = "units", convoy = "trucks", `first line trucks` = "trucks", planes = "air facility")
+  coalesce(unname(kinds[target]), target)
 }
 
+# 34.34, 39.2: a combined mission strafes and bombs one and the same target
 one_target <- function(state, rows, target, ids = integer()) {
   if (length(rows) == 0) return(state)
   kind <- bombed_as(target)
