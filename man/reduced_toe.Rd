@@ -69,6 +69,7 @@ game_log(game, 1)
 \seealso{
 Other scenarios: 
 \code{\link{game_actions}()},
+\code{\link{history_script}()},
 \code{\link{motorization_points}()},
 \code{\link{release_from_base}()},
 \code{\link{scenario_conditions}()},

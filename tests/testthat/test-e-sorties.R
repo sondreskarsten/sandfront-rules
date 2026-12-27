@@ -105,6 +105,14 @@ test_that("35.17 and 38.34: a ground support unit readies the planes of its squa
   expect_equal(game$planes$fuelled, 12)
 })
 
+test_that("38.35, F116: the planes' nation sets the refit modifier under A, the ground unit's under B", {
+  game <- air_game() |> add_planes("Bf. 109E", 12, "C2002", "German", "Staffel") |>
+    add_planes("C.R. 42 Falco", 12, "C2002", "Italian", "Gruppo", refitted = 0, fuelled = 0) |>
+    add_sgsu("Gruppo", "C2002", "German")
+  expect_equal(ready_planes(game, "Gruppo", roll = 3)$planes$refitted[2], ceiling(12 * 0.5))
+  expect_equal(ready_planes(set_rulings(game, F116 = "B"), "Gruppo", roll = 3)$planes$refitted[2], ceiling(12 * 0.6))
+})
+
 test_that("38.35: planes of another squadron add one to the refit die", {
   game <- air_game() |>
     add_planes("Hurricane Mk. I", 10, "C2002", squadron = "33 Sqn", refitted = 0, fuelled = 0) |>

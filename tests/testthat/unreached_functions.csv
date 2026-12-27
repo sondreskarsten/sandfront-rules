@@ -33,6 +33,7 @@ fortification_level,applied,25.16 through fort_level()
 fortification_reduced_by,applied,"25.14 in barrage_facility() and drop_bombs(), nothing else lowers a level"
 game_actions,lookup,tables and entry points for the user
 hex_same,lookup,tables and entry points for the user
+history_player,lookup,tables and entry points for the user
 hot_weather_loss,applied,49.3 in start_weather()
 infantry_anti_tank_cpa,applied,"19.97 in own_allowance(), which leaves the guns out"
 maintenance_limit,applied,"38.33 in ready_planes()"
@@ -44,6 +45,7 @@ patrol_allowed,applied,16.13 to 16.22 in patrol()
 port_type,lookup,tables and entry points for the user
 printed_map,lookup,tables and entry points for the user
 prisoner_points,applied,"28.11 in capture()"
+reenact_game,lookup,tables and entry points for the user
 replacement_battalions,lookup,"20.43, five points are a battalion"
 replacement_tons,applied,20.62 in convoy_replacement_tons()
 reserve_limits,applied,18.22 to 18.24 in walk_path() and the assault

@@ -2,7 +2,7 @@ test_that("a point without a default names the reading the package plays, and a 
   played <- rule_points[!is.na(rule_points$played_as), ]
   expect_true(all(is.na(played$default)))
   expect_true(all(played$effect == "code"))
-  expect_setequal(played$flag, c("F147", "F152", "F154", "F155"))
+  expect_setequal(played$flag, c("F147", "F154", "F155"))
   expect_true(all(is.na(rulings(game_new())$choice[rulings()$flag %in% played$flag])))
 })
 
@@ -51,19 +51,28 @@ test_that("the same seed takes more ammunition as own load under F154 B", {
   expect_false(identical(base$settings$rules_hash, other$settings$rules_hash))
 })
 
-test_that("F152 (chart 54.2): a track is not off-road for light trucks under A and is under B", {
-  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 2)
+test_that("F152 (chart 54.2): a track is no road for the extra breakdown point of light trucks; under A it is", {
+  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 3)
   expect_equal(step_cost("clear", route = "road", mover = "light truck")$breakdown, local({
-    local_rulings(list(F152 = "B"))
+    local_rulings(list(F152 = "A"))
     step_cost("clear", route = "road", mover = "light truck")$breakdown
   }))
-  local_rulings(list(F152 = "B"))
-  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 3)
+  local_rulings(list(F152 = "A"))
+  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 2)
 })
 
-test_that("the same seed gives light trucks more breakdown points under F152 B", {
+test_that("the same seed gives light trucks fewer breakdown points under F152 A", {
   extra <- \(run) sum(run$game$marks$value[run$game$marks$mark == "light bp"])
   base <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE)
-  other <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE, rulings = list(F152 = "B"))
-  expect_gt(extra(other), extra(base))
+  other <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE, rulings = list(F152 = "A"))
+  expect_gt(extra(base), extra(other))
+})
+
+test_that("F117 (30.41): July 1941 binds the attempt under A and the planning under B", {
+  july <- date_turn(1941, 7, 1)
+  early <- game_new(example_map(), strict = FALSE, turn = july - 1, stage = 3)
+  expect_equal(tail(game_log(plan_chariot_raid(early))$case, 1), "30.42")
+  expect_error(plan_chariot_raid(set_rulings(early, F117 = "B")), class = "rule_violation")
+  later <- game_new(example_map(), strict = FALSE, turn = july, stage = 1)
+  expect_equal(tail(game_log(plan_chariot_raid(set_rulings(later, F117 = "B")))$case, 1), "30.42")
 })

@@ -384,9 +384,10 @@ test_that("18.14: a unit in Reserve II stays there until it is released", {
 test_that("20.65: a unit without room absorbs no replacements", {
   absorb <- function(toe) {
     field() |>
-      add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", toe), "tank", max_toe = 6) |>
+      add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", toe), "tank") |>
       add_custom_unit("Drafts", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 3), "replacement") |>
       edit_unit("Drafts", training = 9) |>
+      edit_unit("Tanks", max_toe = 6) |>
       on("reorganization") |>
       absorb_replacements("Tanks", "Drafts", 3)
   }

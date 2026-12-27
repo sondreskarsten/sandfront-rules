@@ -111,6 +111,7 @@ ship_arrivals()
 \seealso{
 Other scenarios: 
 \code{\link{game_actions}()},
+\code{\link{history_script}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},

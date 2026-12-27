@@ -26,7 +26,11 @@
 #' places of 17.32 for the Commonwealth, and with an instructing battalion of
 #' their kind in the hex (17.35). The Commonwealth points planned for a game-turn
 #' arrive in three shares as even as possible, one in each operations stage,
-#' counted over all types together (20.74).
+#' counted over all types together (20.74). The South African road construction
+#' battalion and the two New Zealand railroad construction units take no
+#' replacement points: an eliminated one arrives again with the Commonwealth
+#' reinforcements of the sixth operations stage after it was eliminated (key of
+#' chart 20.3).
 #'
 #' Three headquarters take the place of another counter on their date: the 32nd
 #' Army Tank Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor
@@ -93,6 +97,7 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
       join_panzer_division(due$name) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
+  state <- return_construction(state, hex_id(commonwealth))
   state <- land_listed_trucks(state, due, hex_id(commonwealth), hex_id(axis)) |> land_tiger_convoy() |> land_squadrons(hex_id(commonwealth), hex_id(axis))
   if (!"landed" %in% names(state$pool)) state$pool$landed <- rep(0, nrow(state$pool))
   state$pool$landed <- coalesce(state$pool$landed, 0)
@@ -613,4 +618,25 @@ require_withdrawals <- function(state) {
   open <- map_lgl(due$type, \(t) nrow(withdrawal_candidates(state, t)) > 0)
   require_rule(!any(open), "34.85", paste("The Commonwealth still withdraws:", paste(due$due[open], due$type[open], "squadron", collapse = ", ")))
   invisible(state)
+}
+
+# Key f of chart 20.3: the South African road construction battalion and the two New Zealand railroad
+# construction units take no replacement points. An eliminated one comes back as a reinforcement in the
+# sixth operations stage after the stage in which it was eliminated.
+await_return <- function(state, id) {
+  if (!state$units$category[match(id, state$units$unit_id)] %in% "construction") return(state)
+  set_mark(state, id, "comes back", stage_index(state) + 6, "game")
+}
+
+return_construction <- function(state, hex) {
+  gone <- state$units$unit_id[!state$units$active & state$units$category %in% "construction"]
+  for (id in gone[get_mark(state, gone, "comes back") > 0 & get_mark(state, gone, "comes back") <= stage_index(state)]) {
+    rows <- which(state$strength$unit_id == id)
+    state$strength$toe[rows] <- rep_len(unit_strength(id, state$clock$turn)$toe, length(rows))
+    state <- set_units(state, id, active = TRUE, hex = hex) |>
+      set_mark(id, "comes back", 0, "game") |>
+      set_mark(id, "eliminated", 0, "game") |>
+      note("20.3", state$units$name[match(id, state$units$unit_id)], " comes back as a reinforcement, six operations stages after it was eliminated")
+  }
+  state
 }

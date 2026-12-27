@@ -103,6 +103,7 @@ game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
 \seealso{
 Other scenarios: 
 \code{\link{game_actions}()},
+\code{\link{history_script}()},
 \code{\link{motorization_points}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},

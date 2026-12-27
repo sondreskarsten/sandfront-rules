@@ -314,6 +314,14 @@ test_that("15.84: forward guns of the defender lose points by vulnerability", {
   expect_lt(toe_of(fought, "Cannoni"), 6)
 })
 
+test_that("15.84, F119: forward anti-tank guns take the losses under A and not under B", {
+  game <- edit_unit(melee(), "Cannoni", category = "anti-tank")
+  fight <- \(state) close_assault(state, c("Riflemen", "Sappers"), "C2004", defender_toe = c(6, 0), attacker_roll = 66, defender_roll = 11,
+                                 morale_rolls = c(11, 11))
+  expect_lt(toe_of(fight(game), "Cannoni"), 6)
+  expect_equal(toe_of(fight(set_rulings(game, F119 = "B")), "Cannoni"), 6)
+})
+
 test_that("15.88: a unit at cohesion -17 surrenders when assaulted", {
   game <- melee() |> edit_unit("Fanti", cohesion = -17) |> edit_unit("Cannoni", cohesion = -17)
   fought <- close_assault(game, "Riflemen", "C2004")

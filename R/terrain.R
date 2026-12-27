@@ -203,8 +203,8 @@ cached_weather_at <- function(weather, hex, terrain) {
 
 cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F152", "F163")], collapse = "+")
 
-# Chart 54.2, note, F152: no sentence defines off-road. Played as A: a track is no more off-road than a road;
-# under B only a road is a road.
+# Chart 54.2, note, F152: the extra point goes to light trucks not moved along a road, and the note's example
+# moves along a track (B, the print). Under A a track counts as a road for this.
 light_truck_roads <- function() if (played_reading("F152") == "B") "road" else c("road", "track")
 
 local_sky <- function(weather, hexes) {
@@ -310,8 +310,10 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #' @param sides Hexside features seen from the attacker, one entry for each path.
 #' @param minefield `"none"`, `"friendly"` (the defender's) or `"enemy"` (the
 #'   attackers stand in or attack into one that is hostile to them).
-#' @param target Target class for barrage and anti-armor: armor uses fortifications
-#'   only in a major city (note 12).
+#' @param target Target class for barrage: armor has the barrage shift of a
+#'   fortification only in a major city (note 12, printed on the barrage shifts
+#'   alone; the anti-armor and close assault shifts of a fortification count for
+#'   every target).
 #' @param motorized Whether the assaulting unit is motorized or armored.
 #' @param leaving Terrain of the hex the assault comes from: the terrain effects
 #'   chart keeps motorized units from fighting out of a salt marsh as well.
@@ -346,8 +348,8 @@ fort_shift <- function(level, column, terrain = "clear", target = "infantry") {
 
 #' @rdname barrage_shift
 #' @export
-anti_armor_shift <- function(terrain = "clear", fortification = 0, sides = character(), minefield = "none", target = "armor") {
-  in_hex <- min(terrain_shift(terrain, "anti_armor"), fort_shift(fortification, "anti_armor", terrain, target))
+anti_armor_shift <- function(terrain = "clear", fortification = 0, sides = character(), minefield = "none") {
+  in_hex <- min(terrain_shift(terrain, "anti_armor"), fort_shift(fortification, "anti_armor", terrain))
   notes <- c("down slope" = -1, "up slope" = -1, "ridge" = -2, "down escarpment" = -2)
   side <- if (length(sides) == 0) 0 else if (all(sides %in% names(notes))) max(notes[sides]) else 0
   in_hex + side + (if (minefield == "none") 0 else -1)
