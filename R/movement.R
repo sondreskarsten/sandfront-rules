@@ -301,6 +301,8 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   cpa <- unit_cpa(state, me$unit_id)
   mover <- unit_mover(state, me$unit_id)
   if (!convoy && state$options$strict) {
+    over <- me$attached_to
+    require_rule(is.na(over) || !unit_of(state, over)$hex %in% me$hex, "19.12", paste(me$name, "is attached and moves with its parent, or is detached first (19.43)."))
     require_rule(!me$halted, "19.44", paste(me$name, "stopped when the detachment was made."))
     segment <- movement_segment(state, me)
     free <- if (segment$later) FALSE else !me$moved_now || segment$moved_here

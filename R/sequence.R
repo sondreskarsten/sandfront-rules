@@ -255,7 +255,7 @@ setup_stack_stands <- function(state, hex) {
   rows <- filter(state$marks, .data$mark == .env$setup_stack, !on_map(.data$subject), .data$value == match(.env$hex, state$map$hexes$hex))
   first <- filter(state$units, .data$active, as.character(.data$unit_id) %in% rows$subject)
   here <- filter(state$units, .data$active, .data$hex == .env$hex)
-  all(here$unit_id %in% first$unit_id) && stack_points(state, hex) <= points
+  all(here$unit_id[here$stacking > 0] %in% first$unit_id) && stack_points(state, hex) <= points
 }
 
 # A set-up stack that a unit has joined is a stack like any other from then on; a unit that has left it joins it when it comes back.

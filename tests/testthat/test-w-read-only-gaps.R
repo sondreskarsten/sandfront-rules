@@ -217,3 +217,39 @@ test_that("32.54: the battalions of Trieste and Trento count as historically mot
   game <- game_new(example_map(), strict = FALSE) |> add_units(ids, "C2002")
   expect_true(all(sandfront:::historically_motorized(game$units)))
 })
+
+test_that("9.35: a retreating stack that finds no room as a whole goes in parts", {
+  men <- function(side, n) strength_of("m", n, side)
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("T1", "Italian", "C2003", men("Italian", 6)) |>
+    add_custom_unit("T2", "Italian", "C2003", men("Italian", 6))
+  for (hex in setdiff(hex_neighbours("C2003"), "C2004")) game <- add_custom_unit(game, paste("Full", hex), "Italian", hex, men("Italian", 1), stacking = 5)
+  game <- add_custom_unit(game, "Riflemen", "Commonwealth", "C2004", men("Commonwealth", 40), stacking = 3)
+  fought <- close_assault(game, "Riflemen", "C2003", attacker_roll = 11, defender_roll = 33, morale_rolls = c(33, 33))
+  gone <- fought$units$hex[1:2]
+  expect_false("C2003" %in% gone)
+  expect_length(unique(gone), 2)
+  expect_equal(nrow(overstacked(fought)), 0)
+})
+
+test_that("19.12, 19.43: an attached unit leaves its parent only when it is detached", {
+  game <- game_new(example_map(), strict = TRUE) |>
+    add_custom_unit("HQ", "German", "C2003", strength_of("m", 1, "German"), category = "headquarters", stacking = 2) |>
+    add_custom_unit("Bn", "German", "C2003", strength_of("m", 6, "German"))
+  game$units$attached_to[2] <- game$units$unit_id[1]
+  game$clock$step <- which(sequence_of_play()$key == "movement")[1]
+  game$clock$player_a <- "axis"
+  expect_error(move_unit(game, "Bn", c("C2003", "C2002")), "attached and moves with its parent")
+  apart <- edit_unit(game, "Bn", hex = "C2002")
+  expect_false(leads_combat_units(apart, apart$units$unit_id[1]))
+  expect_true(leads_combat_units(game, game$units$unit_id[1]))
+})
+
+test_that("9.31: a raider without stacking points does not end the allowance of a set-up stack", {
+  game <- game_new(example_map(), strict = FALSE)
+  for (i in 1:4) game <- add_custom_unit(game, paste("Bn", i), "Commonwealth", "C2003", strength_of("m", 6, "Commonwealth"), stacking = 2)
+  game <- mark_setup_stacks(game)
+  expect_true(setup_stack_stands(game, "C2003"))
+  expect_true(setup_stack_stands(add_custom_unit(game, "LRDG 9", "Commonwealth", "C2003", strength_of("m", 1, "Commonwealth"), stacking = 0), "C2003"))
+  expect_false(setup_stack_stands(add_custom_unit(game, "Bn 5", "Commonwealth", "C2003", strength_of("m", 1, "Commonwealth"), stacking = 1), "C2003"))
+})
