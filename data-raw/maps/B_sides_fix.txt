@@ -80,8 +80,8 @@ set wadi B5422 B5523
 set wadi B5520 B5619
 set wadi B5711 B5810
 set wadi B5924 B5925
-set slope B1201 A1233
-set slope B1401 A1433
-set slope B1601 A1633
-set slope B2201 A2233
-set slope B3901 B3902
+set slope A1233 B1201
+set slope A1433 B1401
+set slope A1633 B1601
+set slope A2233 B2201
+set slope B3902 B3901
