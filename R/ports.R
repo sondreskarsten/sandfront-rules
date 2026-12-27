@@ -296,7 +296,7 @@ coastal_battery <- function(raw = 0, vulnerability = 6, emplaced = FALSE) {
 ship_may_sail <- function(gun = 6, current = 6, stages_in_port = 2, stages_at_sea = 0, port = "Alexandria", mending = FALSE) {
   needed <- 2 * min(stages_at_sea, 3)
   if (port == "Valletta" && needed > 0 && ruling("F43") == "B") return(FALSE)
-  (current > 0.5 * gun || !mending && current == 0.5 * gun) && current > 0 && (stages_at_sea %in% 1:2 && stages_in_port == 0 || stages_in_port >= needed)
+  (current > 0.5 * gun || (!mending || ruling("F131") == "B") && current == 0.5 * gun) && current > 0 && (stages_at_sea %in% 1:2 && stages_in_port == 0 || stages_in_port >= needed)
 }
 
 #' @rdname damage_ship

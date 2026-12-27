@@ -293,6 +293,10 @@ test_that("30.18, 30.36: the trip to or from Valletta takes the stage, and a cri
   game <- strict_air() |> add_ship("Valiant", "BB", 6, 12, "Valletta") |> add_ship("Warspite", "BB", 6, 12, "Alexandria") |> to("fleet")
   expect_true(ship_may_sail(6, 3))
   expect_false(ship_may_sail(6, 3, mending = TRUE))
+  expect_true(local({
+    local_rulings(list(F131 = "B"))
+    ship_may_sail(6, 3, mending = TRUE)
+  }))
   expect_true(ship_may_sail(6, 4, mending = TRUE))
   expect_equal(violation(sail(game, "Valiant", "Alexandria") |> sail("Valiant", "C2305")), "30.18")
   home <- sail(game, "Warspite", "C2305") |> sail("Warspite", "Alexandria")

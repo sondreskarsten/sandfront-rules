@@ -360,9 +360,11 @@ spend_barrage <- function(state, guns, load) {
 }
 
 # 18.24: a unit released from Reserve II earns one disorganization point in a stage
-# in which it chooses to assault, to fire anti-armor or to barrage.
+# in which it chooses to assault, to fire anti-armor or to barrage, return fire included (F145 A); under B only
+# for attacks that its side starts as the phasing player.
 reserve_fights <- function(state, ids) {
   owing <- ids[get_mark(state, ids, "released from") == 2 & get_mark(state, ids, "reserve fought") == 0]
+  if (ruling("F145") == "B") owing <- owing[is_phasing(state, state$units$side[match(owing, state$units$unit_id)])]
   if (length(owing) == 0) return(state)
   add_dp(state, owing, 1, "18.24") |> set_mark(owing, "reserve fought", 1, "stage")
 }
