@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Every reading of an open point has a standing and its holders: `rule_points`, `rule_readings`, `rule_sources` and
+  `rule_holders`, also as text files in the folder `variants` of the installed package. `rulings()` shows `standing`, `held_by`
+  and `label` for each choice, so that a reading from another source is never taken for the print's. Only the print, its
+  errata and, where they settle nothing, the package itself give a default; `test-n-variants-base.R` fails otherwise. The
+  `settings` of `simulate_game()` count the standings of the rules a game was played by.
 * A function that takes a game plays by the rulings the game records and by no others. Rulings set for the session with
   `options(sandfront.rulings = )` reached every game that had none of its own, so a game recorded without rulings could be
   played by another reading. `scenario_game()` and `simulate_game()` take `rulings`; `simulate_game()` stops when rulings are

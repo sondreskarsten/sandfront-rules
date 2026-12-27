@@ -64,6 +64,7 @@ Other rulebook data:
 \code{\link{charts}},
 \code{\link{log_sheets}},
 \code{\link{open_points}},
+\code{\link{rule_readings}},
 \code{\link{rules}}
 }
 \concept{rulebook data}

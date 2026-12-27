@@ -48,6 +48,7 @@ Other rulebook data:
 \code{\link{charts}},
 \code{\link{open_points}},
 \code{\link{order_of_battle}},
+\code{\link{rule_readings}},
 \code{\link{rules}}
 }
 \concept{rulebook data}
