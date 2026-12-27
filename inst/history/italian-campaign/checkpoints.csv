@@ -1,0 +1,23 @@
+turn,stage,place,holder,date,source
+1,1,Sollum,axis,1940-09-13,Playfair XI p. 209
+1,1,Halfaya Pass,not commonwealth,1940-09-14,Playfair XI p. 210
+1,2,Sidi Barrani,axis,1940-09-16,Playfair XI p. 211
+1,3,Maktila,axis,1940-09-17,MHW Egypt
+1,3,Sidi Barrani,axis,1940-09-17,Playfair XI p. 211
+11,3,Nibeiwa,axis,1940-12-08,Playfair XIV pp. 265-266
+11,3,Tummar,axis,1940-12-08,Playfair XIV pp. 265-266
+11,3,Sidi Barrani,axis,1940-12-08,Playfair XIV pp. 265-266
+11,3,Maktila,axis,1940-12-08,Playfair XIV pp. 265-266
+11,3,Sofafi,axis,1940-12-08,Playfair XIV pp. 265-266
+11,3,East of Buq Buq,axis,1940-12-08,Playfair XIV pp. 265-266
+12,1,Nibeiwa,not axis,1940-12-09,Playfair XIV pp. 266-267
+12,1,Tummar,not axis,1940-12-09,Playfair XIV p. 268
+12,2,Sidi Barrani,not axis,1940-12-11,Playfair XIV pp. 269-270
+12,2,Maktila,not axis,1940-12-10,Playfair XIV p. 269
+12,3,East of Buq Buq,not axis,1940-12-11,Playfair XIV p. 270
+12,3,Sofafi,not axis,1940-12-11,Playfair XIV p. 270
+13,3,Sollum,not axis,1940-12-16,Playfair XIV pp. 270-271
+13,3,Halfaya Pass,not axis,1940-12-16,Playfair XIV pp. 270-271
+13,3,Fort Capuzzo,not axis,1940-12-16,Playfair XIV pp. 270-271
+13,3,Sidi Omar,not axis,1940-12-16,Playfair XIV p. 271
+13,3,Bardia,axis,1940-12-16,Playfair XIV p. 271

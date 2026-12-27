@@ -1,5 +1,19 @@
 # sandfront (development version)
 
+## Historical reenactment
+
+* `reenact_game()` plays a scenario along a script of what happened. The script is data, read by `history_script()` from a
+  folder of the package: one row for each historical order with its date, game-turn, stage, source and confidence, the hex of
+  each place, and who held which place when. `inst/history/italian-campaign` covers game-turns 1 to 13 of the Italian
+  campaign, from the advance to Sidi Barrani in September 1940 to the fall of Sidi Omar in December. Every order goes
+  through `move_unit()`, `fire_barrage()` and `close_assault()`, and the result notes each one the rules refuse with its case.
+* With `dice = "scripted"` the rolls of a scripted assault (15.79, 17.4), barrage (12.6) and weather (29.61, 29.7) are searched
+  over the faces of the dice for the historical outcome, and `overrides` lists each roll chosen and whether the outcome could
+  be reached. With `dice = "live"` they are rolled, and each row follows its decision tree (`requires`, `on_blocked`, `on_fail`,
+  `patience`) when play leaves history; `branches` and `measures` say how far.
+* `roll_d6()`, `roll_2d6()` and `roll_d66()` hand each roll to a reader of the dice while a reenactment plays. Without one
+  they draw exactly as before, so a seed gives the game it gave.
+
 ## Rule corrections and new rule functions
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.

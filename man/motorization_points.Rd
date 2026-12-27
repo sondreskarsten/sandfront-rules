@@ -103,6 +103,7 @@ game_log(crusader, 2)
 \seealso{
 Other scenarios: 
 \code{\link{game_actions}()},
+\code{\link{history_script}()},
 \code{\link{reduced_toe}()},
 \code{\link{release_from_base}()},
 \code{\link{scenario_conditions}()},
