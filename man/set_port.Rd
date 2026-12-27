@@ -99,9 +99,9 @@ themselves at the end of a stage without bombs (55.18).
 \details{
 \code{add_coastal_ship()} gives the Axis a coastal ship with its tonnage (56.3,
 56.31) and \code{sail_coastal()} moves it in the truck convoy phase only (56.32): 50
-points, one for a sea hex and five each to load and to unload (56.34), one kind
-of supplies at a time and never troops, tanks or guns, not into a port at level
-zero or one the enemy holds (56.33). Four of the boxes west of map A make a
+points, one for a hex at sea or on the coast (30.14) and five each to load and to
+unload (56.34), one kind of supplies at a time and never troops, tanks or guns,
+not into a port at level zero or one the enemy holds (56.33). Four of the boxes west of map A make a
 stage (56.31 in the 1979 errata), so one box counts 12.5 points; the way is the
 shortest by sea, and the last box ends off Nofilia, as in chart 8.89 (open point
 F212). A ship whose

@@ -1,15 +1,19 @@
+C0904 mountain ?
+C2724 rough
+C4134 clear
 C4314 clear
 C4411 clear
 C4414 clear
 C4416 clear
+C4501 gravel
 C4507 clear
 C4514 clear
-C4709 clear ?
-C4710 clear ?
-C4711 clear ?
-C4712 clear ?
-C4713 clear ?
-C4714 clear ?
-C4715 clear ?
-C0904 mountain ?
-C4906 clear ?
+C4709 rough
+C4710 rough
+C4711 rough
+C4712 rough
+C4713 rough
+C4714 rough
+C4715 rough
+C4719 rough
+C4906 rough

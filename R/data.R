@@ -207,7 +207,9 @@
 #' hex. Unfinished roads and railroads have `state` `"unbuilt"` (8.47,
 #' 24.51) as in September 1940; [scenario_game()] opens what a later scenario
 #' finds built. All 36 places of [locations] fall on a land hex and all 13 ports on a
-#' hex read as coastal. The map is not checked hex by hex.
+#' hex read as coastal. The whole map was compared with a second, separate reading;
+#' all 937 differences were settled by eye on the scans, and every coast hex and the
+#' hexsides between coast hexes were measured there.
 #'
 #' Known limits. The rules name no terrain that governs a hex showing several
 #' (14.33 and 15.35 speak of combat only); a hex has the largest terrain other
@@ -223,8 +225,10 @@
 #'   on the sheet), `black_dot`, `doubt`, `coastal`, `region` (`"Libya"` or `"Egypt"`,
 #'   divided by the dotted line printed on sheet C), `section`, and `scan_terrain` and
 #'   `scan_coastal` as read before the places and ports of [locations] were joined.
-#'   `coastal` is a hex beside an all-sea hex, or a port. `map_sides`: `from`, `to`,
-#'   `feature`; for slopes and escarpments `from` is the upper hex. `map_routes`:
+#'   `coastal` is a hex with printed sea on at least a hundredth of it, or a port; a hex
+#'   with land on at least a hundredth of it is a land hex. `map_sides`: `from`, `to`,
+#'   `feature`; for slopes and escarpments `from` is the upper hex, and `"sea"` is a
+#'   hexside that lies wholly in the sea between two coast hexes (10.21). `map_routes`:
 #'   `from`, `to`, `type`, `state`.
 #' @source Map sheets A to E of the 1979 game, read from scans; `data-raw/maps.R`
 #'   and the text files in `data-raw/maps/`; reports in `audit/`.

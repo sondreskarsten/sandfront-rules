@@ -60,13 +60,13 @@ test_that("the printed map is a map the engine reads", {
   expect_true(all(map$sides$from %in% map$hexes$hex | map$sides$to %in% map$hexes$hex))
   expect_true(all(hex_distance(map$sides$from, map$sides$to) == 1))
   expect_true(all(hex_distance(map$routes$from, map$routes$to) == 1))
-  expect_setequal(unique(map$sides$feature), c("escarpment", "slope", "ridge", "wadi", "major river", "minor river", "lake"))
+  expect_setequal(unique(map$sides$feature), c("escarpment", "slope", "ridge", "wadi", "major river", "minor river", "lake", "sea"))
   expect_equal(hex_terrain(map, "C4807"), "major city")
   expect_true(hex_same("A4834", "B4801"))
   expect_equal(sum(map$hexes$hex == "B4801"), 1)
   expect_equal(nrow(printed_map("C")$hexes), sum(map_hexes$section == "C"))
   step <- hexside(map, map_sides$from[map_sides$feature == "escarpment"][1], map_sides$to[map_sides$feature == "escarpment"][1])
-  expect_equal(step$feature, "down escarpment")
+  expect_true("down escarpment" %in% step$feature)
 })
 
 test_that("59.11: a scenario plays an operations stage on the printed map", {

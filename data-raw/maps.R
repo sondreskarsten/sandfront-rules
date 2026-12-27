@@ -128,8 +128,10 @@ printed_places <- read_records("places", c("printed", "kind", "printed_name")) |
   distinct(.data$hex, .keep_all = TRUE) |>
   select("hex", "kind", "printed_name")
 
+printed_coast <- map(sections, \(section) unlist(str_split(readLines(file.path(map_dir, paste0(section, "_coast.txt"))), " "))) |> unlist()
+
 map_hexes <- land |>
-  mutate(scan_terrain = .data$terrain, scan_coastal = .data$water_in_hex & beside_sea, coastal = beside_sea) |>
+  mutate(scan_terrain = .data$terrain, scan_coastal = .data$water_in_hex & beside_sea, coastal = .data$hex %in% printed_coast) |>
   left_join(named, by = "hex") |>
   left_join(printed_places, by = "hex") |>
   transmute(
@@ -162,7 +164,7 @@ edges <- map(sections, read_edges) |>
 
 side_fixes <- read_records("sides_fix", c("action", "rest")) |>
   mutate(
-    feature = str_extract(.data$rest, "^(major river|minor river|ridge|slope|escarpment|wadi)"),
+    feature = str_extract(.data$rest, "^(major river|minor river|ridge|slope|escarpment|wadi|sea)"),
     hexes = str_extract_all(.data$rest, "[A-E]\\d{4}"),
     from = sheet_name(map_chr(.data$hexes, 1)), to = sheet_name(map_chr(.data$hexes, 2))
   )
@@ -224,7 +226,7 @@ tracks <- map(sections, read_paths, suffix = "tracks") |>
   list_rbind() |>
   transmute(from = .data$from, to = .data$to, type = "track", state = "open") |>
   filter(.data$from %in% map_hexes$hex, .data$to %in% map_hexes$hex) |>
-  filter(!pair_key(.data$from, .data$to) %in% pair_key(traced$from, traced$to)[traced$type == "road"]) |>
+  filter(!pair_key(.data$from, .data$to) %in% pair_key(traced$from, traced$to)[traced$type == "road" & traced$state == "open"]) |>
   distinct(pair_key(.data$from, .data$to), .keep_all = TRUE) |>
   select("from", "to", "type", "state")
 

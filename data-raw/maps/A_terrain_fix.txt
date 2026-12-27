@@ -2,7 +2,10 @@ A0819 mountain ?
 A1023 mountain
 A1119 mountain ?
 A1421 mountain ?
+A2407 clear
+A5028 clear
 A5131 heavy vegetation
 A5231 heavy vegetation
 A5232 heavy vegetation
+A5331 clear
 A5333 heavy vegetation

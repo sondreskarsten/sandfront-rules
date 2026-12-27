@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The map (`map_hexes`, `map_sides`, `map_routes`) was compared hex by hex with a second, separate reading, and all 937
+  differences were settled on the printed sheets. `coastal` is now measured on the sheets: a hex with printed sea on it,
+  or a port. New side feature `"sea"`: the hexside between two coast hexes that lies wholly in the sea; no unit and no
+  zone of control crosses it (8.32, 10.21). `tests/testthat/settled-map.csv` holds every settled place.
+* Coastal ships sail through coast hexes as well as sea hexes (30.14). Before, no ship could reach Mersa Matruh.
 * `simulate_game()`: a ground support unit that reacts alone (35.12) looks only at enemy units on the map. A game stopped
   when the other side had units in a box off the map.
 * A forced retreat goes toward the nearest dump or city also when the side holds a dump in a box off the map (15.82).

@@ -4,3 +4,47 @@ drop C3819 C3919
 drop C3820 C3920
 drop C3921 C4020
 drop C4021 C4121
+drop C4901 C4902
+set ridge C3427 C3527
+set ridge C4313 C4413
+set ridge C4404 C4505
+set ridge C4405 C4506
+set ridge C4407 C4408
+set ridge C4407 C4507
+set ridge C4407 C4508
+set ridge C4412 C4413
+set ridge C4413 C4513
+set ridge C4413 C4514
+set ridge C4414 C4515
+set ridge C4415 C4515
+set ridge C4506 C4606
+set ridge C4507 C4606
+set ridge C4512 C4611
+set ridge C4515 C4614
+set ridge C4905 C4906
+set sea C4133 C4134
+set sea C4718 C4719
+set slope C0631 C0632
+set slope C0732 C0632
+set slope C0733 C0632
+set slope C0733 C0633
+set slope C3629 C3730
+set slope C3632 C3733
+set slope C4220 C4221
+set slope C4406 C4506
+set slope C4515 C4516
+set slope C4608 C4709
+set slope C4611 C4610
+set slope C4611 C4711
+set slope C4615 C4715
+set slope C4615 C4716
+set slope C4616 C4716
+set slope D0601 C0633
+set slope D0701 C0633
+set wadi C1404 C1405
+set wadi C1406 C1507
+set wadi C1501 C1601
+set wadi C1705 C1706
+set wadi C1815 C1916
+set wadi C1918 C2017
+set wadi C2219 C2319
