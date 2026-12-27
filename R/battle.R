@@ -148,7 +148,7 @@ set_position <- function(state, unit, position = c("forward", "back")) {
   me <- unit_of(state, unit)
   require_step(state, "position")
   require_rule(has_guns(state, me), "12.11", paste(me$name, "has no guns to place."))
-  require_rule(position == "forward" || me$category != "anti-tank", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
+  require_rule(position == "forward" || me$category != "anti-tank" || ruling("F123") == "B", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
   begun <- nrow(state$combat) > 0 || any(str_detect(state$done, "^(barrage|anti-armor|assault) "))
   require_rule(!begun, "12.12", "Gun positions do not change once combat has begun.")
   set_units(state, me$unit_id, back = position == "back") |>
@@ -362,9 +362,11 @@ spend_barrage <- function(state, guns, load) {
 }
 
 # 18.24: a unit released from Reserve II earns one disorganization point in a stage
-# in which it chooses to assault, to fire anti-armor or to barrage.
+# in which it chooses to assault, to fire anti-armor or to barrage, return fire included (F145 A); under B only
+# for attacks that its side starts as the phasing player.
 reserve_fights <- function(state, ids) {
   owing <- ids[get_mark(state, ids, "released from") == 2 & get_mark(state, ids, "reserve fought") == 0]
+  if (ruling("F145") == "B") owing <- owing[is_phasing(state, state$units$side[match(owing, state$units$unit_id)])]
   if (length(owing) == 0) return(state)
   add_dp(state, owing, 1, "18.24") |> set_mark(owing, "reserve fought", 1, "stage")
 }
@@ -388,6 +390,14 @@ blind_target <- function(state, guns, target, hex = NULL) {
 }
 
 dummy_hexes <- function(state, side) state$works$hex[state$works$kind == "dummy tanks" & !state$works$side %in% side]
+
+# 12.44 with its erratum, F151: the pin holds the battalion fired at; under reading B it holds the other units of its
+# formation from fire and assault too.
+held_by_pin <- function(state, units) {
+  if (ruling("F151") != "B") return(units$pinned)
+  pinned <- filter(state$units, .data$active, .data$pinned)
+  units$pinned | coalesce(units$attached_to, units$unit_id) %in% c(pinned$attached_to, pinned$unit_id)
+}
 
 # 15.84(b), F119: forward anti-tank guns take the vulnerability losses as forward artillery does (A); under B
 # artillery alone takes them.
@@ -576,7 +586,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   if (phasing) require_led_attack(state, guns)
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "14.12", "Anti-armor fire goes at an adjacent hex.")
   require_rule(!any(is_back(guns)), "14.13", "Units that are back do not fire.")
-  require_rule(!any(guns$pinned), "12.44", "Pinned units do not fire.")
+  require_rule(!any(held_by_pin(state, guns)), "12.44", "Pinned units do not fire.")
   require_no_air_pin(state, guns)
   require_no_reserve(state, guns)
   require_organized(guns)
@@ -667,9 +677,11 @@ mine_at <- function(state, hex, side) {
 
 # 26.26 and chart 8.37 with its note 13: one shift for a defender in a minefield of
 # its own side or for attackers standing in one, never both, and none for a
-# defender in a field that the attacker laid.
+# defender in a field that the attacker laid (F146 A); under B, as 26.26 reads alone, the defender shifts in
+# an enemy field too.
 mine_shift_at <- function(state, hex, from, defender) {
-  if (mine_at(state, hex, defender) == "friendly") return("friendly")
+  held <- mine_at(state, hex, defender)
+  if (held == "friendly" || (held == "enemy" && ruling("F146") == "B")) return("friendly")
   if (any(map_chr(from, \(h) mine_at(state, h, defender)) == "friendly")) "enemy" else "none"
 }
 
@@ -828,7 +840,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   units <- units_of(state, attackers)
   side <- units$side[1]
   require_rule(all(map_lgl(units$hex, \(h) hexes_adjacent(h, hex))), "15.21", "Units assault an adjacent hex.")
-  require_rule(!any(units$pinned), "12.44", "Pinned units do not assault.")
+  require_rule(!any(held_by_pin(state, units)), "12.44", "Pinned units do not assault.")
   require_no_air_pin(state, units)
   require_rule(all(units$reserve < 1), "18.0", "Units in reserve do not assault.")
   require_organized(units)
@@ -1326,7 +1338,7 @@ unmet_duty <- function(state) {
     points <- sum(as.numeric(str_match(state$done, paste0("^held ", hex, " (.+)$"))[, 2]), na.rm = TRUE)
     foes <- filter(combat_units(state, other_side(side), hex), !.data$headquarters)
     size <- if_else(shells_among(state, foes), shell_points(foes$stacking), foes$stacking)
-    !(points > 0 && holds_off(points, size, foes$category))
+    !(points > 0 && (ruling("F143") == "B" || holds_off(points, size, foes$category)))
   })
 }
 

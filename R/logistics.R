@@ -112,9 +112,16 @@ put_supplies <- function(state, hex, side, kind, holder, ammunition = 0, fuel = 
 
 usable_supplies <- function(state, hex, side, holder = NULL) {
   shared <- which(state$supplies$hex == hex & state$supplies$side == side)
-  convoys <- state$units$unit_id[state$units$category == "truck"]
+  convoys <- unloading_trucks(state)
   shared <- shared[!state$supplies$holder[shared] %in% as.character(convoys) & !state$supplies$kind[shared] %in% c(supply_kinds, "ship", "dummy", "load", "wreck")]
   c(own_loads(state, holder), shared)
+}
+
+# 49.16, 50.15, F62: second and third line trucks unload before a unit may use their cargo; under reading A a unit draws
+# on every truck in its hex.
+unloading_trucks <- function(state) {
+  if (ruling("F62") == "A") return(character())
+  state$units$unit_id[state$units$category == "truck"]
 }
 
 usable_stock <- function(state, hex, side, holder = NULL) {
@@ -529,7 +536,7 @@ pipeline_sources <- function(state, side) {
 rail_water <- function(state, side) {
   axis <- side == "axis"
   if (axis && !isTRUE(state$options$setup_group == 4)) return(character())
-  lines <- working_rails(state)
+  lines <- water_rails(state, side)
   wells <- if (axis) hexes_of("Tobruk") else state$map$hexes$hex[state$map$hexes$place %in% "major city"]
   enemy <- unique(state$units$hex[state$units$active & state$units$side != side])
   cuts <- union(state$works$hex[state$works$kind == "destroyed pipeline"], enemy)
@@ -542,6 +549,13 @@ rail_water <- function(state, side) {
     if (length(more) == 0) return(seen)
     seen <- c(seen, more)
   }
+}
+
+# 52.22, F134: the line from Benghazi to Barce carries no water; under reading B it does for the Commonwealth.
+water_rails <- function(state, side) {
+  if (side == "axis" || ruling("F134") != "B") return(working_rails(state))
+  torn <- torn_rails(state)
+  filter(state$map$routes, .data$type == "railroad", .data$state == "open", !.data$from %in% torn, !.data$to %in% torn)
 }
 
 cut_pipeline <- function(state, hex, side) {

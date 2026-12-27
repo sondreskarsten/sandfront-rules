@@ -185,6 +185,16 @@ test_that("52.22, 52.25, 63.73: the railway carries water as far as it is whole"
   expect_true(all(left %in% whole))
 })
 
+test_that("52.22, F134: under reading B the line from Benghazi to Barce carries water for the Commonwealth", {
+  game <- game_new(printed_map(), strict = FALSE)
+  expect_false("A4429" %in% sandfront:::rail_water(game, "commonwealth"))
+  other <- set_rulings(game, F134 = "B")
+  local_rulings(other)
+  expect_true("A4429" %in% sandfront:::rail_water(other, "commonwealth"))
+  expect_length(sandfront:::rail_water(other, "axis"), 0)
+  expect_false("A4429" %in% sandfront:::rail_hexes(other))
+})
+
 airfield_game <- function() {
   game <- raider_game()
   game$works <- tibble::tibble(hex = c("C2004", "C2104"), kind = c("airfield", "landing strip"), level = c(3, 1), max_level = c(6, 1), side = "axis")

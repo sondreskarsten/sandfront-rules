@@ -348,11 +348,15 @@ lose_toe <- function(state, id, lost) {
 
 gun_classes <- c("artillery", "anti-tank", "anti-air")
 
+# 3.34, 19.63, F121: a headquarters outlives the loss of its own points when they were guns or vehicles; under reading B
+# every headquarters does.
+headquarters_survives <- function(class) ruling("F121") == "B" || all(class %in% c(gun_classes, "tank", "recce"))
+
 check_eliminated <- function(state, id) {
   for (one in id) {
     table <- strength_in(state, one)
     if (nrow(table) > 0 && sum(table$toe) <= 0 && unit_of(state, one)$active) {
-      if (unit_of(state, one)$headquarters && all(table$class %in% c(gun_classes, "tank", "recce"))) {
+      if (unit_of(state, one)$headquarters && headquarters_survives(table$class)) {
         if (get_mark(state, one, "non-combat headquarters") == 0) {
           state <- set_mark(state, one, "non-combat headquarters", 1, "game") |>
             note("3.34", unit_of(state, one)$name, " has lost its last point and stays as a non-combat headquarters")

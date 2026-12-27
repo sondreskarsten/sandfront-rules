@@ -129,14 +129,9 @@ reenact_game <- function(script = history_script(), dice = c("scripted", "live")
   on.exit(if (is.null(before)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", before, envir = globalenv()))
   set.seed(setup_seed, "Mersenne-Twister", "Inversion", "Rejection")
   choices <- choice_stream()
-  run <- simulation_start(script$scenario, setup_seed, printed_map(), moves, Inf, Inf, TRUE, TRUE, logistics, air, choices)
   journal <- reenactment_journal(script, dice)
-  if (!logistics && !air) {
-    ready <- setup_player(script_setup(run$game, script, journal), choices)
-    run$game <- ready$state
-    run$orders <- count_orders(ready$tally)
-    run$choices <- choices$seed
-  }
+  run <- simulation_start(script$scenario, setup_seed, printed_map(), moves, Inf, Inf, TRUE, TRUE, logistics, air, choices,
+                          first = if (!logistics && !air) \(state) script_setup(state, script, journal) else identity)
   set.seed(seed, "Mersenne-Twister", "Inversion", "Rejection")
   run$rng <- get(".Random.seed", envir = globalenv())
   journal$settings <- list(dice = dice, seed = seed, setup_seed = setup_seed, moves = moves, logistics = logistics, air = air)

@@ -145,6 +145,13 @@ test_that("10.33, 10.34 (V416): a barrage holds a hex off only with a point for 
   expect_equal(unmet_duty(v1_phase(short)), "C2004")
 })
 
+test_that("10.31, F143: under reading B any barrage meets the duty to attack", {
+  short <- fire_barrage(v1_contact("barrage"), "Gunners", "Fanti", toe = 1, roll = 66)
+  expect_equal(unmet_duty(v1_phase(short)), "C2004")
+  expect_equal(unmet_duty(set_rulings(v1_phase(short), F143 = "B")), character())
+  expect_equal(unmet_duty(set_rulings(v1_contact(), F143 = "B")), "C2004")
+})
+
 test_that("10.36 (V416): a unit that owed an attack retreats three hexes and earns 3 disorganization points", {
   game <- settle_duty(v1_contact())
   expect_equal(hex_distance("C2003", v1_unit(game, "Riflemen")$hex), 3)
@@ -183,7 +190,26 @@ test_that("26.26, chart 8.37 note 13 (X02): one shift for the defender's own fie
   expect_equal(v1_differential(both), plain - 1)
 })
 
+test_that("26.26, F146: under B the defender shifts in a field that the attacker laid too", {
+  plain <- v1_differential(v1_melee())
+  laid <- v1_field(v1_melee(), "C2004", "commonwealth")
+  expect_equal(v1_differential(laid), plain)
+  expect_equal(v1_differential(set_rulings(laid, F146 = "B")), plain - 1)
+})
+
 v1_released <- function(game, unit, from = 2) set_mark(game, v1_unit(game, unit)$unit_id, "released from", from, "stage")
+
+test_that("18.24, F145: return fire of a released unit earns the point under A and not under B", {
+  game <- v1_melee()
+  phasing <- sandfront:::phasing_side(game)
+  foe <- game$units$unit_id[game$units$side != phasing][1]
+  game <- set_mark(game, foe, "released from", 2, "stage")
+  cohesion <- \(state) state$units$cohesion[state$units$unit_id == foe]
+  expect_equal(cohesion(sandfront:::reserve_fights(game, foe)), cohesion(game) - 1)
+  other <- set_rulings(game, F145 = "B")
+  local_rulings(other)
+  expect_equal(cohesion(sandfront:::reserve_fights(other, foe)), cohesion(game))
+})
 
 test_that("18.24 (X04): a unit released from Reserve II earns one disorganization point when it assaults", {
   game <- v1_push(v1_released(v1_melee(), "Sappers"), retreat_path = character())

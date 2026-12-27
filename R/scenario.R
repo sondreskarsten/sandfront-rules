@@ -2830,7 +2830,7 @@ choice_stream <- function(seed = NULL) {
   stream
 }
 
-simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings = list(), version = "spi-1979") {
+simulation_start <- function(name, seed, map, moves, budget, max_units, combat, place_free, logistics, air, choices, rulings = list(), version = "spi-1979", first = identity) {
   state <- scenario_game(name, map %||% example_map(), strict = TRUE, logistics = logistics, air = air, rulings = rulings, version = version)
   placement <- NULL
   tally <- NULL
@@ -2839,11 +2839,9 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
     free <- place_free_setup(state)
     state <- free$state
     placement <- free$placement
-    if (logistics || air) {
-      ready <- setup_player(state, choices)
-      state <- ready$state
-      tally <- count_orders(ready$tally)
-    }
+    ready <- setup_player(first(state), choices)
+    state <- ready$state
+    tally <- count_orders(ready$tally)
   }
   if (is.null(map)) state$map <- open_map(state)
   local_rulings(state)

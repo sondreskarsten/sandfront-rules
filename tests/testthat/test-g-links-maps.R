@@ -32,6 +32,16 @@ test_that("8.72: move_by_rail works where road and railroad share a hexside", {
   expect_equal(there$units, rail_move(game, "Foot", path)$units)
 })
 
+test_that("8.74, F135: a train passes friendly units on the line under A and none under B", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Guard", "Commonwealth", "C2005", strength_of("m", 6, "Commonwealth"))
+  path <- sprintf("C20%02d", 2:9)
+  expect_equal(move_by_rail(game, "Foot", path)$units$hex[1], "C2009")
+  expect_error(move_by_rail(set_rulings(game, F135 = "B"), "Foot", path), class = "rule_violation")
+  expect_equal(move_by_rail(set_rulings(game, F135 = "B"), "Foot", sprintf("C20%02d", 2:5))$units$hex[1], "C2005")
+})
+
 test_that("9.0: overstacked() names exactly the hexes that stack_ok() refuses", {
   game <- game_new(example_map(), strict = FALSE)
   for (i in 1:9) game <- add_custom_unit(game, paste("Div", i), "German", "C2004", strength_of("Pz III H", 5), stacking = 5)
