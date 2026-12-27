@@ -185,6 +185,7 @@ add_planes <- function(state, plane = "Hurricane Mk. I", count = 12, base = "C20
   place <- facility_at(state, base, plane)
   if (!is.null(place)) require_rule(facility_takes(plane, place$kind), "34.4", paste(plane, "may not use a", place$kind))
   if (base == "Ethiopia") require_rule(offmap_facility("Ethiopia", state$clock$turn)$open, "36.53", "Ethiopia opens in game-turn 35.")
+  if (base == "Ethiopia") require_rule(offmap_squadrons(state, "Ethiopia") > 0, "62.33", "The scenario lists no facility in Ethiopia.")
   state$planes <- bind_rows(state$planes, tibble(
     plane = plane, side = if (nation == "Commonwealth") "commonwealth" else "axis", nation = nation, squadron = squadron, base = base,
     count = count, refitted = refitted, fuelled = fuelled, armed = count, mission = NA_character_, target = NA_character_, configuration = 1, pilot = pilot
@@ -541,6 +542,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
     if (!is.null(landing) && one_way) require_facility_room(state, squadron, hex)
     require_rule(!enemy_holds(state, hex, mine$side), "36.15", paste("Enemy combat units hold", hex))
     if (hex == "Ethiopia") require_rule(offmap_facility("Ethiopia", state$clock$turn)$open, "36.53", "Ethiopia opens in game-turn 35.")
+    if (hex == "Ethiopia") require_rule(offmap_squadrons(state, "Ethiopia") > 0, "62.33", "The scenario lists no facility in Ethiopia.")
   }
   if (mission == "reconnaissance") {
     seen <- any(state$units$active & state$units$hex == hex & state$units$side != mine$side)
