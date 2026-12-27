@@ -115,7 +115,9 @@ is_d66 <- function(x) !is.na(x) & x == floor(x) & (x %/% 10) %in% 1:6 & (x %% 10
 #' options, `set_rulings()` records other choices in a game and `ruling()` returns
 #' the choice in force. `local_rulings()` puts choices in force until the calling
 #' function ends, which is how the rule functions that take no game are tried
-#' with another reading. A function that reaches a point without a reading stops
+#' with another reading. Given a game, it puts exactly the choices of that game
+#' in force: a function that takes a game plays by the rulings the game records
+#' and by no others. A function that reaches a point without a reading stops
 #' with an error of class `ruling_needed`. A point may have readings and no
 #' default: that is so where the documentation supports none of them, and
 #' `rulings(open = TRUE)` lists those points.
@@ -188,13 +190,32 @@ ruling <- function(flag = "F9") {
 #' @rdname rulings
 #' @export
 local_rulings <- function(choices = list(), frame = parent.frame()) {
-  if (inherits(choices, "sandfront_game")) choices <- as.list(choices$rulings)
   active <- active_rulings()
+  if (inherits(choices, "sandfront_game")) {
+    own <- as.list(choices$rulings)
+    if (identical(active, own)) return(invisible(active))
+    rlang::local_options(sandfront.rulings = own, .frame = frame)
+    return(invisible(active))
+  }
   if (length(choices) == 0 || identical(active[names(choices)], as.list(choices))) return(invisible(active))
   rlang::local_options(sandfront.rulings = utils::modifyList(active, as.list(choices)), .frame = frame)
 }
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
+
+resolved_rulings <- function(state) {
+  table <- rulings(state)
+  set_names(table$choice, table$flag)
+}
+
+rules_hash <- function(resolved) {
+  path <- tempfile()
+  on.exit(unlink(path))
+  link <- file(path, "wb")
+  writeLines(sort(paste0(names(resolved), "=", resolved)), link, sep = "\n")
+  close(link)
+  unname(tools::md5sum(path))
+}
 
 #' Rule coverage
 #'

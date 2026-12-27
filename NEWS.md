@@ -4,6 +4,11 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A function that takes a game plays by the rulings the game records and by no others. Rulings set for the session with
+  `options(sandfront.rulings = )` reached every game that had none of its own, so a game recorded without rulings could be
+  played by another reading. `scenario_game()` and `simulate_game()` take `rulings`; `simulate_game()` stops when rulings are
+  in force that no game records, and its `settings` hold the choice at every open point (`rulings`) and a hash of them
+  (`rules_hash`).
 * Six hexsides had no height and carry one on the printed sheets: slopes between B3901 and B3902 and on the west side of
   B1201, B1401, B1601 and B2201 (join of sheets A and B), and a ridge between C4515 and C4615 (8.3). On the join sheet B
   draws the slope and sheet A, where these hexes are unnumbered part hexes, does not: sheet B is followed. The earlier
