@@ -64,9 +64,16 @@ plan_chariot_raid <- function(state, campaign = TRUE) {
   due <- (stage_index(state) + 7 - 1) %/% 3 + 1
   require_rule(due >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
   require_rule(scenario_allows(state, "flotilla", "axis", due, (stage_index(state) + 7 - 1) %% 3 + 1), "62.37", "The scenario has no raid on Alexandria at that time.")
-  require_rule(get_mark(state, "chariot raid", "planned") == 0, "30.45", "The raid is made once in a game.")
+  require_rule(chariot_plan_open(state), "30.45", "The raid is made once in a game.")
   set_mark(state, "chariot raid", "planned", stage_index(state), "game") |>
     note("30.42", "the raid on Alexandria is planned for the seventh operations stage from now")
+}
+
+# 30.42, 30.45, F147: a raid that was planned and not made in its seventh stage is lost (played as A); under B
+# it may be planned again, since only an attempt uses up the one raid of the game.
+chariot_plan_open <- function(state) {
+  planned <- get_mark(state, "chariot raid", "planned")
+  planned == 0 || (played_reading("F147") == "B" && get_mark(state, "chariot raid", "made") == 0 && stage_index(state) - planned > 7)
 }
 
 #' @rdname plan_chariot_raid

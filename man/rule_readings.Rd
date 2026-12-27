@@ -12,7 +12,7 @@
 \format{
 Tibbles.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 114 rows and 7 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 114 rows and 8 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 7 rows and 8 columns.
 
@@ -42,7 +42,8 @@ version_readings
 The catalogue behind the labels of \code{\link[=rulings]{rulings()}}. \code{rule_points} has one row for
 each open point with a question: its \code{kind} (\code{reading} for a choice between
 readings, \code{value} where the ruling is a number), \code{status}, \code{default},
-\code{basis} and \code{effect}: \code{code} where a function reads the point, \code{none} where
+\code{basis}, \code{played_as} (the reading the package plays at a point that has no
+default, until a ruling is set) and \code{effect}: \code{code} where a function reads the point, \code{none} where
 the choice changes nothing in a game yet. \code{rule_readings} has one row for each reading of a point, in the
 words of this package, with its \code{standing}:
 }
