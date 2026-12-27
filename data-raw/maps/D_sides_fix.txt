@@ -25,7 +25,7 @@ set sea D3909 D3910
 set sea D4003 D4004
 set slope D0601 D0502
 set slope D0602 D0502
-set slope D2928 D2827
+set ridge D2928 D2827
 set slope D3214 D3215
 set slope D3515 D3614
 set slope D3515 D3615
