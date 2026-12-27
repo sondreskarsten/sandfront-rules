@@ -122,6 +122,18 @@ is_d66 <- function(x) !is.na(x) & x == floor(x) & (x %/% 10) %in% 1:6 & (x %% 10
 #' default: that is so where the documentation supports none of them, and
 #' `rulings(open = TRUE)` lists those points.
 #'
+#' Every choice has a `standing`, so that a reading that is not the print's is
+#' never taken for one: `print` (an erratum, a chart value or the wording of a
+#' case settles the point), `print-inferred` (settled by the order of authority),
+#' `own-fill` (the print settles nothing and the package follows the literal
+#' wording), `alternative` (another reading that the print bears, which the
+#' package does not follow), `print-open` (a reading at a point that the print
+#' leaves open) and `none`. `held_by` names the other sources that decide for the
+#' choice, from [rule_holders], and `label` puts standing and sources in words.
+#' `effect` is `code` where a function reads the point and `none` where none
+#' does: at such a point the package plays its default whatever is chosen, and
+#' the label of another choice says so.
+#'
 #' @param state A game, or `NULL` for the readings of the package.
 #' @param ... Named choices such as `F13 = "A"`. Where the ruling is a number,
 #'   give the number.
@@ -148,8 +160,35 @@ rulings <- function(state = NULL, open = FALSE) {
   chosen <- if (is.null(state)) active_rulings() else as.list(state$rulings)
   out <- open_points |>
     filter(!is.na(.data$question)) |>
-    mutate(choice = map2_chr(.data$flag, .data$default, \(f, d) as.character(chosen[[f]] %||% d)))
+    mutate(choice = map2_chr(.data$flag, .data$default, \(f, d) as.character(chosen[[f]] %||% d))) |>
+    label_rulings()
   if (open) filter(out, is.na(.data$choice)) else out
+}
+
+standing_labels <- c(
+  print = "Print", "print-inferred" = "Print, our reading", "own-fill" = "Sandfront fill", alternative = "Other reading of the print",
+  "print-open" = "Not settled by the print", variant = "Variant", "optional-print" = "Optional (print)", none = "No reading chosen"
+)
+
+label_rulings <- function(table) {
+  valued <- table$flag %in% rule_points$flag[rule_points$kind == "value"]
+  key <- if_else(valued, "value", table$choice)
+  standing <- rule_readings$standing[match(paste(table$flag, key), paste(rule_readings$flag, rule_readings$reading))]
+  changed <- !is.na(table$choice) & (is.na(table$default) | table$choice != table$default)
+  standing[valued & changed] <- "alternative"
+  standing[is.na(table$choice)] <- "none"
+  holds <- filter(rule_holders, .data$role == "decides", !.data$source %in% c("spi-1979", "sandfront"))
+  held <- map2_chr(table$flag, key, \(f, k) {
+    at <- match(holds$source[holds$flag == f & holds$reading %in% k], rule_sources$source)
+    if (length(at) == 0) NA_character_ else paste(paste0(rule_sources$name[at], ", ", rule_sources$edition[at]), collapse = "; ")
+  })
+  label <- unname(standing_labels[standing])
+  named <- !is.na(held) & !standing %in% c("print", "print-inferred")
+  label[named] <- paste0(label[named], ": ", held[named])
+  effect <- rule_points$effect[match(table$flag, rule_points$flag)]
+  unplayed <- effect == "none" & changed
+  label[unplayed] <- paste0(label[unplayed], " (not played: no function reads this point)")
+  mutate(table, standing = standing, held_by = held, effect = effect, label = label)
 }
 
 #' @rdname rulings
@@ -203,8 +242,9 @@ local_rulings <- function(choices = list(), frame = parent.frame()) {
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
 
-resolved_rulings <- function(state) {
+resolved_rulings <- function(state, played = FALSE) {
   table <- rulings(state)
+  if (played) table <- filter(table, .data$effect == "code")
   set_names(table$choice, table$flag)
 }
 

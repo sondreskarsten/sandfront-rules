@@ -4,6 +4,13 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Every reading of an open point has a standing and its holders: `rule_points`, `rule_readings`, `rule_sources` and
+  `rule_holders`, also as text files in the folder `variants` of the installed package. `rulings()` shows `standing`, `held_by`
+  and `label` for each choice, so that a reading from another source is never taken for the print's. Only the print, its
+  errata and, where they settle nothing, the package itself give a default; `test-n-variants-base.R` fails otherwise. The
+  `settings` of `simulate_game()` count the standings of the rules a game was played by.
+  `effect` tells whether any function reads a point: 53 of the 114 points are read by none, so that another choice there
+  changes nothing in a game. `rulings()` labels such a choice "not played" and `rules_hash` leaves those points out.
 * New `fill_log_sheets()` fills in the printed log sheets (4.52 to 4.55) from a running game, as 17 linked tables with a row
   per counter, box, truck load, convoy, plane, dump and so on, and not as pages. With `earlier` it redoes only the tables whose
   part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five

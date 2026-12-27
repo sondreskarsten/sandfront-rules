@@ -453,11 +453,13 @@ resolutions <- resolutions |>
 open_points <- open_points |>
   mutate(resolution = if_else(flag == "F59", f59, resolution))
 
+source("data-raw/variants.R")
+
 save_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
           order_of_battle, aircraft, reinforcements, formation_moves, locations, scenarios, sentences, sentence_values, examples,
-          rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps)
+          rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps, rule_points, rule_readings, rule_sources, rule_holders)
 
 usethis::use_data(rules, errata, addenda, open_points, charts, chart_columns, chart_results, terrain, weapons, unit_types,
                   order_of_battle, aircraft, reinforcements, formation_moves, locations, scenarios, sentences, sentence_values, examples,
-                  rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps,
+                  rule_references, resolutions, rule_coverage, chart_aliases, sequence_steps, rule_points, rule_readings, rule_sources, rule_holders,
                   internal = TRUE, overwrite = TRUE, compress = "xz")
