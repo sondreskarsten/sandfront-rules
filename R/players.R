@@ -558,7 +558,7 @@ random_orders <- list(
   plan_convoy = function(state, side) if (state$options$logistics) convoy_orders(state, state$clock$turn + 1) else list(),
   plan_chariot_raid = function(state, side) {
     due <- (stage_index(state) + 7 - 1) %/% 3 + 1
-    ready <- state$options$group %in% c(3, 5) && due >= date_turn(1941, 7, 1) && chariot_plan_open(state)
+    ready <- state$options$group %in% c(3, 5) && chariot_plan_date(state, due) >= date_turn(1941, 7, 1) && chariot_plan_open(state)
     if (ready) list(order_of("plan_chariot_raid")) else list()
   },
   plan_supply_units = function(state, side) if (state$options$logistics) list() else list(order_of("plan_supply_units", side)),

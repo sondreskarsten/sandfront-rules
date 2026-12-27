@@ -67,3 +67,12 @@ test_that("the same seed gives light trucks more breakdown points under F152 B",
   other <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE, rulings = list(F152 = "B"))
   expect_gt(extra(other), extra(base))
 })
+
+test_that("F117 (30.41): July 1941 binds the attempt under A and the planning under B", {
+  july <- date_turn(1941, 7, 1)
+  early <- game_new(example_map(), strict = FALSE, turn = july - 1, stage = 3)
+  expect_equal(tail(game_log(plan_chariot_raid(early))$case, 1), "30.42")
+  expect_error(plan_chariot_raid(set_rulings(early, F117 = "B")), class = "rule_violation")
+  later <- game_new(example_map(), strict = FALSE, turn = july, stage = 1)
+  expect_equal(tail(game_log(plan_chariot_raid(set_rulings(later, F117 = "B")))$case, 1), "30.42")
+})
