@@ -1481,6 +1481,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' hold nor less than a real dump must hold (61.36, 61.44, 62.35, 62.45, 63.35,
 #' 63.45, 63.81), dummies never with an air facility (59.53), air facility supplies
 #' only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
+#' at El Alamein ten Axis dumps in all, three of them dummies and at most five on
+#' map D, none with more than a third of its pool (63.45, ruling F215),
 #' and Axis dumps of 60.34 not within four hexes of the Commonwealth.
 #' Without the logistics rules `place_setup_supply_unit()` places supply units,
 #' depots and dummies instead of dumps, those that stand together in one order
@@ -1589,6 +1591,21 @@ pool_hex_ok <- function(state, pool, hex) {
     .default = TRUE
   )
   isTRUE(inside) && far && isTRUE(where)
+}
+
+# 63.45: ten dumps in all, seven real and three dummies, at most five of them on map D. Two pools share these limits.
+ten_dumps <- function(state, hex, dummy) {
+  key <- "axis ten dumps"
+  for (what in c(if (dummy) "dummy" else "real", if (str_sub(hex, 1, 1) == "D") "map D")) {
+    state <- set_mark(state, key, what, get_mark(state, key, what) + 1, "game")
+  }
+  pools <- state$setup_pools
+  mine <- pools$case %in% "63.45" & pools$kind == "dump"
+  desert <- if_else(pools$pool == "map D dumps", 5 - get_mark(state, key, "map D"), Inf)
+  pools$real[mine] <- pmin(pools$real, 7 - get_mark(state, key, "real"), desert)[mine]
+  pools$dummy[mine] <- pmin(pools$dummy, 3 - get_mark(state, key, "dummy"), desert)[mine]
+  state$setup_pools <- pools
+  state
 }
 
 count_free_site <- function(state, pool, hex) {
@@ -1794,6 +1811,7 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
     require_rule(!air_facility_at(state, hex, c("axis", "commonwealth")), "59.53", "A dummy dump may not share a hex with an air facility.")
     state <- count_free_site(state, spec, hex)
     state$setup_pools$dummy[row] <- spec$dummy - 1
+    if (spec$case == "63.45") state <- ten_dumps(state, hex, TRUE)
     return(note(add_dump(state, hex, side, kind = "dummy"), "59.53", "a dummy dump starts in ", hex))
   }
   total <- get_mark(state, paste(side, pool, kinds), "pool total", unlist(spec[kinds]))
@@ -1807,7 +1825,8 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
     if (whole) require_rule(all(amounts == unlist(spec[kinds])), spec$case, "This dump is placed with all its supplies.")
     if (!is.na(spec$max_pct)) {
       held <- unlist(stock(state, hex, side)[kinds])
-      require_rule(all(held + amounts <= total * spec$max_pct / 100 + 1e-9), spec$case, paste0("No dump may hold more than ", spec$max_pct, "% of any kind of supply."))
+      most <- if (spec$case == "63.45" && ruling("F215") == "A") ceiling(total / 3) else total * spec$max_pct / 100
+      require_rule(all(held + amounts <= most + 1e-9), spec$case, paste0("No dump may hold more than ", spec$max_pct, "% of any kind of supply."))
     }
     if (!is.na(spec$min_pct)) require_rule(all(amounts >= total * spec$min_pct / 100 - 1e-9), spec$case, paste0("An active dump gets at least ", spec$min_pct, "% of each kind."))
     if (!is.na(spec$min_each)) require_rule(all(amounts[total > 0] >= spec$min_each), spec$case, paste("A real dump holds at least", spec$min_each, "points of each kind."))
@@ -1817,6 +1836,7 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
     }
     state <- count_free_site(state, spec, hex)
     state$setup_pools$real[row] <- spec$real - 1
+    if (spec$case == "63.45") state <- ten_dumps(state, hex, FALSE)
   }
   for (i in seq_along(kinds)) state <- set_mark(state, paste(side, pool, kinds[i]), "pool total", total[[i]], "game")
   state$setup_pools[row, kinds] <- as.list(unlist(spec[kinds]) - amounts)

@@ -121,6 +121,8 @@ supplies of a pool: only in the area, never more than the share one dump may
 hold nor less than a real dump must hold (61.36, 61.44, 62.35, 62.45, 63.35,
 63.45, 63.81), dummies never with an air facility (59.53), air facility supplies
 only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
+at El Alamein ten Axis dumps in all, three of them dummies and at most five on
+map D, none with more than a third of its pool (63.45, ruling F215),
 and Axis dumps of 60.34 not within four hexes of the Commonwealth.
 Without the logistics rules \code{place_setup_supply_unit()} places supply units,
 depots and dummies instead of dumps, those that stand together in one order
