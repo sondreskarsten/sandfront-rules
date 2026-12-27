@@ -93,6 +93,24 @@ test_that("12.44 (V484): a parent does not move, react or retreat before assault
   expect_equal(v1_unit(left, "Bn A")$hex, "C2004")
 })
 
+test_that("12.44, F151: under reading B a pinned battalion holds its formation from the assault", {
+  game <- v1_base() |>
+    add_custom_unit("Div HQ", "German", "C2004", category = "headquarters", stacking = 2) |>
+    add_custom_unit("Bn A", "German", "C2004", v1_panzer(5)) |>
+    add_custom_unit("Bn B", "German", "C2004", v1_panzer(5)) |>
+    add_custom_unit("Bn C", "German", "C2004", v1_panzer(5)) |>
+    add_custom_unit("Panzer", "Commonwealth", "C2003", v1_matilda(8), stacking = 2) |>
+    v1_attach("Bn A", "Div HQ") |>
+    v1_attach("Bn B", "Div HQ") |>
+    edit_unit("Bn A", pinned = TRUE) |>
+    v1_at("assault", "axis", strict = FALSE)
+  assault <- \(state, unit) v1_case(close_assault(state, unit, "C2003", attacker_roll = 34, defender_roll = 42, morale_rolls = c(33, 33)))
+  expect_false(assault(game, "Bn B") %in% "12.44")
+  other <- set_rulings(game, F151 = "B")
+  expect_equal(assault(other, "Bn B"), "12.44")
+  expect_false(assault(other, "Bn C") %in% "12.44")
+})
+
 test_that("41.91 (V344): a unit pinned from the air in an enemy zone of control may not leave it", {
   game <- v1_base() |>
     add_custom_unit("Pinned", "Commonwealth", "C2004", v1_matilda()) |>
