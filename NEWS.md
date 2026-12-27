@@ -16,6 +16,11 @@
 
 ## Rule corrections and new rule functions
 
+* Two more open points are read by the functions. Under ruling F121 reading B every headquarters survives the loss of
+  its own points as a non-combat headquarters, not only one whose points were guns or vehicles (3.34, 19.63). Under
+  F151 reading B a pinned battalion holds the other units of its formation from anti-armor fire and close assault
+  (12.44). The defaults are unchanged.
+
 * Three more open points are read by the functions. Under ruling F62 reading A a unit draws on the cargo of every truck
   in its hex, not only on first line trucks (49.16, 50.15). Under F134 reading B the line from Benghazi to Barce
   carries water for the Commonwealth (52.22). Under F143 reading B any barrage meets the duty to attack (10.31).

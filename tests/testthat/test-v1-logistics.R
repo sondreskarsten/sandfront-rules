@@ -41,6 +41,19 @@ test_that("3.34, 19.62: a headquarters with a point of its own that loses everyt
   expect_equal(tail(after$log$case, 1), "19.62")
 })
 
+test_that("3.34, F121: under reading B a headquarters survives the loss of any points of its own", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Bde HQ", "Commonwealth", "C2002", dplyr::bind_rows(strength_of("m", 1, "Commonwealth"), strength_of("25-pounder Gun", 2)),
+                    category = "headquarters") |>
+    add_custom_unit("Rifles", "Commonwealth", "C2002", strength_of("m", 3, "Commonwealth")) |>
+    set_rulings(F121 = "B")
+  local_rulings(game)
+  after <- sandfront:::lose_points(game, 10001, 3)
+  expect_true(after$units$active[1])
+  expect_equal(tail(after$log$case, 1), "3.34")
+  expect_false(sandfront:::lose_points(game, 10002, 3)$units$active[2])
+})
+
 # X01 ---------------------------------------------------------------------
 
 test_that("11.13, weapons footnote: the 75/27 gets its anti-armor rating when game-turn 63 begins", {
