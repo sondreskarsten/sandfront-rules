@@ -223,7 +223,7 @@ resolved <- tribble(
   "F202", "A", "inferred", "59.51 says each scenario lists where and how much supply a player starts with, and no list names fuel in tanks. 59.45 adds supplies only on trucks.",
   "F205", "A", "inferred", "A formation moves as one stack, so it goes only where all of it can go (8.42) and is not done before its slowest part has paid.",
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
-  "F206", "A", "inferred", "54.43 counts the load for each operations stage and 54.46 applies the Commonwealth rail rules, which act in each operations stage. The naval convoy stage comes once a game-turn.",
+  "F206", "B", "inferred", "The last sentence of 54.43 is the only one that says when: it puts the rail movement of the Axis in the Convoy Stage. Everywhere else a convoy stage is the naval convoy stage, and what truck convoys do is a phase or segment. The print does not settle it: 54.43 counts the load for an operations stage, 54.46 applies the Commonwealth rail rules, which count by operations stage, and 21.62 and 53.31 write stage where they mean a phase. The literal word is followed; reading A keeps the other.",
   "F207", "A", "inferred", "54.41 names the last passage of a land combat unit; the scenarios record no earlier passage.",
   "F208", "A", "inferred", "The case names 18-pounders, and in its set-up only anti-tank regiments have them; read as artillery units alone, those words would change nothing.",
   "F209", "A", "inferred", "21.43 leaves a broken down truck its cargo; no case leaves a vehicle the fuel of its unit.",

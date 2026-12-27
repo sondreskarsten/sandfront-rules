@@ -1434,7 +1434,7 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' the mark `by rail`. Units do not go the way that supplies went in the stage
 #' (54.31), and supplies go by rail under 54.3. The Axis moves units along the
 #' connected rail hexes it controls once it has rolling stock there (errata to
-#' 8.71, 54.41, 54.46), in its truck convoy movement phase (54.43, F206) and with
+#' 8.71, 54.41, 54.46), in the naval convoy stage (54.43, F206) and with
 #' 900 tons of rolling stock for each stacking point (54.44).
 #'
 #' `off_map_move()` moves an Axis unit one operations stage between the boxes of
@@ -1477,7 +1477,7 @@ rail_move <- function(state, units, path) {
   side <- crew$side[1]
   axis <- side == "axis"
   require_rule(all(crew$side == side) && (!axis || get_mark(state, "axis", "rolling stock") > 0), "8.71", "The Axis moves units on this railroad only with rolling stock of its own (54.4).")
-  if (axis) require_step(state, "truck convoy", "axis") else require_step(state, "rail", "commonwealth")
+  if (axis) require_step(state, axis_rail_steps(), "axis") else require_step(state, "rail", "commonwealth")
   require_rule(!axis || !railway_closed(state), "54.34", "The railway is closed this stage: in one operations stage of each month it carries nothing.")
   path <- hex_id(path)
   require_rule(length(path) >= 2 && all(crew$hex == path[1]), "8.73", "The units must start on the first rail hex of the path.")
@@ -1509,7 +1509,7 @@ rail_move <- function(state, units, path) {
     carry_cargo(all_ids, tail(path, 1)) |>
     set_mark(side, way, 1, "stage") |>
     set_mark(run, "troops", 1, "stage") |>
-    set_mark(all_ids, "by rail", 1, "stage") |>
+    set_mark(all_ids, "by rail", 1, if (axis && ruling("F206") != "A") "segment" else "stage") |>
     require_stacking(tail(path, 1)) |>
     note(if (axis) "54.44" else "8.72", paste(crew$name, collapse = ", "), " go by rail from ", path[1], " to ", tail(path, 1))
 }
