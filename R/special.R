@@ -922,7 +922,8 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   if (to %in% exits) return(note(state, "28.16", "they leave the game"))
   state$prisoners <- bind_rows(state$prisoners, mutate(held_here, hex = .env$to, points = .data$points - .env$away, guards = c(.env$watch, rep(0, nrow(held_here) - 1)))) |>
     join_prisoners()
-  set_mark(state, to, "prisoners marched", 1, until = "stage")
+  set_mark(state, to, "prisoners marched", 1, until = "stage") |>
+    set_mark(to, "prisoners cp", if (is.null(convoy)) cost else 0, until = "stage")
 }
 
 camps <- function(prisoners) summarise(prisoners, points = sum(.data$points), guards = sum(.data$guards), .by = c("hex", "side"))

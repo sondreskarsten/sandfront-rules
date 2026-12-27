@@ -167,8 +167,9 @@
 #' The 13 printed forms on which players keep their records (4.5), as data:
 #' `log_sheets` has the forms, `log_sheet_fields` everything printed on them. The
 #' cover of the sheets calls the forms suggestions. The state of a game holds
-#' the values itself; no function fills in a form. `held_in` names the column of a
-#' game (`table$column`) or the function that gives the value.
+#' the values itself, and [fill_log_sheets()] writes them out as tables. `held_in` names the
+#' column of a game (`table$column`) or the function that gives the value, `filled_in` the
+#' column of the filled sheets.
 #'
 #' The truck capacities printed on the form `"trucks"` equal those of chart 54.2
 #' and are left out.
@@ -182,8 +183,9 @@
 #'   as printed), `type`, `symbol` (of a unit box), `rows` (rows to write in), `copies`
 #'   (times the column is printed), `lines` (writing lines in a row), `note`,
 #'   `held_in` (missing for blank cells, the number of a dump, which has no effect
-#'   (4.55), and the requisition form, a message between players of one side) and
-#'   `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
+#'   (4.55), and the requisition form, a message between players of one side),
+#'   `filled_in` (missing for the numbers of dump and prisoner markers, which the game
+#'   does not hold) and `doubt`. A missing `field` or `symbol` is blank in print. `doubt` says what the
 #'   print leaves unclear; `one_per`, `type` and `note` are this package's words.
 #' @source The log sheets of the 1979 game, read from scans; `data-raw/log-sheets.R`.
 #' @family rulebook data

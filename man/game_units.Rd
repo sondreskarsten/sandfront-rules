@@ -53,6 +53,7 @@ game_units(game)
 \seealso{
 Other game state: 
 \code{\link{crusader_level}()},
+\code{\link{fill_log_sheets}()},
 \code{\link{game_new}()},
 \code{\link{holds}()},
 \code{\link{overstacked}()},

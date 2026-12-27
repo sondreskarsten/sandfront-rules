@@ -5,6 +5,7 @@ begin_refit,"sheet notes of the 102nd Anti-tank Regt and the 1st Armoured Div, t
 commando_in_supply,read-out of the supply test for commandos
 edit_unit,editor for tests and examples
 exerts_zoc_into,read-out of the zones
+fill_log_sheets,read-out of the game as log sheets
 finish_refit,"end of begin_refit(), which the simulated player does not give"
 free_slots,read-out of the free assignments
 game_log,read-out of the log
@@ -21,6 +22,5 @@ setup_pools,read-out of the set-up
 spend_abstract_fuel,"32.23 by hand, burn_fuel() charges it in a move"
 stranded_prisoners,"read-out of 28.24, the step stage end lets them go"
 supply_in_range,read-out of the supply units in range
-unit_cohesion,read-out of the cohesion
 voluntary_surrender,"17.51, the simulated player does not surrender by choice"
 work_projects,read-out of the construction
