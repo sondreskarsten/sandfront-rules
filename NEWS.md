@@ -40,6 +40,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   (61.34, 60.46); in an assault from two hexes a unit alone in one of them uses its rating in parentheses (15.17); The Last
   Chance gives the Commonwealth ten supply dumps, five at most at the front and one at each of three named hexes, and not
   fifteen (63.35); `intercept_mission()` meets planes on a transfer in the segment in which they fly (42.12).
+* Air facilities placed at set-up get the supply unit of 62.63 also without the logistics rules. The simulated player tops up a dump
+  once instead of without end, and gives the air facilities their supply unit before the roads fill them (61.73).
 * Faults found when a second reader broke the behaviour behind each new test: a squadron scrambles only from a facility that
   can still handle it (37.24); planes are not sent against coastal shipping or a kind of target the charts do not list
   (41.34, 41.12, 40.52); regular missions over a hex are resolved before the night ones (41.44); with abstract supply

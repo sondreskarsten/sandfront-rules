@@ -1839,6 +1839,7 @@ pool_site <- function(state, pool, first = character(), fits = NULL, anywhere = 
   fields <- state$works$hex[state$works$kind %in% air_facilities & state$works$side == side]
   towns <- state$map$hexes$hex[state$map$hexes$place %in% c("major city", "village")]
   whole <- area_hexes(state, pool)
+  if (pool$special %in% "air facility") fits <- intersect(fits %||% fields, fields)
   sites <- unique(c(intersect(c(own, fields, towns), whole), unlist(setup_area(pool$area)$hexes)))
   sites <- setdiff(sites[on_map(sites)], active_units(state, other_side(side))$hex)
   if (pool$area %in% boxes) return(pool$area)
@@ -1972,7 +1973,8 @@ setup_orders <- list(
     })
   },
   supply_units = function(state) {
-    pools <- filter(state$setup_pools, .data$kind %in% c("supply unit", "depot"), .data$real + .data$dummy > 0)
+    pools <- filter(state$setup_pools, .data$kind %in% c("supply unit", "depot"), .data$real + .data$dummy > 0) |>
+      arrange(!.data$special %in% "air facility")
     first_pool(pools, \(pool) {
       dummy <- pool$real < 1
       kind <- if (dummy) "dummy supply unit" else pool$kind
