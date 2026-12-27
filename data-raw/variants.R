@@ -26,9 +26,12 @@ points <- filter(open_points, !is.na(question))
 code <- unlist(map(list.files("R", "[.]R$", full.names = TRUE), readLines))
 read_in_code <- unique(unlist(str_extract_all(code[!str_detect(code, "^\\s*#")], '(?<=")F[0-9]+(?=")')))
 
+played_without_ruling <- c(F147 = "A", F152 = "A", F154 = "A", F155 = "A")
+
 rule_points <- points |>
   transmute(flag, kind = if_else(str_detect(a, "^the ruling is "), "value", "reading"), question, status, default, basis,
-            effect = if_else(flag %in% read_in_code, "code", "none"))
+            effect = if_else(flag %in% read_in_code, "code", "none"),
+            played_as = unname(played_without_ruling[flag]))
 
 settled <- c(verified = "print", inferred = "print-inferred")
 
@@ -73,6 +76,8 @@ stopifnot(
   all(rule_holders$verdict %in% c("is-print", "is-erratum", "departs", "print-silent", "misreading", "not-compared")),
   all(rule_readings$standing %in% c("print", "print-inferred", "own-fill", "alternative", "print-open", "variant", "optional-print")),
   all(version_readings$version %in% rule_versions$version),
+  all(is.na(rule_points$default[!is.na(rule_points$played_as)])),
+  all(rule_points$effect[!is.na(rule_points$played_as)] == "code"),
   all(unlist(str_split(rule_versions$sources, ", ")) %in% rule_sources$source),
   nrow(anti_join(version_readings, filter(rule_holders, role == "decides"), by = c("flag", "reading", "source"))) == 0,
   all(rule_points$effect[match(version_readings$flag, rule_points$flag)] == "code")

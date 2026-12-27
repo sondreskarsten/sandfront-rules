@@ -1,0 +1,69 @@
+test_that("a point without a default names the reading the package plays, and a function reads it", {
+  played <- rule_points[!is.na(rule_points$played_as), ]
+  expect_true(all(is.na(played$default)))
+  expect_true(all(played$effect == "code"))
+  expect_setequal(played$flag, c("F147", "F152", "F154", "F155"))
+  expect_true(all(is.na(rulings(game_new())$choice[rulings()$flag %in% played$flag])))
+})
+
+test_that("F155 (20.43, 17.35): gun replacement points train alone under A and need a battalion under B", {
+  guns <- game_new(example_map(), strict = FALSE) |> sandfront:::add_replacements("Commonwealth", "25-pounder Gun", 5, "E1430")
+  expect_equal(train_replacements(guns)$units$training, 1)
+  strict <- train_replacements(set_rulings(guns, F155 = "B"))
+  expect_equal(strict$units$training, 0)
+  expect_true("17.35" %in% strict$log$case)
+  taught <- set_rulings(guns, F155 = "B") |>
+    add_custom_unit("Teachers", "Commonwealth", "E1430", strength_of("m", 6, "Commonwealth"), stacking = 1) |>
+    train_replacements()
+  expect_equal(taught$units$training[1], 1)
+})
+
+test_that("F147 (30.42, 30.45): a raid planned and not made is lost under A and may be planned again under B", {
+  game <- game_new(example_map(), strict = FALSE, turn = 45, stage = 1) |> add_ship("Queen Elizabeth", "BB", 6, 12) |> plan_chariot_raid()
+  game$clock$turn <- 50
+  expect_error(plan_chariot_raid(game), class = "rule_violation")
+  again <- plan_chariot_raid(set_rulings(game, F147 = "B"))
+  expect_equal(tail(game_log(again)$case, 1), "30.42")
+  expect_error(plan_chariot_raid(again), class = "rule_violation")
+  game$clock$turn <- 46
+  expect_error(plan_chariot_raid(set_rulings(game, F147 = "B")), class = "rule_violation")
+})
+
+test_that("F154 (50.0): a unit carries one fire of its costliest kind under A and one of each kind under B", {
+  base <- scenario_game("Graziani's Offensive", logistics = TRUE)
+  other <- scenario_game("Graziani's Offensive", logistics = TRUE, rulings = list(F154 = "B"))
+  ids <- base$units$unit_id[base$units$active & !is.na(base$units$hex)]
+  one <- sandfront:::ammunition_loads(base, ids)
+  each <- local({
+    local_rulings(other)
+    sandfront:::ammunition_loads(other, ids)
+  })
+  expect_true(all(each >= one))
+  expect_gt(sum(each), sum(one))
+})
+
+test_that("the same seed takes more ammunition as own load under F154 B", {
+  taken <- \(run) grep("ammunition as their own load", run$game$log$text, value = TRUE)
+  base <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE)
+  other <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE, rulings = list(F154 = "B"))
+  expect_gt(length(taken(base)), 0)
+  expect_false(identical(taken(base), taken(other)))
+  expect_false(identical(base$settings$rules_hash, other$settings$rules_hash))
+})
+
+test_that("F152 (chart 54.2): a track is not off-road for light trucks under A and is under B", {
+  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 2)
+  expect_equal(step_cost("clear", route = "road", mover = "light truck")$breakdown, local({
+    local_rulings(list(F152 = "B"))
+    step_cost("clear", route = "road", mover = "light truck")$breakdown
+  }))
+  local_rulings(list(F152 = "B"))
+  expect_equal(step_cost("clear", route = "track", mover = "light truck")$breakdown, 3)
+})
+
+test_that("the same seed gives light trucks more breakdown points under F152 B", {
+  extra <- \(run) sum(run$game$marks$value[run$game$marks$mark == "light bp"])
+  base <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE)
+  other <- simulate_game(stages = 1, seed = 4, logistics = TRUE, air = FALSE, rulings = list(F152 = "B"))
+  expect_gt(extra(other), extra(base))
+})

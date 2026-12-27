@@ -229,6 +229,13 @@ ruling <- function(flag = "F9") {
 
 ruling_store <- new.env(parent = emptyenv())
 
+played_readings <- function() {
+  if (is.null(ruling_store$played)) ruling_store$played <- set_names(coalesce(rule_points$default, rule_points$played_as), rule_points$flag)
+  ruling_store$played
+}
+
+played_reading <- function(flag) as.character(active_rulings()[[flag]] %||% played_readings()[[flag]])
+
 default_rulings <- function() {
   if (is.null(ruling_store$defaults)) ruling_store$defaults <- set_names(rule_points$default, rule_points$flag)
   ruling_store$defaults
