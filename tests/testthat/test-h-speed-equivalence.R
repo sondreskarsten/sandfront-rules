@@ -112,7 +112,7 @@ test_that("path costs on the example map keep their values", {
   expect_identical(motorized$cp, c(4, 1, 1, 1, 3, 2, 2, 4, 2, NA))
   expect_identical(motorized$breakdown, c(2.5, 3, 3, 2, 6, 4, 4, 6, 4, NA))
   expect_identical(motorized$case, c(rep(NA, 9), "8.42"))
-  expect_identical(path_cost(map, path, "light truck")$breakdown, c(2.5, 3, 3, 2, 6, 5, 5, 8, 5, NA))
+  expect_identical(path_cost(map, path, "light truck")$breakdown, c(4.5, 4, 4, 3, 8, 5, 5, 8, 5, NA))
   storm <- path_cost(map, path, "truck", list(kind = "rainstorm", sections = "C"),
                      tibble::tibble(hex = c("C1904", "C2107"), kind = c("enemy", "friendly")), cpa = 15, off_road = "C1903")
   expect_identical(storm$cp, c(NA, 16, 1, 1, NA, 2, 6, 4, 2, NA))

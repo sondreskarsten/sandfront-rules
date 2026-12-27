@@ -203,8 +203,8 @@ cached_weather_at <- function(weather, hex, terrain) {
 
 cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F152", "F163")], collapse = "+")
 
-# Chart 54.2, note, F152: no sentence defines off-road. Played as A: a track is no more off-road than a road;
-# under B only a road is a road.
+# Chart 54.2, note, F152: the extra point goes to light trucks not moved along a road, and the note's example
+# moves along a track (B, the print). Under A a track counts as a road for this.
 light_truck_roads <- function() if (played_reading("F152") == "B") "road" else c("road", "track")
 
 local_sky <- function(weather, hexes) {

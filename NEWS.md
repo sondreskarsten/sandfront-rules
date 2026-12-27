@@ -4,6 +4,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Light trucks take the extra breakdown point of chart 54.2 on a track too: the note of the chart, read on the scan, gives it to light trucks that are not moved along a road, and its example moves along a track. Open point F152 is settled as B on the print (it was open and played as A, because the stored note said "off-road"); A stays a reading a game can be set to. With the same seed the first stage of "Graziani's Offensive" gives the light trucks of other units 22 such points instead of 8.
 * Ruling F119 (15.84(b)) is read by `close_assault()`: under A, the default, forward anti-tank guns take the vulnerability losses as forward artillery does; under B artillery alone takes them.
 * Ruling F117 (30.41) is read by `plan_chariot_raid()` and the simulated player: under A, the default, "from July 1941" binds the attempt and the raid is planned up to seven stages before; under B no raid is planned before July 1941.
 * Open point F152 (chart 54.2, note) is a choice the functions read: a track is not off-road for the extra breakdown point of light trucks (A, played until a ruling is set) or only a road is a road (B). `step_cost()` and the points kept apart for the light trucks of other units follow it; with the same seed the first stage of "Graziani's Offensive" gives 8 such points under A and 22 under B.
