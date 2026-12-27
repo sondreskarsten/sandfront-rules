@@ -16,6 +16,10 @@
 
 ## Rule corrections and new rule functions
 
+* Two more open points are read by the functions. Under ruling F120 reading B forward guns of the phasing player that
+  took no part in an assault take no vulnerability losses (15.84, 12.17). Under F162 reading B a ground support unit
+  owes fuel and water at the strategic maintenance too (35.14). The defaults are unchanged.
+
 * Three more open points are read by the functions. Under ruling F124 reading B a battalion attached to a force it is
   not assigned to uses the morale of that force (17.1). Under F126 reading B the light tanks of 16.11 count as recce
   for the -1 on the patrol survival table (16.33). Under F161 reading B an interrupted stage of training starts the
