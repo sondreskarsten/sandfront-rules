@@ -881,6 +881,16 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     return(surrender_units(state, defenders$unit_id, side))
   }
 
+  spent <- map_dbl(units$unit_id, \(id) fired_toe(state, id))
+  attack <- pmap(list(units$unit_id, toe %||% rep(Inf, nrow(units)), spent), \(id, limit, skip) {
+    use_toe(able_strength(state, id), "close_assault_attack", limit, skip, "anti_armor")
+  }) |> list_rbind()
+  attack <- attack[!fixed_guns(state, attack), ]
+  # 15.29: an attacker who chooses to commit nothing (`toe` of 0) makes no assault; units named with nothing to commit are refused.
+  require_rule(sum(attack$toe) > 0 || !is.null(toe), "15.29",
+               paste0(paste(units$name, collapse = ", "), " have no close assault points to commit against ", hex, "; there is no assault."))
+  if (sum(attack$toe) == 0) return(note(state, "15.29", "the attacker commits nothing against ", hex, "; there is no assault"))
+  # 15.15, 15.21: defenders without ammunition surrender when they are assaulted, so only once the attacker commits points.
   if (if (state$options$logistics) stock(state, hex, defenders$side[1])$ammunition <= 0 && !any(on_own_supplies(state, fighting$unit_id)) else out_of_ammunition(state, fighting)) {
     state <- note(state, "15.15", "the units in ", hex, " are out of ammunition")
     return(surrender_units(state, defenders$unit_id, side))
@@ -894,15 +904,6 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
     if (nrow(fighting) == 0) return(state)
   }
 
-  spent <- map_dbl(units$unit_id, \(id) fired_toe(state, id))
-  attack <- pmap(list(units$unit_id, toe %||% rep(Inf, nrow(units)), spent), \(id, limit, skip) {
-    use_toe(able_strength(state, id), "close_assault_attack", limit, skip, "anti_armor")
-  }) |> list_rbind()
-  attack <- attack[!fixed_guns(state, attack), ]
-  # 15.29: an attacker who chooses to commit nothing (`toe` of 0) makes no assault; units named with nothing to commit are refused.
-  require_rule(sum(attack$toe) > 0 || !is.null(toe), "15.29",
-               paste0(paste(units$name, collapse = ", "), " have no close assault points to commit against ", hex, "; there is no assault."))
-  if (sum(attack$toe) == 0) return(note(state, "15.29", "the attacker commits nothing against ", hex, "; there is no assault"))
   mine <- able_strength(state, units$unit_id)
   available <- sum(mine$toe[coalesce(mine$close_assault_attack, 0) > 0])
   probe <- is_probe(sum(attack$toe) + sum(spent) + elsewhere, available)
