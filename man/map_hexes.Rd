@@ -12,13 +12,15 @@
 on the sheet), \code{black_dot}, \code{doubt}, \code{coastal}, \code{region} (\code{"Libya"} or \code{"Egypt"},
 divided by the dotted line printed on sheet C), \code{section}, and \code{scan_terrain} and
 \code{scan_coastal} as read before the places and ports of \link{locations} were joined.
-\code{coastal} is a hex beside an all-sea hex, or a port. \code{map_sides}: \code{from}, \code{to},
-\code{feature}; for slopes and escarpments \code{from} is the upper hex. \code{map_routes}:
+\code{coastal} is a hex with printed sea on at least a hundredth of it, or a port; a hex
+with land on at least a hundredth of it is a land hex. \code{map_sides}: \code{from}, \code{to},
+\code{feature}; for slopes and escarpments \code{from} is the upper hex, and \code{"sea"} is a
+hexside that lies wholly in the sea between two coast hexes (10.21). \code{map_routes}:
 \code{from}, \code{to}, \code{type}, \code{state}.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1969 rows and 3 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2220 rows and 3 columns.
 
-An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2458 rows and 4 columns.
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 2467 rows and 4 columns.
 }
 \source{
 Map sheets A to E of the 1979 game, read from scans; \code{data-raw/maps.R}
@@ -44,7 +46,9 @@ Roads, tracks and railroads, finished and unfinished, were traced by eye hex by
 hex. Unfinished roads and railroads have \code{state} \code{"unbuilt"} (8.47,
 24.51) as in September 1940; \code{\link[=scenario_game]{scenario_game()}} opens what a later scenario
 finds built. All 36 places of \link{locations} fall on a land hex and all 13 ports on a
-hex read as coastal. The map is not checked hex by hex.
+hex read as coastal. The whole map was compared with a second, separate reading;
+all 937 differences were settled by eye on the scans, and every coast hex and the
+hexsides between coast hexes were measured there.
 
 Known limits. The rules name no terrain that governs a hex showing several
 (14.33 and 15.35 speak of combat only); a hex has the largest terrain other

@@ -9,3 +9,24 @@ set slope D3711 D3810
 set slope D3711 D3811
 set slope D3712 D3811
 set escarpment D2328 D2228
+drop D3516 D3616
+set ridge D2415 D2416
+set ridge D2510 D2511
+set ridge D2531 D2630
+set ridge D2532 D2631
+set sea D3422 D3423
+set sea D3423 D3424
+set sea D3424 D3425
+set sea D3425 D3426
+set sea D3426 D3427
+set sea D3427 D3428
+set sea D3813 D3814
+set sea D3909 D3910
+set sea D4003 D4004
+set slope D0601 D0502
+set slope D0602 D0502
+set slope D2928 D2827
+set slope D3214 D3215
+set slope D3515 D3614
+set slope D3515 D3615
+set slope D3613 D3713

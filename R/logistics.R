@@ -1768,9 +1768,9 @@ buy_rolling_stock <- function(state, hex = "C2002", sets = 1, hexes = length(axi
 #'
 #' `add_coastal_ship()` gives the Axis a coastal ship with its tonnage (56.3,
 #' 56.31) and `sail_coastal()` moves it in the truck convoy phase only (56.32): 50
-#' points, one for a sea hex and five each to load and to unload (56.34), one kind
-#' of supplies at a time and never troops, tanks or guns, not into a port at level
-#' zero or one the enemy holds (56.33). Four of the boxes west of map A make a
+#' points, one for a hex at sea or on the coast (30.14) and five each to load and to
+#' unload (56.34), one kind of supplies at a time and never troops, tanks or guns,
+#' not into a port at level zero or one the enemy holds (56.33). Four of the boxes west of map A make a
 #' stage (56.31 in the 1979 errata), so one box counts 12.5 points; the way is the
 #' shortest by sea, and the last box ends off Nofilia, as in chart 8.89 (open point
 #' F212). A ship whose
@@ -1971,7 +1971,7 @@ sea_reach <- function(from) {
   while (length(front) > 0) {
     steps <- steps + 1
     near <- setdiff(unique(unlist(map(front, hex_neighbours))), names(reach))
-    front <- near[is_sea(near)]
+    front <- near[is_sea(near) | near %in% map_hexes$hex[map_hexes$coastal]]
     reach[front] <- steps
   }
   derived_cache[[paste("sea", from)]] <- reach
