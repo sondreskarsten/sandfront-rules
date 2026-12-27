@@ -810,7 +810,9 @@ drop_tanks_off <- function(plane = "Hurricane Mk. IIB", configuration = 1) {
 #' off alighting areas (36.4). `malta_plane_capacity()` gives 18 planes for each
 #' level on Malta, where no ground support units are used (44.14).
 #' `offmap_facility()` reads chart 36.53 and tells whether the facility is open:
-#' Ethiopia opens in game-turn 35.
+#' Ethiopia opens in game-turn 35. In Operation Crusader the Commonwealth has
+#' Port Said and Kabrit as printed, Abu Seier and Fayid for one squadron each,
+#' and the facilities that 62.33 leaves out not at all (ruling F218).
 #'
 #' @param kind `"airfield"`, `"landing strip"`, `"flying boat basin"` or
 #'   `"alighting area"`.
@@ -930,7 +932,7 @@ sgsu_counters <- c(Commonwealth = 53, German = 38, Italian = 41)
 
 off_map_full <- function(state) {
   based <- distinct(filter(state$planes, .data$nation == "Commonwealth", .data$count > 0), .data$base, .data$squadron)
-  all(map_lgl(off_map_fields, \(name) sum(based$base == name) >= offmap_facility(name)$max_squadrons))
+  all(map_lgl(off_map_fields, \(name) sum(based$base == name) >= offmap_squadrons(state, name)))
 }
 
 off_map_share <- function(state, nation) {

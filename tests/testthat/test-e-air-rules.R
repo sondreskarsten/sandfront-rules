@@ -344,3 +344,20 @@ test_that("38.26 and 45.7: a plane without its tanks flies its clean configurati
   expect_equal(drop_tanks_off("Hurricane Mk. IIB", 2), 2)
   expect_gt(plane_spec("Hurricane Mk. IIB", 2)$maneuver, plane_spec("Hurricane Mk. IIB", 1)$maneuver)
 })
+
+test_that("62.33: Operation Crusader has Kabrit, and Abu Seier and Fayid for one squadron each", {
+  room <- function(game, base) {
+    sandfront:::local_rulings(game)
+    sandfront:::base_room(game, base, "commonwealth")
+  }
+  crusader <- scenario_game("Operation Crusader")
+  expect_equal(map_dbl(c("Port Said", "Kabrit", "Abu Seier", "Fayid", "Ismailia", "Deversoir"), \(b) room(crusader, b)), c(3, 9, 1, 1, 0, 0))
+  expect_equal(map_dbl(c("Abu Seier", "Fayid", "Ismailia", "Deversoir"), \(b) room(set_rulings(crusader, F218 = "B"), b)), c(1, 1, 9, 9))
+  expect_equal(map_dbl(sandfront:::off_map_fields, \(b) room(scenario_game("The Race for Tobruk"), b)), c(9, 9, 9, 9, 9, 3))
+  expect_equal(map_dbl(sandfront:::off_map_fields, \(b) room(scenario_game("The Last Chance"), b)), c(9, 9, 9, 9, 9, 3))
+  expect_equal(map_dbl(sandfront:::off_map_fields, \(b) room(scenario_game("Graziani's Offensive"), b)), c(9, 9, 9, 9, 9, 3))
+  expect_equal(room(game_new(example_map(), strict = FALSE), "Ismailia"), 9)
+  full <- add_planes(crusader, "Hurricane Mk. I", 12, "Abu Seier", squadron = "33 Sqn")
+  expect_equal(room(full, "Abu Seier"), 0)
+  expect_equal(expect_error(add_planes(crusader, "Hurricane Mk. I", 12, "Ethiopia", squadron = "33 Sqn"), class = "rule_violation")$case, "62.33")
+})

@@ -222,7 +222,9 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' `augment_anti_tank()` gives trained anti-tank points in the hex to an Axis
 #' brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
 #' battalion (19.91 to 19.97), within [anti_tank_battery_ok()] and
-#' [infantry_anti_tank_ok()], for the points of a rebuilt unit (19.83).
+#' [infantry_anti_tank_ok()], for the points of a rebuilt unit (19.83). Both
+#' sides begin in game-turn 75: case 19.91 says so for the Commonwealth, and box
+#' 75 of the Axis game-turn record track on map D for the Axis batteries of 19.8.
 #' `rebuild_headquarters()` brings an eliminated headquarters back for two trained
 #' infantry points in the hex, if at least half of the units assigned to it exist
 #' and are not attached to others ([revive_headquarters()], 19.63). It returns
@@ -250,7 +252,7 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #'   attach_unit("1 Bn", "Bde HQ") |>
 #'   assign_unit("1 Bn", "Bde HQ", limit = 3)
 #' game_log(game)
-#' group <- game_new(example_map(), strict = FALSE) |>
+#' group <- game_new(example_map(), turn = 75, strict = FALSE) |>
 #'   add_custom_unit("I Pz", "German", "C2102", strength_of("Pz III H", 6)) |>
 #'   add_custom_unit("I Inf", "German", "C2102", strength_of("s", 6, "Italian"),
 #'                   category = "infantry") |>
@@ -589,6 +591,7 @@ augment_anti_tank <- function(state, unit, replacement, points = 3) {
   guns <- filter(strength_in(state, me$unit_id), .data$class == "anti-tank", .data$toe > 0)
   held <- sum(guns$toe)
   if (me$headquarters) {
+    require_rule(state$clock$turn >= 75, "19.8", "The Axis forms ad hoc anti-tank batteries from game-turn 75.")
     require_rule(infantry_headquarters(state, me), "19.81", paste(me$name, "is not an Axis brigade headquarters of infantry."))
     share <- axis_anti_tank_strength(state)
     require_rule(share >= 0.67, "19.82", "An Axis anti-tank unit is below 67% of its strength.")

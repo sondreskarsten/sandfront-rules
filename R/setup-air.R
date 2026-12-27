@@ -32,6 +32,20 @@ malta_fields <- c("Luqa", "Takali", "Hal Far", "Safi")
 malta_boat_fields <- c(Kalafrana = "flying boat basin", Valetta = "alighting area")
 box_flak <- c(Tunis = 15, Gabes = 10, Tripoli = 26, Tripolitania = 10)
 off_map_fields <- c("Abu Seier", "Ismailia", "Fayid", "Deversoir", "Kabrit", "Port Said")
+
+# 62.33: Operation Crusader lists the Commonwealth's off-map facilities one by one: Port Said, Kabrit, and Abu Seier and Fayid
+# as landing strips that serve one squadron each. F218: a facility of chart 36.53 that such a list leaves out is not there (A),
+# or stays as the chart has it (B). 60.33 lists all, 61.33 and 63.33 name them as a group.
+offmap_squadrons <- function(state, base) {
+  top <- offmap_facility(base, state$clock$turn)$max_squadrons
+  if (is.na(state$options$scenario)) return(top)
+  listed <- unlist(scenario_group(state$options$scenario)$commonwealth$air_facilities)
+  listed <- listed[str_detect(listed, "off-map")]
+  if (length(listed) == 0 || any(str_detect(listed, "off-map (fields|facilities)"))) return(top)
+  mine <- listed[str_starts(listed, fixed(base))]
+  if (length(mine) == 0) return(if (ruling("F218") == "A") 0 else top)
+  if (str_detect(mine[1], "one squadron")) 1 else top
+}
 axis_boxes <- c("Tripoli", "Sicily", "Italy", "Crete")
 
 #' Planes, pilots and ships at the start of a scenario
@@ -258,7 +272,7 @@ base_room <- function(state, base, side) {
     return(place$level - length(busy))
   }
   if (on_map(base)) return(0)
-  if (side == "commonwealth" && base %in% off_map_fields) return(offmap_facility(base, state$clock$turn)$max_squadrons - length(busy))
+  if (side == "commonwealth" && base %in% off_map_fields) return(offmap_squadrons(state, base) - length(busy))
   if (side == "commonwealth" && base != "Malta") return(0)
   if (side == "axis" && !base %in% axis_boxes) return(0)
   Inf
