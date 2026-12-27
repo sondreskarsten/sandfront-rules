@@ -114,6 +114,11 @@ formation_pairs <- function(units) {
 # 3.4 C (addenda): emplaced guns have a CPA of 0 and never move; the guns of 0+ do with trucks.
 is_emplaced <- function(units) units$nation == "Italian" & units$id_code %in% "pp"
 
+# Chart 4.48: the anti-air guns of a coastal defense group may be moved on trucks once its artillery is gone.
+keeps_emplaced <- function(units, strength) {
+  units$unit_id %in% strength$unit_id[strength$class == "artillery" & strength$toe > 0] | units$medium + units$heavy == 0
+}
+
 # 8.96: the highest formation in the hex controls the trucks of all that is attached to it.
 trucks_under <- function(units) {
   top <- seq_along(units$unit_id)
@@ -173,7 +178,7 @@ own_allowance <- function(units, strength) {
   out[units$name == "Rommel" & units$side == "axis"] <- 60
   fixed <- match(paste(units$nation, units$id_code), known[unit_types$keeps_cpa %in% TRUE])
   out[!is.na(fixed)] <- as.numeric(unit_types$cpa[unit_types$keeps_cpa %in% TRUE])[fixed[!is.na(fixed)]]
-  out[is_emplaced(units)] <- 0
+  out[is_emplaced(units) & keeps_emplaced(units, strength)] <- 0
   on_trucks <- units$category == "replacement" & units$category[match(units$attached_to, units$unit_id)] %in% "truck"
   out[on_trucks] <- Inf
   out
@@ -192,7 +197,7 @@ derive_units <- function(units, strength, led = character()) {
   cycles <- unname(c(mcinf = "motorcycle", mcrec = "motorcycle recce")[unit_symbol(units$unit_id)])
   mover <- if_else(cpa <= 10, "foot", if_else(formed$size == 1 & !is.na(cycles), cycles, formed$rides))
   split <- unique(units$hex[formed$over[units$hex[formed$over] != units$hex[formed$member]]])
-  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, split = split, led = led)
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, fighters = formed$fighters, split = split, led = led)
 }
 
 derive_formations <- function(units, strength) {
@@ -214,7 +219,8 @@ derive_formations <- function(units, strength) {
     within(recce) == size ~ "recce",
     .default = "motorized"
   )
-  list(over = over, member = member, cpa = cpa, size = size, rides = rides)
+  fighters <- within(!units$category %in% non_combat) > 0
+  list(over = over, member = member, cpa = cpa, size = size, rides = rides, fighters = fighters)
 }
 
 fact_of <- function(state, id, fact) {

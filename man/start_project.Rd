@@ -23,7 +23,15 @@ repair_vehicles(
   squad = FALSE
 )
 
-tow_vehicles(state, hex, model, path, side = "commonwealth", squad = FALSE)
+tow_vehicles(
+  state,
+  hex,
+  model,
+  path,
+  side = "commonwealth",
+  squad = FALSE,
+  toe = NULL
+)
 }
 \arguments{
 \item{state}{A game.}

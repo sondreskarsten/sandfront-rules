@@ -198,7 +198,10 @@ test_that("15.EX n72: two infantry points, one Stuart point and one more infantr
 })
 
 test_that("15.EX n43 to n73: the assault as printed, from the strengths the example uses", {
-  game <- printed(crusaders = 7, panzers = 7) |>
+  game <- printed(crusaders = 7, panzers = 7)
+  # the example leaves out the breakdown check that follows the retreat (21.24)
+  game$strength$bar <- NA_real_
+  game <- game |>
     edit_unit("Stuarts", pinned = TRUE) |>
     edit_unit("25-pounders", back = TRUE) |>
     phase("assault", "axis") |>

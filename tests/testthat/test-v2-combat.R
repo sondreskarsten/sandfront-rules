@@ -197,6 +197,8 @@ test_that("9.35, 15.82 (V200): a hex of the named path that is full counts as a 
     add_custom_unit("Full1", "Italian", "C2005", v2c_foot(6), stacking = 3) |>
     add_custom_unit("Full2", "Italian", "C2005", v2c_foot(6), stacking = 3) |>
     edit_unit("Fanti", stacking = 2)
+  # no breakdown check after the retreat (21.24): only the assault costs strength here
+  game$strength$bar <- NA_real_
   open <- v2c_push(game, retreat_path = "C2104")
   skip_if_not(v2c_unit(open, "Fanti")$hex == "C2104")
   blocked <- v2c_push(game, retreat_path = "C2005")
@@ -275,7 +277,7 @@ test_that("15.29 (R2-A-10): units with nothing to commit are refused; a commitme
   expect_equal(v2c_case(v2c_push(game, "Mortars")), "15.29")
   alone <- edit_unit(game, "Bn A", attached_to = NA_integer_) |> edit_unit("Bn B", attached_to = NA_integer_) |>
     edit_unit("Mortars", attached_to = NA_integer_)
-  expect_equal(v2c_case(v2c_push(alone, "Div HQ")), "15.29")
+  expect_equal(v2c_case(v2c_push(alone, "Div HQ")), "3.33")
   chosen <- v2c_push(game, "Bn A", toe = 0)
   expect_equal(tail(game_log(chosen)$case, 1), "15.29")
   expect_false("15.79" %in% game_log(chosen)$case)

@@ -309,6 +309,8 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #' @param target Target class for barrage and anti-armor: armor uses fortifications
 #'   only in a major city (note 12).
 #' @param motorized Whether the assaulting unit is motorized or armored.
+#' @param leaving Terrain of the hex the assault comes from: the terrain effects
+#'   chart keeps motorized units from fighting out of a salt marsh as well.
 #' @param route Route across the hexside.
 #'
 #' @returns Shifts are numbers, the other two functions return logicals.
@@ -360,8 +362,8 @@ close_assault_shift <- function(terrain = "clear", fortification = 0, sides = ch
 
 #' @rdname barrage_shift
 #' @export
-assault_barred <- function(terrain = "clear", sides = character(), motorized = TRUE) {
-  motorized && (terrain == "salt marsh" || "up escarpment" %in% sides) || any(sides %in% c("sea", "lake"))
+assault_barred <- function(terrain = "clear", sides = character(), motorized = TRUE, leaving = "clear") {
+  motorized && (terrain == "salt marsh" || leaving == "salt marsh" || "up escarpment" %in% sides) || any(sides %in% c("sea", "lake"))
 }
 
 #' @rdname barrage_shift

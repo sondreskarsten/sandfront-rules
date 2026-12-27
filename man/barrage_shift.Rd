@@ -25,7 +25,12 @@ close_assault_shift(
   minefield = "none"
 )
 
-assault_barred(terrain = "clear", sides = character(), motorized = TRUE)
+assault_barred(
+  terrain = "clear",
+  sides = character(),
+  motorized = TRUE,
+  leaving = "clear"
+)
 
 anti_armor_barred(sides = character(), route = "none")
 }
@@ -43,6 +48,9 @@ only in a major city (note 12).}
 attackers stand in or attack into one that is hostile to them).}
 
 \item{motorized}{Whether the assaulting unit is motorized or armored.}
+
+\item{leaving}{Terrain of the hex the assault comes from: the terrain effects
+chart keeps motorized units from fighting out of a salt marsh as well.}
 
 \item{route}{Route across the hexside.}
 }

@@ -72,7 +72,9 @@ test_that("27.76, 27.89: a commando point takes three infantry points trained fo
     edit_unit("Drafts", training = 11) |>
     advance_to("reorganization")
   expect_equal(case_of(absorb_replacements(game, "Special Air Service Bde", "Drafts", 1)), "27.89")
-  trained <- edit_unit(game, "Drafts", training = 12)
+  elsewhere <- edit_unit(game, "Drafts", training = 12)
+  expect_equal(case_of(absorb_replacements(elsewhere, "Special Air Service Bde", "Drafts", 1)), "27.89")
+  trained <- sandfront:::set_mark(elsewhere, elsewhere$units$unit_id[2], paste("trained with", elsewhere$units$unit_id[1]), 12, "game")
   expect_equal(absorb_replacements(trained, "Special Air Service Bde", "Drafts", 2)$strength$toe, c(6, 0))
   expect_equal(case_of(absorb_replacements(trained, "Special Air Service Bde", "Drafts", 3)), "27.89")
   layforce <- edit_unit(trained, "Special Air Service Bde", name = "Layforce")

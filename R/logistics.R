@@ -1019,12 +1019,14 @@ repair_vehicles <- function(state, hex, model, status = "broken down", place = "
 
 #' @rdname start_project
 #' @export
-tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad = FALSE) {
+tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad = FALSE, toe = NULL) {
   local_rulings(state)
   require_step(state, "towing", side)
   hex <- hex_id(hex)
   row <- which(state$vehicles$hex == hex & state$vehicles$model == model & held_by(state$vehicles) == side)
   require_rule(length(row) > 0, "21.61", paste("There is no", model, "in", hex))
+  held <- state$vehicles$toe[row]
+  require_rule(is.null(toe) || toe > 0 && toe <= sum(held), "21.63", paste("There are", sum(held), "points of", model, "in", hex))
   path <- hex_id(path)
   if (path[1] != hex) path <- c(hex, path)
   failed <- get_mark(state, paste(hex, model), "field repair failed") > 0
@@ -1035,11 +1037,19 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, side))
   require_rule(all(cost$allowed) && sum(cost$cp) <= towing_allowance(squad), "21.63", paste("Towing covers at most", towing_allowance(squad), "points."))
   require_tow(state, path, side)
+  if (!is.null(toe) && toe < sum(held)) {
+    part <- pmin(held, pmax(0, toe - (cumsum(held) - held)))
+    rest <- mutate(state$vehicles[row, ], toe = held - .env$part)
+    state$vehicles$toe[row] <- part
+    row <- row[part > 0]
+    state$vehicles <- bind_rows(state$vehicles, filter(rest, .data$toe > 0))
+  }
   state <- tow_wreck(state, row, tail(path, 1))
   state$vehicles$hex[row] <- tail(path, 1)
   state$vehicles$towed_stage[row] <- TRUE
   state$vehicles$towed_phase[row] <- TRUE
-  note(state, "21.63", model, " towed from ", hex, " to ", tail(path, 1))
+  state$vehicles <- filter(state$vehicles, .data$toe > 0)
+  note(state, "21.63", if (!is.null(toe)) paste0(toe, " "), model, " towed from ", hex, " to ", tail(path, 1))
 }
 
 require_tow <- function(state, path, side) {
@@ -1872,11 +1882,13 @@ block_port <- function(state, unit, port = "Tobruk") {
   require_step(state, "construction")
   bill <- harbor_work(port, "block")
   crew <- harbour_crew(state, unit, port, "55.22")
+  require_rule(!crew$hex[1] %in% controlled_hexes(state, other_side(crew$side[1])), "24.17", paste(port, "is in an enemy zone of control."))
   state <- known_port(state, port)
   row <- match(port, state$ports$port)
   require_rule(get_mark(state, port, "level changed") == 0, "55.24", "A port changes by one level in an operations stage.")
   require_rule(state$ports$level[row] > 0, "55.22", paste(port, "is at level zero."))
-  state <- take_supplies(state, crew$hex[1], crew$side[1], ammunition = bill$ammunition, stores = bill$stores, holder = crew$unit_id, case = "55.22")
+  state <- take_supplies(state, crew$hex[1], crew$side[1], ammunition = bill$ammunition, stores = bill$stores,
+                         water = if (state$weather$kind == "hot") 10 else 0, holder = crew$unit_id, case = "55.22")
   state$ports$level[row] <- state$ports$level[row] - 1
   state$ports$blocked[row] <- state$ports$blocked[row] + 1
   state |>

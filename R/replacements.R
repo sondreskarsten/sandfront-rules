@@ -386,6 +386,9 @@ upgrade_recce <- function(nation = "German") {
          anti_armor = 1, close_assault_attack = 3)
 }
 
+# 16.11, 20.53: the tanks that the rules call light or let a reconnaissance unit take.
+light_tanks <- c("CV 33 (L3/35)", "L 6/40", "M 11/39", "Mark VI Light", "Stuart M3", "Pz I", "Pz II")
+
 #' @rdname upgrade_recce
 #' @export
 upgrade_infantry_unit <- function(state, unit, replacement) {

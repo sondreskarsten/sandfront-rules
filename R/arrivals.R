@@ -260,7 +260,7 @@ land_listed_trucks <- function(state, due, commonwealth, axis) {
     if (get_mark(state, key, "arrived") > 0 || !scenario_allows(state, "reinforcements", nation_side(nation))) next
     points <- map_dbl(set_names(truck_types), \(type) as.numeric(listed$trucks[[i]][[type]] %||% 0))
     if (!state$options$logistics) points <- c(light = 0, medium = motorization_rate(points[["medium"]], points[["heavy"]], state$options$air), heavy = 0)
-    ids <- if (nrow(listed$units[[i]]) > 0) due$unit_id[due$nation == nation]
+    ids <- if (nrow(listed$units[[i]]) > 0) truck_owners(due$unit_id[due$nation == nation], listed$note[i])
     state <- set_mark(state, key, "arrived", 1, "turn")
     state <- if (length(ids) == 0) {
       add_truck_unit(state, "first line trucks", nation, if (nation == "Commonwealth") commonwealth else axis, points)
@@ -270,6 +270,18 @@ land_listed_trucks <- function(state, due, commonwealth, axis) {
     state <- note(state, "4.43", paste(points, truck_types, collapse = ", "), " truck points arrive", if (!is.na(listed$note[i])) paste0(" (", listed$note[i], ")") else "")
   }
   state
+}
+
+# The notes of the reinforcement track that name the formation the trucks belong to.
+truck_owners <- function(ids, note) {
+  owner <- c(`the 2nd Armored Division` = "2nd Armored Div HQ", `14/70` = "14th Infantry Bde HQ", `5 In` = "5th Indian Division HQ", `29/5 In` = "29th Indian Bde HQ",
+             `2/1` = "2nd Armored Bde HQ", `2 FF` = "2nd Free French Bde HQ", `18 In` = "18th Indian Bde HQ", `51` = "51st Infantry Div HQ",
+             `the Greek brigade` = "1st Greek Bde HQ")[str_match(note, "^trucks belong to (.+)$")[, 2]]
+  rows <- match(ids, order_of_battle$unit_id)
+  over <- order_of_battle$parent[rows]
+  above <- order_of_battle$parent[match(over, order_of_battle$name)]
+  own <- ids[order_of_battle$name[rows] %in% owner | over %in% owner | above %in% owner]
+  if (is.na(owner) || length(own) == 0) ids else own
 }
 
 hand_out_trucks <- function(state, ids, points) {
@@ -369,7 +381,16 @@ train_replacements <- function(state) {
     if (state$units$side[row] == "axis") state$units$hex[row] %in% c("Tripoli", city) else in_training_place(state, state$units$hex[row])
   })
   rows <- rows[placed]
-  taught <- map_lgl(rows, \(row) replacement_instructed(state, state$units[row, ]))
+  commandos <- filter(state$units, .data$active, !is.na(commando_kind(.data$name)), .data$hex %in% c("Alexandria", port_hexes("Alexandria")))
+  drilled <- integer()
+  # 27.76, 27.89, chart 17.6: the replacements of a commando unit train with that unit.
+  for (i in seq_len(nrow(commandos))) {
+    pupils <- state$units$unit_id[rows[state$units$hex[rows] == commandos$hex[i]]]
+    pupils <- pupils[map_lgl(pupils, \(id) all(strength_in(state, id)$class == "infantry"))]
+    for (id in pupils) state <- set_mark(state, id, paste("trained with", commandos$unit_id[i]), get_mark(state, id, paste("trained with", commandos$unit_id[i])) + 1, "game")
+    drilled <- union(drilled, pupils)
+  }
+  taught <- map_lgl(rows, \(row) replacement_instructed(state, state$units[row, ]) || state$units$unit_id[row] %in% drilled)
   for (row in rows[!taught]) state <- note(state, "17.35", state$units$name[row], " has no instructing battalion of its kind in ", state$units$hex[row])
   rows <- rows[taught]
   state$units$training[rows] <- state$units$training[rows] + 1

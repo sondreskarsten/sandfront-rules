@@ -92,6 +92,16 @@ barrage_facility <- function(state, firing, hex, facility = c("fortification", "
   guns <- units_of(state, firing)
   side <- guns$side[1]
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "12.31", "Artillery fires at adjacent hexes.")
+  require_facility(state, hex, facility, side)
+  shots <- paste("barrage", guns$hex, facility, hex)
+  require_rule(!any(shots %in% state$done), "12.32", paste("The", facility, "has been barraged from that hex."))
+  load <- barrage_load(state, guns, toe)
+  state <- spend_barrage(state, guns, load)
+  state$done <- c(state$done, shots)
+  shell_facility(state, hex, facility, load$raw, side, roll)
+}
+
+require_facility <- function(state, hex, facility, side) {
   there <- switch(
     facility,
     fortification = any(state$works$hex == hex & state$works$kind == "fortification" & state$works$level > 0),
@@ -102,14 +112,13 @@ barrage_facility <- function(state, firing, hex, facility = c("fortification", "
   )
   require_rule(there, "12.51", paste0("There is no ", facility, " in ", hex, "."))
   if (facility == "air facility") require_rule(facility_barrage_ok(facility_at(state, hex)$kind), "36.4", paste("Artillery does not harm the alighting area in", hex))
-  shots <- paste("barrage", guns$hex, facility, hex)
-  require_rule(!any(shots %in% state$done), "12.32", paste("The", facility, "has been barraged from that hex."))
-  load <- barrage_load(state, guns, toe)
-  state <- spend_barrage(state, guns, load)
-  state$done <- c(state$done, shots)
+  invisible(state)
+}
+
+shell_facility <- function(state, hex, facility, raw, side, roll) {
   target <- if (facility == "major city") "fortification" else facility
   soft <- facility %in% c("dump", "air facility")
-  points <- if (soft) load$raw else actual_points(load$raw)
+  points <- if (soft) raw else actual_points(raw)
   result <- bombard(target, points, if (soft) "bombs" else "barrage", roll = roll)
   state <- note(state, if (soft) "12.54" else "12.53", points, if (soft) " raw" else " actual", " barrage points on the ", facility, " in ", hex,
                 ", roll ", roll, ": ", result)

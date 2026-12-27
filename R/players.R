@@ -1319,7 +1319,7 @@ random_orders <- list(
     ships <- state$ships$hex[state$ships$type != "SG" & state$ships$current > 0 & map_lgl(state$ships$ship, \(ship) me$unit_id %in% commandos_aboard(state, ship))]
     coast <- setdiff(state$map$hexes$hex[state$map$hexes$coastal %in% TRUE & !state$map$hexes$terrain %in% "swamp" & state$map$hexes$hex %in% ships], foes)
     if (length(coast) == 0 || !me$hex %in% base) return(list())
-    list(order_of("land_commandos", me$unit_id, pick_some(coast), 50, "sea"))
+    list(order_of("land_commandos", me$unit_id, pick_some(coast), by = "sea"))
   },
   reembark_commandos = function(state, side) {
     units <- filter(active_units(state, side), commando_kind(.data$name) %in% "Layforce", .data$hex %in% state$ships$hex, on_map(.data$hex))
@@ -1533,7 +1533,7 @@ random_orders <- list(
     armed <- filter(state$strength, .data$toe > 0, .data$anti_armor > 0)$unit_id
     units <- filter(fighting_units(state, side), .data$unit_id %in% armed, !.data$retreated, .data$reserve == 0)
     units <- with_ammunition(state, units[!is_back(units) & !is_withheld(state, units$unit_id), ], "anti-armor")
-    if (is_phasing(state, side)) units <- units[!map_lgl(units$unit_id, \(id) out_of_fuel(state, id)), ]
+    if (is_phasing(state, side)) units <- units[(!units$headquarters | leads_combat_units(state, units$unit_id)) & !map_lgl(units$unit_id, \(id) out_of_fuel(state, id)), ]
     near <- contacts(state, units, side)
     near <- near[!paste("anti-armor", side, near$foe_hex) %in% state$done, ]
     pair <- pick_row(near)
@@ -1543,6 +1543,7 @@ random_orders <- list(
     units <- filter(fighting_units(state, side), .data$reserve == 0, !.data$retreated)
     if (state$options$logistics) units <- units[units$no_water == 0, ]
     units <- units[!is_back(units) & !is_withheld(state, units$unit_id), ]
+    units <- units[!units$headquarters | leads_combat_units(state, units$unit_id), ]
     units <- units[map_lgl(units$unit_id, \(id) may_fight(state, id, assault = TRUE) && !out_of_fuel(state, id)), ]
     near <- contacts(state, with_ammunition(state, units[units$unit_id %in% contacts(state, units, side)$unit_id, ], "assault"), side)
     pair <- pick_row(near)

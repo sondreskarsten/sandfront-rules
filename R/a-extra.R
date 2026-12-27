@@ -121,7 +121,7 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   place <- state$map$hexes$place[match(hex, state$map$hexes$hex)]
   fields <- state$works$kind[state$works$hex == hex]
   free <- max(free_anti_air(c(place %|NA|% "other", fields, "other")))
-  with <- fact_of(state, here$unit_id, "size") - 1
+  with <- as.numeric(leads_combat_units(state, here$unit_id))
   armed <- state$strength$unit_id
   towed <- here$unit_id %in% armed & !here$unit_id %in% armed[state$strength$cpa != 0] & fact_of(state, here$unit_id, "cpa") == 0 & !is_emplaced(here)
   printed <- here$stacking
@@ -142,7 +142,7 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
 transport_points <- function(state, ids) {
   here <- state$units[match(ids, state$units$unit_id), ]
   here <- here[is.na(here$attached_to) | !here$attached_to %in% ids, ]
-  value <- stacking_value(here$stacking, here$headquarters, fact_of(state, here$unit_id, "size") - 1)
+  value <- stacking_value(here$stacking, here$headquarters, leads_combat_units(state, here$unit_id))
   value[here$category == "sgsu"] <- 0
   value <- if_else(value == 0, 0.5, value)
   men <- map_dbl(here$unit_id, \(id) sum(strength_in(state, id)$toe))

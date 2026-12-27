@@ -280,6 +280,8 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   over <- unit_of(state, parent)
   require_step(state, "reorganization", me$side)
   require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
+  sheet <- order_of_battle$sheet[match(me$unit_id, order_of_battle$unit_id)]
+  require_rule(!sheet %in% "Assigned Units without a Parent Formation", "19.27", paste(me$name, "belongs to a parent that never came to Africa."))
   require_rule(!me$assigned_to %in% over$unit_id, "19.13", paste(me$name, "is assigned to", over$name, "already."))
   require_rule(me$attached_to %in% over$unit_id, "19.21", paste(me$name, "must be attached to", over$name, "to be assigned to it."))
   require_rule(!is_matruh(over), "19.21", paste("No unit is assigned to", over$name))

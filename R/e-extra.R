@@ -210,6 +210,7 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' @param squadron,with Squadrons.
 #' @param to Field on Malta.
 #' @param light,heavy Replacement points sent.
+#' @param answer Size of convoy the Axis player names (42.53): `"small"`, `"medium"` or `"large"`; the smallest size allowed for the convoy if `NULL`.
 #' @param lane Convoy lane, 1 to 6.
 #'
 #' @returns A game.
@@ -370,7 +371,7 @@ lane_rows <- function(state, squadron, lane, missions) {
 
 #' @rdname malta_raid
 #' @export
-reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66()) {
+reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66(), answer = NULL) {
   local_rulings(state)
   require_step(state, "convoy resolution")
   rows <- lane_rows(state, squadron, lane, "convoy reconnaissance")
@@ -380,7 +381,7 @@ reconnoitre_lane <- function(state, squadron, lane = 2, roll = roll_d66()) {
   convoy <- which(state$convoys$turn == state$clock$turn & state$convoys$lane == lane)
   if (found) state$convoys$spotted[convoy] <- TRUE
   state <- set_mark(state, paste("lane", lane), "searched", as.numeric(found), "turn")
-  size <- if (found && length(convoy) > 0) paste0(": a convoy, ", paste(convoy_size_answers(sum(state$convoys$tons[convoy])), collapse = " or ")) else if (found) ": no convoy" else ""
+  size <- if (found && length(convoy) > 0) paste0(": a convoy, ", match.arg(answer, convoy_size_answers(sum(state$convoys$tons[convoy])))) else if (found) ": no convoy" else ""
   note(state, "42.53", planes, " planes search lane ", lane, ", roll ", roll, if (found) " succeeds" else " fails", size)
 }
 

@@ -487,7 +487,7 @@ entry_units <- function(unit, side, at, turn, stage, used, keys) {
   if (length(ids) > 1) return(list(ids = ids, missing = character(), whole = TRUE, garrison = str_detect(bare, " Garrison$")))
   found <- coalesce(match_unit(bare, side, type_code(unit), used, keys),
                     order_of_battle$unit_id[match(paste(side, bare), paste(order_of_battle$side, order_of_battle$counter))])
-  if (!is.na(found)) return(list(ids = found, missing = character()))
+  if (!is.na(found)) return(list(ids = found, missing = character(), garrison = str_detect(bare, " Garrison$")))
   if (str_detect(bare, "Garrison")) {
     town <- str_remove(bare, " Garrison$")
     hex <- hexes_of(at)
@@ -689,6 +689,11 @@ put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
   state$strength <- bind_rows(state$strength, rows$strength)
   main <- entry$unit_id
   if (main %in% ids) state <- set_units(state, main, light = entry$light, medium = entry$medium, heavy = entry$heavy)
+  if (state$options$setup_group %in% 2 && entry$side == "axis") {
+    own <- filter(german_start_trucks(state$options$start, state$clock$turn), .data$unit_id %in% ids)
+    at <- match(own$unit_id, state$units$unit_id)
+    for (type in truck_types) state$units[[type]][at] <- state$units[[type]][at] + own[[type]]
+  }
   joined <- intersect(entry$attached[[1]], ids)
   if (length(joined) > 0 && main %in% state$units$unit_id) state <- set_units(state, joined, attached_to = main)
   here <- state$units$unit_id[state$units$active & state$units$hex == hex_id(hex) & state$units$side == entry$side]
@@ -816,10 +821,11 @@ start_wrecks <- function(state, group) {
     parked <- group[[side]]$broken_down
     for (place in setdiff(names(parked), "note")) {
       hex <- c(hexes_of(place), place)[1]
-      for (model in names(parked[[place]])) {
-        if (is.na(tank_model(model))) next
-        state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = if (side == "axis") model_nation(tank_model(model)) else "Commonwealth",
-                                                           model = tank_model(model), status = "broken down", toe = as.numeric(parked[[place]][[model]]),
+      for (listed in names(parked[[place]])) {
+        type <- tank_model(listed)
+        if (is.na(type)) next
+        state$vehicles <- bind_rows(state$vehicles, tibble(hex = hex, nation = if (side == "axis") model_nation(type) else "Commonwealth",
+                                                           model = type, status = "broken down", toe = as.numeric(parked[[place]][[listed]]),
                                                            towed_stage = FALSE, towed_phase = FALSE))
       }
     }
@@ -880,6 +886,22 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   state <- start_air(state, group)
   state <- note(state, listed$case[row], name, " is set up: ", sum(setup$placed), " of ", nrow(setup), " entries placed")
   apply_scenario_initiative(state)
+}
+
+# 61.43: the first line trucks of the German units that came before play begins are those of the reinforcement track.
+german_start_trucks <- function(start, turn) {
+  keep_recent("german trucks", list(start, turn), \() {
+    arrived <- filter(reinforcements, .data$action == "arrive", .data$nation == "German", 3 * .data$turn + .data$stage <= 3 * .env$start[1] + .env$start[2])
+    dates <- filter(arrival_dates(), .data$nation == "German")
+    map(which(map_lgl(arrived$trucks, \(t) sum(unlist(t)) > 0)), \(i) {
+      ids <- dates$unit_id[dates$arrives_turn %in% arrived$turn[i] & dates$arrives_stage %in% arrived$stage[i]]
+      if (length(ids) == 0) return(NULL)
+      rows <- cached_units(ids, turn)
+      points <- map_dbl(set_names(truck_types), \(type) as.numeric(arrived$trucks[[i]][[type]] %||% 0))
+      given <- hand_out_trucks(list(units = mutate(rows$units, light = 0, medium = 0, heavy = 0), strength = rows$strength), rows$units$unit_id, points)
+      select(given$units, all_of(c("unit_id", truck_types)))
+    }) |> list_rbind()
+  })
 }
 
 # 61.36, note: the Commonwealth holds ten Italian prisoner points in a camp at Benghazi with one guard point.
@@ -1282,7 +1304,20 @@ supply_unit_pools <- function(group, air = TRUE) {
 }
 
 # 62.63, 63.83: with the air game these stand at every air facility of the kind named.
+# 62.35, 62.45, 63.45: what each air facility on the maps holds at the start.
+stock_facility <- function(state, group, hex, kind, side) {
+  if (!state$options$logistics || !state$options$air || !kind %in% air_facilities || !on_map(hex)) return(state)
+  amounts <- group[[side]]$supply[[if (kind == "airfield") "each_airfield" else "each_strip_basin_area"]]
+  if (is.null(amounts)) return(state)
+  add_dump(state, hex, side, amounts$ammo, amounts$fuel, amounts$stores, amounts$water) |>
+    note(c(`3 commonwealth` = "62.35", `3 axis` = "62.45", `4 axis` = "63.45")[[paste(group$group, side)]], "the ", kind, " in ", hex, " starts with supplies")
+}
+
 start_facility_supplies <- function(state, group) {
+  if (state$options$logistics && state$options$air) {
+    fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
+    for (i in seq_len(nrow(fields))) state <- stock_facility(state, group, fields$hex[i], fields$kind[i], fields$side[i])
+  }
   if (state$options$logistics || !state$options$air) return(state)
   if (group$group == 4) for (hex in c("D3714", "C4807")) state <- new_supply_unit(state, hex, "axis", "depot", 40, 180)
   if (group$group == 3) {
@@ -1539,8 +1574,8 @@ pool_hex_ok <- function(state, pool, hex) {
     allowed <- stringr::str_match_all(extra, "([A-E]) (\\d+)")[[1]]
     section <- str_sub(hex, 1, 1)
     limit <- as.numeric(allowed[match(section, allowed[, 2]), 3])
-    taken <- get_mark(state, paste(pool$side, pool$pool, section), "free sites")
-    inside <- on_map(hex) && !is.na(limit) && taken < limit
+    key <- paste(pool$side, pool$pool, section)
+    inside <- on_map(hex) && !is.na(limit) && (get_mark(state, key, "free sites") < limit || get_mark(state, key, paste("free site", hex)) > 0)
   }
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != pool$side & on_map(state$units$hex))])
   far <- is.na(pool$away) || !on_map(hex) || length(foes) == 0 || min(hex_distance(hex, foes)) >= pool$away
@@ -1559,7 +1594,9 @@ pool_hex_ok <- function(state, pool, hex) {
 count_free_site <- function(state, pool, hex) {
   if (!str_detect(coalesce(pool$special, ""), "^or maps") || setup_hex_ok(pool$area, hex) || hex %in% unlist(map(str_split_1(pool$area, ", "), hexes_of))) return(state)
   key <- paste(pool$side, pool$pool, str_sub(hex, 1, 1))
-  set_mark(state, key, "free sites", get_mark(state, key, "free sites") + 1, "game")
+  if (get_mark(state, key, paste("free site", hex)) > 0) return(state)
+  set_mark(state, key, paste("free site", hex), 1, "game") |>
+    set_mark(key, "free sites", get_mark(state, key, "free sites") + 1, "game")
 }
 
 #' @rdname setup_pools
@@ -1815,7 +1852,8 @@ place_setup_work <- function(state, side = "commonwealth", pool = "fortification
   level <- coalesce(spec$level, if (dummy) 0 else 1)
   state |>
     add_work(hex, kind, level, side, if (spec$kind %in% names(top)) top[[spec$kind]] else max(level, 1)) |>
-    note(spec$case, "a ", kind, " of ", side, " starts in ", hex)
+    note(spec$case, "a ", kind, " of ", side, " starts in ", hex) |>
+    stock_facility(scenario_group(state$options$scenario), hex, kind, side)
 }
 
 #' @rdname setup_pools
@@ -2425,7 +2463,7 @@ stage_events <- function(state) {
   id <- order_of_battle$unit_id[match("42nd Royal Tank Regt", order_of_battle$name)]
   if (!id %in% state$units$unit_id) return(state)
   me <- unit_of(state, id)
-  if (state$clock$stage == 1 && me$cp_moved > 0) return(state)
+  if (state$clock$stage == 1 && get_mark(state, id, "moved in last stage") > 0) return(state)
   row <- which(state$strength$unit_id == id & state$strength$model == "Matilda Mk.II")
   state <- if (length(row) > 0) {
     state$strength$toe[row[1]] <- state$strength$toe[row[1]] + 7
