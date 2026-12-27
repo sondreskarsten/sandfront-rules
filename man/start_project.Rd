@@ -56,7 +56,7 @@ tow_vehicles(
 
 \item{squad}{Whether a tank delivery squadron helps.}
 
-\item{path}{Hexes for towing.}
+\item{path}{Hexes for towing, or \code{"Tripoli"} from hex A2802 or on the way there.}
 }
 \value{
 A game.
@@ -71,8 +71,11 @@ is one (22.31), and
 \code{tow_vehicles()} moves them (21.6), toward the nearest temporary or major repair
 facility (21.67) and never in a hex the enemy controls unless a friendly unit is
 there (21.64). A failed field repair cannot come before the towing of the same
-phase, because the towing step is played first (21.66). When no facility is on the
-map the direction is free. Cargo left with broken down trucks moves and
+phase, because the towing step is played first (21.66). A vehicle is towed once in a
+repair phase (21.63). With \code{path = "Tripoli"} the Axis tows from hex A2802 toward the
+major facility in the Tripoli box (22.31): the vehicles go off the map like a unit
+with an allowance of 10 and arrive after six stages (8.84, 8.89, ruling F214), under
+way in the place the log names. When the side has no facility the direction is free. Cargo left with broken down trucks moves and
 comes back with them.
 }
 \examples{

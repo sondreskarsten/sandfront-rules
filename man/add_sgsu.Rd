@@ -184,7 +184,9 @@ for strategic missions (39.16), by night only
 night fighters against a night mission (40.91, 41.46). Planes that fail have
 flown all the same (40.33). \code{intercept_mission()} lets three or more fighters on
 offensive patrol fight a mission whose path enters their air zone, once a
-stage and not at night (40.23, 40.27, 39.44, 42.12). \code{search_at_night()} rolls
+stage and not at night (40.23, 40.27, 39.44, 42.12): its escort first, with the
+larger side as the attacker (45.16, 45.18), then the screened planes with the
+fighters in excess (45.32). \code{search_at_night()} rolls
 for patrolling fighters to find night bombers in their own hex (41.46, 41.47).
 \code{jettison()} drops extra tanks or bombs (38.26, 41.16, 45.7): the plane fights
 at its better maneuver rating, a fighter-bomber becomes a fighter and bombs

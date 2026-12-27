@@ -1769,9 +1769,11 @@ random_orders <- list(
   },
   tow_vehicles = function(state, side) {
     nations <- if (side == "axis") c("German", "Italian") else "Commonwealth"
-    broken <- filter(state$vehicles, .data$status == "broken down", .data$nation %in% nations, on_map(.data$hex), !.data$towed_stage, .data$hex %in% active_units(state, .env$side)$hex)
+    broken <- filter(state$vehicles, .data$status == "broken down", .data$nation %in% nations, !.data$towed_stage,
+                     str_detect(.data$hex, "^in tow") | on_map(.data$hex) & .data$hex %in% active_units(state, .env$side)$hex)
     one <- pick_row(broken)
     if (nrow(one) == 0) return(list())
+    if (!on_map(one$hex) || side == "axis" && one$hex == "A2802") return(list(order_of("tow_vehicles", one$hex, one$model, "Tripoli", side)))
     around <- setdiff(intersect(hex_neighbours(one$hex), state$map$hexes$hex), c(active_units(state, other_side(side))$hex, enemy_controlled(state, side)))
     around <- around[map_lgl(around, \(hex) all(path_cost(state$map, c(one$hex, hex), "truck", state$weather, minefields_for(state, side))$allowed))]
     around <- around[map_lgl(around, \(hex) tow_heads_home(repair_distance(state, one$hex, side), repair_distance(state, hex, side)))]

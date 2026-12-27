@@ -870,8 +870,11 @@ spend_water <- function(state) {
 #' `tow_vehicles()` moves them (21.6), toward the nearest temporary or major repair
 #' facility (21.67) and never in a hex the enemy controls unless a friendly unit is
 #' there (21.64). A failed field repair cannot come before the towing of the same
-#' phase, because the towing step is played first (21.66). When no facility is on the
-#' map the direction is free. Cargo left with broken down trucks moves and
+#' phase, because the towing step is played first (21.66). A vehicle is towed once in a
+#' repair phase (21.63). With `path = "Tripoli"` the Axis tows from hex A2802 toward the
+#' major facility in the Tripoli box (22.31): the vehicles go off the map like a unit
+#' with an allowance of 10 and arrive after six stages (8.84, 8.89, ruling F214), under
+#' way in the place the log names. When the side has no facility the direction is free. Cargo left with broken down trucks moves and
 #' comes back with them.
 #'
 #' @param state A game.
@@ -884,7 +887,7 @@ spend_water <- function(state) {
 #' @param side Side that repairs or tows.
 #' @param toe Points; all if left out.
 #' @param roll Dice, see [repair()].
-#' @param path Hexes for towing.
+#' @param path Hexes for towing, or `"Tripoli"` from hex A2802 or on the way there.
 #' @param squad Whether a tank delivery squadron helps.
 #'
 #' @returns A game.
@@ -1027,6 +1030,8 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   hex <- hex_id(hex)
   row <- which(state$vehicles$hex == hex & state$vehicles$model == model & held_by(state$vehicles) == side)
   require_rule(length(row) > 0, "21.61", paste("There is no", model, "in", hex))
+  row <- row[!state$vehicles$towed_phase[row] %in% TRUE]
+  require_rule(length(row) > 0, "21.63", paste("The", model, "in", hex, "were towed in this repair phase."))
   held <- state$vehicles$toe[row]
   require_rule(is.null(toe) || toe > 0 && toe <= sum(held), "21.63", paste("There are", sum(held), "points of", model, "in", hex))
   path <- hex_id(path)
@@ -1036,9 +1041,14 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
   friends <- any(state$units$active & state$units$side == side & state$units$hex == hex)
   require_rule(towing_ok(failed_field_repair = failed, enemy_zoc = hostile, friendly_present = friends), if (failed) "21.66" else "21.61",
                paste(model, "in", hex, if (failed) "were not repaired in the field and may not be towed in this phase." else "are in an enemy zone of control without a friendly unit."))
-  cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, side))
-  require_rule(all(cost$allowed) && sum(cost$cp) <= towing_allowance(squad), "21.63", paste("Towing covers at most", towing_allowance(squad), "points."))
-  require_tow(state, path, side)
+  goal <- tail(path, 1)
+  if (goal == "Tripoli") {
+    goal <- off_map_tow(hex, side)
+  } else {
+    cost <- path_cost(state$map, path, "truck", state$weather, minefields_for(state, side))
+    require_rule(all(cost$allowed) && sum(cost$cp) <= towing_allowance(squad), "21.63", paste("Towing covers at most", towing_allowance(squad), "points."))
+    require_tow(state, path, side)
+  }
   if (!is.null(toe) && toe < sum(held)) {
     part <- pmin(held, pmax(0, toe - (cumsum(held) - held)))
     rest <- mutate(state$vehicles[row, ], toe = held - .env$part)
@@ -1046,12 +1056,23 @@ tow_vehicles <- function(state, hex, model, path, side = "commonwealth", squad =
     row <- row[part > 0]
     state$vehicles <- bind_rows(state$vehicles, filter(rest, .data$toe > 0))
   }
-  state <- tow_wreck(state, row, tail(path, 1))
-  state$vehicles$hex[row] <- tail(path, 1)
+  state <- tow_wreck(state, row, goal)
+  state$vehicles$hex[row] <- goal
   state$vehicles$towed_stage[row] <- TRUE
   state$vehicles$towed_phase[row] <- TRUE
   state$vehicles <- filter(state$vehicles, .data$toe > 0)
-  note(state, "21.63", if (!is.null(toe)) paste0(toe, " "), model, " towed from ", hex, " to ", tail(path, 1))
+  note(state, "21.63", if (!is.null(toe)) paste0(toe, " "), model, " towed from ", hex, " to ", goal)
+}
+
+# 8.83, 8.84, 8.89, F214: a wreck is towed off the map like a unit with an allowance of 10, one stage in each repair phase.
+off_map_tow <- function(hex, side) {
+  require_rule(side == "axis", "8.82", "Only the Axis enters the boxes off the map.")
+  require_rule(ruling("F214") == "A", "21.63", "Vehicles are towed on the map only.")
+  under_way <- str_match(hex, "^in tow to Tripoli, stage (\\d+)")[, 2]
+  require_rule(hex == hex_id("A2802") || !is.na(under_way), "8.85", "The map is left from hex A2802.")
+  needed <- off_map_stages("Nofilia", "Tripoli", towing_allowance())
+  done <- coalesce(as.numeric(under_way), 0) + 1
+  if (done >= needed) "Tripoli" else paste("in tow to Tripoli, stage", done, "of", needed)
 }
 
 require_tow <- function(state, path, side) {
@@ -1069,8 +1090,9 @@ repair_distance <- function(state, hex, side) {
   tobruk <- hexes_of("Tobruk")
   held <- !any(state$units$active & state$units$side != side & state$units$hex %in% tobruk)
   spots <- keep(unique(c(facilities, major, if (held) tobruk)), on_map)
-  if (length(spots) == 0) return(0)
-  min(hex_distance(rep(hex, length(spots)), spots))
+  tripoli <- if (side == "axis" && ruling("F214") == "A") flight_distance("Tripoli", hex)
+  if (length(spots) == 0) return(tripoli %||% 0)
+  min(hex_distance(rep(hex, length(spots)), spots), tripoli)
 }
 
 #' Convoys, ports and replacements in a game

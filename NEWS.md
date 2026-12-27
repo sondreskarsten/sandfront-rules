@@ -4,6 +4,10 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `intercept_mission()` meets the escort of the mission first, with the larger side as the attacker, and then attacks the
+  screened planes with the fighters in excess (45.16, 45.18, 45.32). It stopped when the escort outnumbered the patrol.
+* `tow_vehicles()` takes `path = "Tripoli"`: the Axis tows vehicles from hex A2802 to the major repair facility in the Tripoli
+  box in six stages (8.84, 8.89, 22.31, ruling F214). Vehicles are towed once in a repair phase (21.63).
 * Four independent checkers read 300 findings of the chapter by chapter check again. The faults they found in the package:
     * Prisoners without a guard are gone at the end of the stage (28.17, 28.23), and detaching a unit from the formation it is
       assigned to stops neither of them (19.43, 19.44).
