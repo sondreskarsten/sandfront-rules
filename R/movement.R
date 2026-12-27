@@ -1765,7 +1765,7 @@ clear_no_contact <- function(state, me) {
 # points already; for any other unit they are kept apart for its light trucks.
 add_light_bp <- function(state, ids, path, routes, mover) {
   rows <- state$units[match(ids, state$units$unit_id), ]
-  off <- which(!routes %in% c("road", "track"))
+  off <- which(!routes %in% light_truck_roads())
   if (mover %in% c("light truck", "foot") || !any(rows$light > 0) || length(off) == 0) return(state)
   extra <- sum(map_dbl(off, \(i) 1 + length(setdiff(hexside(state$map, path[i], path[i + 1])$feature, "none"))))
   for (id in rows$unit_id[rows$light > 0]) state <- set_mark(state, id, "light bp", get_mark(state, id, "light bp") + extra, "stage")

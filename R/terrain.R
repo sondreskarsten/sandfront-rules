@@ -95,7 +95,7 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
     if (route == "road" && "wadi" %in% sides) bp <- 0.5
   }
   if (rain && route == "road" && "wadi" %in% sides) cp <- cp + 2
-  if (mover == "light truck" && !route %in% c("road", "track")) bp <- bp + 1 + length(sides)
+  if (mover == "light truck" && !route %in% light_truck_roads()) bp <- bp + 1 + length(sides)
 
   if (minefield == "friendly") cp <- cp + (if (engineers) 0 else if (foot) 1 else 4)
   if (minefield == "enemy") {
@@ -201,7 +201,11 @@ cached_weather_at <- function(weather, hex, terrain) {
   weather_cache[[key]]
 }
 
-cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F163")], collapse = "+")
+cost_rulings <- function() paste(active_rulings()[c("F36", "F102", "F152", "F163")], collapse = "+")
+
+# Chart 54.2, note, F152: no sentence defines off-road. Played as A: a track is no more off-road than a road;
+# under B only a road is a road.
+light_truck_roads <- function() if (played_reading("F152") == "B") "road" else c("road", "track")
 
 local_sky <- function(weather, hexes) {
   sections <- c(substr(hexes, 1, 1), if ("Deversoir" %in% hexes) "E")
