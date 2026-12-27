@@ -74,7 +74,12 @@ the start (60.45, 61.37, 62.37), the numbers of 63.36, and the San Giorgio while
 Tobruk is Italian (30.17). \code{ship_arrivals()} is chart 30.6 as a table.
 }
 \details{
-\code{\link[=scenario_game]{scenario_game()}} places what has a fixed base, Malta and the ships.
+\code{\link[=scenario_game]{scenario_game()}} places what has a fixed base, Malta and the ships. Malta gets
+the six facilities printed on sheet A: the airfields of Luqa, Takali, Hal Far and
+Safi, the flying boat basin of Kalafrana and the alighting area of Valetta (44.11,
+44.12); the starting capacity of the scenario fills the airfields in that order.
+The four off-map boxes get the anti-aircraft points printed in them: Tunis 15,
+Gabes 10, Tripoli 26 and Tripolitania 10 (8.87).
 \code{setup_planes()} lists what the owner still places, \code{place_setup_planes()} puts
 planes of one type at an air facility of the side or in an off-map box as a
 squadron (59.33), with a ground support unit if the facility is on the map

@@ -325,7 +325,7 @@ base_region <- function(base) {
     str_detect(base, "Crete") ~ "Crete",
     str_detect(base, "Sicily") ~ "Sicily",
     str_detect(base, "Italy") ~ "Italy",
-    str_detect(base, "Malta|Luqa|Hal Far|Takali|Ta Kali|Kalafrana|Valletta") ~ "Malta",
+    str_detect(base, "Malta|Luqa|Hal Far|Takali|Ta Kali|Safi|Kalafrana|Valletta|Valetta") ~ "Malta",
     str_detect(base, "Tripoli|Tunis|Bizerta") ~ "Tripoli",
     .default = "Africa"
   )
