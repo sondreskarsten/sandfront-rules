@@ -230,7 +230,7 @@ shortage <- function(lacks = "water", class = "infantry") {
 #' blow_dump(roll = 4, extra_thirds = 1, stacking = 2, points = 3000)
 #' captured_supplies(ammunition = 100, fuel = 50)
 dump_capacity <- function(place = "other") {
-  row <- charts[["54.12"]]$rows[[c(`major city` = "Tunis and Tripoli boxes, major city", `off-map` = "Tunis and Tripoli boxes, major city",
+  row <- charts[["54.12"]]$rows[[c(`major city` = "four Tripoli to Tunis boxes, major city", `off-map` = "four Tripoli to Tunis boxes, major city",
                                    village = "village", other = "other terrain", `no dump` = "not a dump")[[place]]]]
   amounts <- if (is.null(row)) rep(Inf, 4) else as.numeric(unlist(row))
   tibble(ammunition = amounts[1], fuel = amounts[2], stores = amounts[3], water = amounts[4])

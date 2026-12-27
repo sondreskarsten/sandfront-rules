@@ -4,6 +4,7 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* Three things printed on sheet A and on chart 54.12 were missing; all were found by comparing the package with the Vassal module of the game and then read on the scan of the print. Malta has four airfields, each of level 6, and two places for flying boats: Safi, the flying boat basin of Kalafrana (3) and the alighting area of Valetta (1) are now set up beside Luqa, Takali and Hal Far (44.11, 44.12), so that a scenario that starts with Malta at full capacity has 24 airfield levels and not 18. The four off-map boxes carry printed anti-aircraft points, Tunis 15, Gabes 10, Tripoli 26 and Tripolitania 10: `scenario_game()` now sets them and `fire_flak()` adds them to the guns in the box (8.87, 46.21). The first row of chart 54.12 stands for each of the four boxes and not for Tunis and Tripoli only; `dump_capacity()` already treated every box alike, the row is renamed and the note on drawing water is added.
 * New `fill_log_sheets()` fills in the printed log sheets (4.52 to 4.55) from a running game, as 17 linked tables with a row
   per counter, box, truck load, convoy, plane, dump and so on, and not as pages. With `earlier` it redoes only the tables whose
   part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five
