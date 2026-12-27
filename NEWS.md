@@ -16,6 +16,15 @@
 
 ## Rule corrections and new rule functions
 
+* The Axis runs trains on the captured railway in the naval convoy stage, once a game-turn (54.43). `rail_supplies()`,
+  `rail_move()` and the simulated player did so in its truck convoy movement phase of each operations stage. The case, read
+  again on the scan, says "Convoy Stage", and everywhere else a convoy stage is the naval one. The print does not settle it
+  beyond that word, so ruling F206, now read by the functions, has reading B as its default and reading A keeps the earlier
+  behaviour. The simulated Axis player
+  now sends its train to a dump on the line and no more than fits there; before, the order was refused wherever the
+  easternmost hex had no dump. Found in Valefisk's published errata
+  to his play-through video.
+
 * Three more open points are read by the functions. Under ruling F62 reading A a unit draws on the cargo of every truck
   in its hex, not only on first line trucks (49.16, 50.15). Under F134 reading B the line from Benghazi to Barce
   carries water for the Commonwealth (52.22). Under F143 reading B any barrage meets the duty to attack (10.31).
