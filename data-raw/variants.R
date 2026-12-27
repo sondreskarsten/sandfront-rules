@@ -26,7 +26,7 @@ points <- filter(open_points, !is.na(question))
 code <- unlist(map(list.files("R", "[.]R$", full.names = TRUE), readLines))
 read_in_code <- unique(unlist(str_extract_all(code[!str_detect(code, "^\\s*#")], '(?<=")F[0-9]+(?=")')))
 
-played_without_ruling <- c(F147 = "A", F152 = "A", F154 = "A", F155 = "A")
+played_without_ruling <- c(F147 = "A", F154 = "A", F155 = "A")
 
 rule_points <- points |>
   transmute(flag, kind = if_else(str_detect(a, "^the ruling is "), "value", "reading"), question, status, default, basis,
