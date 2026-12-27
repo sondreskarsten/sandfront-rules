@@ -850,7 +850,7 @@ start_supplies <- function(state, group) {
     if (!is.list(listed)) next
     for (entry in listed) {
       area <- setup_area(entry$at %||% NA_character_)
-      if (!area$kind %in% c("hex", "hexes", "box") || str_detect(entry$at, "^(Dump|Group|map|other)")) next
+      if (!area$kind %in% c("hex", "hexes", "box") || str_detect(entry$at, "^(Dump|Group|map|other|front line)")) next
       state <- place_supply(state, side, area$hexes[1], entry, logistics)
     }
   }
@@ -1254,7 +1254,7 @@ start_works <- function(state, group) {
     for (hex in around) state <- add_work(state, hex, "fortification", forts$value[i], forts$side[i])
   }
   fields <- air_facility_list(group)
-  fields <- filter(fields, !is.na(.data$hex), !.data$off_map, !is.na(.data$side))
+  fields <- filter(fields, !is.na(.data$hex), !.data$off_map, !is.na(.data$side), !str_starts(.data$name, "any "))
   top <- facility_capacity(fields$kind)
   for (i in seq_len(nrow(fields))) state <- add_work(state, fields$hex[i], fields$kind[i], top[i], fields$side[i])
   state
@@ -1311,7 +1311,13 @@ supply_unit_pools <- function(group, air = TRUE) {
 # 62.63, 63.83: with the air game these stand at every air facility of the kind named.
 # 62.35, 62.45, 63.45: what each air facility on the maps holds at the start.
 stock_facility <- function(state, group, hex, kind, side) {
-  if (!state$options$logistics || !state$options$air || !kind %in% air_facilities || !on_map(hex)) return(state)
+  if (!state$options$air || !kind %in% air_facilities || !on_map(hex)) return(state)
+  if (!state$options$logistics) {
+    # 62.63: a regular supply unit at each airfield, for the Commonwealth also at its other facilities
+    if (group$group != 3 || (side == "axis" && kind != "airfield")) return(state)
+    field <- kind == "airfield"
+    return(new_supply_unit(state, hex, side, "supply unit", if (field) 30 else 5, if (field) 40 else 15))
+  }
   amounts <- group[[side]]$supply[[if (kind == "airfield") "each_airfield" else "each_strip_basin_area"]]
   if (is.null(amounts)) return(state)
   add_dump(state, hex, side, amounts$ammo, amounts$fuel, amounts$stores, amounts$water) |>
@@ -1319,19 +1325,12 @@ stock_facility <- function(state, group, hex, kind, side) {
 }
 
 start_facility_supplies <- function(state, group) {
-  if (state$options$logistics && state$options$air) {
+  if (state$options$air) {
     fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
     for (i in seq_len(nrow(fields))) state <- stock_facility(state, group, fields$hex[i], fields$kind[i], fields$side[i])
   }
   if (state$options$logistics || !state$options$air) return(state)
   if (group$group == 4) for (hex in c("D3714", "C4807")) state <- new_supply_unit(state, hex, "axis", "depot", 40, 180)
-  if (group$group == 3) {
-    fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
-    main <- fields$kind == "airfield"
-    fields <- fields[if_else(fields$side == "axis", main, TRUE), ]
-    big <- fields$kind == "airfield"
-    for (i in seq_len(nrow(fields))) state <- new_supply_unit(state, fields$hex[i], fields$side[i], "supply unit", if (big[i]) 30 else 5, if (big[i]) 40 else 15)
-  }
   state
 }
 
@@ -1422,7 +1421,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     supply <- group$commonwealth$supply
     totals <- if (air) supply else supply$air_abstracted
     add("commonwealth", "front line dumps", "dump", if (air) "63.35" else "63.81", "anywhere on map D or E", real = 5, amounts = totals$front_line_total, special = "front")
-    add("commonwealth", "other dumps", "dump", if (air) "63.35" else "63.81", "anywhere on map E", real = supply$dumps, dummy = supply$dummies,
+    add("commonwealth", "other dumps", "dump", if (air) "63.35" else "63.81", "anywhere on map E", real = supply$dumps - 3, dummy = supply$dummies,
         amounts = totals$other_total, special = "behind front")
     axis <- group$axis$supply
     add("axis", "map D dumps", "dump", "63.45", "anywhere on map D", real = 5, dummy = axis$pool$dummies, amounts = detect(axis$dumps, \(d) d$at == "map D dumps"),
@@ -1439,6 +1438,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
   }
   if (number == 3) {
     add("commonwealth", "flying boat basin", "flying boat basin", "62.33", "anywhere on map D or E", real = 1, level = 3)
+    # 62.33: "any two hexes" of the oasis complex: the village and the two oases that sheet C labels with its name
+    add("commonwealth", "Giarabub landing strips", "landing strip", "62.33", "Giarabub C1014, C0718, C0919", real = 2, level = 1)
     add("commonwealth", "repair facility", "temporary repair facility", "62.5", "anywhere on maps A to E", real = 1, level = 1, special = "village")
     add("axis", "landing strips", "landing strip", "62.43", "anywhere on maps A to C", real = 3, level = 1)
     add("axis", "flying boat basin", "flying boat basin", "62.43", "anywhere on map A or B", real = 1, level = 3)
@@ -1573,6 +1574,11 @@ front_line <- function(state) {
   })
 }
 
+post_ok <- function(state, pool, hex) {
+  bare <- front_posts(state, pool$kind)
+  hex %in% bare || pool$real > length(bare)
+}
+
 pool_hex_ok <- function(state, pool, hex) {
   areas <- str_split_1(pool$area, "(?<=\\d), (?=[A-Z])")
   inside <- if (all(str_detect(areas, "[A-E]\\d{4}$")) && length(areas) > 1) hex %in% unlist(map(areas, hexes_of)) else setup_hex_ok(pool$area, hex, state$map)
@@ -1589,8 +1595,8 @@ pool_hex_ok <- function(state, pool, hex) {
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != pool$side & on_map(state$units$hex))])
   far <- is.na(pool$away) || !on_map(hex) || length(foes) == 0 || min(hex_distance(hex, foes)) >= pool$away
   where <- case_when(
-    special %in% "front" ~ hex %in% front_line(state),
-    special %in% "behind front" ~ on_map(hex) && min(hex_distance(hex, front_line(state))) > 1,
+    special %in% "front" ~ hex %in% front_line(state) && post_ok(state, pool, hex),
+    special %in% "behind front" ~ on_map(hex) && min(hex_distance(hex, front_line(state))) > if (pool$kind == "supply unit") 2 else 1,
     str_detect(coalesce(special, ""), "^west of ") ~ on_map(hex) && hex_xy(hex)$x < hex_xy(coalesce(str_extract(special, "[A-E]\\d{4}$"), "A1816"))$x,
     special %in% "road" ~ hex %in% road_between(state$map, "A1816", "A2703"),
     special %in% "not near Tobruk" ~ on_map(hex) && hex_distance(hex, "C4807") > 5,
@@ -1613,6 +1619,19 @@ ten_dumps <- function(state, hex, dummy) {
   pools$dummy[mine] <- pmin(pools$dummy, 3 - get_mark(state, key, "dummy"), desert)[mine]
   state$setup_pools <- pools
   state
+}
+
+# 63.35: ten dumps in all, at most five of them on the front line and one each at the three named hexes.
+allied_dumps <- function(pools, bare, real = 0, front = 0) {
+  mine <- pools$case %in% c("63.35", "63.81") & pools$kind == "dump"
+  room <- if_else(pools$special %in% "front", min(5 - front, 10 - real), 10 - real - length(bare))
+  pools$real[mine] <- pmin(pools$real, room)[mine]
+  pools
+}
+
+front_posts <- function(state, kind = "dump") {
+  posts <- hex_id(c("E3002", "E2805", "E2403"))
+  setdiff(posts, state$supplies$hex[state$supplies$side == "commonwealth" & state$supplies$kind == kind])
 }
 
 count_free_site <- function(state, pool, hex) {
@@ -1811,7 +1830,9 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
   require_rule(setup_is_open(state), spec$case, "Dumps are placed before play begins.")
   require_rule(spec$kind %in% c("dump", "supplies"), spec$case, "This pool holds no supplies.")
   hex <- hex_id(hex)
-  require_rule(pool_hex_ok(state, spec, hex), if (spec$special %in% "air facility") "59.52" else spec$case,
+  here <- paste(side, pool, hex)
+  more <- !dummy && get_mark(state, here, "dump placed") > 0
+  require_rule(more || pool_hex_ok(state, spec, hex), if (spec$special %in% "air facility") "59.52" else spec$case,
                paste0(hex, " is not a place for this pool: ", spec$area, "."))
   if (dummy) {
     require_rule(spec$dummy >= 1, spec$case, "No dummy dump is left in this pool.")
@@ -1822,28 +1843,35 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
     return(note(add_dump(state, hex, side, kind = "dummy"), "59.53", "a dummy dump starts in ", hex))
   }
   total <- get_mark(state, paste(side, pool, kinds), "pool total", unlist(spec[kinds]))
-  whole <- spec$kind == "dump" && spec$real == 1 && is.na(spec$max_pct) && is.na(spec$min_pct)
+  whole <- !more && spec$kind == "dump" && spec$real == 1 && is.na(spec$max_pct) && is.na(spec$min_pct)
   given <- list(ammunition, fuel, stores, water)
   amounts <- map2_dbl(given, unlist(spec[kinds]), \(x, rest) x %||% if (whole) rest else 0)
   names(amounts) <- kinds
   require_rule(all(amounts >= 0) && all(amounts <= unlist(spec[kinds]) + 1e-9), spec$case, "The pool does not hold that much.")
   if (spec$kind == "dump") {
-    require_rule(spec$real >= 1, spec$case, "No dump is left in this pool.")
+    require_rule(more || spec$real >= 1, spec$case, "No dump is left in this pool.")
     if (whole) require_rule(all(amounts == unlist(spec[kinds])), spec$case, "This dump is placed with all its supplies.")
     if (!is.na(spec$max_pct)) {
       held <- unlist(stock(state, hex, side)[kinds])
       most <- if (spec$case == "63.45" && ruling("F215") == "A") ceiling(total / 3) else total * spec$max_pct / 100
       require_rule(all(held + amounts <= most + 1e-9), spec$case, paste0("No dump may hold more than ", spec$max_pct, "% of any kind of supply."))
     }
-    if (!is.na(spec$min_pct)) require_rule(all(amounts >= total * spec$min_pct / 100 - 1e-9), spec$case, paste0("An active dump gets at least ", spec$min_pct, "% of each kind."))
-    if (!is.na(spec$min_each)) require_rule(all(amounts[total > 0] >= spec$min_each), spec$case, paste("A real dump holds at least", spec$min_each, "points of each kind."))
-    if (spec$special %in% "front") {
-      require_rule(get_mark(state, "commonwealth", "front dumps") < 5, "63.35", "At most five dumps stand on the front line.")
-      state <- set_mark(state, "commonwealth", "front dumps", get_mark(state, "commonwealth", "front dumps") + 1, "game")
+    if (!more && !is.na(spec$min_pct)) require_rule(all(amounts >= total * spec$min_pct / 100 - 1e-9), spec$case, paste0("An active dump gets at least ", spec$min_pct, "% of each kind."))
+    if (!more && !is.na(spec$min_each)) require_rule(all(amounts[total > 0] >= spec$min_each), spec$case, paste("A real dump holds at least", spec$min_each, "points of each kind."))
+    if (!more) {
+      if (spec$special %in% "front") {
+        require_rule(get_mark(state, "commonwealth", "front dumps") < 5, "63.35", "At most five dumps stand on the front line.")
+        state <- add_count(state, "commonwealth", "front dumps", 1, "game")
+      }
+      state <- count_free_site(state, spec, hex)
+      state$setup_pools$real[row] <- spec$real - 1
+      if (spec$case == "63.45") state <- ten_dumps(state, hex, FALSE)
+      if (spec$case %in% c("63.35", "63.81")) {
+        state <- add_count(state, "commonwealth", "ten dumps", 1, "game")
+        state$setup_pools <- allied_dumps(state$setup_pools, setdiff(front_posts(state), hex), get_mark(state, "commonwealth", "ten dumps"), get_mark(state, "commonwealth", "front dumps"))
+      }
+      state <- set_mark(state, here, "dump placed", 1, "game")
     }
-    state <- count_free_site(state, spec, hex)
-    state$setup_pools$real[row] <- spec$real - 1
-    if (spec$case == "63.45") state <- ten_dumps(state, hex, FALSE)
   }
   for (i in seq_along(kinds)) state <- set_mark(state, paste(side, pool, kinds[i]), "pool total", total[[i]], "game")
   state$setup_pools[row, kinds] <- as.list(unlist(spec[kinds]) - amounts)

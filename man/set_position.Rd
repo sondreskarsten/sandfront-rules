@@ -168,7 +168,9 @@ the close assault step.
 The owner removes the strength points that absorb his losses (15.83):
 \code{attacker_losses} and \code{defender_losses} name the units and the strength points
 each gives up, in that order, and only units that took part, or were pinned or
-withheld, may be named. What they leave open, and everything when they are left
+withheld, may be named. A unit whose rating stands in parentheses adds nothing beside
+combat units and absorbs losses only when it is named, a quarter of them at most
+(15.17). What they leave open, and everything when they are left
 out, is taken from the first rows of the strength tables that can absorb it,
 those of headquarters last.
 Destroyed tanks are left as markers after anti-armor fire (14.46).

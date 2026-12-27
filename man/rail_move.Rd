@@ -40,7 +40,7 @@ by rail earns no reorganization points in that stage (errata to 8.73): it gets
 the mark \verb{by rail}. Units do not go the way that supplies went in the stage
 (54.31), and supplies go by rail under 54.3. The Axis moves units along the
 connected rail hexes it controls once it has rolling stock there (errata to
-8.71, 54.41, 54.46), in its truck convoy movement phase (54.43, F206) and with
+8.71, 54.41, 54.46), in the naval convoy stage (54.43, F206) and with
 900 tons of rolling stock for each stacking point (54.44).
 }
 \details{

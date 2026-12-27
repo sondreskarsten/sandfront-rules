@@ -72,7 +72,9 @@ free and turns its anti-tank guns into replacement points.
 \code{augment_anti_tank()} gives trained anti-tank points in the hex to an Axis
 brigade headquarters of infantry (19.81 to 19.87) or to a Commonwealth infantry
 battalion (19.91 to 19.97), within \code{\link[=anti_tank_battery_ok]{anti_tank_battery_ok()}} and
-\code{\link[=infantry_anti_tank_ok]{infantry_anti_tank_ok()}}, for the points of a rebuilt unit (19.83).
+\code{\link[=infantry_anti_tank_ok]{infantry_anti_tank_ok()}}, for the points of a rebuilt unit (19.83). Both
+sides begin in game-turn 75: case 19.91 says so for the Commonwealth, and box
+75 of the Axis game-turn record track on map D for the Axis batteries of 19.8.
 \code{rebuild_headquarters()} brings an eliminated headquarters back for two trained
 infantry points in the hex, if at least half of the units assigned to it exist
 and are not attached to others (\code{\link[=revive_headquarters]{revive_headquarters()}}, 19.63). It returns
@@ -85,7 +87,7 @@ game <- game_new(example_map(), strict = FALSE) |>
   attach_unit("1 Bn", "Bde HQ") |>
   assign_unit("1 Bn", "Bde HQ", limit = 3)
 game_log(game)
-group <- game_new(example_map(), strict = FALSE) |>
+group <- game_new(example_map(), turn = 75, strict = FALSE) |>
   add_custom_unit("I Pz", "German", "C2102", strength_of("Pz III H", 6)) |>
   add_custom_unit("I Inf", "German", "C2102", strength_of("s", 6, "Italian"),
                   category = "infantry") |>

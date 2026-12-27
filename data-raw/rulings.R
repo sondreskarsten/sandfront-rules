@@ -59,6 +59,7 @@ options <- tribble(
   "F214", "Can the Axis tow broken down vehicles to the major repair facility in the Tripoli box (21.63, 22.31, 8.84)?", "yes, from hex A2802 as a unit with an allowance of 10, six stages on chart 8.89", "no; vehicles are towed on the map only", NA, NA,
   "F215", "How much may one of the seven Axis dumps at El Alamein hold (63.45)?", "a third of the supplies of its line, rounded up", "33% exactly; the points that find no room are lost", NA, NA,
   "F216", "Does a unit without ammunition stop a rating in parentheses from being used in its hex (15.17, key of chart 4.46)?", "yes: the rating counts only where no unit in the hex has the rating without parentheses (erratum to 3.4, 15.17)", "no: only units that have ammunition stop it (key of charts 4.46 to 4.49)", NA, NA,
+  "F218", "Does the Commonwealth have the off-map air facilities that 62.33 does not list in Operation Crusader (Ismailia, Deversoir, Ethiopia)?", "no: the list of the scenario is complete", "yes: they stay as chart 36.53 has them", NA, NA,
   "F106", "How much ammunition does a phasing assault take in the abstract rules?", "2 for each battalion-equivalent (32.21)", "1 for each battalion-equivalent (chart 50.2)", NA, NA,
   "F109", "Which phases does player B repeat in the logistics game, where 48.0 names none?", "reserve designation to patrol, phases G to M (33.0#98; the same phases as F to L of 5.2#69)", "land support air to patrol, phases F to M", NA, NA,
   "F110", "When does Axis coastal shipping move?", "in the truck convoy movement phase and only then (56.32, 56.34)", "in the tactical shipping segment of the organization phase (33.0#47, 48.0#41)", "in a tactical shipping phase of the naval convoy stage, once a game-turn (5.2#12)", NA,
@@ -223,7 +224,7 @@ resolved <- tribble(
   "F202", "A", "inferred", "59.51 says each scenario lists where and how much supply a player starts with, and no list names fuel in tanks. 59.45 adds supplies only on trucks.",
   "F205", "A", "inferred", "A formation moves as one stack, so it goes only where all of it can go (8.42) and is not done before its slowest part has paid.",
   "F204", "A", "inferred", "The notes to chart 14.6 shift for the hex of the target, which covers fire of both sides, and for a hexside that all attackers cross, which covers the fire of the attackers. 14.34 names both directions where it means both.",
-  "F206", "A", "inferred", "54.43 counts the load for each operations stage and 54.46 applies the Commonwealth rail rules, which act in each operations stage. The naval convoy stage comes once a game-turn.",
+  "F206", "B", "inferred", "The last sentence of 54.43 is the only one that says when: it puts the rail movement of the Axis in the Convoy Stage. Everywhere else a convoy stage is the naval convoy stage, and what truck convoys do is a phase or segment. The print does not settle it: 54.43 counts the load for an operations stage, 54.46 applies the Commonwealth rail rules, which count by operations stage, and 21.62 and 53.31 write stage where they mean a phase. The literal word is followed; reading A keeps the other.",
   "F207", "A", "inferred", "54.41 names the last passage of a land combat unit; the scenarios record no earlier passage.",
   "F208", "A", "inferred", "The case names 18-pounders, and in its set-up only anti-tank regiments have them; read as artillery units alone, those words would change nothing.",
   "F209", "A", "inferred", "21.43 leaves a broken down truck its cargo; no case leaves a vehicle the fuel of its unit.",
@@ -234,6 +235,7 @@ resolved <- tribble(
   "F214", "A", "inferred", "22.31 puts a major facility in the Tripoli box and 21.67 sends towed vehicles to the nearest facility. 21.63 moves a marker 10 points in a repair phase, and the third column of chart 8.89 is for allowances under 15.",
   "F215", "A", "inferred", "63.45 hands out both totals, and four dumps on map D leave three for the other maps. At 33% exactly those three could not take what the case gives.",
   "F216", "A", "inferred", "The keys of charts 4.46 to 4.49 bar the rating while a unit in the hex has ammunition and the rating without parentheses. The erratum to 3.4 of September 1979 allows it only to a unit that is alone or stacked with units that have only such ratings, and names no ammunition; 15.17 and the erratum to 23.11 say the same. The errata come first.",
+  "F218", "A", "inferred", "61.33 and 63.33 name the off-map facilities as a group and 60.33 lists every one, so a scenario says which of them it has. 62.33 names Port Said, Kabrit, Abu Seier and Fayid and reduces the last two to one squadron; a list that reduces two of them leaves the unnamed ones out.",
   "F106", "B", "inferred", "Chart 50.2 against rule text; the errata side with chart values."
 )
 

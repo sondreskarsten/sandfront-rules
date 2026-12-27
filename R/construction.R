@@ -399,6 +399,7 @@ begin_construction <- function(state, project = "minefield", units, hexes = NULL
                  `temporary repair facility` = "24.82", `rebuild repair facility` = "24.82", `dismantle repair facility` = "24.82")
   require_rule(construction_crew_ok(project, kinds), if (project %in% names(crew_case)) crew_case[[project]] else "24.17",
                paste("These units cannot work on a", project))
+  require_rule(project != "railroad" || side == "commonwealth", "54.42", "The Axis lays no new track.")
   hostile <- enemy_controlled(state, side)
   foes <- unique(state$units$hex[state$units$active & state$units$side != side])
   existing <- state$works$kind[state$works$hex == hex]
