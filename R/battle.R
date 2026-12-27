@@ -92,7 +92,8 @@
 #'   segment and that have not been fought yet. They count toward the half that makes a full assault
 #'   (15.25); those of assaults already made are counted by themselves.
 #' @param retreat_path Path of a forced retreat, `NULL` for the cheapest one, or
-#'   `character()` to stand and take the extra losses.
+#'   `character()` to stand and take the extra losses. A stack that does not fit
+#'   where it goes splits by formation; the part without room stands (9.35).
 #'
 #' @returns A game; `duty_to_attack()` a character vector.
 #' @family combat
