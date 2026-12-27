@@ -143,6 +143,8 @@ carried_by_formation <- function(units, men, guns) {
   list(rides = enough[top], light = pool$light[top], medium = pool$medium[top], heavy = pool$heavy[top])
 }
 
+goes_on_foot <- function(class, cpa) class %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0
+
 own_allowance <- function(units, strength) {
   n <- length(units$unit_id)
   live <- which(strength$toe > 0)
@@ -154,7 +156,7 @@ own_allowance <- function(units, strength) {
   row <- row[!extra]
   cpa <- strength$cpa[live]
   toe <- strength$toe[live]
-  walks <- strength$class[live] %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0
+  walks <- goes_on_foot(strength$class[live], cpa)
   on_foot <- tabulate(row[walks], n) > 0
   guns <- on_foot & tabulate(row[walks & cpa != 0], n) == 0
   room <- if_else(guns, units$medium + units$heavy, 0.5 * units$light + units$medium + 2 * units$heavy)

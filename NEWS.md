@@ -14,6 +14,11 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
   `settings` of `simulate_game()` count the standings of the rules a game was played by.
   `effect` tells whether any function reads a point: 53 of the 114 points are read by none, so that another choice there
   changes nothing in a game. `rulings()` labels such a choice "not played" and `rules_hash` leaves those points out.
+* New `fill_log_sheets()` fills in the printed log sheets (4.52 to 4.55) from a running game, as 17 linked tables with a row
+  per counter, box, truck load, convoy, plane, dump and so on, and not as pages. With `earlier` it redoes only the tables whose
+  part of the game has changed. `log_sheet_fields$filled_in` names the table and column of each printed field, and five
+  entries of `held_in` are corrected.
+* `march_prisoners()` records the capability points the prisoners spend in the stage, which the prisoner log asks for (4.53).
 * A function that takes a game plays by the rulings the game records and by no others. Rulings set for the session with
   `options(sandfront.rulings = )` reached every game that had none of its own, so a game recorded without rulings could be
   played by another reading. `scenario_game()` and `simulate_game()` take `rulings`; `simulate_game()` stops when rulings are
