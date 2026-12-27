@@ -146,7 +146,7 @@ set_position <- function(state, unit, position = c("forward", "back")) {
   me <- unit_of(state, unit)
   require_step(state, "position")
   require_rule(has_guns(state, me), "12.11", paste(me$name, "has no guns to place."))
-  require_rule(position == "forward" || me$category != "anti-tank", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
+  require_rule(position == "forward" || me$category != "anti-tank" || ruling("F123") == "B", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
   begun <- nrow(state$combat) > 0 || any(str_detect(state$done, "^(barrage|anti-armor|assault) "))
   require_rule(!begun, "12.12", "Gun positions do not change once combat has begun.")
   set_units(state, me$unit_id, back = position == "back") |>
@@ -665,9 +665,11 @@ mine_at <- function(state, hex, side) {
 
 # 26.26 and chart 8.37 with its note 13: one shift for a defender in a minefield of
 # its own side or for attackers standing in one, never both, and none for a
-# defender in a field that the attacker laid.
+# defender in a field that the attacker laid (F146 A); under B, as 26.26 reads alone, the defender shifts in
+# an enemy field too.
 mine_shift_at <- function(state, hex, from, defender) {
-  if (mine_at(state, hex, defender) == "friendly") return("friendly")
+  held <- mine_at(state, hex, defender)
+  if (held == "friendly" || (held == "enemy" && ruling("F146") == "B")) return("friendly")
   if (any(map_chr(from, \(h) mine_at(state, h, defender)) == "friendly")) "enemy" else "none"
 }
 
