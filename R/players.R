@@ -1780,7 +1780,7 @@ random_orders <- list(
     map(pick_some(around), \(hex) order_of("tow_vehicles", one$hex, one$model, c(one$hex, hex), side))
   },
   squadron_tow = function(state, side) {
-    squads <- filter(active_units(state, side), .data$category == "tank recovery", get_mark(state, .data$unit_id, "towed") == 0)
+    squads <- filter(active_units(state, side), .data$category == "tank recovery", on_map(.data$hex), get_mark(state, .data$unit_id, "towed") == 0)
     broken <- filter(state$vehicles, .data$status == "broken down", !str_detect(.data$model, " truck$"))
     pair <- pick_row(inner_join(select(squads, "unit_id", "hex"), select(broken, "hex", "model"), by = "hex", relationship = "many-to-many"))
     if (nrow(pair) == 0) return(list())
@@ -1796,6 +1796,8 @@ random_orders <- list(
     held <- setdiff(intersect(broken, active_units(state, side)$hex), controlled_hexes(state, other_side(side)))
     held <- held[map_lgl(held, \(hex) weather_effects(weather_over(state, hex))$field_repair)]
     held <- keep(held, \(hex) repairs_fit(state, hex, filter(state$vehicles, .data$hex == .env$hex, held_by(state$vehicles) == .env$side)))
+    box <- filter(state$vehicles, .data$hex == "Tripoli", .data$status %in% c("broken down", "captured", "destroyed"), held_by(.env$state$vehicles) == .env$side)
+    if (nrow(box) > 0 && any(!repair_rolled(state, "Tripoli", box, side, "major"))) held <- c(held, "Tripoli")
     map(held, \(hex) order_of("repair_hex", hex, side))
   },
   repair_vehicles = function(state, side) {

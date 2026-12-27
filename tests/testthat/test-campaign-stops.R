@@ -467,3 +467,17 @@ test_that("35.12: a ground support unit that reacts alone leaves out enemy units
   expect_gt(hex_distance(orders[[1]]$arguments[[2]], "C2008"), 1)
   expect_equal(orders[[1]]$arguments[[3]], sandfront:::unit_of(game, "Panzer")$unit_id)
 })
+
+test_that("22.31, 22.65: the simulated player repairs vehicles in the Tripoli box and does not tow them out of it", {
+  game <- game_new(printed_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Tank Recovery Squadron", "German", "Tripoli", strength_of()[0, ], "tank recovery", 0) |>
+    add_dump("Tripoli", "axis", fuel = 10, stores = 10)
+  game$vehicles <- tibble::tibble(hex = "Tripoli", nation = "Italian", model = "M 13/40", status = "broken down", toe = 4, towed_stage = FALSE, towed_phase = FALSE)
+  expect_equal(sandfront:::random_orders$squadron_tow(game, "axis"), list())
+  orders <- sandfront:::random_orders$repair_hex(game, "axis")
+  expect_length(orders, 1)
+  expect_equal(orders[[1]]$arguments[[1]], "Tripoli")
+  expect_equal(sandfront:::random_orders$repair_hex(game, "commonwealth"), list())
+  mended <- repair_hex(game, "Tripoli", "axis")
+  expect_equal(sandfront:::random_orders$repair_hex(mended, "axis"), list())
+})
