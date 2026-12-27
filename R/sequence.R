@@ -351,11 +351,14 @@ interrupt_training <- function(state) {
   for (id in ids) {
     me <- unit_of(state, id)
     gained <- me$training > 0 && me$training %% training_stages("morale") == 0
-    state <- set_units(state, id, training = max(me$training - 1, 0), morale = me$morale - as.numeric(gained)) |>
+    state <- set_units(state, id, training = interrupted_training(me$training), morale = me$morale - as.numeric(gained)) |>
       note("17.33", me$name, " spent capability points: the stage is no stage of training")
   }
   state
 }
+
+# 17.33, F161: the interrupted stage does not count; under reading B the count of training stages starts again.
+interrupted_training <- function(training) if (ruling("F161") == "B") 0 else max(training - 1, 0)
 
 `%|NA|%` <- function(a, b) if (length(a) == 0 || is.na(a)) b else a
 

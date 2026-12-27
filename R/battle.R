@@ -696,7 +696,8 @@ group_size <- function(state, ids) {
 unit_morale <- function(state, id) {
   units <- state$units
   row <- match(find_unit(state, id), units$unit_id)
-  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & units$unit_id %in% units$assigned_to[row])
+  # 17.1, F124: a battalion attached to a force it is not assigned to uses its own rating; under reading B that of the force.
+  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & (ruling("F124") == "B" | units$unit_id %in% units$assigned_to[row]))
   if (length(parent) == 1 && units$stacking[row] < 5) units$morale[parent] else units$morale[row]
 }
 
