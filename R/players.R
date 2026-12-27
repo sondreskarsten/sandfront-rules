@@ -22,6 +22,8 @@ step_plan <- tribble(
   "convoy schedule", "commonwealth", "plan_commonwealth",
   "convoy schedule", "commonwealth", "roll_production",
   "convoy schedule", "both", "set_half_rations",
+  "convoy resolution", "axis", "rail_supplies",
+  "convoy resolution", "axis", "rail_move",
   "convoy resolution", "commonwealth", "search_lanes",
   "convoy resolution", "commonwealth", "reconnoitre_lane",
   "convoy resolution", "axis", "guard_lanes",
@@ -206,11 +208,13 @@ axis_train <- function(state) {
   held <- filter(dumps_of(state, "axis"), .data$hex %in% rails)
   if (capacity == 0 || nrow(held) == 0) return(list())
   from <- held[which.max(held$fuel + held$stores), ]
-  to <- rails[which.max(hex_xy(rails)$x)]
+  to <- setdiff(held$hex[get_mark(state, held$hex, "dump built") > 0], from$hex)
+  if (length(to) == 0) return(list())
+  to <- to[which.max(hex_xy(to)$x)]
   tons <- c(fuel = 0.125, stores = 1)
   kind <- names(tons)[which.max(c(from$fuel, from$stores) * tons)]
-  amount <- floor(min(from[[kind]] / 2, capacity / tons[[kind]]))
-  if (to == from$hex || amount < 1) return(list())
+  amount <- floor(min(from[[kind]] / 2, capacity / tons[[kind]], room_in_dump(state, to, "axis")[[kind]]))
+  if (amount < 1) return(list())
   list(order_of("rail_supplies", from$hex, to, kind, amount, side = "axis"))
 }
 
@@ -1713,7 +1717,7 @@ random_orders <- list(
   },
   rail_supplies = function(state, side) {
     if (!state$options$logistics || railway_closed(state)) return(list())
-    if (side == "axis") return(axis_train(state))
+    if (side == "axis") return(if (current_step(state)$key %in% axis_rail_steps()) axis_train(state) else list())
     if (current_step(state)$key != "rail") return(list())
     rails <- rail_hexes(state)
     foes <- c(active_units(state, "axis")$hex, controlled_hexes(state, "axis"))
@@ -1730,7 +1734,7 @@ random_orders <- list(
     if (amount == 0) list() else list(order_of("rail_supplies", from, to, kind, amount))
   },
   rail_move = function(state, side) {
-    if (side == "axis" && (get_mark(state, "axis", "rolling stock") == 0 || railway_closed(state))) return(list())
+    if (side == "axis" && (get_mark(state, "axis", "rolling stock") == 0 || railway_closed(state) || !current_step(state)$key %in% axis_rail_steps())) return(list())
     if (side == "commonwealth" && current_step(state)$key != "rail") return(list())
     rails <- working_rails(state)
     own <- if (side == "axis") axis_rails(state) else c(rails$from, rails$to)

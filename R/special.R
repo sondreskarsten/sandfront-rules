@@ -109,7 +109,7 @@ send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victi
     }
   }
   danger <- any(patrol_counts_as_combat(foes$category))
-  seen <- patrol(total, all(crew$category == "recce"), danger, rolls)
+  seen <- patrol(total, patrol_of_recce(state, crew), danger, rolls)
   lost <- seen$killed + seen$captured
   carrier <- map_int(crew$unit_id, \(id) as.integer(carrier_of(state, id)))
   state <- set_mark(state, foes$unit_id, "patrol loss", 0, "stage")
@@ -156,6 +156,17 @@ hexes_within <- function(state, from, to, steps = 5, closed = character(), mover
     edge <- found
   }
   FALSE
+}
+
+# 16.33, 16.11, F126: the -1 for a patrol of recce points; under reading B the light tanks of 16.11 count as recce.
+patrol_of_recce <- function(state, crew) {
+  recce <- crew$category == "recce"
+  if (ruling("F126") != "B") return(all(recce))
+  light <- map_lgl(crew$unit_id, \(id) {
+    fit <- patrol_points(state, id) > 0
+    any(fit) && all(strength_in(state, id)$model[fit] %in% c("CV 33 (L3/35)", "Mark VI Light", "Pz I"))
+  })
+  all(recce | light)
 }
 
 patrol_points <- function(state, id) {

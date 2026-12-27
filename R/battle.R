@@ -389,6 +389,14 @@ blind_target <- function(state, guns, target, hex = NULL) {
 
 dummy_hexes <- function(state, side) state$works$hex[state$works$kind == "dummy tanks" & !state$works$side %in% side]
 
+# 12.44 with its erratum, F151: the pin holds the battalion fired at; under reading B it holds the other units of its
+# formation from fire and assault too.
+held_by_pin <- function(state, units) {
+  if (ruling("F151") != "B") return(units$pinned)
+  pinned <- filter(state$units, .data$active, .data$pinned)
+  units$pinned | coalesce(units$attached_to, units$unit_id) %in% c(pinned$attached_to, pinned$unit_id)
+}
+
 # 15.84(b), F119: forward anti-tank guns take the vulnerability losses as forward artillery does (A); under B
 # artillery alone takes them.
 forward_gun_kinds <- function() if (ruling("F119") == "B") "artillery" else c("artillery", "anti-tank")
@@ -576,7 +584,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   if (phasing) require_led_attack(state, guns)
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "14.12", "Anti-armor fire goes at an adjacent hex.")
   require_rule(!any(is_back(guns)), "14.13", "Units that are back do not fire.")
-  require_rule(!any(guns$pinned), "12.44", "Pinned units do not fire.")
+  require_rule(!any(held_by_pin(state, guns)), "12.44", "Pinned units do not fire.")
   require_no_air_pin(state, guns)
   require_no_reserve(state, guns)
   require_organized(guns)
@@ -688,7 +696,8 @@ group_size <- function(state, ids) {
 unit_morale <- function(state, id) {
   units <- state$units
   row <- match(find_unit(state, id), units$unit_id)
-  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & units$unit_id %in% units$assigned_to[row])
+  # 17.1, F124: a battalion attached to a force it is not assigned to uses its own rating; under reading B that of the force.
+  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & (ruling("F124") == "B" | units$unit_id %in% units$assigned_to[row]))
   if (length(parent) == 1 && units$stacking[row] < 5) units$morale[parent] else units$morale[row]
 }
 
@@ -827,7 +836,7 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   units <- units_of(state, attackers)
   side <- units$side[1]
   require_rule(all(map_lgl(units$hex, \(h) hexes_adjacent(h, hex))), "15.21", "Units assault an adjacent hex.")
-  require_rule(!any(units$pinned), "12.44", "Pinned units do not assault.")
+  require_rule(!any(held_by_pin(state, units)), "12.44", "Pinned units do not assault.")
   require_no_air_pin(state, units)
   require_rule(all(units$reserve < 1), "18.0", "Units in reserve do not assault.")
   require_organized(units)
@@ -1294,7 +1303,7 @@ unmet_duty <- function(state) {
     points <- sum(as.numeric(str_match(state$done, paste0("^held ", hex, " (.+)$"))[, 2]), na.rm = TRUE)
     foes <- filter(combat_units(state, other_side(side), hex), !.data$headquarters)
     size <- if_else(shells_among(state, foes), shell_points(foes$stacking), foes$stacking)
-    !(points > 0 && holds_off(points, size, foes$category))
+    !(points > 0 && (ruling("F143") == "B" || holds_off(points, size, foes$category)))
   })
 }
 

@@ -145,6 +145,19 @@ test_that("49.16: movement takes fuel from the hex, 49.18: a convoy burns its ow
   expect_equal(condition$case, "49.16")
 })
 
+test_that("49.16, F62: under reading A a unit draws on the cargo of any truck in its hex", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
+    add_custom_unit("Pz", "German", "C1903", strength_of("Pz III H", 5)) |>
+    add_custom_unit("Kolonne", "German", "C1903", category = "truck", trucks = c(0, 10, 0)) |>
+    add_dump("C1903", "axis", fuel = 50) |>
+    load_supplies("Kolonne", fuel = 50)
+  condition <- expect_error(move_unit(game, "Pz", "C1904"), class = "rule_violation")
+  expect_equal(condition$case, "49.16")
+  moved <- move_unit(set_rulings(game, F62 = "A"), "Pz", "C1904")
+  expect_equal(unit_of(moved, "Pz")$hex, "C1904")
+  expect_lt(sum(moved$supplies$fuel[moved$supplies$kind == "cargo"]), 50)
+})
+
 test_that("52.51: vehicles without water do not move, men on foot do", {
   game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
     add_custom_unit("Pz", "German", "C1903", strength_of("Pz III H", 5)) |>
