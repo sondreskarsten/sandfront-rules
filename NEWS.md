@@ -4,6 +4,8 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* The player of `simulate_game()` repairs vehicles in the Tripoli box and no longer tows them out of it with a recovery
+  squadron (22.31, 22.65), which stopped the Full campaign at game-turn 38.
 * `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
   and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
   so twelve dumps and six dummies could be placed.
