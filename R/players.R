@@ -1901,12 +1901,20 @@ setup_orders <- list(
     map(pool_site(state, pool, fits = free), \(hex) order_of("place_setup_work", pool$side, pool$pool, hex))
   },
   pools = function(state) {
-    pools <- filter(state$setup_pools, .data$kind == "dump", .data$real + .data$dummy > 0)
+    supplies <- c("ammunition", "fuel", "stores", "water")
+    # 63.45: four real dumps on map D leave three for the other supplies, none with more than a third of them.
+    pools <- state$setup_pools |>
+      filter(.data$kind == "dump") |>
+      mutate(real = case_when(
+        .data$case != "63.45" ~ .data$real,
+        rowSums(pick(all_of(.env$supplies))) == 0 ~ 0,
+        .data$pool == "map D dumps" ~ pmin(.data$real, 4 - get_mark(state, "axis ten dumps", "real")),
+        TRUE ~ .data$real)) |>
+      filter(.data$real + .data$dummy > 0)
     if (nrow(pools) == 0) return(list())
     pool <- pools[1, ]
     fields <- state$works$hex[state$works$kind %in% air_facilities]
     if (pool$real < 1) return(map(pool_site(state, pool, fits = setdiff(state$map$hexes$hex, fields)), \(hex) order_of("place_setup_dump", pool$side, pool$pool, hex, dummy = TRUE)))
-    supplies <- c("ammunition", "fuel", "stores", "water")
     whole <- pool$real == 1 && is.na(pool$max_pct) && is.na(pool$min_pct)
     part <- floor(unlist(pool[supplies]) / pool$real)
     amounts <- if (whole) list() else as.list(part)

@@ -4,6 +4,9 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* `place_setup_dump()` gives the Axis ten dumps in all at El Alamein, seven real and three dummies, with at most five on map D
+  and none over a third of its supplies (63.45, ruling F215). The pools for map D and for maps A to C had no limit together,
+  so twelve dumps and six dummies could be placed.
 * `intercept_mission()` meets the escort of the mission first, with the larger side as the attacker, and then attacks the
   screened planes with the fighters in excess (45.16, 45.18, 45.32). It stopped when the escort outnumbered the patrol.
 * `tow_vehicles()` takes `path = "Tripoli"`: the Axis tows vehicles from hex A2802 to the major repair facility in the Tripoli
