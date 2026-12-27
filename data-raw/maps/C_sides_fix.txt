@@ -48,3 +48,4 @@ set wadi C1705 C1706
 set wadi C1815 C1916
 set wadi C1918 C2017
 set wadi C2219 C2319
+set ridge C4515 C4615
