@@ -1311,7 +1311,13 @@ supply_unit_pools <- function(group, air = TRUE) {
 # 62.63, 63.83: with the air game these stand at every air facility of the kind named.
 # 62.35, 62.45, 63.45: what each air facility on the maps holds at the start.
 stock_facility <- function(state, group, hex, kind, side) {
-  if (!state$options$logistics || !state$options$air || !kind %in% air_facilities || !on_map(hex)) return(state)
+  if (!state$options$air || !kind %in% air_facilities || !on_map(hex)) return(state)
+  if (!state$options$logistics) {
+    # 62.63: a regular supply unit at each airfield, for the Commonwealth also at its other facilities
+    if (group$group != 3 || (side == "axis" && kind != "airfield")) return(state)
+    field <- kind == "airfield"
+    return(new_supply_unit(state, hex, side, "supply unit", if (field) 30 else 5, if (field) 40 else 15))
+  }
   amounts <- group[[side]]$supply[[if (kind == "airfield") "each_airfield" else "each_strip_basin_area"]]
   if (is.null(amounts)) return(state)
   add_dump(state, hex, side, amounts$ammo, amounts$fuel, amounts$stores, amounts$water) |>
@@ -1319,19 +1325,12 @@ stock_facility <- function(state, group, hex, kind, side) {
 }
 
 start_facility_supplies <- function(state, group) {
-  if (state$options$logistics && state$options$air) {
+  if (state$options$air) {
     fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
     for (i in seq_len(nrow(fields))) state <- stock_facility(state, group, fields$hex[i], fields$kind[i], fields$side[i])
   }
   if (state$options$logistics || !state$options$air) return(state)
   if (group$group == 4) for (hex in c("D3714", "C4807")) state <- new_supply_unit(state, hex, "axis", "depot", 40, 180)
-  if (group$group == 3) {
-    fields <- distinct(filter(state$works, .data$kind %in% air_facilities, on_map(.data$hex)), .data$hex, .data$kind, .data$side)
-    main <- fields$kind == "airfield"
-    fields <- fields[if_else(fields$side == "axis", main, TRUE), ]
-    big <- fields$kind == "airfield"
-    for (i in seq_len(nrow(fields))) state <- new_supply_unit(state, fields$hex[i], fields$side[i], "supply unit", if (big[i]) 30 else 5, if (big[i]) 40 else 15)
-  }
   state
 }
 
@@ -1844,7 +1843,7 @@ place_setup_dump <- function(state, side = "axis", pool = "Dump 1", hex = "C4510
     return(note(add_dump(state, hex, side, kind = "dummy"), "59.53", "a dummy dump starts in ", hex))
   }
   total <- get_mark(state, paste(side, pool, kinds), "pool total", unlist(spec[kinds]))
-  whole <- spec$kind == "dump" && spec$real == 1 && is.na(spec$max_pct) && is.na(spec$min_pct)
+  whole <- !more && spec$kind == "dump" && spec$real == 1 && is.na(spec$max_pct) && is.na(spec$min_pct)
   given <- list(ammunition, fuel, stores, water)
   amounts <- map2_dbl(given, unlist(spec[kinds]), \(x, rest) x %||% if (whole) rest else 0)
   names(amounts) <- kinds

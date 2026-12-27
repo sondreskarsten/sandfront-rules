@@ -258,6 +258,9 @@ test_that("63.35: the Commonwealth has ten dumps, five at most at the front and 
   more <- put(loose, front[1], 20)
   expect_equal(left(more), left(loose))
   expect_equal(row(more, "front line dumps")$fuel, 2000 - 40)
+  last <- put(posted, front[1])
+  expect_equal(left(last)[1], 1)
+  expect_equal(left(put(last, "E3002")), left(last))
 })
 
 test_that("63.81: without the air game the dumps hold less", {
@@ -524,6 +527,24 @@ test_that("42.12: all planes that were sent to a field are met there", {
   sent <- fly_mission(game, "StG", "C2003", "transfer", count = 5) |> fly_mission("StG", "C2003", "transfer", count = 2)
   rows <- sandfront:::in_transfer(sent, "StG")
   expect_equal(sort(sent$planes$count[rows]), c(2, 5))
+  shot <- sent
+  shot$planes$count[rows[1]] <- 0
+  expect_equal(shot$planes$count[sandfront:::in_transfer(shot, "StG")], sent$planes$count[rows[2]])
+})
+
+test_that("42.12, 40.27: patrol fighters meet the planes on their way to one field, not those of another flight or on the ground", {
+  game <- worked(field(air = TRUE), "C2003", "airfield", side = "axis") |>
+    worked("C2005", "airfield", side = "axis") |>
+    add_planes("Ju. 87B", 3, "C2003", "German", "StG") |>
+    add_planes("Ju. 87B", 9, "C2009", "German", "StG") |>
+    add_planes("Hurricane Mk. I", 3, "C2002", squadron = "33 Sqn") |>
+    fly_mission("33 Sqn", "C2006", "CAP-O")
+  game$planes <- game$planes[order(game$planes$base != "C2009"), ]
+  game <- fly_mission(game, "StG", "C2003", "transfer", count = 5) |> fly_mission("StG", "C2005", "transfer", count = 2)
+  met <- intercept_mission(game, "33 Sqn", "StG", path = sprintf("C20%02d", 9:3), rolls = c(66, 11, 66, 66, 66, 66, 66, 66, 66, 66, 66, 66))
+  at <- function(state, base) sort(state$planes$count[state$planes$squadron == "StG" & state$planes$base == base & state$planes$count > 0])
+  expect_equal(at(met, "C2005"), 2)
+  expect_equal(at(met, "C2003"), c(3, 4))
 })
 
 test_that("62.33, 62.43: the crews and fields of Operation Crusader are those of the print", {
@@ -542,6 +563,13 @@ test_that("62.33, 62.43: the crews and fields of Operation Crusader are those of
   both <- put(game, "C1014") |> put("C0919")
   expect_equal(case_of(put(both, "C0718")), "62.33")
   expect_equal(case_of(put(game, "C1015")), "62.33")
+  fields <- function(side, kind) sort(setdiff(game$works$hex[game$works$side == side & game$works$kind == kind & grepl("^[A-E]", game$works$hex)], c(sandfront:::hexes_of("Alexandria"), sandfront:::hexes_of("Cairo"))))
+  expect_setequal(fields("commonwealth", "airfield"), c("D3520", "D3323", "E3212", "C4807"))
+  expect_setequal(fields("commonwealth", "landing strip"), c("D3516", "D3418", "D3329", "D3227"))
+  expect_setequal(fields("axis", "airfield"), c("A4829", "B5925", "B5229", "B4933", "C4414", "B5526", "A4827", "B5504", "B5410"))
+  pools <- game$setup_pools
+  expect_equal(pools$real[pools$case == "62.43" & pools$side == "axis" & pools$kind %in% c("landing strip", "flying boat basin")], c(3, 1))
+  expect_equal(pools$real[pools$case == "62.33" & pools$kind == "flying boat basin"], 1)
 })
 
 test_that("60.41: three broken down cruiser tanks stand in Alexandria", {
@@ -579,6 +607,10 @@ test_that("41.44, 39.41: the regular missions over a hex are resolved before the
   first <- drop_bombs(game, "55 Sqn", "dump", roll = 33)
   expect_no_error(drop_bombs(first, "37 Sqn", "fortification", roll = 33))
   expect_equal(case_of(drop_bombs(game, "37 Sqn", "fortification", roll = 33) |> drop_bombs("55 Sqn", "dump", roll = 33)), "41.44")
+  axis <- add_planes(game, "Bf. 109E", 6, "C2006", "German", "JG")
+  only <- function(dark) { axis$planes <- axis$planes[!axis$planes$squadron %in% if (dark) "55 Sqn" else "37 Sqn", ]; axis }
+  expect_equal(case_of(scramble_planes(only(TRUE), "JG", "C2005", roll = 1)), "39.43")
+  expect_no_error(scramble_planes(only(FALSE), "JG", "C2005", roll = 1))
 })
 
 test_that("24.14, 51.14: builders eat like any other unit beside the stores of the work", {
@@ -587,17 +619,19 @@ test_that("24.14, 51.14: builders eat like any other unit beside the stores of t
     add_dump("C2005", "commonwealth", ammunition = 100, stores = 100)
   eaten <- function(state) stock(state, "C2005", "commonwealth")$stores - stock(sandfront:::spend_stores(state), "C2005", "commonwealth")$stores
   expect_gt(eaten(game), 0)
-  expect_equal(eaten(begin_construction(game, "minefield", "RE")), eaten(game))
+  building <- begin_construction(game, "minefield", "RE")
+  expect_equal(eaten(building), eaten(game))
+  expect_equal(stock(building, "C2005", "commonwealth")$stores, 100 - construction_plan("minefield")$stores)
 })
 
 test_that("10.28: a second unit that controls a hex changes nothing", {
   one <- field() |> add_custom_unit("Panzer", "German", "C2005", strength_of("m", 12, "German"), "tank", 2)
-  two <- add_custom_unit(one, "Second", "German", "C2005", strength_of("m", 12, "German"), "tank", 2) |>
+  two <- add_custom_unit(one, "Second", "German", "C2106", strength_of("m", 12, "German"), "tank", 2) |>
     add_custom_unit("Cars", "Commonwealth", "C2007", strength_of("Stuart M3", 6), "recce")
   one <- add_custom_unit(one, "Cars", "Commonwealth", "C2007", strength_of("Stuart M3", 6), "recce")
   cost <- function(game) named(move_unit(on(game, "movement"), "Cars", "C2006"), "Cars")$cp_spent
+  expect_true(all(hexes_adjacent("C2006", c("C2005", "C2106"))))
   expect_equal(cost(two), cost(one))
-  expect_equal(sandfront:::controlled_hexes(two, "axis"), sandfront:::controlled_hexes(one, "axis"))
 })
 
 test_that("32.55: motorization points take no breakdown check, trucks do", {
@@ -638,6 +672,23 @@ test_that("61.72, 61.73, 62.62, 62.63, 63.83: the supply units of the scenarios 
   expect_equal(own("Operation Crusader", TRUE, "commonwealth") - own("Operation Crusader", FALSE, "commonwealth"), c(0, 0, 8))
   expect_equal(own("The Last Chance", TRUE, "axis") - own("The Last Chance", FALSE, "axis"), c(9, 0, 2))
   expect_equal(own("The Last Chance", TRUE, "commonwealth"), c(17, 0, 0))
+  load <- function(name, air, side, pool) unlist(scenario_game(name, map = printed_map(), air = air)$setup_pools |> (\(p) p[p$side == side & p$pool == pool, c("ammunition", "fuel")])(), use.names = FALSE)
+  expect_equal(load("The Race for Tobruk", FALSE, "axis", "supply units"), c(40, 60))
+  expect_equal(load("The Race for Tobruk", FALSE, "commonwealth", "supply units"), c(40, 25))
+  expect_equal(load("The Race for Tobruk", TRUE, "axis", "air facilities"), c(20, 30))
+  expect_equal(load("The Race for Tobruk", TRUE, "commonwealth", "air facilities"), c(40, 60))
+  expect_equal(load("The Last Chance", TRUE, "commonwealth", "depots"), c(40, 180))
+  expect_equal(load("The Last Chance", TRUE, "axis", "air facilities"), c(30, 50))
+  tobruk <- scenario_game("The Race for Tobruk", map = printed_map())
+  two <- purrr::reduce(c("B4004", "B4004"), \(state, hex) place_setup_supply_unit(state, "commonwealth", "supply units", hex), .init = tobruk)
+  expect_equal(case_of(place_setup_supply_unit(two, "commonwealth", "supply units", "B4004")), "61.72")
+  road <- sandfront:::road_between(tobruk$map, "A1816", "A2703")
+  off <- setdiff(hex_neighbours(road[5]), c(road, tobruk$map$hexes$hex[is.na(tobruk$map$hexes$terrain)]))
+  expect_no_error(place_setup_supply_unit(tobruk, "axis", "supply units", road[5]))
+  expect_equal(case_of(place_setup_supply_unit(tobruk, "axis", "supply units", purrr::discard(off, sandfront:::is_sea)[1])), "61.72")
+  strips <- scenario_game("Operation Crusader", map = printed_map(), air = TRUE) |> place_setup_work("commonwealth", "Giarabub landing strips", "C0919")
+  fed <- strips$supplies[strips$supplies$hex == "C0919", ]
+  expect_equal(c(fed$ammunition, fed$fuel), c(5, 15))
   crusader <- scenario_game("Operation Crusader", map = printed_map())
   expect_error(place_setup_supply_unit(crusader, "commonwealth", "Group 1", "D3714"), class = "rule_violation")
   one <- place_setup_supply_unit(crusader, "commonwealth", "Group 1", "C3532")
@@ -648,13 +699,15 @@ test_that("47.63: with abstract supply a search that succeeds learns what the co
   game <- game_new(example_map(), turn = 41, air = TRUE, strict = FALSE)
   game <- sandfront:::set_mark(game, "axis", "supply units due 42", 2, "game")
   game <- sandfront:::set_mark(game, "axis", "depots due 42", 1, "game")
+  game$pool <- dplyr::bind_rows(game$pool, tibble::tibble(nation = c("German", "Italian", "German"), item = c("Pz III H", "Infantry", "Recce"), points = c(4, 7, 2),
+                                                          arrives_turn = 42, arrives_stage = 1, arrived = FALSE))
   game <- plan_abstract_convoy(game, 2, supply_units = 2, depots = 1, motorization = 25)
   game$clock$turn <- 42
   game <- add_planes(game, "167 Maryland", 6, "Luqa", squadron = "Scouts") |> fly_mission("Scouts", "lane 2", "convoy reconnaissance")
   found <- reconnoitre_lane(game, "Scouts", 2, roll = 11)
   missed <- reconnoitre_lane(game, "Scouts", 2, roll = 66)
   expect_equal(c(any(found$convoys$spotted), any(missed$convoys$spotted)), c(TRUE, FALSE))
-  expect_match(tail(found$log$text, 1), "2 regular supply units, 1 depots, 25 motorization points")
+  expect_match(tail(found$log$text, 1), "2 regular supply units, 1 depots, 25 motorization points and replacement points: 4 tanks, 7 infantry, 0 guns, 2 recce")
   expect_true("47.63" %in% found$log$case)
   expect_false("47.63" %in% missed$log$case)
 })
@@ -681,4 +734,31 @@ test_that("47.53: the trucks of the reinforcement track arrive as one motorizati
   total <- function(type) carried(type, due)
   expect_equal(land(TRUE), c(0, total("medium") + total("heavy"), 0))
   expect_equal(land(FALSE), c(0, total("medium"), 0))
+})
+
+test_that("8.12: a forced retreat costs capability points and adds breakdown points", {
+  game <- field() |>
+    add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6), "tank") |>
+    add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 20), "tank", 2)
+  after <- close_assault(on(game, "assault", "axis"), "Panzer", "C2005", attacker_roll = 66, defender_roll = 66, morale_rolls = c(33, 33), capture_rolls = c(6, 6))
+  expect_equal(named(after, "Tanks")$hex, "C2003")
+  expect_gt(named(after, "Tanks")$cp_spent, 0)
+  expect_gt(named(after, "Tanks")$bp, 0)
+})
+
+test_that("47.52, 59.63: with the air game the trucks at air facilities count as motorization points at the start", {
+  held <- function(air) {
+    game <- worked(field(air = air), "C2002", "airfield") |> add_custom_unit("Convoy", "Commonwealth", "C2002", trucks = c(0, 20, 10), category = "truck")
+    sum(setup_motorization(game)$unattached)
+  }
+  expect_equal(c(held(TRUE), held(FALSE)), c(30, 0))
+})
+
+test_that("14.24, 50.14: the ammunition of a barrage leaves the dump", {
+  game <- field(logistics = TRUE) |>
+    add_custom_unit("Guns", "German", "C2005", strength_of("10.5cm (leFH18) Light Field Howitzer", 4, "German")) |>
+    add_custom_unit("Near", "Commonwealth", "C2006", foot(6)) |>
+    add_dump("C2005", "axis", ammunition = 100)
+  after <- fire_barrage(on(game, "barrage", "axis"), "Guns", "Near", roll = 33)
+  expect_equal(stock(after, "C2005", "axis")$ammunition, 100 - ammunition_use(4, "barrage"))
 })

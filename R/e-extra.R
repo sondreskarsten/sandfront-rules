@@ -405,7 +405,7 @@ tell_abstract_cargo <- function(state, lane) {
   pool <- pool[at_sea(pool, turn), ]
   pool <- pool[pool$lane %in% lane, ]
   kinds <- c("tanks", "infantry", "guns", "recce")
-  points <- map_dbl(kinds, \(kind) sum(pool$points[cargo_type_of(pool$nation, pool$item) == kind]))
+  points <- map_dbl(kinds, \(kind) sum(pool$points[str_detect(cargo_type_of(pool$nation, pool$item), paste0(kind, "$"))]))
   note(state, "47.63", "the convoy in lane ", lane, " carries ", held[1], " regular supply units, ", held[2], " depots, ", held[3], " motorization points and replacement points: ",
        paste(points, kinds, collapse = ", "))
 }

@@ -1802,6 +1802,9 @@ intercept_mission <- function(state, squadron, target, path, rolls = NULL, pairi
   moved <- in_transfer(state, target)
   state$planes[moved, c("mission", "target")] <- list("transfer", state$planes$base[moved])
   d <- flying_rows(state, target)
+  # 40.27: one mission is met; `path` leads to the hex it flies to
+  bound <- state$planes$target[d] == tail(hex_id(path), 1)
+  if (any(bound)) d <- d[bound]
   require_rule(all(flight_mark(state, d, "night") == 0), "39.44", "Night missions are not intercepted.")
   crossed <- keep(hex_id(path), on_map)
   require_rule(length(crossed) > 0 && any(map_lgl(crossed, \(h) hex_distance(at, h) <= 1)), "40.27", "The path stays out of the air zone.")
@@ -1811,7 +1814,7 @@ intercept_mission <- function(state, squadron, target, path, rolls = NULL, pairi
     note("40.27", squadron, " intercepts ", paste(target, collapse = ", ")) |>
     meet_mission(a, d, rolls, pairing)
   for (i in which(state$marks$subject %in% target & str_starts(state$marks$mark, "in transfer to "))) {
-    state$marks$value[i] <- sum(state$planes$mission %in% "transfer" & state$planes$squadron == state$marks$subject[i] & state$planes$target == str_remove(state$marks$mark[i], "in transfer to "))
+    state$marks$value[i] <- sum(state$planes$mission %in% "transfer" & state$planes$count > 0 & state$planes$squadron == state$marks$subject[i] & state$planes$target == str_remove(state$marks$mark[i], "in transfer to "))
   }
   state$planes[state$planes$mission %in% "transfer", c("mission", "target")] <- NA_character_
   state
@@ -1820,7 +1823,7 @@ intercept_mission <- function(state, squadron, target, path, rolls = NULL, pairi
 in_transfer <- function(state, squadrons) {
   sent <- filter(state$marks, .data$subject %in% .env$squadrons, str_starts(.data$mark, "in transfer to "))
   unlist(map(seq_len(nrow(sent)), \(i) {
-    landed <- state$planes$squadron == sent$subject[i] & state$planes$base == str_remove(sent$mark[i], "in transfer to ") & is.na(state$planes$mission)
+    landed <- state$planes$squadron == sent$subject[i] & state$planes$base == str_remove(sent$mark[i], "in transfer to ") & is.na(state$planes$mission) & state$planes$count > 0
     tail(which(landed), sent$value[i])
   }))
 }

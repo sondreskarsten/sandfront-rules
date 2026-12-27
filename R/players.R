@@ -1967,7 +1967,8 @@ setup_orders <- list(
       whole <- pool$real == 1 && is.na(pool$max_pct) && is.na(pool$min_pct)
       part <- floor(unlist(pool[supplies]) / pool$real)
       amounts <- if (whole) list() else as.list(part)
-      map(pool_site(state, pool), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
+      taken <- get_mark(state, paste(pool$side, pool$pool, state$map$hexes$hex), "dump placed") > 0
+      map(pool_site(state, pool, fits = state$map$hexes$hex[!taken]), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
     })
   },
   supply_units = function(state) {

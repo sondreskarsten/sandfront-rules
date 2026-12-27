@@ -247,6 +247,8 @@ test_that("22.12, 22.36: the phasing player repairs in the repair phase, in a ma
   expect_equal(case_of(mend(on(game, "movement"))), "5.2")
   expect_equal(case_of(mend(on(game, "maintenance", "axis"))), "5.2")
   expect_no_error(mend(on(game, "maintenance")))
+  game$weather <- list(kind = "sandstorm", sections = c("A", "B", "C", "D", "E"))
+  expect_no_error(mend(on(game, "maintenance")))
   expect_true(facility_repair_ok("major", TRUE, FALSE, "sandstorm"))
   expect_false(facility_repair_ok("temporary", FALSE, FALSE, "sandstorm"))
 })
@@ -262,6 +264,9 @@ test_that("21.44, 15.14: broken down tanks and units that are not committed add 
   }
   alone <- strike(dplyr::mutate(game$units, active = name != "Idle") |> (\(units) replace(game, "units", list(units)))())
   expect_equal(strike(game), alone)
+  wrecked <- game
+  wrecked$vehicles <- tibble::tibble(hex = "C2005", nation = "Commonwealth", model = "Matilda Mk.II", status = "broken down", toe = 6, towed_stage = FALSE, towed_phase = FALSE)
+  expect_equal(strike(wrecked), alone)
   expect_false(identical(strike(game, c("Tanks", "Idle")), alone))
 })
 
@@ -503,6 +508,9 @@ test_that("13.25: a unit that retreats before assault spends its points on movin
     add_custom_unit("Tanks", "Commonwealth", "C2005", strength_of("Matilda Mk.II", 6)) |>
     add_custom_unit("Panzer", "German", "C2006", strength_of("Pz III H", 12), "tank", 2)
   expect_equal(case_of(begin_construction(on(game, "retreat", "axis"), "minefield", "Tanks")), "5.2")
+  dump <- add_dump(game, "C2005", "commonwealth", ammunition = 100)
+  expect_equal(case_of(demolish_dump(on(dump, "retreat", "axis"), "Tanks", roll = 1)), "54.14")
+  expect_no_error(demolish_dump(on(dump, "retreat", "axis"), "Tanks", roll = 1, retreating = TRUE))
 })
 
 test_that("27.38, 27.35: raiders draw two fuel points a week and none for their marches", {
@@ -569,7 +577,7 @@ test_that("42.21, 42.22: a reconnaissance plane looks at a hex with enemies, nev
   expect_equal(case_of(look("C4807")), "42.22")
 })
 
-test_that("43.25, 40.24: Axis bombers from Italy may have an escort from Africa, those from Crete and over a convoy none", {
+test_that("40.24: Axis bombers from Italy may have an escort from Africa, those from Crete and over a convoy none", {
   expect_true(escort_ok("Italy", "Africa"))
   expect_false(escort_ok("Crete", "Africa"))
   expect_false(convoy_cap_ok("axis", "Africa"))
