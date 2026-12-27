@@ -192,6 +192,18 @@ test_that("26.26, F146: under B the defender shifts in a field that the attacker
 
 v1_released <- function(game, unit, from = 2) set_mark(game, v1_unit(game, unit)$unit_id, "released from", from, "stage")
 
+test_that("18.24, F145: return fire of a released unit earns the point under A and not under B", {
+  game <- v1_melee()
+  phasing <- sandfront:::phasing_side(game)
+  foe <- game$units$unit_id[game$units$side != phasing][1]
+  game <- set_mark(game, foe, "released from", 2, "stage")
+  cohesion <- \(state) state$units$cohesion[state$units$unit_id == foe]
+  expect_equal(cohesion(sandfront:::reserve_fights(game, foe)), cohesion(game) - 1)
+  other <- set_rulings(game, F145 = "B")
+  local_rulings(other)
+  expect_equal(cohesion(sandfront:::reserve_fights(other, foe)), cohesion(game))
+})
+
 test_that("18.24 (X04): a unit released from Reserve II earns one disorganization point when it assaults", {
   game <- v1_push(v1_released(v1_melee(), "Sappers"), retreat_path = character())
   plain <- v1_push(v1_melee(), retreat_path = character())
