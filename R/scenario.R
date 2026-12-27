@@ -2729,7 +2729,7 @@ place_free_setup <- function(state) {
 #'   operations stage, or `NULL` to save nothing.
 #' @param rulings Named list of choices on open points, as for [set_rulings()].
 #'   The game records them, and `settings` holds the choice in force at every
-#'   point (`rulings`), a hash of them (`rules_hash`) and how many of them have
+#'   point (`rulings`), a hash of those that a function reads (`rules_hash`) and how many of them have
 #'   which standing (`standings`, see [rulings()]). `simulate_game()` stops
 #'   when rulings are in force that no game records.
 #' @param place_free Whether the set-up entries without a printed hex are
@@ -2842,7 +2842,7 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
   list(scenario = name, game = state, invariants = checks, units = units, orders = tally, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
        settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share,
-                       rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state)), standings = table(rulings(state)$standing)),
+                       rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE)), standings = table(rulings(state)$standing)),
        rng = get(".Random.seed", envir = globalenv()), choices = choices$seed, placement = placement)
 }
 

@@ -35,9 +35,10 @@ test_that("every open point that a function asks for is in the catalogue, with e
     object <- get(name, asNamespace("sandfront"))
     if (is.function(object)) deparse(object) else character()
   }))
-  asked <- unique(unlist(regmatches(code, gregexpr('(?<=ruling\\(")F[0-9]+', code, perl = TRUE))))
+  asked <- unique(unlist(regmatches(code, gregexpr('(?<=")F[0-9]+(?=")', code, perl = TRUE))))
   expect_gt(length(asked), 50)
   expect_identical(setdiff(asked, rule_points$flag), character())
+  expect_setequal(rule_points$flag[rule_points$effect == "code"], asked)
   expect_identical(setdiff(rulings()$flag, rule_readings$flag), character())
 })
 
@@ -49,4 +50,13 @@ test_that("the text files of the catalogue are the tables of the package", {
     expect_identical(stored, mine, label = name)
   }
   expect_true(all(rule_holders$source %in% rule_sources$source))
+})
+
+test_that("a choice at a point that no function reads is labelled as not played and leaves the hash alone", {
+  idle <- rule_points$flag[rule_points$effect == "none" & rule_points$kind == "reading" & rule_points$default %in% "A"][1]
+  game <- do.call(set_rulings, c(list(game_new()), rlang::set_names(list("B"), idle)))
+  expect_match(rulings(game)$label[rulings(game)$flag == idle], "not played")
+  hash <- \(state) sandfront:::rules_hash(sandfront:::resolved_rulings(state, played = TRUE))
+  expect_identical(hash(game), hash(game_new()))
+  expect_false(identical(hash(set_rulings(game_new(), F16 = "B")), hash(game_new())))
 })

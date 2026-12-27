@@ -56,6 +56,9 @@ wording), \code{alternative} (another reading that the print bears, which the
 package does not follow), \code{print-open} (a reading at a point that the print
 leaves open) and \code{none}. \code{held_by} names the other sources that decide for the
 choice, from \link{rule_holders}, and \code{label} puts standing and sources in words.
+\code{effect} is \code{code} where a function reads the point and \code{none} where none
+does: at such a point the package plays its default whatever is chosen, and
+the label of another choice says so.
 }
 \examples{
 rulings()[, c("flag", "question", "choice", "status")]

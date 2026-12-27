@@ -96,8 +96,9 @@
 #'
 #' The catalogue behind the labels of [rulings()]. `rule_points` has one row for
 #' each open point with a question: its `kind` (`reading` for a choice between
-#' readings, `value` where the ruling is a number), `status`, `default` and
-#' `basis`. `rule_readings` has one row for each reading of a point, in the
+#' readings, `value` where the ruling is a number), `status`, `default`,
+#' `basis` and `effect`: `code` where a function reads the point, `none` where
+#' the choice changes nothing in a game yet. `rule_readings` has one row for each reading of a point, in the
 #' words of this package, with its `standing`:
 #'
 #' * `print`: an erratum, a chart value or the wording of a case settles it.

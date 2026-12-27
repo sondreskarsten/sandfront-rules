@@ -8,8 +8,12 @@ rule_sources <- tribble(
 
 points <- filter(open_points, !is.na(question))
 
+code <- unlist(map(list.files("R", "[.]R$", full.names = TRUE), readLines))
+read_in_code <- unique(unlist(str_extract_all(code[!str_detect(code, "^\\s*#")], '(?<=")F[0-9]+(?=")')))
+
 rule_points <- points |>
-  transmute(flag, kind = if_else(str_detect(a, "^the ruling is "), "value", "reading"), question, status, default, basis)
+  transmute(flag, kind = if_else(str_detect(a, "^the ruling is "), "value", "reading"), question, status, default, basis,
+            effect = if_else(flag %in% read_in_code, "code", "none"))
 
 settled <- c(verified = "print", inferred = "print-inferred")
 

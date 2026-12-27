@@ -130,6 +130,9 @@ is_d66 <- function(x) !is.na(x) & x == floor(x) & (x %/% 10) %in% 1:6 & (x %% 10
 #' package does not follow), `print-open` (a reading at a point that the print
 #' leaves open) and `none`. `held_by` names the other sources that decide for the
 #' choice, from [rule_holders], and `label` puts standing and sources in words.
+#' `effect` is `code` where a function reads the point and `none` where none
+#' does: at such a point the package plays its default whatever is chosen, and
+#' the label of another choice says so.
 #'
 #' @param state A game, or `NULL` for the readings of the package.
 #' @param ... Named choices such as `F13 = "A"`. Where the ruling is a number,
@@ -181,7 +184,10 @@ label_rulings <- function(table) {
   label <- unname(standing_labels[standing])
   named <- !is.na(held) & !standing %in% c("print", "print-inferred")
   label[named] <- paste0(label[named], ": ", held[named])
-  mutate(table, standing = standing, held_by = held, label = label)
+  effect <- rule_points$effect[match(table$flag, rule_points$flag)]
+  unplayed <- effect == "none" & !is.na(table$choice) & !table$choice %in% table$default
+  label[unplayed] <- paste0(label[unplayed], " (not played: no function reads this point)")
+  mutate(table, standing = standing, held_by = held, effect = effect, label = label)
 }
 
 #' @rdname rulings
@@ -235,8 +241,9 @@ local_rulings <- function(choices = list(), frame = parent.frame()) {
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
 
-resolved_rulings <- function(state) {
+resolved_rulings <- function(state, played = FALSE) {
   table <- rulings(state)
+  if (played) table <- filter(table, .data$effect == "code")
   set_names(table$choice, table$flag)
 }
 
