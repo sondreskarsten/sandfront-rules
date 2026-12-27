@@ -1823,17 +1823,53 @@ random_orders <- list(
   }
 )
 
-pool_site <- function(state, pool, first = character(), fits = NULL) {
+pool_site <- function(state, pool, first = character(), fits = NULL, anywhere = TRUE) {
   side <- pool$side
   own <- unique(c(combat_units(state, side)$hex, dumps_of(state, side)$hex))
   fields <- state$works$hex[state$works$kind %in% air_facilities & state$works$side == side]
   towns <- state$map$hexes$hex[state$map$hexes$place %in% c("major city", "village")]
-  sites <- unique(c(own, fields, towns, unlist(setup_area(pool$area)$hexes)))
+  whole <- area_hexes(state, pool)
+  sites <- unique(c(intersect(c(own, fields, towns), whole), unlist(setup_area(pool$area)$hexes)))
   sites <- setdiff(sites[on_map(sites)], active_units(state, other_side(side))$hex)
   if (pool$area %in% boxes) return(pool$area)
   if (!is.null(fits)) sites <- intersect(sites, fits)
   sites <- pick_some(sites, length(sites))
-  detect(sites[order(!sites %in% first)], \(hex) isTRUE(pool_hex_ok(state, pool, hex))) %||% character()
+  others <- if (anywhere) setdiff(whole, c(sites, active_units(state, other_side(side))$hex)) else character()
+  if (!is.null(fits)) others <- intersect(others, fits)
+  detect(c(sites[order(!sites %in% first)], pick_some(others, length(others))), \(hex) isTRUE(pool_hex_ok(state, pool, hex))) %||% character()
+}
+
+minefield_ground <- function(map) {
+  kinds <- distinct(map$hexes, .data$terrain, .data$place)
+  fit <- map_lgl(seq_len(nrow(kinds)), \(i) construction_site_ok("minefield", kinds$terrain[i], kinds$place[i]))
+  semi_join(map$hexes, kinds[fit, ], by = c("terrain", "place"))$hex
+}
+
+# The hexes worth trying for a pool: the whole map where its area is not a list, a circle or a set of maps.
+area_hexes <- function(state, pool) {
+  area <- setup_area(pool$area)
+  hexes <- state$map$hexes$hex
+  if (str_detect(coalesce(pool$special, ""), "^or maps")) {
+    free <- stringr::str_match_all(pool$special, "([A-E]) (\\d+)")[[1]]
+    open <- free[get_mark(state, paste(pool$side, pool$pool, free[, 2]), "free sites") < as.numeric(free[, 3]), 2]
+    return(hexes[str_sub(hexes, 1, 1) %in% open])
+  }
+  switch(area$kind,
+    within = hexes[reduce(map(area$centre, \(centre) hex_distance(hexes, centre)), pmin) <= area$radius],
+    maps = hexes[str_sub(hexes, 1, 1) %in% area$maps],
+    hex = ,
+    hexes = area$hexes,
+    hexes
+  )
+}
+
+# The orders for the first pool that can be placed now: one pool without a place does not hold up the others.
+first_pool <- function(pools, orders) {
+  for (i in seq_len(nrow(pools))) {
+    found <- orders(pools[i, ])
+    if (length(found) > 0) return(found)
+  }
+  list()
 }
 
 starting_loads <- function(state) {
@@ -1895,12 +1931,14 @@ setup_orders <- list(
     list()
   },
   works = function(state) {
-    pools <- filter(state$setup_pools, !.data$kind %in% c("dump", "supplies", "trucks", "first line", "supply unit", "depot"), .data$real > 0)
-    if (nrow(pools) == 0) return(list())
-    pool <- pools[1, ]
-    coast <- if (pool$kind %in% c("flying boat basin", "alighting area")) state$map$hexes$coastal %in% TRUE else TRUE
-    free <- setdiff(state$map$hexes$hex[coast], state$works$hex[state$works$kind == pool$kind])
-    map(pool_site(state, pool, fits = free), \(hex) order_of("place_setup_work", pool$side, pool$pool, hex))
+    pools <- filter(state$setup_pools, !.data$kind %in% c("dump", "supplies", "trucks", "first line", "supply unit", "depot"), .data$real + .data$dummy > 0)
+    first_pool(pools, \(pool) {
+      coast <- if (pool$kind %in% c("flying boat basin", "alighting area")) state$map$hexes$coastal %in% TRUE else TRUE
+      taken <- state$works$hex[state$works$kind %in% c(pool$kind, paste("dummy", pool$kind))]
+      free <- setdiff(state$map$hexes$hex[coast], taken)
+      if (pool$kind == "minefield") free <- intersect(free, c(minefield_ground(state$map), setup_area(pool$area)$hexes))
+      map(pool_site(state, pool, fits = free), \(hex) order_of("place_setup_work", pool$side, pool$pool, hex, dummy = pool$real < 1))
+    })
   },
   pools = function(state) {
     supplies <- c("ammunition", "fuel", "stores", "water")
@@ -1913,46 +1951,46 @@ setup_orders <- list(
         .data$pool == "map D dumps" ~ pmin(.data$real, 4 - get_mark(state, "axis ten dumps", "real")),
         TRUE ~ .data$real)) |>
       filter(.data$real + .data$dummy > 0)
-    if (nrow(pools) == 0) return(list())
-    pool <- pools[1, ]
-    fields <- state$works$hex[state$works$kind %in% air_facilities]
-    if (pool$real < 1) return(map(pool_site(state, pool, fits = setdiff(state$map$hexes$hex, fields)), \(hex) order_of("place_setup_dump", pool$side, pool$pool, hex, dummy = TRUE)))
-    whole <- pool$real == 1 && is.na(pool$max_pct) && is.na(pool$min_pct)
-    part <- floor(unlist(pool[supplies]) / pool$real)
-    amounts <- if (whole) list() else as.list(part)
-    map(pool_site(state, pool), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
+    first_pool(pools, \(pool) {
+      fields <- state$works$hex[state$works$kind %in% air_facilities]
+      if (pool$real < 1) return(map(pool_site(state, pool, fits = setdiff(state$map$hexes$hex, fields)), \(hex) order_of("place_setup_dump", pool$side, pool$pool, hex, dummy = TRUE)))
+      whole <- pool$real == 1 && is.na(pool$max_pct) && is.na(pool$min_pct)
+      part <- floor(unlist(pool[supplies]) / pool$real)
+      amounts <- if (whole) list() else as.list(part)
+      map(pool_site(state, pool), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
+    })
   },
   supply_units = function(state) {
     pools <- filter(state$setup_pools, .data$kind %in% c("supply unit", "depot"), .data$real + .data$dummy > 0)
-    if (nrow(pools) == 0) return(list())
-    pool <- pools[1, ]
-    dummy <- pool$real < 1
-    kind <- if (dummy) "dummy supply unit" else pool$kind
-    full <- state$map$hexes$hex[state$map$hexes$hex %in% state$supplies$hex]
-    full <- full[!map_lgl(full, \(hex) supply_stack_ok(state, hex, kind) && get_mark(state, paste(pool$side, pool$pool, hex), "supply units placed") < pool$per_hex)]
-    if (pool$special %in% "four in the rear" && get_mark(state, paste(pool$side, pool$pool), "supply units in the rear") > 3) full <- union(full, state$map$hexes$hex[str_sub(state$map$hexes$hex, 1, 1) != "D"])
-    map(pool_site(state, pool, fits = setdiff(state$map$hexes$hex, full)), \(hex) order_of("place_setup_supply_unit", pool$side, pool$pool, hex, dummy = dummy))
+    first_pool(pools, \(pool) {
+      dummy <- pool$real < 1
+      kind <- if (dummy) "dummy supply unit" else pool$kind
+      full <- state$map$hexes$hex[state$map$hexes$hex %in% state$supplies$hex]
+      full <- full[!map_lgl(full, \(hex) supply_stack_ok(state, hex, kind) && get_mark(state, paste(pool$side, pool$pool, hex), "supply units placed") < pool$per_hex)]
+      if (pool$special %in% "four in the rear" && get_mark(state, paste(pool$side, pool$pool), "supply units in the rear") > 3) full <- union(full, state$map$hexes$hex[str_sub(state$map$hexes$hex, 1, 1) != "D"])
+      map(pool_site(state, pool, fits = setdiff(state$map$hexes$hex, full)), \(hex) order_of("place_setup_supply_unit", pool$side, pool$pool, hex, dummy = dummy))
+    })
   },
   supplies = function(state) {
     supplies <- c("ammunition", "fuel", "stores", "water")
     pools <- filter(state$setup_pools, .data$kind == "supplies", rowSums(pick(all_of(.env$supplies))) > 0)
-    if (nrow(pools) == 0) return(list())
-    pool <- pools[1, ]
-    bases <- unique(state$planes$base[state$planes$side == pool$side])
-    left <- unlist(pool[supplies])
-    part <- pmin(left, ceiling(get_mark(state, paste(pool$side, pool$pool, supplies), "pool total", left) / 4))
-    map(pool_site(state, pool, bases), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), as.list(pmin(left, part)))))
+    first_pool(pools, \(pool) {
+      bases <- unique(state$planes$base[state$planes$side == pool$side])
+      left <- unlist(pool[supplies])
+      part <- pmin(left, ceiling(get_mark(state, paste(pool$side, pool$pool, supplies), "pool total", left) / 4))
+      map(pool_site(state, pool, bases), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), as.list(pmin(left, part)))))
+    })
   },
   trucks = function(state) {
     pools <- filter(state$setup_pools, .data$kind == "trucks", .data$light + .data$medium + .data$heavy > 0)
-    if (nrow(pools) == 0) return(list())
-    pool <- pools[1, ]
-    dumps <- dumps_of(state, pool$side)$hex
-    left <- unlist(pool[c("light", "medium", "heavy")])
-    part <- pmin(left, ceiling(left / 4), c(10, 30, 10))
-    if (sum(part) == 0) part <- left
-    if (!state$options$logistics) return(map(pool_site(state, pool, supply_units(state, pool$side)$hex), \(hex) order_of("place_setup_trucks", pool$side, pool$pool, hex, unname(part))))
-    map(pool_site(state, pool, dumps), \(hex) order_of("place_setup_trucks", pool$side, pool$pool, hex, unname(part), cargo_plan(part, c(ammunition = Inf, fuel = Inf, stores = Inf, water = Inf))))
+    first_pool(pools, \(pool) {
+      dumps <- dumps_of(state, pool$side)$hex
+      left <- unlist(pool[c("light", "medium", "heavy")])
+      part <- pmin(left, ceiling(left / 4), c(10, 30, 10))
+      if (sum(part) == 0) part <- left
+      if (!state$options$logistics) return(map(pool_site(state, pool, supply_units(state, pool$side)$hex, anywhere = FALSE), \(hex) order_of("place_setup_trucks", pool$side, pool$pool, hex, unname(part))))
+      map(pool_site(state, pool, dumps, anywhere = FALSE), \(hex) order_of("place_setup_trucks", pool$side, pool$pool, hex, unname(part), cargo_plan(part, c(ammunition = Inf, fuel = Inf, stores = Inf, water = Inf))))
+    })
   },
   first_line = function(state) {
     pools <- filter(state$setup_pools, .data$kind == "first line", .data$light + .data$medium + .data$heavy > 0)

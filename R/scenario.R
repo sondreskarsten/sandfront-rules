@@ -1381,6 +1381,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
     }
     for (label in names(convoys)) {
       if (!is.list(convoys[[label]]) || is.null(convoys[[label]]$medium)) next
+      # 62.34: this entry is the most of the listed trucks that may start near Tobruk, not trucks of its own.
+      if (str_starts(label, "max_within")) next
       airfield <- str_detect(label, "air facilit")
       if (airfield && !air) next
       add(side, paste("trucks:", label), "trucks", if (!air && number == 2) "61.71" else cases$trucks[[side]], truck_area(label), trucks = convoys[[label]],
@@ -1494,8 +1496,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
 #' `place_setup_work()` places fortifications, air facilities, repair facilities
 #' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
-#' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex must be one where a
-#' minefield could be built. `setup_open_items()` lists what must still be done,
+#' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not
+#' list by number must be one where a minefield could be built. `setup_open_items()` lists what must still be done,
 #' and `require_setup_complete()` stops play until all dumps are placed (61.36).
 #' All of them stop with a rule violation once play has begun (59.2).
 #'
@@ -1863,7 +1865,7 @@ place_setup_work <- function(state, side = "commonwealth", pool = "fortification
   require_rule(if (dummy) spec$dummy >= 1 else spec$real >= 1, spec$case, "Nothing of that kind is left in this pool.")
   kind <- if (dummy) paste("dummy", spec$kind) else spec$kind
   require_rule(!any(state$works$hex == hex & state$works$kind %in% c(spec$kind, paste("dummy", spec$kind))), spec$case, paste("There is one in", hex, "already."))
-  if (spec$kind == "minefield" && hex %in% state$map$hexes$hex) {
+  if (spec$kind == "minefield" && hex %in% state$map$hexes$hex && !hex %in% setup_area(spec$area)$hexes) {
     place <- state$map$hexes[match(hex, state$map$hexes$hex), ]
     require_rule(construction_site_ok(kind, place$terrain, place$place, place$coastal), "63.77", paste("No minefield can be built in", hex))
   }
