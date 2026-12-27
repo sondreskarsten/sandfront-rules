@@ -66,7 +66,8 @@ A game, or a tibble for \code{legal_moves()}.
 \code{move_unit()} moves a unit and all that is attached to it along a path of hexes
 that touch each other (8.0, 8.13). It charges capability points, breakdown
 points, disorganization and fuel, and stops the game with a \code{rule_violation} if
-a rule forbids the move.
+a rule forbids the move. In a strict game an attached unit moves with
+its parent; \code{\link[=detach_unit]{detach_unit()}} lets it go alone (19.12, 19.43).
 }
 \details{
 Units move by choice only in a movement segment, or as a retreat before

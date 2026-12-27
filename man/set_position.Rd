@@ -84,7 +84,8 @@ order of the hex.}
 \item{capture_rolls}{Dice for the attacker's and the defender's captured share.}
 
 \item{retreat_path}{Path of a forced retreat, \code{NULL} for the cheapest one, or
-\code{character()} to stand and take the extra losses.}
+\code{character()} to stand and take the extra losses. A stack that does not fit
+where it goes splits by formation; the part without room stands (9.35).}
 
 \item{attacker_losses, defender_losses}{Strength points the owner removes, a
 numeric vector named by unit such as \code{c(Fanti = 2, Cannoni = 1)}; \code{NULL} for
