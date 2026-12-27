@@ -800,3 +800,13 @@ test_that("42.41, 42.37: the sheets say who may be dropped, the counters who rid
   landed <- fly_mission(game, "KGzbV", "C2006", "transport") |> deliver_by_air("KGzbV", id)
   expect_equal(landed$units$hex[landed$units$unit_id == id], "C2006")
 })
+
+test_that("54.12: a dummy dump that is bombed is revealed, whatever the roll", {
+  game <- game_new(example_map(), air = TRUE, logistics = TRUE, strict = FALSE) |>
+    add_dump("C2005", "commonwealth", kind = "dummy") |>
+    add_planes("He. 111", 12, "C2009", "German", "KG 26") |>
+    fly_mission("KG 26", "C2005", "bomb") |>
+    drop_bombs("KG 26", "dump", roll = 11)
+  expect_false("dummy" %in% game$supplies$kind)
+  expect_true("54.12" %in% game$log$case)
+})

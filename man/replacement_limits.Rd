@@ -95,8 +95,10 @@ game-turn as evenly as can be over its operations stages (20.74).
 upgraded Commonwealth infantry battalion needs one infantry point and not two
 (20.77). \code{replacement_fits()} tells whether points of a class rebuild a unit:
 infantry points go to infantry, headquarters and engineers, guns to units of
-their kind and to infantry with heavy weapons, tanks to any tank unit and to
-recce units, recce points to recce units (19.64, 19.65).
+their kind, tanks to any tank unit and to recce units, recce points to recce
+units (19.64, 19.65). In a game the unit characteristics chart says more: which weapons
+an ID code takes and the most points of each, as eight anti-tank and three artillery
+points in one anti-tank battalion or one tank point in a headquarters (4.46).
 \code{replacement_battalions()} counts five points as a battalion (20.43, 20.45).
 \code{rebuild_cp()} is the cost of absorbing points for the unit and its parent
 (19.68, 20.48).

@@ -18,8 +18,10 @@
 #' upgraded Commonwealth infantry battalion needs one infantry point and not two
 #' (20.77). `replacement_fits()` tells whether points of a class rebuild a unit:
 #' infantry points go to infantry, headquarters and engineers, guns to units of
-#' their kind and to infantry with heavy weapons, tanks to any tank unit and to
-#' recce units, recce points to recce units (19.64, 19.65).
+#' their kind, tanks to any tank unit and to recce units, recce points to recce
+#' units (19.64, 19.65). In a game the unit characteristics chart says more: which weapons
+#' an ID code takes and the most points of each, as eight anti-tank and three artillery
+#' points in one anti-tank battalion or one tank point in a headquarters (4.46).
 #' `replacement_battalions()` counts five points as a battalion (20.43, 20.45).
 #' `rebuild_cp()` is the cost of absorbing points for the unit and its parent
 #' (19.68, 20.48).
@@ -224,6 +226,40 @@ rebuild_price <- function(state, me, class = "infantry") {
        fits = class == "infantry" && me$category == "recce" && !is.na(foot))
 }
 
+# 4.46: the weapons that the chart assigns to an ID code, with the most points of each.
+chart_lines <- function(me) {
+  row <- match(paste(me$nation, me$id_code), paste(unit_types$nation, unit_types$id_code))
+  lines <- if (!is.na(row)) unit_types$assignable[[row]]
+  if (NROW(lines) == 0) NULL else lines
+}
+
+on_chart_line <- function(line, class, model) {
+  heavy <- str_detect(model, "Heavy")
+  switch(line,
+    `light anti-air` = class == "anti-air" & !heavy,
+    `heavy anti-air` = class == "anti-air" & heavy,
+    `anti-air` = , `heavy anti-air 3 or light anti-air` = class == "anti-air",
+    `paradroppable artillery` = class == "artillery" & model %in% weapons$weapon[weapons$airdroppable %in% TRUE],
+    reconnaissance = class == "recce",
+    class == line
+  )
+}
+
+# Room for points of a weapon on the chart, or NA where the chart leaves the unit to its kind (19.64).
+chart_room <- function(me, own, class, model) {
+  lines <- chart_lines(me)
+  if (is.null(lines) || class == "infantry") return(NA_real_)
+  mine <- which(map_lgl(lines$class, \(line) any(on_chart_line(line, class, model))))
+  if (length(mine) == 0) return(0)
+  held <- sum(own$toe[map_lgl(seq_len(nrow(own)), \(i) on_chart_line(lines$class[mine[1]], own$class[i], own$model[i]))])
+  max(0, lines$max[mine[1]] - held)
+}
+
+takes_points <- function(state, me, source) {
+  room <- chart_room(me, strength_in(state, me$unit_id), source$class[1], source$model[1])
+  if (is.na(room)) replacement_fits(source$class[1], me$category) else room > 0
+}
+
 # 4.46: a tank regiment of the Commonwealth with American tanks only is full at nine points.
 toe_limit <- function(me, own, model) {
   most <- unit_types$max_toe_us_tanks[unit_types$nation == me$nation & unit_types$id_code %in% me$id_code]
@@ -246,11 +282,9 @@ split_by_stage <- function(points = 20, stages = 3) points %/% stages + as.numer
 #' @export
 replacement_fits <- function(class = "infantry", category = "infantry") {
   case_when(
-    category == "headquarters" ~ TRUE,
-    class == "infantry" ~ category %in% c("infantry", "engineer"),
+    class == "infantry" ~ category %in% c("infantry", "engineer", "headquarters"),
     class == "tank" ~ category %in% c("tank", "recce"),
     class == "recce" ~ category == "recce",
-    category == "infantry" ~ TRUE,
     class %in% c("artillery", "gun") ~ category == "artillery",
     .default = class == category
   )

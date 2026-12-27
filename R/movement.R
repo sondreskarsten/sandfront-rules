@@ -297,6 +297,7 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   require_released(state, me$unit_id)
   require_not_training(state, me)
   require_garrison_freed(state, me)
+  require_ashore(state, me)
   cpa <- unit_cpa(state, me$unit_id)
   mover <- unit_mover(state, me$unit_id)
   if (!convoy && state$options$strict) {
@@ -1302,7 +1303,9 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   coastal <- is_coastal_group(me)
   require_rule(points <= coastal_points_left(state, me, source$class[1]), "19.61", paste(me$name, "takes one anti-air point in an operations stage and no artillery points."))
-  require_rule(coastal || replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
+  room <- if (coastal) NA else chart_room(me, strength_in(state, me$unit_id), source$class[1], source$model[1])
+  require_rule(is.na(room) || room >= points, "4.46", paste(me$name, "has room for", room, "points of", source$model[1]))
+  require_rule(coastal || !is.na(room) || replacement_fits(source$class[1], me$category) || rebuild_price(state, me, source$class[1])$fits, "19.64", paste(me$name, "cannot use", source$class[1], "points."))
   commando <- commando_kind(me$name)
   special <- !is.na(commando) && source$class[1] == "infantry"
   special_case <- if (special) c(Layforce = "27.76", SAS = "27.89")[[commando]]

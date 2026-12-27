@@ -18,7 +18,7 @@ add_ship(
   hex = "Alexandria"
 )
 
-sail(state, ship, hex, sea_hexes = 0)
+sail(state, ship, hex, sea_hexes = 0, commandos = NULL)
 
 bombard_from_sea(state, ship, target, roll = roll_d66())
 
@@ -41,6 +41,9 @@ move_by_sea(state, unit, from = "Alexandria", to = "Tobruk")
 
 \item{sea_hexes}{Distance from Alexandria in sea hexes.}
 
+\item{commandos}{Layforce, the SAS or both, by number or name: they go aboard in Alexandria as the ship is
+assigned, and are lost if it sinks before they land (30.36).}
+
 \item{target, unit}{Unit number or name.}
 
 \item{roll}{Two dice, 11 to 66.}
@@ -60,7 +63,8 @@ Alexandria, east of hexrow 29 on map B (30.15, 30.23), or back; a ship that
 leaves port loses the repair work done on it (30.37). From Alexandria it also takes
 a ship to Valletta, which holds five, and from there only back; the stage of the
 trip is neither time in port nor time at sea (30.18). A ship that fell below half its
-guns stays in port until it has more than half again (30.36). Ships are assigned
+guns stays in port until it has more than half again (30.36). \code{commandos} go aboard in
+Alexandria as the ship is assigned, and are lost if it sinks before they land (30.36, ruling F213). Ships are assigned
 before the harbour is attacked in the stage (30.43, 32.73). \code{bombard_from_sea()}
 fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
 the unit joins the combat record as barraged, the hex counts as barraged

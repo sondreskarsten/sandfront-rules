@@ -612,7 +612,7 @@ random_orders <- list(
       units <- filter(active_units(state, side), .data$hex == from$hex, .data$nation == from$nation, .data$category != "replacement", is.na(commando_kind(.data$name)))
       gone <- pick_rows(state$units, which(!state$units$active & state$units$nation == from$nation & get_mark(state, state$units$unit_id, "eliminated") > 0))
       units <- bind_rows(units, gone[gone$category == "engineer" | is_small_unit(gone), ])
-      units <- units[map_lgl(units$category, \(category) replacement_fits(source$class[1], category)), ]
+      units <- units[map_lgl(seq_len(nrow(units)), \(i) takes_points(state, units[i, ], source)), ]
       units <- units[map_lgl(seq_len(nrow(units)), \(i) {
         price <- rebuild_price(state, units[i, ], source$class[1])
         price$guns == 0 && price$points <= source$toe[1]
@@ -962,7 +962,10 @@ random_orders <- list(
     coast <- state$map$hexes$hex[state$map$hexes$coastal %in% TRUE & hex_xy(state$map$hexes$hex)$x >= hex_xy("B0129")$x]
     near <- setdiff(coast[coast %in% unlist(map(foes, hex_neighbours))], foes)
     if (length(near) == 0 || ship$hex == "Valletta" || !ship_may_sail(ship$gun, ship$current, ship$in_port, ship$at_sea, ship$hex, get_mark(state, ship$ship, "below half") > 0)) return(list())
-    list(order_of("sail", ship$ship, pick_some(near), sea_hexes = 60))
+    waiting <- filter(active_units(state, side), commando_kind(.data$name) %in% "Layforce", .data$hex %in% c("Alexandria", port_hexes("Alexandria")),
+                      .data$light + .data$medium + .data$heavy == 0, is.na(.data$attached_to))
+    waiting <- waiting$unit_id[turns_in_port(state, waiting$unit_id) >= 1]
+    list(order_of("sail", ship$ship, pick_some(near), sea_hexes = 60, commandos = if (ship$hex == "Alexandria" && length(waiting) > 0) waiting))
   },
   transfer_planes = function(state, side) {
     if (side == "axis" && !bomber_shares_ok(state)) {
@@ -1313,7 +1316,7 @@ random_orders <- list(
     fields <- setdiff(state$works$hex[state$works$side == "axis" & state$works$kind %in% air_facilities & on_map(state$works$hex)], controlled_hexes(state, "axis"))
     fields <- fields[hex_terrain(state$map, fields) %in% c("clear", "gravel", "desert")]
     if (commando_kind(me$name) == "SAS" && length(fields) > 0) return(list(order_of("land_commandos", me$unit_id, pick_some(fields), by = "air")))
-    ships <- state$ships$hex[state$ships$type != "SG" & state$ships$current > 0]
+    ships <- state$ships$hex[state$ships$type != "SG" & state$ships$current > 0 & map_lgl(state$ships$ship, \(ship) me$unit_id %in% commandos_aboard(state, ship))]
     coast <- setdiff(state$map$hexes$hex[state$map$hexes$coastal %in% TRUE & !state$map$hexes$terrain %in% "swamp" & state$map$hexes$hex %in% ships], foes)
     if (length(coast) == 0 || !me$hex %in% base) return(list())
     list(order_of("land_commandos", me$unit_id, pick_some(coast), 50, "sea"))
@@ -1617,7 +1620,7 @@ random_orders <- list(
     crowded <- !map_lgl(spare$hex, \(hex) stack_ok(state, hex, 1))
     units <- filter(free_units(state, side), !.data$category %in% non_combat)
     units <- units[map_dbl(units$unit_id, \(id) sum(strength_in(state, id)$toe)) < units$max_toe, ]
-    wanted <- map(seq_len(nrow(spare)), \(i) if (trained[i]) unique(units$hex[units$nation == spare$nation[i] & replacement_fits(lots$class[i], units$category)]) else
+    wanted <- map(seq_len(nrow(spare)), \(i) if (trained[i]) unique(units$hex[units$nation == spare$nation[i] & map_lgl(seq_len(nrow(units)), \(j) takes_points(state, units[j, ], lots[i, ]))]) else
       if (crowded[i] && side == "commonwealth") hexes_of("Helwan"))
     # 9.14, 20.46, 20.76: arrivals take room in Cairo and Alexandria, and points leave in the truck convoy phase only.
     cities <- if (side == "commonwealth") c(hexes_of("Cairo"), hexes_of("Alexandria"))

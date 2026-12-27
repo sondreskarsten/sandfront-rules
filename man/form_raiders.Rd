@@ -203,7 +203,8 @@ commandos <- game_new(example_map(), turn = 20, strict = FALSE) |>
   add_custom_unit("Special Air Service Bde", "Commonwealth", "C2004",
     strength_of("m", 4, "Commonwealth"))
 commando_in_supply(commandos, layforce)
-ashore <- add_ship(commandos, "Ajax", "CA", 4, 8, hex = "C2305") |>
+ashore <- add_ship(commandos, "Ajax", "CA", 4, 8) |>
+  sail("Ajax", "C2305", sea_hexes = 60, commandos = layforce) |>
   land_commandos(layforce, "C2305", sea_hexes = 60)
 commando_in_supply(ashore, layforce)
 home <- reembark_commandos(ashore, layforce)

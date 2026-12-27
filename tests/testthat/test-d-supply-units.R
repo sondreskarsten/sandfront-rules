@@ -380,3 +380,18 @@ test_that("47.35: with the air game the flight takes transport planes", {
   expect_equal(tail(flown$log$case, 1), "47.35")
   expect_error(fly_supply_unit(game, "S2", "C2006", planes = 19), class = "rule_violation")
 })
+
+test_that("32.12: a supply unit is a supply dump for raiders (27.55) and bombers (41.35)", {
+  game <- game_new(example_map(), strict = FALSE, logistics = FALSE) |>
+    add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
+    form_raiders("Cars", "LRDG") |>
+    add_supply_unit("C2004", "axis", name = "A1")
+  left <- function(state) unlist(filter(state$supplies, .data$holder %in% "A1")[c("ammunition", "fuel")])
+  expect_equal(left(raid_hex(game, "LRDG 1", "C2004", "dump", roll = 1)), c(ammunition = 36, fuel = 54))
+  expect_equal(left(raid_hex(game, "LRDG 1", "C2004", "dump", roll = 3)), c(ammunition = 40, fuel = 60))
+  expect_equal(left(hit_target(game, "C2004", "dump", 20, "axis")), c(ammunition = 32, fuel = 48))
+  expect_false("A1" %in% hit_target(game, "C2004", "dump", 100, "axis")$supplies$holder)
+  decoy <- add_supply_unit(game, "C2005", "axis", name = "A2") |> add_supply_unit("C2005", "axis", name = "A3")
+  decoy <- add_supply_unit(decoy, "C2002", "axis", "dummy supply unit", name = "D1")
+  expect_false("D1" %in% raid_hex(decoy, "LRDG 1", "C2002", "dump", roll = 1)$supplies$holder)
+})

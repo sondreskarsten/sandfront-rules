@@ -221,6 +221,8 @@ test_that("10.29: a non-combat unit without strength alone in an enemy zone of c
   taken <- move_unit(game, "Brigade", c("C2307", "C2306"))
   expect_false(taken$units$active[1])
   expect_true("10.29" %in% taken$log$case)
+  expect_equal(taken$prisoners$points, 1)
+  expect_equal(taken$prisoners$nation, "Commonwealth")
   guarded <- add_custom_unit(game, "Tanks", "Commonwealth", "C2205", strength_of("Matilda Mk.II", 4))
   kept <- move_unit(guarded, "Brigade", c("C2307", "C2306"))
   expect_true(kept$units$active[1])

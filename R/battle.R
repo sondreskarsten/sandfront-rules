@@ -1169,6 +1169,7 @@ surrender_units <- function(state, units, captor = "commonwealth", destroy_first
   for (unit in units) {
     me <- unit_of(state, unit)
     table <- strength_in(state, me$unit_id) |> filter(.data$toe > 0)
+    if (me$category == "headquarters" && nrow(table) == 0) state <- capture(state, me$hex, captor, me$nation, me$name, "headquarters", 1)
     for (i in seq_len(nrow(table))) {
       foot <- table$class[i] %in% on_foot
       toe <- table$toe[i]
