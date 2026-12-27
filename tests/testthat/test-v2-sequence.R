@@ -135,6 +135,15 @@ test_that("35.14 (R2-L-34): the ground support units draw their upkeep at the ta
   expect_equal(tail(game_log(dry)$case, 1), "35.14")
 })
 
+test_that("35.14, F162: under reading B a ground support unit owes fuel and water at the strategic maintenance too", {
+  game <- v2_airfield() |> add_dump("C2002", "commonwealth", fuel = 20, stores = 10, water = 20)
+  left <- function(state) {
+    held <- stock(advance_to(state, "strategic maintenance"), "C2002", "commonwealth")
+    c(held$fuel, held$water, held$stores)
+  }
+  expect_equal(left(game) - left(set_rulings(game, F162 = "B")), c(1, 1, 0))
+})
+
 test_that("30.25 (V275, R2-L-02): a ship that bombarded is in Alexandria when the stage ends", {
   game <- game_new(example_map(), turn = 50, strict = FALSE) |>
     add_custom_unit("Foot", "Italian", "C2305", strength_of("s", 6, "Italian")) |>

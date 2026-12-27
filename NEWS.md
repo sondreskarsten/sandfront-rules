@@ -16,6 +16,9 @@
 
 ## Rule corrections and new rule functions
 
+* Two more open points are read by the functions. Under ruling F120 reading B forward guns of the phasing player that
+  took no part in an assault take no vulnerability losses (15.84, 12.17). Under F162 reading B a ground support unit
+  owes fuel and water at the strategic maintenance too (35.14). The defaults are unchanged.
 * The Axis runs trains on the captured railway in the naval convoy stage, once a game-turn (54.43). `rail_supplies()`,
   `rail_move()` and the simulated player did so in its truck convoy movement phase of each operations stage. The case, read
   again on the scan, says "Convoy Stage", and everywhere else a convoy stage is the naval one. The print does not settle it

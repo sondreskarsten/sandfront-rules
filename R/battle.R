@@ -1031,6 +1031,8 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   lost_a <- assault_loss_points(result$attacker_loss, raw_a + lent_points(state, by_hex, attacker_losses), "attacker", recce_probe = recce_probe)
   lost_d <- assault_loss_points(result$defender_loss, total_d + lent_points(state, whole, defender_losses), "defender", result$overrun, short)
   near_guns <- filter(state$units, .data$active, .data$side == .env$side, .data$hex %in% from, .data$category %in% forward_gun_kinds(), !is_back(state$units))
+  # 15.84(b), 12.17, F120: under reading B forward guns of the phasing player that took no part pay nothing.
+  if (ruling("F120") == "B") near_guns <- filter(near_guns, .data$unit_id %in% units$unit_id)
   far_guns <- filter(fighting, .data$category %in% forward_gun_kinds(), !is_back(fighting) | result$overrun)
   before_a <- toe_in(state, union(units$unit_id, near_guns$unit_id))
   before_d <- toe_in(state, fighting$unit_id)

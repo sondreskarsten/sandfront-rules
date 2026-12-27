@@ -322,6 +322,15 @@ test_that("15.84, F119: forward anti-tank guns take the losses under A and not u
   expect_equal(toe_of(fight(set_rulings(game, F119 = "B")), "Cannoni"), 6)
 })
 
+test_that("15.84, F120: forward guns of the phasing player that took no part pay under A and not under B", {
+  game <- melee() |> add_custom_unit("Gunners", "Commonwealth", "C2003", guns())
+  fight <- \(state) close_assault(state, c("Riflemen", "Sappers"), "C2004", attacker_roll = 11, defender_roll = 66, morale_rolls = c(11, 11))
+  expect_lt(toe_of(fight(game), "Gunners"), 6)
+  other <- fight(set_rulings(game, F120 = "B"))
+  expect_equal(toe_of(other, "Gunners"), 6)
+  expect_equal(toe_of(other, "Riflemen"), toe_of(fight(game), "Riflemen"))
+})
+
 test_that("15.88: a unit at cohesion -17 surrenders when assaulted", {
   game <- melee() |> edit_unit("Fanti", cohesion = -17) |> edit_unit("Cannoni", cohesion = -17)
   fought <- close_assault(game, "Riflemen", "C2004")

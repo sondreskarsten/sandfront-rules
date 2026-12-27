@@ -371,6 +371,8 @@ enter_step <- function(state, rolls, recall = NULL) {
     initiative = start_initiative(state, rolls, recall),
     `convoy schedule` = monthly_losses(state),
     `air maintenance` = supply_sgsus(state),
+    # 35.14, F162: under reading B the ground support units owe their fuel and water at the strategic maintenance too.
+    `strategic maintenance` = if (ruling("F162") == "B") supply_sgsus(state) else state,
     declaration = {
       state <- mark_rommel_stack(stage_events(state))
       state$clock$player_a <- NA_character_
