@@ -59,7 +59,7 @@ non_combat <- c("truck", "sgsu", "engineer", "construction", "headquarters", "re
 
 combat_units <- function(state, side = NULL, hex = NULL) {
   units <- state$units
-  found <- units$active & (!units$category %in% non_combat | (unit_facts(state)$size > 1 & units$category != "truck"))
+  found <- units$active & (!units$category %in% non_combat | (unit_facts(state)$fighters & units$category != "truck"))
   if (!is.null(side)) found <- found & units$side == side
   if (!is.null(hex)) found <- found & units$hex %in% hex
   pick_rows(units, which(found))
@@ -307,7 +307,7 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
     require_rule(me$near_enemy || me$released || me$reserve == 1 || free, "8.23", paste(me$name, "is not within two hexes of an enemy."))
     require_rule(get_mark(state, me$unit_id, "stopped") == 0, "10.23", paste(me$name, "entered an enemy zone of control in this segment."))
   }
-  fixed <- pick_rows(state$units, which(state$units$unit_id %in% carried_with(state, me$unit_id) & is_emplaced(state$units)))
+  fixed <- pick_rows(state$units, which(state$units$unit_id %in% carried_with(state, me$unit_id) & is_emplaced(state$units) & keeps_emplaced(state$units, state$strength)))
   require_rule(nrow(fixed) == 0, "3.4", paste(paste(fixed$name, collapse = ", "), "has emplaced guns, which never move."))
   require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II."))
   require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
@@ -415,10 +415,11 @@ require_ammunition_in_zone <- function(state, me, ids, hexes) {
 step_movers <- function(state, id, mover = unit_mover(state, id)) {
   ids <- carried_with(state, id)
   if (any(unit_symbol(ids) %in% c("mcinf", "mcrec"))) mover <- unique(c(mover, "motorcycle"))
-  if (!mover[1] %in% "foot") return(mover)
   units <- pick_rows(state$units, match(ids, state$units$unit_id))
+  # 8.37: light trucks never enter the desert, whatever goes with them.
+  if (!mover[1] %in% "foot") return(unique(c(mover, if (sum(units$light) > 0) "light truck")))
   driven <- state$strength$unit_id %in% ids & state$strength$toe > 0 & !is.na(state$strength$bar)
-  unique(c(mover, if (sum(units$medium + units$heavy) > 0) "truck" else if (any(driven)) "motorized" else if (sum(units$light) > 0) "light truck"))
+  unique(c(mover, if (sum(units$medium + units$heavy) > 0) "truck" else if (any(driven)) "motorized", if (sum(units$light) > 0) "light truck"))
 }
 
 full_path <- function(me, path) {
@@ -456,6 +457,12 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
     full <- crowded_roads(state, me$unit_id, tail(path, -1)[routes %in% c("road", "track")])
     require_rule(length(full) == 0, "9.33", paste0("The road or track in ", full[1], " is full; ", me$name, " must go round off the road."))
   }
+  # 9.34: the parts of a formation that split up in this stage count together on a road.
+  whole <- split_from(state, me$unit_id)
+  if (mover != "foot" && any(state$marks$mark == "split from" & state$marks$value == whole)) {
+    own <- stack_points(state, me$hex, road = TRUE, units = with_attached(state, me$unit_id))
+    for (there in tail(path, -1)[routes %in% c("road", "track")]) state <- add_mark(state, whole, paste("parts through", there), own)
+  }
   mines <- minefields_for(state, me$side)
   moves_as <- step_movers(state, me$unit_id, mover)
   cost <- path_cost(state$map, path, moves_as, state$weather, mines, engineers, cpa, off_road)
@@ -477,7 +484,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   state$units$engaged[rows] <- FALSE
   state$units$moved_now[rows] <- TRUE
   state <- note_storm(state, ids, path, cost)
-  state <- add_light_bp(state, ids, path, routes, tail(moves_as, 1))
+  state <- add_light_bp(state, ids, path, routes, if (moves_as[1] == "foot") tail(moves_as, 1) else moves_as[1])
   if (steps > 1) state <- set_mark(state, ids, "off road", as.numeric(!tail(routes, 1) %in% c("road", "track")), "game")
   if (tail(path, 1) %in% hostile) state <- set_mark(state, ids, "stopped", 1, "segment")
   state <- carry_cargo(state, ids, tail(path, 1))
@@ -643,12 +650,15 @@ capture_helpless <- function(state, me, to) {
   if (!is_phasing(state, me$side)) return(state)
   near <- pick_rows(state$units, which(state$units$active & state$units$side != me$side & state$units$hex %in% hex_neighbours(to) &
                                          is.na(state$units$attached_to) & state$units$category %in% setdiff(non_combat, "raider")))
-  near <- near[map_lgl(near$unit_id, \(id) length(with_attached(state, id)) == 1 && raw_points(strength_in(state, id), "close_assault_defense", TRUE) == 0), ]
+  near <- near[map_lgl(near$unit_id, \(id) {
+    ids <- with_attached(state, id)
+    all(state$units$category[match(ids, state$units$unit_id)] %in% setdiff(non_combat, "raider")) && raw_points(strength_in(state, ids), "close_assault_defense", TRUE) == 0
+  }), ]
   if (nrow(near) == 0) return(state)
   guarded <- unique(combat_units(state, other_side(me$side))$hex)
   taken <- filter(near, !.data$hex %in% guarded, .data$hex %in% controlled_hexes(state, me$side))
   if (nrow(taken) == 0) return(state)
-  surrender_units(state, taken$unit_id, me$side) |>
+  surrender_units(state, unlist(map(taken$unit_id, \(id) with_attached(state, id))), me$side) |>
     note("10.29", paste(taken$name, collapse = ", "), " alone in an enemy zone of control: captured")
 }
 
@@ -837,6 +847,7 @@ fall_back <- function(state, unit, path = NULL, barred = FALSE) {
   clear <- all(map_lgl(pressing, \(h) hex_distance(tail(path, 1), h) >= hexes))
   require_rule(clear, "10.36", paste("The retreat must end", hexes, "hexes from the enemy."))
   require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "10.36", "The retreat may not pass through an enemy zone of control.")
+  require_rule(stack_ok(state, tail(path, 1), stack_points(state, me$hex, units = ids)), "9.35", paste(tail(path, 1), "has no room for", me$name))
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   state <- walk_path(state, me, path, unit_mover(state, me$unit_id), unit_cpa(state, me$unit_id), breaking, case = "10.36", chosen = FALSE)
   if (hexes < 3) return(state)
@@ -898,15 +909,21 @@ west_hexes <- function(map, index = map_index(map)) {
   index$west
 }
 
+split_from <- function(state, id) {
+  over <- get_mark(state, id, "split from")
+  if (over > 0) over else id
+}
+
 crowded_roads <- function(state, unit, hexes) {
   me <- unit_of(state, unit)
   ids <- with_attached(state, me$unit_id)
   own <- stack_points(state, me$hex, road = TRUE, units = ids)
+  whole <- split_from(state, me$unit_id)
   builders <- unlist(state$projects$units)
   keep(hexes, \(there) {
     others <- state$units$unit_id[which(state$units$active & state$units$hex == there & state$units$side == me$side & !state$units$unit_id %in% c(ids, builders))]
     on_road <- others[get_mark(state, others, "off road") == 0]
-    length(on_road) > 0 && !road_room(stack_points(state, there, road = TRUE, units = on_road), own)
+    length(on_road) > 0 && !road_room(stack_points(state, there, road = TRUE, units = on_road), own + get_mark(state, whole, paste("parts through", there)))
   })
 }
 
@@ -1037,7 +1054,10 @@ crowded_roads <- function(state, unit, hexes) {
 check_breakdowns <- function(state, unit, rolls = NULL) {
   local_rulings(state)
   require_step(state, "breakdown")
-  ids <- map(units_of(state, unit)$unit_id, \(id) with_attached(state, id)) |> unlist() |> unique()
+  roll_breakdowns(state, map(units_of(state, unit)$unit_id, \(id) with_attached(state, id)) |> unlist() |> unique(), rolls)
+}
+
+roll_breakdowns <- function(state, ids, rolls = NULL) {
   stack <- map(ids, \(id) stopped_vehicles(state, unit_of(state, id))) |> list_rbind()
   rows <- match(ids, state$units$unit_id)
   rows <- rows[on_map(state$units$hex[rows]) & needs_breakdown_check(state$units$bp[rows], state$units$bp_checked[rows])]
@@ -1262,6 +1282,7 @@ detach_unit <- function(state, unit, halts = c("unit", "parent")) {
     spend_cp(c(me$unit_id, over$unit_id), 1) |>
     set_units(me$unit_id, attached_to = NA_integer_) |>
     set_mark(me$unit_id, "detached from", over$unit_id, "segment") |>
+    set_mark(me$unit_id, "split from", over$unit_id, "stage") |>
     note("19.43", me$name, " is detached from ", over$name) |>
     disband_battle_group(over$unit_id)
   if (current_step(state)$key != "movement") return(state)
@@ -1310,8 +1331,12 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
   special <- !is.na(commando) && source$class[1] == "infantry"
   special_case <- if (special) c(Layforce = "27.76", SAS = "27.89")[[commando]]
   if (commando %in% "Layforce") require_rule(me$hex %in% c("Alexandria", hexes_of("Alexandria")), "27.76", paste(me$name, "takes replacements in Alexandria."))
+  require_rule(!source$class[1] == "tank" || !source$model[1] %in% "Scorpion" || "Scorpion" %in% strength_in(state, me$unit_id)$model, "23.15", "Scorpion points stay with the units that have them.")
+  require_rule(source$class[1] != "tank" || me$category != "recce" || source$model[1] %in% light_tanks || source$model[1] %in% strength_in(state, me$unit_id)$model,
+               "19.65", paste(me$name, "takes recce points or light tanks."))
   need <- if (special) training_stages("commando") else training_stages(if (source$class[1] %in% c("tank", "recce", "infantry")) source$class[1] else "gun")
-  require_rule(from$training >= need, special_case %||% "20.43", paste("The points need", need, "stages of training."))
+  drilled <- if (special) get_mark(state, from$unit_id, paste("trained with", me$unit_id)) else from$training
+  require_rule(drilled >= need, special_case %||% "20.43", paste("The points need", need, "stages of training."))
   own <- strength_in(state, me$unit_id)
   have <- sum(own$toe[!(me$category == "infantry" & me$nation == "Commonwealth" & own$class == "anti-tank")])
   most <- toe_limit(me, own, source$model[1])
@@ -1351,7 +1376,8 @@ absorb_replacements <- function(state, unit, replacement, points = 1, guns = NUL
 }
 
 historically_motorized <- function(units) {
-  unit_types$historically_motorized[match(paste(units$nation, units$id_code), paste(unit_types$nation, unit_types$id_code))] %in% TRUE
+  unit_types$historically_motorized[match(paste(units$nation, units$id_code), paste(unit_types$nation, unit_types$id_code))] %in% TRUE |
+    str_starts(order_of_battle$note[match(units$unit_id, order_of_battle$unit_id)], "historically motorized") %in% TRUE
 }
 
 #' @rdname check_breakdowns

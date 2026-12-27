@@ -761,7 +761,8 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
   hex <- hex_id(hex)
   guns <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side)
   place <- facility_at(state, hex)
-  ships <- if (side == "commonwealth") sum(state$ships$aa[ship_in(state, hex)]) else 0
+  # 30.12, 30.17: the flak of the ships in the hex, the San Giorgio for the Axis
+  ships <- sum(state$ships$aa[ship_in(state, hex) & (state$ships$type == "SG") == (side == "axis")])
   if (side == "axis" && str_detect(hex, "^lane ")) {
     sailing <- state$convoys$turn == state$clock$turn & state$convoys$lane == as.numeric(str_extract(hex, "\\d+"))
     ships <- convoy_flak(sum(state$convoys$tons[sailing]))
@@ -982,9 +983,9 @@ drop_empty_supply <- function(state) {
   state
 }
 
-hit_target <- function(state, hex, target, result, side, ids = integer()) {
+hit_target <- function(state, hex, target, result, side, ids = integer(), raid = FALSE) {
   if (result <= 0) return(state)
-  state <- set_mark(state, hex, "bombarded", 1, "stage")
+  if (!raid) state <- set_mark(state, hex, "bombarded", 1, "stage")
   lower <- function(kinds) {
     rows <- which(state$works$hex == hex & state$works$kind %in% kinds)
     state$works$level[rows] <<- pmax(0, state$works$level[rows] - result)
@@ -1033,7 +1034,7 @@ hit_target <- function(state, hex, target, result, side, ids = integer()) {
     },
     dump = {
       damage_dump(result)
-      owed <- dump_truck_loss(result)
+      owed <- if (raid) 0 else dump_truck_loss(result)
       convoys <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side, .data$category == "truck", is.na(.data$attached_to))$unit_id
       for (id in convoys) {
         row <- match(id, state$units$unit_id)
@@ -2076,7 +2077,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' @param sea_hexes Distance from Alexandria in sea hexes.
 #' @param commandos Layforce, the SAS or both, by number or name: they go aboard in Alexandria as the ship is
 #'   assigned, and are lost if it sinks before they land (30.36).
-#' @param target,unit Unit number or name.
+#' @param target,unit Unit number or name; `target` is a hex when `facility` is given.
+#' @param facility Facility the ship shells instead of a unit (12.55), see [barrage_facility()].
 #' @param damage Damage points, see [bombard()].
 #' @param from,to Ports.
 #' @param roll Two dice, 11 to 66.
@@ -2173,21 +2175,32 @@ sail <- function(state, ship, hex, sea_hexes = 0, commandos = NULL) {
   if (is.null(commandos)) return(state)
   require_rule(mine$hex == "Alexandria", "30.15", paste(ship, "takes commandos aboard in Alexandria only."))
   require_rule(spot$coastal %in% TRUE, "27.72", paste(hex, "is no coastal hex."))
+  state <- set_mark(state, ship, "sea hexes", sea_hexes, "stage")
   reduce(commandos, \(state, unit) board_commandos(state, unit, ship), .init = state)
 }
 
 #' @rdname add_ship
 #' @export
-bombard_from_sea <- function(state, ship, target, roll = roll_d66()) {
+bombard_from_sea <- function(state, ship, target, roll = roll_d66(), facility = NULL) {
   local_rulings(state)
   require_step(state, "barrage")
   row <- ship_row(state, ship)
   mine <- state$ships[row, ]
-  mark <- unit_of(state, target)
+  mark <- if (is.null(facility)) unit_of(state, target) else list(hex = hex_id(target))
   require_rule(!mine$fired, "30.24", paste(ship, "has fired this stage."))
   require_rule(!ship_recalled(state, ship), "30.25", paste(ship, "bombarded and spends the next two stages in Alexandria."))
   points <- if (on_map(mine$hex)) ship_bombardment(mine$current, mine$type, hex_distance(mine$hex, mark$hex)) else 0
   require_rule(points > 0, "30.21", paste(ship, "cannot reach", mark$hex))
+  if (!is.null(facility)) {
+    facility <- arg_match(facility, c("fortification", "major city", "road", "railroad", "dump", "air facility"))
+    side <- if (mine$type == "SG") "axis" else "commonwealth"
+    require_facility(state, mark$hex, facility, side)
+    state$ships$fired[row] <- TRUE
+    if (mine$type != "SG") state <- set_mark(state, ship, "bombarded", stage_index(state), "game")
+    # 12.55, 30.22: a point of the gun rating is an actual point, which is ten raw ones (12.2).
+    return(note(state, "12.55", ship, " fires ", points, " points at the ", facility, " in ", mark$hex) |>
+             shell_facility(mark$hex, facility, 10 * points, side, roll))
+  }
   fort <- fort_level(state, mark$hex)
   class <- class_as_target(state, mark)[1]
   hit <- barrage(points, class, barrage_shift(hex_terrain(state$map, mark$hex), fort, class), roll, ignore_pins = fort >= 3)

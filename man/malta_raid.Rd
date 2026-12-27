@@ -23,7 +23,7 @@ move_on_malta(state, squadron, to)
 
 send_malta_flak(state, facility = "Luqa", light = 0, heavy = 0)
 
-reconnoitre_lane(state, squadron, lane = 2, roll = roll_d66())
+reconnoitre_lane(state, squadron, lane = 2, roll = roll_d66(), answer = NULL)
 
 bomb_convoy(state, squadron, lane = 2, roll = roll_d66(), with = NULL)
 }
@@ -52,6 +52,8 @@ out.}
 \item{light, heavy}{Replacement points sent.}
 
 \item{lane}{Convoy lane, 1 to 6.}
+
+\item{answer}{Size of convoy the Axis player names (42.53): \code{"small"}, \code{"medium"} or \code{"large"}; the smallest size allowed for the convoy if \code{NULL}.}
 }
 \value{
 A game.

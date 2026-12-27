@@ -229,6 +229,9 @@ test_that("27.54: planes on the ground lose 10% on 1 or 2 and a 6 costs the raid
   expect_false(unit_of(lost, "LRDG 1")$active)
   expect_equal(lost$planes$count, 12)
   expect_error(raid_hex(game, "LRDG 1", "C2104", "planes", roll = 1), class = "rule_violation")
+  boats <- game
+  boats$planes$plane <- "Cant Z. 501 Gabbiano"
+  expect_error(raid_hex(boats, "LRDG 1", "C2004", "planes", roll = 1), class = "rule_violation")
   expect_false(raid_allowed("planes", facility = "flying boat basin"))
   expect_true(raid_allowed("planes", facility = "landing strip"))
 })
@@ -240,6 +243,9 @@ test_that("27.55: a dump loses 10% on 1 or 2; guards are met with two dice", {
   expect_true("27.55" %in% hit$log$case)
   expect_equal(stock(raid_hex(game, "LRDG 1", "C2004", "dump", roll = 3), "C2004", "axis")$fuel, 100)
   expect_error(raid_hex(game, "LRDG 1", "C2005", "dump", roll = 1), class = "rule_violation")
+  parked <- add_custom_unit(game, "Lorries", "Italian", "C2004", category = "truck", trucks = c(0, 6, 0))
+  raided <- raid_hex(parked, "LRDG 1", "C2004", "dump", roll = 2, guard = 0, guard_roll = 10)
+  expect_equal(unit_of(raided, "Lorries")$medium, 6)
   guarded <- game |> add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 3, "Italian"))
   through <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 2, guard_roll = 10, spot_roll = 1)
   expect_equal(stock(through, "C2004", "axis")$fuel, 90)

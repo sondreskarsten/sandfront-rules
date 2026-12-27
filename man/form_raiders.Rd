@@ -65,7 +65,7 @@ land_commandos(
   state,
   unit,
   hex,
-  sea_hexes = 50,
+  sea_hexes = NULL,
   by = c("sea", "air"),
   feature_distance = NULL
 )
@@ -116,7 +116,7 @@ sas_raid(state, unit, roll = roll_d6())
 
 \item{kin}{See \code{\link[=raid_rommel]{raid_rommel()}}.}
 
-\item{sea_hexes}{Sea hexes the ships moved.}
+\item{sea_hexes}{Sea hexes the ships moved; those named in \code{\link[=sail]{sail()}} if \code{NULL}.}
 
 \item{by}{\code{"sea"} or \code{"air"}.}
 

@@ -345,6 +345,7 @@ unit_symbols <- read_raw("unit_symbols.json")$units |> map(as_tibble) |> list_rb
 order_of_battle <- map(unit_sheets, \(s) {
   map(s$units, \(u) {
     u <- corrected_unit(u)
+    if ("20th Australian Inf Bde HQ" %in% c(u$name, u$parent)) u$arrival_morale <- 0
     arr <- u$arrives
     tibble(
       sheet = s$sheet, sheet_nation = s$nation, name = u$name, parent = u$parent %||% NA_character_,

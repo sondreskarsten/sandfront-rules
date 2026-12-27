@@ -301,7 +301,7 @@ leave_duty <- function(state, paths = list()) {
     ground <- hex_terrain(state$map, hex)
     barred <- map_lgl(seq_len(nrow(owing)), \(i) {
       motorized <- unit_mover(state, owing$unit_id[i]) != "foot" && !owing$category[i] %in% "infantry"
-      hexes_adjacent(owing$hex[i], hex) && assault_barred(ground, hexside(state$map, owing$hex[i], hex)$feature, motorized)
+      hexes_adjacent(owing$hex[i], hex) && assault_barred(ground, hexside(state$map, owing$hex[i], hex)$feature, motorized, hex_terrain(state$map, owing$hex[i]))
     })
     free <- owing[!barred & !owing$unit_id %in% able, ]
     if (nrow(free) == 0) next
@@ -396,7 +396,8 @@ enter_step <- function(state, rolls, recall = NULL) {
 start_initiative <- function(state, rolls, recall = NULL) {
   if (current_step(state)$key == "initiative") state <- rommel_recall(state, recall)
   if (!is.na(scenario_initiative(state))) return(apply_scenario_initiative(state))
-  germans <- any(state$units$nation == "German" & state$units$active & on_map(state$units$hex))
+  fighters <- combat_units(state, "axis")
+  germans <- any(fighters$nation == "German" & on_map(fighters$hex))
   rommel <- any(state$units$name == "Rommel" & state$units$active & on_map(state$units$hex))
   side <- initiative(state$clock$turn, rommel, germans, raid_effect = get_mark(state, "axis", "initiative 3 until") >= state$clock$turn, rolls = rolls %||% roll_d6(40),
                      recalled = rommel_away(state))
@@ -466,6 +467,10 @@ end_stage <- function(state) {
   state <- count_construction(state) |>
     clear_minefields() |>
     check_squadrons()
+  # 62.32: whether 42 RTR moved in the stage before its tanks come
+  if (3 %in% state$options$setup_group && state$clock$turn == 57 && state$clock$stage == 3) {
+    state <- set_mark(state, state$units$unit_id[state$units$cp_moved > 0], "moved in last stage", 1, "game")
+  }
   units <- state$units
   rested <- units$active & earns_idle_recovery(units$cp_spent, get_mark(state, units$unit_id, "trained") > 0,
                                                get_mark(state, units$unit_id, "by rail") > 0)

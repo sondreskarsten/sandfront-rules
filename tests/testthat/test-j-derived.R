@@ -87,6 +87,9 @@ row_mover <- function(state, unit) {
   if (sum(rows$light) > 0 && any(rows$category %in% c("infantry", "engineer"))) return("light truck")
   if (all(rows$category == "recce")) "recce" else "motorized"
 }
+row_leads <- function(state, id) {
+  any(!state$units$category[match(row_attached(state, id), state$units$unit_id)] %in% sandfront:::non_combat)
+}
 row_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = NULL) {
 
   hex <- sandfront:::hex_id(hex)
@@ -97,7 +100,7 @@ row_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = 
   place <- state$map$hexes$place[match(hex, state$map$hexes$hex)]
   fields <- state$works$kind[state$works$hex == hex]
   free <- max(free_anti_air(c(place %|na|% "other", fields, "other")))
-  with <- purrr::map_dbl(here$unit_id, \(id) length(row_attached(state, id)) - 1)
+  with <- purrr::map_dbl(here$unit_id, \(id) row_leads(state, id))
   towed <- purrr::map_lgl(here$unit_id, \(id) {
     table <- sandfront:::strength_in(state, id)
     nrow(table) > 0 && all(table$cpa == 0) && row_cpa(state, id) == 0
@@ -123,7 +126,7 @@ row_ok <- function(state, hex = "C2002", extra = 0) {
 
 row_zone <- function(state, side) {
   units <- state$units[state$units$active & state$units$side == side & sandfront:::on_map(state$units$hex), ]
-  combat <- !units$category %in% sandfront:::non_combat | purrr::map_lgl(units$unit_id, \(id) length(row_attached(state, id)) > 1)
+  combat <- !units$category %in% sandfront:::non_combat | purrr::map_lgl(units$unit_id, \(id) row_leads(state, id))
   units <- units[combat & !units$category %in% c("truck", "sgsu", "replacement", "raider") & units$cohesion > -26, ]
   blocked <- c("sea", "major river", "lake", "up escarpment", "down escarpment")
   purrr::map(split(units, units$hex), \(able) {
@@ -150,7 +153,7 @@ row_duty <- function(state) {
   units <- state$units[state$units$active, ]
   mine <- units[units$side == side & !units$pinned & !units$category %in% c(sandfront:::non_combat, "artillery", "anti-tank", "anti-air"), ]
   foes <- units[units$side == other, ]
-  foes <- foes[!foes$category %in% sandfront:::non_combat | purrr::map_lgl(foes$unit_id, \(id) length(row_attached(state, id)) > 1), ]
+  foes <- foes[!foes$category %in% sandfront:::non_combat | purrr::map_lgl(foes$unit_id, \(id) row_leads(state, id)), ]
   purrr::keep(unique(foes$hex), \(foe) {
     alone <- state
     alone$units <- state$units[state$units$side == side | state$units$hex == foe, ]

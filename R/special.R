@@ -291,7 +291,7 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' @param spot_roll Die for spotting the raider as it enters an enemy-controlled hex to raid (27.41, 27.43).
 #' @param exit_path Hexes by which the raider leaves after an interception.
 #' @param kin See [raid_rommel()].
-#' @param sea_hexes Sea hexes the ships moved.
+#' @param sea_hexes Sea hexes the ships moved; those named in [sail()] if `NULL`.
 #' @param by `"sea"` or `"air"`.
 #' @param feature_distance Hexes from the target to the nearest recognizable land feature (42.44), measured on the map if left out.
 #'
@@ -562,6 +562,7 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
   prey <- if (target == "convoy") paste(me$unit_id, "convoy", trucks[1])
   require_rule(is.null(prey) || get_mark(state, prey, "raided") == 0, "27.57", paste(me$name, "has raided this convoy this stage."))
   parked <- which(state$planes$base == hex & state$planes$side == foe & is.na(state$planes$mission))
+  parked <- parked[!state$planes$plane[parked] %in% flying_boats]
   there <- switch(target, dump = length(dumps) > 0, convoy = length(trucks) > 0, planes = length(parked) > 0,
                   airfield = any(mine$level[mine$kind == "airfield"] > 1), pipeline = "pipeline" %in% mine$kind || hex %in% rail_water(state, foe))
   require_rule(there, cases[[target]], paste("There is no", target, "to raid in", hex))
@@ -585,7 +586,7 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
   if (done$success) {
     state <- switch(
       target,
-      dump = hit_target(state, hex, "dump", 10, foe),
+      dump = hit_target(state, hex, "dump", 10, foe, raid = TRUE),
       planes = {
         first <- parked[order(!state$planes$plane[parked] %in% plane)]
         lose_parked(state, first, ceiling_safe(sum(state$planes$count[parked]) / 10))
@@ -694,7 +695,7 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE, spot_rol
 
 #' @rdname form_raiders
 #' @export
-land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"), feature_distance = NULL) {
+land_commandos <- function(state, unit, hex, sea_hexes = NULL, by = c("sea", "air"), feature_distance = NULL) {
   local_rulings(state)
   by <- match.arg(by)
   me <- unit_of(state, unit)
@@ -733,7 +734,8 @@ land_commandos <- function(state, unit, hex, sea_hexes = 50, by = c("sea", "air"
     require_rule(ruling("F213") != "A" || me$unit_id %in% commandos_aboard(state, state$ships$ship[state$ships$hex == hex]), "30.36",
                  paste(me$name, "did not go aboard a ship that stands off", hex))
     require_rule(ground$allowed, "8.37", paste("No unit may enter the", spot$terrain, "of", hex, "without a road or railroad."))
-    cost <- commando_landing_cp(sea_hexes) + if (who == "Layforce") ground$cp else 0
+    sailed <- get_mark(state, state$ships$ship[state$ships$hex == hex], "sea hexes")
+    cost <- commando_landing_cp(sea_hexes %||% if (any(sailed > 0)) max(sailed) else 50) + if (who == "Layforce") ground$cp else 0
   }
   state |>
     spend_cp(me$unit_id, cost) |>

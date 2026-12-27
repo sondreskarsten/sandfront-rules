@@ -20,7 +20,7 @@ add_ship(
 
 sail(state, ship, hex, sea_hexes = 0, commandos = NULL)
 
-bombard_from_sea(state, ship, target, roll = roll_d66())
+bombard_from_sea(state, ship, target, roll = roll_d66(), facility = NULL)
 
 recall_ships(state)
 
@@ -44,9 +44,11 @@ move_by_sea(state, unit, from = "Alexandria", to = "Tobruk")
 \item{commandos}{Layforce, the SAS or both, by number or name: they go aboard in Alexandria as the ship is
 assigned, and are lost if it sinks before they land (30.36).}
 
-\item{target, unit}{Unit number or name.}
+\item{target, unit}{Unit number or name; \code{target} is a hex when \code{facility} is given.}
 
 \item{roll}{Two dice, 11 to 66.}
+
+\item{facility}{Facility the ship shells instead of a unit (12.55), see \code{\link[=barrage_facility]{barrage_facility()}}.}
 
 \item{damage}{Damage points, see \code{\link[=bombard]{bombard()}}.}
 

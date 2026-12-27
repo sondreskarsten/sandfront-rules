@@ -4,6 +4,29 @@
 
 Corrections found by comparing the package with sandfront-cna and with SPI's 1979 errata sheet.
 
+* A second reading of every note and sentence that had only been marked as read, each run against the code, gave these corrections:
+    * Headquarters. One without combat units attached attacks nothing (3.33), takes no stacking room (3.33) and is captured with
+      its non-combat units (3.36, 10.29). The tanks of a headquarters fight only without combat units attached (3.35).
+    * Stacking. Units that fall back keep to the limit where they stop (9.35), and a formation does not pass a full road hex in
+      parts (9.34).
+    * Breakdown. Vehicles that retreated from an assault are checked where they stop (8.12, 21.24). `tow_vehicles()` tows part of
+      the vehicles in a hex with `toe` (21.63).
+    * Movement. A mixed column with light trucks stays out of the desert, and nothing motorized assaults out of a salt marsh (8.37).
+      `assault_barred()` has the argument `leaving`.
+    * Naval fire. `bombard_from_sea()` shells a supply dump, port or air facility with `facility` (12.55), and the San Giorgio fires
+      its flak for the Axis (30.17).
+    * Replacements. Replacement points do not keep parenthesized ratings from firing (14.15), Scorpions stay with their unit
+      (23.15), recce units take recce models and light tanks only (19.65), and commandos take points that trained with them (27.76, 27.89).
+    * Raids. Planes on a flying boat basin are safe (27.54), a raid on a dump costs no trucks (27.55), and the cost of a landing
+      comes from the length of the voyage (27.73, 27.83).
+    * Units. Units of the sheet "Assigned Units without a Parent Formation" are assigned to nobody else (19.27), only German combat
+      units give the Axis the higher initiative rating (7.2), the 20th Australian Brigade arrives with morale 0, the battalions of
+      Trieste and Trento count as historically motorized (32.54), and the guns of coastal defences may move once their artillery is gone (4.48).
+    * Supply. Blocking a port takes water in hot weather and no enemy zone of control (24.17), and `reconnoitre_lane()` answers one
+      size of convoy, which the Axis may choose with `answer` (42.53).
+    * Scenarios. Operation Crusader starts with the broken down tanks in Alexandria (62.32). Air facilities start with their supplies
+      (62.35, 62.45, 63.45), trucks go to the formation that the reinforcement track names (4.43), and the German units of game-turns 21
+      to 26 have their trucks at the start (61.43).
 * A supply unit is a supply dump on the map (32.12): desert raiders raid it (27.55) and planes bomb and strafe it (41.35), and
   it goes when its ammunition and fuel are gone (32.15). Before, only supply units of a set-up without a name were hurt.
 * `setup_notation()` returns its lists without names also with stringr 1.6 and newer.

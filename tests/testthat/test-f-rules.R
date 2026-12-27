@@ -250,7 +250,12 @@ test_that("62.32: 42 RTR takes on 7 Matilda points in game-turn 58", {
   expect_equal(tail(joined$log$case, 1), "62.32")
   expect_equal(sum(stage_events(joined)$strength$toe), before + 7)
   moved <- game
+  moved$clock$turn <- 57
+  moved$clock$stage <- 3
   moved$units$cp_moved <- 4
+  moved <- sandfront:::end_stage(moved)
+  moved$clock$turn <- 58
+  moved$clock$stage <- 1
   expect_equal(sum(stage_events(moved)$strength$toe), before)
   moved$clock$stage <- 2
   expect_equal(sum(stage_events(moved)$strength$toe), before + 7)
