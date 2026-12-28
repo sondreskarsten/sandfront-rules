@@ -345,7 +345,9 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 #' minefield (24.32, 24.34), road and railroad hexes, air facilities, a temporary
 #' repair facility or its dismantling for 120 stores and 25 fuel points (24.86),
 #' a destroyed railroad hex (24.66). `stop_construction()` ends the work of units
-#' by choice (24.16). Dumps are built with [build_dump()] (24.9).
+#' by choice (24.16). Dumps are built with [build_dump()] (24.9). A friendly unit in
+#' the hex does not lift the enemy zone of control for the work: 10.26 does so for
+#' movement only (24.36, 24.44, 24.55, 24.65, 24.73, 24.87, chart 24.17).
 #'
 #' `progress_construction()` reads the capability points spent in the stage, so it
 #' is called in the last step before the stage ends. [advance()] counts the stage
@@ -400,7 +402,7 @@ begin_construction <- function(state, project = "minefield", units, hexes = NULL
   require_rule(construction_crew_ok(project, kinds), if (project %in% names(crew_case)) crew_case[[project]] else "24.17",
                paste("These units cannot work on a", project))
   require_rule(project != "railroad" || side == "commonwealth", "54.42", "The Axis lays no new track.")
-  hostile <- enemy_controlled(state, side)
+  hostile <- controlled_hexes(state, other_side(side))
   foes <- unique(state$units$hex[state$units$active & state$units$side != side])
   existing <- state$works$kind[state$works$hex == hex]
   under_way <- state$projects$project[state$projects$hex == hex]

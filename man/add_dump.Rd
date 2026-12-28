@@ -108,8 +108,11 @@ unloaded do not leapfrog on another truck (53.25). Only trucks carry cargo
 (49.2). The load of a unit follows its trucks: what is lost with them (12.46,
 40.62, 41.32), captured (50.16, 51.16), split off or left in play goes the same
 way, and room taken by replacement points that ride along is not there for
-supplies. \code{build_dump()} opens a dump (24.9, 54.1, 54.11), but not in a sandstorm or a
-rainstorm (29.42, 29.54). \code{demolish_dump()} blows
+supplies. \code{build_dump()} opens a dump (24.9, 54.1, 54.11) with a unit that has a
+strength point, not in an enemy zone of control, also when a friendly unit
+stands there (10.26 lifts the zone for movement only), nor in a sandstorm or a
+rainstorm (29.42, 29.54). Dummies may not pass half of the real dumps in play
+(chart 24.17, open point F219). \code{demolish_dump()} blows
 one up (54.14). \code{draw_from_well()} and \code{treat_water()} use wells (52.1, 52.11,
 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 movement and combat take their fuel and ammunition from the stock in the hex,

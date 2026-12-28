@@ -10,8 +10,11 @@
 #' (49.2). The load of a unit follows its trucks: what is lost with them (12.46,
 #' 40.62, 41.32), captured (50.16, 51.16), split off or left in play goes the same
 #' way, and room taken by replacement points that ride along is not there for
-#' supplies. `build_dump()` opens a dump (24.9, 54.1, 54.11), but not in a sandstorm or a
-#' rainstorm (29.42, 29.54). `demolish_dump()` blows
+#' supplies. `build_dump()` opens a dump (24.9, 54.1, 54.11) with a unit that has a
+#' strength point, not in an enemy zone of control, also when a friendly unit
+#' stands there (10.26 lifts the zone for movement only), nor in a sandstorm or a
+#' rainstorm (29.42, 29.54). Dummies may not pass half of the real dumps in play
+#' (chart 24.17, open point F219). `demolish_dump()` blows
 #' one up (54.14). `draw_from_well()` and `treat_water()` use wells (52.1, 52.11,
 #' 52.14, 52.16, 52.17) and pipelines (52.23). When the logistics game is played,
 #' movement and combat take their fuel and ammunition from the stock in the hex,
@@ -414,14 +417,23 @@ stock_of_dumps <- function(state, hex, side) {
   tibble(ammunition = sum(rows$ammunition), fuel = sum(rows$fuel), stores = sum(rows$stores), water = sum(rows$water))
 }
 
+# Chart 24.17, F219: whose dumps count towards the half
+dummy_dump_ok <- function(state, side) {
+  lots <- filter(state$supplies, is.na(.data$holder), .data$kind %in% c("dump", "dummy"), .data$side %in% if (ruling("F219") == "A") .env$side else c("axis", "commonwealth"))
+  lots <- distinct(lots, .data$hex, .data$side, .data$kind)
+  sum(lots$kind == "dummy") + 1 <= sum(lots$kind == "dump") / 2
+}
+
 #' @rdname add_dump
 #' @export
 build_dump <- function(state, unit, kind = "dump") {
   local_rulings(state)
   me <- unit_of(state, unit)
   require_step(state, "construction", NULL)
-  require_rule(!me$hex %in% enemy_controlled(state, me$side), "24.9", "A dump may not be built in an enemy zone of control.")
+  require_rule(!me$hex %in% controlled_hexes(state, other_side(me$side)), "24.17", "A dump may not be built in an enemy zone of control.")
   require_rule(!str_starts(me$hex, "in transit"), "54.12", "The In Transit boxes hold no dumps.")
+  require_rule(sum(strength_in(state, me$unit_id)$toe) >= 1, "24.9", paste(me$name, "has no strength point to build a dump."))
+  if (kind != "dump") require_rule(dummy_dump_ok(state, me$side), "24.17", "Dummy dumps may not pass half of the real dumps in play.")
   weather <- weather_over(state, me$hex)
   require_rule(weather_effects(weather)$construction, if (weather == "sandstorm") "29.42" else "29.54", paste("There is no construction in a", weather))
   plan <- construction_plan(if (kind == "dump") "dump" else "dummy dump")
@@ -932,7 +944,7 @@ start_project <- function(state, project = "minefield", units) {
   busy <- unlist(state$projects$units)
   require_rule(!any(crew$unit_id %in% busy), "24.15", "A unit works on one project at a time.")
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
-  hostile <- hex %in% enemy_controlled(state, crew$side[1])
+  hostile <- hex %in% controlled_hexes(state, other_side(crew$side[1]))
   require_rule(construction_site_ok(project, spot$terrain, spot$place, spot$coastal, hostile), "24.17", paste("A", project, "may not be built in", hex))
   kinds <- tibble(
     kind = case_when(

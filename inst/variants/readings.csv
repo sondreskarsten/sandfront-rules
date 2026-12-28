@@ -234,3 +234,5 @@
 "F216","B","no: only units that have ammunition stop it (key of charts 4.46 to 4.49)","alternative"
 "F218","A","no: the list of the scenario is complete","print-inferred"
 "F218","B","yes: they stay as chart 36.53 has them","alternative"
+"F219","A","those of the side that builds","print-inferred"
+"F219","B","those of both sides","alternative"

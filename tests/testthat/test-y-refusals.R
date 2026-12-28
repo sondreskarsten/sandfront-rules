@@ -294,13 +294,15 @@ test_that("19.63, 20.43: what revives a headquarters", {
   refused(rebuild_headquarters(edit_unit(game, "Drafts", training = 0), "Staff", "Drafts"), "20.43", "not trained")
 })
 
-test_that("54.14, 24.9: dumps are built out of the enemy's reach and blown up where they lie", {
+test_that("54.14, 24.9, 24.17: dumps are built out of the enemy's reach and blown up where they lie", {
   game <- on(field(logistics = TRUE), "construction") |>
     add_custom_unit("Foot", "Commonwealth", "C2002", points()) |>
     add_dump("C2002", "commonwealth", ammunition = 60, fuel = 60, stores = 60, water = 60)
   expect_no_error(build_dump(game, "Foot"))
   signals <- add_custom_unit(game, "Signals", "Commonwealth", "C2002", category = "sgsu")
-  refused(build_dump(supplied(edit_unit(signals, "Foot", hex = "C2009"), "C2003"), "Signals"), "24.9", "zone of control")
+  refused(build_dump(supplied(edit_unit(signals, "Foot", hex = "C2009"), "C2003"), "Signals"), "24.17", "zone of control")
+  refused(build_dump(supplied(game, "C2003"), "Foot"), "24.17", "zone of control")
+  refused(build_dump(signals, "Signals"), "24.9", "no strength point")
   expect_no_error(demolish_dump(game, "Foot", roll = 3))
   refused(demolish_dump(edit_unit(game, "Foot", hex = "C2001"), "Foot", roll = 3), "54.14", "no dump")
 })
@@ -867,4 +869,130 @@ test_that("34.81, 34.84: planes of the week arrive in their number, a tenth of t
   expect_no_error(land_planes(game, 11, 1, come("Malta", most)))
   refused(land_planes(game, 11, 1, come("Malta", most + 1)), "34.81", "tenth")
   refused(land_planes(game, 11, 1, come("Cairo", 41)), "34.84", "Only 40")
+})
+
+test_that("54.34, 47.35: supply units by rail and by air", {
+  game <- field() |> add_supply_unit("C2002", name = "S1")
+  expect_no_error(rail_supply_units(game, "S1", "C2008"))
+  refused(rail_supply_units(set_mark(game, "railway", "closed", 1, "stage"), "S1", "C2008"), "54.34", "closed this stage")
+  depot <- field(air = TRUE) |> add_supply_unit("C2001", kind = "depot", name = "D1") |>
+    add_custom_unit("7 Armd Div", "Commonwealth", "C2006", category = "headquarters", stacking = 5)
+  refused(fly_supply_unit(depot, "D1", "C2006", planes = 500), "47.35", "Only regular supply units")
+})
+
+test_that("32.35, 56.33, 56.34: the ships that carry an Axis supply unit", {
+  game <- field() |> add_supply_unit("Tripoli", "axis", name = "A1") |>
+    add_coastal_ship("One", "Tripoli", tons = 1000) |> add_coastal_ship("Two", "Tripoli", tons = 1000) |> add_coastal_ship("Three", "Tripoli", tons = 1000)
+  sail <- function(game, ships = c("One", "Two")) ship_supply_unit(game, "A1", "Tripoli", "Benghazi", ships = ships)
+  sailed <- expect_no_error(sail(game))
+  away <- game
+  away$supplies$hex[away$supplies$holder == "Two"] <- "A4827"
+  refused(sail(away), "32.35", "not where the supply unit is")
+  laden <- game
+  laden$supplies$fuel[laden$supplies$holder == "Two"] <- 10
+  refused(sail(laden), "56.34", "one kind of cargo")
+  refused(sail(set_mark(game, "One", "carries unit", 1, "game")), "32.35", "in the ships that carry it")
+  refused(sail(add_custom_unit(game, "Raiders", "Commonwealth", "A4827", points())), "56.33", "held by the enemy")
+})
+
+test_that("32.61, 55.17, 47.41: what an abstract convoy may be planned for", {
+  due <- function(game, item, n) set_mark(game, "axis", paste(item, "due", game$clock$turn + 1), n, "game")
+  game <- field(air = TRUE, turn = 41) |> due("supply units", 3) |> due("depots", 1)
+  expect_no_error(plan_abstract_convoy(game, 2, supply_units = 3, depots = 1))
+  refused(plan_abstract_convoy(game, 2, depots = 2), "47.41", "one depot for each")
+  refused(plan_abstract_convoy(field(logistics = TRUE, turn = 41), 2), "32.61", "carry tonnage")
+  turns <- purrr::keep(1:110, \(t) any(convoy_lanes(t + 1)$port == "Bizerta"))
+  expect_gt(length(turns), 0)
+  lane <- filter(convoy_lanes(turns[1] + 1), .data$port == "Bizerta")$lane[1]
+  tunis <- field(turn = turns[1])
+  expect_no_error(plan_abstract_convoy(set_mark(tunis, "Bizerta", "open", 1, "game"), lane, motorization = 1))
+  refused(plan_abstract_convoy(tunis, lane, motorization = 1), "55.17", "Bizerta is closed")
+})
+
+test_that("42.52, 41.62, 44.15, 40.65: convoys, their searchers and their bombers", {
+  game <- field(air = TRUE, turn = 20) |>
+    add_planes("167 Maryland", 4, "Luqa", squadron = "69 Sqn") |>
+    add_planes("Wellington Mk. I", 12, "Luqa", squadron = "37 Sqn")
+  game$convoys <- bind_rows(game$convoys, tibble(turn = 20, lane = 2, tons = 4000, ammunition = 100, fuel = 100, stores = 100, spotted = TRUE, lost_percent = 0, arrived = FALSE))
+  searching <- fly_mission(game, "69 Sqn", "lane 2", "convoy reconnaissance", distance = 50)
+  expect_no_error(reconnoitre_lane(searching, "69 Sqn", 2, roll = 66))
+  bombing <- fly_mission(searching, "37 Sqn", "lane 2", "bomb", configuration = 2, distance = 50)
+  refused(reconnoitre_lane(bombing, "37 Sqn", 2, roll = 66), "42.52", "no planes searching lane")
+  expect_no_error(bomb_convoy(bombing, "37 Sqn", 2, roll = 66))
+  refused(bomb_convoy(bombing, "69 Sqn", 2, roll = 66), "41.62", "No bombers are over lane")
+  game$works <- bind_rows(game$works, tibble(hex = "Hal Far", kind = "airfield", level = 1, max_level = 6, side = "commonwealth"))
+  expect_no_error(move_on_malta(game, "37 Sqn", "Hal Far"))
+  refused(move_on_malta(marked_plane(game, "37 Sqn", "role", 1), "37 Sqn", "Hal Far"), "44.15", "before missions are given")
+})
+
+opening <- function(game) set_mark(game, "game", "setup open", 1, "game")
+pooled <- function(which, logistics = TRUE, air = TRUE) {
+  game <- opening(field(logistics = logistics))
+  game$setup_pools <- setup_pool_table(scenarios[[which]], logistics, air)
+  game
+}
+
+test_that("61.43: the pooled first line trucks go to Italian units", {
+  race <- scenario_game("The Race for Tobruk", logistics = TRUE, map = printed_map())
+  pool <- function(to) setup_trucks(race, "pool", to, c(0, 5, 0))
+  expect_no_error(pool("102nd Trento Div HQ"))
+  foreign <- which(race$units$active & race$units$side == "axis" & race$units$nation == "German")[1]
+  refused(pool(race$units$unit_id[foreign]), "61.43", "are Italian")
+})
+
+test_that("24.17, 24.36, 24.73, 10.26: a friendly battalion does not lift the enemy zone for the works", {
+  works <- function(...) builders(logistics = TRUE, ...) |> add_custom_unit("Foot", "Commonwealth", "C2003", points()) |>
+    add_dump("C2003", "commonwealth", ammunition = 500, fuel = 500, stores = 500, water = 500)
+  threat <- supplied(works(), "C2004")
+  expect_false("C2003" %in% enemy_controlled(threat, "commonwealth"))
+  expect_true("C2003" %in% controlled_hexes(threat, "axis"))
+  expect_no_error(begin_construction(works(), "minefield", "Sappers"))
+  refused(begin_construction(threat, "minefield", "Sappers"), "24.36", "may not be built")
+  refused(begin_construction(threat, "landing strip", "Sappers"), "24.73", "may not be built")
+  expect_no_error(start_project(works(), "minefield", "Sappers"))
+  refused(start_project(threat, "minefield", "Sappers"), "24.17", "may not be built")
+})
+
+test_that("24.17, F219: dummy dumps are at most half of the real dumps in play", {
+  dump <- function(game, hexes, side, kind = "dump") purrr::reduce(hexes, \(g, h) add_dump(g, h, side, ammunition = if (kind == "dump") 5 else 0, kind = kind), .init = game)
+  game <- on(field(), "construction") |> add_custom_unit("Foot", "Commonwealth", "C2002", points())
+  two <- dump(game, c("C2005", "C2006"), "commonwealth")
+  expect_no_error(build_dump(two, "Foot", "dummy"))
+  refused(build_dump(dump(game, "C2005", "commonwealth"), "Foot", "dummy"), "24.17", "half of the real dumps")
+  refused(build_dump(dump(two, "C2007", "commonwealth", "dummy"), "Foot", "dummy"), "24.17", "half of the real dumps")
+  theirs <- dump(game, c("C2008", "C2009"), "axis")
+  refused(build_dump(theirs, "Foot", "dummy"), "24.17", "half of the real dumps")
+  expect_no_error(build_dump(set_rulings(theirs, F219 = "B"), "Foot", "dummy"))
+})
+
+test_that("35.23: a squadron at set-up holds no more than its number", {
+  game <- opened(air = TRUE)
+  most <- sum(squadron_capacity("Italian", game$clock$turn))
+  place <- function(game, count) place_setup_planes(game, "axis", "C.R. 42 Falco", "C4507", count, "A")
+  expect_no_error(place(place(game, most - 1), 1))
+  refused(place(place(game, most - 1), 2), "35.23", "A squadron holds")
+})
+
+test_that("20.85: a unit that stands in is like the unit it replaces and strong", {
+  game <- field() |>
+    add_custom_unit("Weak", "Commonwealth", "E1730", points("m", 2)) |>
+    add_custom_unit("Strong", "Commonwealth", "E1730", points("m", 6)) |>
+    add_custom_unit("Worn", "Commonwealth", "E1730", points("m", 3)) |>
+    add_custom_unit("Gunners", "Commonwealth", "E1730", points("25-pounder Gun", 6), category = "artillery")
+  game$units$max_toe <- 6
+  go <- function(instead) stand_in(game, id(game, "Weak"), id(game, instead), id(game, "Weak"))
+  expect_equal(get_mark(go("Strong"), id(game, "Weak"), "stood in by"), id(game, "Strong"))
+  refused(go("Worn"), "20.85", "75% of its strength")
+  refused(go("Gunners"), "20.85", "not a unit like")
+})
+
+test_that("27.32: a raider cannot go where vehicles cannot", {
+  game <- raiding()
+  game$map <- printed_map()
+  expect_false(all(path_cost(game$map, c("C3425", "C3526"), raider_values()$moves_as)$allowed))
+  beside <- edit_unit(game, "LRDG 1", hex = "C3425")
+  refused(move_raider(beside, "LRDG 1", "C3526"), "27.32", "cannot take this path")
+  expect_no_error(move_raider(beside, "LRDG 1", "C3424"))
+  lorries <- edit_unit(beside, "Kolonne", hex = "C3526")
+  refused(raid_hex(lorries, "LRDG 1", "C3526", "convoy", roll = 3, spot_roll = 1), "27.32", "cannot enter")
 })
