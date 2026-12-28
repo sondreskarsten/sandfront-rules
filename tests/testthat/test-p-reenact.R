@@ -294,3 +294,124 @@ test_that("32.16: a supply unit that stands with supplied units of the script is
   expect_false(in_supply(state, ids[2], ammunition = 1, fuel = 1))
   expect_false("commonwealth supply 13" %in% map_chr(supply_follows(state, journal, "commonwealth"), \(order) order$arguments[[1]]))
 })
+
+script_with_row <- function(unit, target = "Bardia") {
+  journal <- reenactment_journal(history_script(continued = TRUE), "scripted")
+  journal$script <- journal$script[1, ]
+  journal$script$unit <- unit
+  journal$script$side <- "commonwealth"
+  journal$script$action <- "move"
+  journal$script$target <- target
+  journal$script$status <- "open"
+  journal$script$index <- 1
+  journal
+}
+
+at_step <- function(game, key) {
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == key)[1]
+  game$clock$player_a <- "commonwealth"
+  game
+}
+
+test_that("8.92, 8.97, 32.53: a scripted formation on foot takes the truck points it lacks from the truck units in its hex, and idle units give their spare ones", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Battalion", "Commonwealth", "E1930", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Idle", "Commonwealth", "E1930", strength_of("m", 6, "Commonwealth"), trucks = c(0, 11, 0)) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1930", category = "truck", trucks = c(0, 2, 0)) |>
+    at_step("reorganization")
+  journal <- script_with_row("Battalion")
+  id <- find_unit(game, "Battalion")
+  expect_equal(trucks_lacking(game, id), 6)
+  expect_equal(unit_mover(game, id), "foot")
+  orders <- script_trucks(game, journal)
+  expect_equal(orders[[1]], order_of("split_trucks", find_unit(game, "Idle"), find_unit(game, "Lorries"), c(0, -5, 0)))
+  for (order in orders) {
+    done <- carry_out(game, order)
+    expect_true(is.na(done$case))
+    game <- done$state
+  }
+  expect_equal(trucks_lacking(game, id), 0)
+  expect_false(unit_mover(game, id) == "foot")
+  expect_equal(trucks_lacking(game, find_unit(game, "Idle")), 0)
+  expect_length(script_trucks(game, journal), 0)
+  expect_length(journal$on_foot, 0)
+})
+
+test_that("8.98, 9.29: truck units drive in the truck convoy phase to a scripted formation that lacks truck points, and one too small is left", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Battalion", "Commonwealth", "E2123", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Few", "Commonwealth", "E1829", category = "truck", trucks = c(0, 2, 0)) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1829", category = "truck", trucks = c(0, 8, 0)) |>
+    add_custom_unit("Many", "Commonwealth", "E1829", category = "truck", trucks = c(0, 30, 0))
+  journal <- script_with_row("Battalion")
+  expect_length(script_trucks(at_step(game, "reorganization"), journal), 0)
+  expect_equal(journal$fetch$name, "Battalion")
+  expect_length(journal$on_foot, 0)
+  expect_length(script_orders(at_step(game, "movement"), journal, "move", "commonwealth"), 1)
+  orders <- script_convoys(at_step(game, "truck convoy"), journal)
+  expect_length(orders, 1)
+  expect_equal(orders[[1]]$arguments[[1]], find_unit(game, "Lorries"))
+  done <- carry_out(at_step(game, "truck convoy"), orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(unit_of(done$state, "Lorries")$hex, "E2123")
+  expect_length(script_trucks(at_step(done$state, "reorganization"), journal), 1)
+  bare <- edit_unit(game, "Lorries", medium = 1) |> edit_unit("Many", medium = 1)
+  expect_length(script_trucks(at_step(bare, "reorganization"), journal), 0)
+  expect_equal(journal$on_foot, "Battalion")
+  expect_length(journal$fetch$name, 0)
+})
+
+test_that("8.72, 8.73, 8.75: scripted units on foot on the railway wait for the train and ride it, two stacking points a stage", {
+  game <- game_new(printed_map(), strict = FALSE)
+  for (name in c("First", "Second", "Third")) game <- add_custom_unit(game, name, "Commonwealth", "E1930", strength_of("m", 6, "Commonwealth"))
+  journal <- script_with_row("First; Second; Third")
+  queue <- rail_queue(at_step(game, "movement"), journal)
+  expect_equal(queue$name, c("First", "Second", "Third"))
+  expect_true(all(hex_distance(queue$ride, queue$goal) <= queue$far - 10))
+  expect_length(script_orders(at_step(game, "movement"), journal, "move", "commonwealth"), 0)
+  expect_length(script_rail(at_step(game, "truck convoy"), journal), 0)
+  rail <- at_step(game, "rail")
+  orders <- script_rail(rail, journal)
+  expect_equal(orders[[1]]$arguments[[1]], find_unit(game, c("First", "Second")))
+  done <- carry_out(rail, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(unit_of(done$state, "First")$hex, queue$ride[1])
+  expect_equal(unit_of(done$state, "Third")$hex, "E1930")
+  lorried <- edit_unit(game, "First", medium = 6)
+  expect_equal(rail_queue(at_step(lorried, "assault"), journal)$name, c("Second", "Third"))
+})
+
+test_that("8.75, 19.43, 19.41: a scripted formation of more than two stacking points is broken down for the train and comes together again", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Division", "Commonwealth", "E1930", strength_of("m", 1, "Commonwealth"), stacking = 5) |>
+    edit_unit("Division", headquarters = TRUE)
+  for (name in c("One", "Two", "Three")) game <- add_custom_unit(game, name, "Commonwealth", "E1930", strength_of("m", 6, "Commonwealth"))
+  over <- find_unit(game, "Division")
+  for (name in c("One", "Two", "Three")) game <- edit_unit(game, name, attached_to = over, assigned_to = over)
+  journal <- script_with_row("Division")
+  expect_gt(transport_points(game, over), 2)
+  expect_length(rail_queue(at_step(game, "movement"), journal)$name, 0)
+  expect_length(script_detach(at_step(game, "reorganization"), journal), 0)
+  expect_length(script_trucks(at_step(game, "reorganization"), journal), 0)
+  expect_equal(journal$on_foot, "Division")
+  apart <- at_step(game, "reorganization")
+  orders <- script_detach(apart, journal)
+  expect_length(orders, 3)
+  for (order in orders) {
+    done <- carry_out(apart, order)
+    expect_true(is.na(done$case))
+    apart <- done$state
+  }
+  expect_equal(followers(apart, "Division"), c("One", "Two", "Three"))
+  expect_equal(join_hex(apart, journal, "Division", "C4608"), "E1930")
+  ahead <- edit_unit(apart, "One", hex = "D3714")
+  journal$rail <- NULL
+  expect_equal(join_hex(ahead, journal, "Division", "C4608"), "D3714")
+  expect_equal(join_hex(ahead, journal, "One", "C4608"), "D3714")
+  expect_true(is.na(join_hex(ahead, journal, "Other", "C4608")))
+  together <- edit_unit(ahead, "Division", hex = "D3714")
+  journal$on_foot <- character()
+  joins <- script_attach(at_step(together, "reorganization"), journal)
+  expect_equal(joins, list(order_of("attach_unit", find_unit(game, "One"), over)))
+  expect_true(is.na(carry_out(at_step(together, "reorganization"), joins[[1]])$case))
+})
