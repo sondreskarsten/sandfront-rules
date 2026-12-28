@@ -51,10 +51,11 @@ unit_facts <- function(state) {
   units <- unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "attached_to", "light", "medium", "heavy", "active")]
   strength <- unclass(state$strength)[c("unit_id", "class", "toe", "cpa")]
   marks <- state$marks
-  read <- list(units = units, strength = strength, marks = marks, supplies = unclass(state$supplies)[c("kind", "holder", "ammunition", "fuel", "stores", "water")])
+  read <- list(units = units, strength = strength, marks = marks, supplies = unclass(state$supplies)[c("kind", "holder", "ammunition", "fuel", "stores", "water")],
+               version = active_version())
   if (identical(derived_cache$read, read)) return(derived_cache$facts)
   led <- marks$subject[marks$mark == "began stage with Rommel" & coalesce(marks$value, 0) != 0]
-  seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state))
+  seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state), version = active_version())
   facts <- keep_recent("kept", seen, \() derive_units(spare_trucks(units, seen$cargo), strength, led))
   derived_cache$read <- read
   derived_cache$facts <- facts
@@ -189,7 +190,7 @@ own_allowance <- function(units, strength) {
 derive_units <- function(units, strength, led = character()) {
   placeless <- units[names(units) != "hex"]
   placeless$apart <- units$hex != units$hex[match(units$attached_to, units$unit_id)]
-  formed <- keep_recent("formed", list(units = placeless, strength = strength), \() derive_formations(placeless, strength))
+  formed <- keep_recent("formed", list(units = placeless, strength = strength, version = active_version()), \() derive_formations(placeless, strength))
   cpa <- formed$cpa
   rommel <- which(units$name == "Rommel" & units$active)
   if (length(rommel) == 1) {
