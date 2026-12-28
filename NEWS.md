@@ -1,5 +1,13 @@
 # sandfront (development version)
 
+## Construction
+
+* Nothing is built in an enemy zone of control, also when a friendly combat unit stands in the hex (24.36, 24.44, 24.55, 24.65,
+  24.73, 24.87, chart 24.17). 10.26 lifts the zone for movement only; before, `begin_construction()`, `start_project()` and
+  `build_dump()` let a friendly unit lift it for the work too.
+* `build_dump()` takes a unit with a strength point (24.9), and refuses a dummy that would pass half of the real dumps in play
+  (chart 24.17). Whose dumps count is open point F219.
+
 ## Assignments
 
 * The 104th and the 155th Regiment no longer pass to the 21st Panzer Division by themselves. The player may assign them with

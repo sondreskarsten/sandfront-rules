@@ -824,7 +824,7 @@ random_orders <- list(
                     toe = sum(strength_in(state, crew$unit_id)$toe), foot = crew$category == "infantry")
     known <- c("fortification", "rebuild fortification", "minefield", "dummy minefield", "airfield", "landing strip", "rebuild airfield", "flying boat basin",
                "alighting area", "temporary repair facility", "destroy railroad", "rebuild railroad")
-    zone <- crew$hex %in% enemy_controlled(state, side)
+    zone <- crew$hex %in% controlled_hexes(state, other_side(side))
     foes <- unique(active_units(state, other_side(side))$hex)
     threatened <- any(hex_distance(crew$hex, foes[on_map(foes)]) <= 5)
     if (line_state(state, crew$hex, "railroad") != "open" || !threatened) known <- setdiff(known, "destroy railroad")
@@ -844,7 +844,7 @@ random_orders <- list(
   build_dump = function(state, side) {
     if (!state$options$logistics) return(list())
     units <- filter(fighting_units(state, side), .data$category == "infantry", get_mark(state, .data$hex, "dump built") == 0)
-    units <- units[!units$hex %in% enemy_controlled(state, side), ]
+    units <- units[!units$hex %in% controlled_hexes(state, other_side(side)), ]
     units <- units[map_dbl(units$hex, \(hex) usable_stock(state, hex, side)$stores) >= construction_plan("dump")$stores, ]
     map(pick_some(units$unit_id), \(id) order_of("build_dump", id))
   },
