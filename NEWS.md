@@ -675,6 +675,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* `?history_script` runs `history_player()`, `reenactment_journal()` and `reenact_order()` in its examples; they had
+  none. `README.md` is knit again and `rule_coverage` rebuilt after PRs 89 to 119.
 * `README.Rmd` is the source of `README.md`; its examples are run when it is knit.
 * New vignettes: `vignette("sandfront")` on the rulebook tables, rule functions and state actions, and
   `vignette("unclear-rules")` on open points, rulings and coverage.
