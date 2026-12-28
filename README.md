@@ -95,10 +95,10 @@ dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        122
-#> 2 ruling needed    18
+#> 1 inferred        124
+#> 2 ruling needed    17
 #> 3 unverifiable      3
-#> 4 verified         10
+#> 4 verified         11
 #> 5 <NA>             18
 ```
 

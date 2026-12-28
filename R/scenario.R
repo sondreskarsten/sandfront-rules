@@ -556,8 +556,6 @@ roster_units <- function(items, over, assigned, side, used, keys) {
   out
 }
 
-#' @rdname scenario_list
-#' @export
 # The place a set-up line names, as the version of the game in force prints it (version_overlays).
 set_up_place <- function(group, side, line, printed) {
   places <- tab("set_up")
@@ -574,6 +572,8 @@ set_up_places <- function() {
   }) |> list_rbind()
 }
 
+#' @rdname scenario_list
+#' @export
 scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   group <- scenario_group(name)
   listed <- scenario_list()
