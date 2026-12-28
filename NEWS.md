@@ -81,6 +81,15 @@
 
 ## Rule corrections and new rule functions
 
+* Open point F118 is read by the functions: under reading B the vulnerability points that forward guns lose in a
+  close assault (15.84) are part of the raw points lost, so the other units absorb only what is left of them; under
+  A, the default, the guns lose them on top.
+
+* Open point F122 is read by the functions: under reading B the loss for lack of stores (51.22) is rounded once for
+  the units of a side in a hex that lack stores. Each unit loses the whole points of its own share and the points
+  the rounding adds go to the units with the largest remainders. Three battalions of 12 points in one hex lose
+  nothing after two game-turns under A and one point between them under B.
+
 * Open point F75 is read by the functions: under reading B the two Axis labels of 63.82 are swapped, so the supply
   units called map D dumps may be set up anywhere on maps A to D and those called other dumps on maps A to C. In
   The Long Retreat a supply unit of the map D dumps is refused on map D under A and placed there under B.
