@@ -214,7 +214,8 @@ start_air <- function(state, group) {
     state <- add_work(state, field, kind, if (identical(malta$capacity, "full")) facility_capacity(kind) else 0, "commonwealth", facility_capacity(kind))
   }
   state <- set_mark(state, "Malta", "flak points", malta$aa_points, "game")
-  for (box in names(box_flak)) state <- set_mark(state, box, "flak points", box_flak[[box]], "game")
+  flak <- tab("box_flak")
+  for (i in seq_len(nrow(flak))) state <- set_mark(state, flak$key[i], "flak points", flak$points[i], "game")
   crews <- c(Italian = group$axis$air$sgsu %||% group$axis$air$sgsu_italian %||% group$axis$air$italian$sgsu, German = group$axis$air$german$sgsu %||% NA,
              Commonwealth = if (is.null(group$commonwealth$air$bases)) group$commonwealth$air$sgsu %||% NA else sum(map_dbl(group$commonwealth$air$bases, \(b) b$sgsu %||% 0)))
   state$setup_crews <- crews

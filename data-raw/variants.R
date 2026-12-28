@@ -21,6 +21,13 @@ version_readings <- tribble(
   "vassal-2.1.0", "F130", "B", "text-edition-2021", "11.32 of the edition"
 )
 
+# A cell in which a version differs from the print: the table and column are those of version_tables() in R/rulebook.R,
+# base_value is the value of the print that the cell replaces. tab() stops when the base no longer holds it.
+version_overlays <- tribble(
+  ~version, ~table, ~key, ~column, ~value, ~base_value, ~source, ~locator,
+  "vassal-2.1.0", "box_flak", "Tripoli", "points", "25", "26", "vassal-2.1.0", "main map, Tripoli box"
+)
+
 points <- filter(open_points, !is.na(question))
 
 code <- unlist(map(list.files("R", "[.]R$", full.names = TRUE), readLines))
@@ -77,6 +84,10 @@ stopifnot(
   all(rule_holders$verdict %in% c("is-print", "is-erratum", "departs", "print-silent", "misreading", "not-compared")),
   all(rule_readings$standing %in% c("print", "print-inferred", "own-fill", "alternative", "print-open", "variant", "optional-print")),
   all(version_readings$version %in% rule_versions$version),
+  all(version_overlays$version %in% rule_versions$version),
+  all(version_overlays$version != "spi-1979"),
+  all(version_overlays$source %in% rule_sources$source),
+  !anyDuplicated(version_overlays[c("version", "table", "key", "column")]),
   all(is.na(rule_points$default[!is.na(rule_points$played_as)])),
   all(rule_points$effect[!is.na(rule_points$played_as)] == "code"),
   all(unlist(str_split(rule_versions$sources, ", ")) %in% rule_sources$source),
@@ -91,3 +102,4 @@ write.csv(rule_sources, "inst/variants/sources.csv", row.names = FALSE, na = "")
 write.csv(rule_holders, "inst/variants/holders.csv", row.names = FALSE, na = "")
 write.csv(rule_versions, "inst/variants/versions.csv", row.names = FALSE, na = "")
 write.csv(version_readings, "inst/variants/version_readings.csv", row.names = FALSE, na = "")
+write.csv(version_overlays, "inst/variants/version_overlays.csv", row.names = FALSE, na = "")

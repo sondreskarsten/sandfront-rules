@@ -8,6 +8,7 @@
 \alias{rule_holders}
 \alias{rule_versions}
 \alias{version_readings}
+\alias{version_overlays}
 \title{Readings of the open points and who holds them}
 \format{
 Tibbles.
@@ -21,6 +22,8 @@ An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) w
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 3 rows and 4 columns.
 
 An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1 rows and 5 columns.
+
+An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) with 1 rows and 8 columns.
 }
 \source{
 \code{data-raw/variants.R}.
@@ -37,6 +40,8 @@ rule_holders
 rule_versions
 
 version_readings
+
+version_overlays
 }
 \description{
 The catalogue behind the labels of \code{\link[=rulings]{rulings()}}. \code{rule_points} has one row for
@@ -69,7 +74,11 @@ reading stands to the print (\code{is-print}, \code{is-erratum}, \code{departs},
 sources share has several rows. Only a source of authority \code{base} or \code{fill}
 gives a default. \code{rule_versions} names the versions of the game, see
 \code{\link[=versions]{versions()}}, and \code{version_readings} the readings in which each departs from
-the print, with the source that decides for the reading. The same tables are in the folder \code{variants} of the
+the print, with the source that decides for the reading. \code{version_overlays}
+has the cells of charts, boxes, map and counters in which a version departs
+from the print: the table, the key of its row, the column, the value of the
+version and \code{base_value}, the value of the print that it replaces. A function
+that reads such a table gets the cells of the version of its game. The same tables are in the folder \code{variants} of the
 installed package as text files, for other programs.
 }
 \examples{

@@ -2873,7 +2873,7 @@ simulation_start <- function(name, seed, map, moves, budget, max_units, combat, 
   checks <- mutate(game_invariants(state), turn = state$clock$turn, stage = state$clock$stage, .before = 1)
   list(scenario = name, game = state, invariants = checks, units = units, orders = tally, moves = 0, combats = 0, refused = 0, arrived = 0, stages = 0, finished = FALSE, result = NULL, ok = all(checks$ok),
        settings = list(seed = seed, moves = moves, budget = budget, max_units = max_units, combat = combat, logistics = logistics, air = air, share = share,
-                       version = state$version, rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE)), standings = table(rulings(state)$standing)),
+                       version = state$version, rulings = resolved_rulings(state), rules_hash = rules_hash(resolved_rulings(state, played = TRUE), version_cells(state$version)), standings = table(rulings(state)$standing)),
        rng = get(".Random.seed", envir = globalenv()), choices = choices$seed, placement = placement)
 }
 
