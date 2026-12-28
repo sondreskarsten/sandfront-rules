@@ -41,6 +41,10 @@
 
 ## Rule corrections and new rule functions
 
+* Open point F75 is read by the functions: under reading B the two Axis labels of 63.82 are swapped, so the supply
+  units called map D dumps may be set up anywhere on maps A to D and those called other dumps on maps A to C. In
+  The Long Retreat a supply unit of the map D dumps is refused on map D under A and placed there under B.
+
 * Open point F150 is read by the functions: `fire_flak()` draws the planes a group loses at random (reading A, the
   one played while there is no ruling); under reading B the owner chooses, and the planes without a rated pilot go
   first, then the pilots of the lowest rating. With two of twelve Hurricanes shot down forty times, the one rated

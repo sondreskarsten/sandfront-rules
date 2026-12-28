@@ -114,3 +114,12 @@ test_that("F150: under reading B the owner gives up planes without a rated pilot
   expect_gt(down(game), 0)
   expect_identical(down(set_rulings(game, F150 = "B")), 0L)
 })
+
+test_that("F75: under reading B the two Axis labels of 63.82 are read as swapped", {
+  placed <- function(pool, ...) {
+    game <- scenario_game("The Long Retreat", map = printed_map(), ...)
+    tryCatch(nrow(place_setup_supply_unit(game, "axis", pool, "D2833")$supplies) > nrow(game$supplies), rule_violation = \(e) FALSE)
+  }
+  expect_identical(c(placed("other dumps"), placed("map D dumps")), c(TRUE, FALSE))
+  expect_identical(c(placed("other dumps", rulings = list(F75 = "B")), placed("map D dumps", rulings = list(F75 = "B"))), c(FALSE, TRUE))
+})

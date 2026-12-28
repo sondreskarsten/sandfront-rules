@@ -1300,6 +1300,14 @@ pool_row <- function(side, pool, kind, case, area = NA_character_, real = 0, dum
          together = as.numeric(together), per_hex = as.numeric(per_hex))
 }
 
+# 63.82, F75: the print lets the supply units called other dumps go anywhere on maps A to D and those called map D
+# dumps on maps A to C (A); under B the two labels are read as swapped.
+retreat_dump_area <- function(label) {
+  areas <- c(`other dumps` = "anywhere on maps A to D", `map D dumps` = "anywhere on maps A to C")
+  if (ruling("F75") == "B") areas <- set_names(rev(areas), names(areas))
+  areas[[label]]
+}
+
 # 60.51, 61.72, 62.62, 63.82: the supply units and dummies that the players place themselves, and with the air game those at air facilities.
 supply_unit_pools <- function(group, air = TRUE) {
   units <- function(side, i) group[[side]]$abstract_supply$units[[i]]
@@ -1321,8 +1329,8 @@ supply_unit_pools <- function(group, air = TRUE) {
              special = "or maps: D 2", per_hex = 1)),
     list(row("commonwealth", "front line", units("commonwealth", 1), "anywhere on map D or E", "63.82", special = "front"),
          row("commonwealth", "rear", units("commonwealth", 2), "anywhere on map E", "63.82", special = "behind front"),
-         row("axis", "other dumps", units("axis", 1), "anywhere on maps A to D", "63.82", dummy = 2, special = "four in the rear"),
-         row("axis", "map D dumps", units("axis", 2), "anywhere on maps A to C", "63.82", dummy = 1))
+         row("axis", "other dumps", units("axis", 1), retreat_dump_area("other dumps"), "63.82", dummy = 2, special = "four in the rear"),
+         row("axis", "map D dumps", units("axis", 2), retreat_dump_area("map D dumps"), "63.82", dummy = 1))
   )
   if (!air) return(front)
   given <- function(side) group[[side]]$abstract_supply$air_game_extra
