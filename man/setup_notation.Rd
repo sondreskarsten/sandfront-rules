@@ -16,7 +16,7 @@ unit_abbreviation(x = "Bde")
 }
 \value{
 \code{setup_notation()} a list with \code{name}, \code{type}, \code{parent}, \code{det}, \code{less},
-\code{assg}, \code{att} and \code{consists}; \code{unit_abbreviation()} a character vector.
+\code{assg}, \code{att} and \code{consists}, and the formation it is \code{now} assigned to; \code{unit_abbreviation()} a character vector.
 }
 \description{
 \code{setup_notation()} reads one entry of a scenario set-up by the conventions of

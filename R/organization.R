@@ -206,7 +206,10 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' `limit` sets a number for any parent. Commonwealth battalions pass
 #' from one brigade to another without being independent, and a battalion given
 #' in `swap` goes the other way (19.26); units assigned to a parent that never
-#' came to Africa move in no other way (19.27). By the notes of the unit sheets
+#' came to Africa move in no other way (19.27). The 104th and the 155th Regiment
+#' may pass to the 21st Panzer Division in November 1941, as the notes of the unit
+#' sheets date it, or not at all (19.24); with the 155th the I/75 Artillery becomes
+#' the II/155. By the notes of the unit sheets
 #' the 22nd Guards Brigade attached to an armored division takes the place of a
 #' motor brigade group and may follow its row, and the artillery regiments of the
 #' brigades of the 10th Indian Division count against the three artillery units of
@@ -289,8 +292,12 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   require_rule(!is_matruh(over), "19.21", paste("No unit is assigned to", over$name))
   old <- state$units[match(me$assigned_to, state$units$unit_id), ]
   free <- is.na(me$assigned_to) || is.na(old$unit_id) || !old$active
+  shift <- which(historical_shifts$name == me$name & historical_shifts$parent == over$name)
+  shifted <- length(shift) == 1 && same_month(state, historical_shifts$month[shift])
   shuffle <- !free && me$nation == "Commonwealth" && me$stacking <= 1 && over$headquarters && over$stacking < 5
-  require_rule(free || shuffle, "19.28", paste(me$name, "is assigned to", old$name, "and only independent units are assigned."))
+  dated <- length(shift) == 1 && (!free || historical_shifts$by_sheet[shift])
+  require_rule(shifted || shuffle || !dated, "19.24", paste("The shift of", me$name, "to", over$name, "is made in", historical_shifts$month[shift], "or not at all."))
+  require_rule(free || shuffle || shifted, "19.28", paste(me$name, "is assigned to", old$name, "and only independent units are assigned."))
   listed <- sum(order_of_battle$parent %in% over$name)
   ever <- sum(state$units$assigned_to %in% over$unit_id)
   if (!is.null(swap)) {
@@ -308,11 +315,26 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
     held <- c(held, brigade_guns(state, over, held))
     joining <- c(me$unit_id, brigade_guns(state, over, me$unit_id))
     fits <- length(fill_slots(state, c(held, joining), slots)$placed) >= length(fill_slots(state, held, slots)$placed) + length(joining)
-    require_rule(fits, "19.21", paste(over$name, "has no free place for", me$name, "(chart 19.3)."))
+    require_rule(fits || shifted && historical_shifts$by_sheet[shift], "19.21", paste(over$name, "has no free place for", me$name, "(chart 19.3)."))
   }
-  state |>
+  state <- state |>
     set_units(me$unit_id, assigned_to = over$unit_id) |>
-    note(if (shuffle) "19.26" else "19.21", me$name, " is assigned to ", over$name)
+    note(if (shuffle) "19.26" else if (shifted) "19.24" else "19.21", me$name, " is assigned to ", over$name)
+  if (length(shift) == 1 && !is.na(historical_shifts$new[shift])) state <- replace_counter(state, historical_shifts$old[shift], historical_shifts$new[shift])
+  state
+}
+
+# 19.24: the shifts of assignment that the notes of the unit sheets date. With the 155th Regiment the I/75 becomes the II/155.
+# 19.3: `by_sheet` marks the regiment whose place the unit sheet gives and chart 19.33, with two artillery units of one stacking point, does not.
+historical_shifts <- tribble(
+  ~name, ~parent, ~month, ~old, ~new, ~by_sheet,
+  "104th Schutzen Regt HQ", "21st Panzer Div HQ", "1941-11", NA, NA, FALSE,
+  "155th Artillery Regt HQ", "21st Panzer Div HQ", "1941-11", "I/75 Artillery Bn", "II/155 Artillery Bn", TRUE
+)
+
+same_month <- function(state, month) {
+  date <- turn_date(state$clock$turn)
+  sprintf("%d-%02d", as.integer(date$year), as.integer(date$month)) == month
 }
 
 #' @rdname assign_unit
