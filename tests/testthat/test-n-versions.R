@@ -61,3 +61,20 @@ test_that("a game of the Vassal version sets up the Tripoli box with the flak po
   expect_identical(flak(other), c(15, 10, 25, 10))
   expect_identical(sandfront:::tab("box_flak")$points, c(15, 10, 26, 10))
 })
+
+test_that("a game of the Vassal version starts Tobruk at level 5 in the Italian campaign, and a ruling on F69 goes on top", {
+  tobruk <- \(state) state$ports$level[state$ports$port == "Tobruk"]
+  expect_identical(tobruk(scenario_game("Graziani's Offensive")), 2)
+  expect_identical(tobruk(scenario_game("Graziani's Offensive", version = "vassal-2.1.0")), 5)
+  expect_identical(tobruk(scenario_game("Graziani's Offensive", version = "vassal-2.1.0", rulings = list(F69 = "A"))), 7)
+  expect_identical(tobruk(scenario_game("The Race for Tobruk", version = "vassal-2.1.0")), 2)
+})
+
+test_that("a game of the Vassal version sets up the 2nd South African Division where the module has it", {
+  home <- \(version) {
+    game <- scenario_game("Operation Crusader", map = printed_map(), version = version)
+    unique(game$units$hex[game$units$unit_id %in% scenario_setup("Operation Crusader")$units[[which(scenario_setup("Operation Crusader")$at %in% "C3532")]]])
+  }
+  expect_identical(home("spi-1979"), "C3532")
+  expect_identical(home("vassal-2.1.0"), "C3522")
+})

@@ -22,6 +22,12 @@
 
 ## Rule corrections and new rule functions
 
+* Two more cells of the Vassal version are played. A game of `version = "vassal-2.1.0"` starts the port of Tobruk at
+  level 5 in the Italian campaign (the package plays 2 under ruling F69; a ruling on F69 still goes on top of the
+  version), and sets up the 2nd South African Division of Operation Crusader in C3522 where the print has C3532
+  (62.31). The starting level of Tobruk and the places of the set-up lines are read through the accessor of
+  `version_overlays`.
+
 * A version of the game can now differ from the print in a cell of a table, not only in a reading. `version_overlays`
   lists such cells with the value of the print that each replaces, and the functions read the table through one
   accessor that lays the cells of the version of the game over the base; it stops when the print value named is no

@@ -301,7 +301,9 @@ active_version <- function() getOption("sandfront.version", "spi-1979")
 # The tables in which a version may differ from the print, each with a column `key`. A function that reads one of
 # them takes it from tab(), which lays the cells of the version in force over the base (version_overlays).
 version_tables <- function() {
-  list(box_flak = tibble(key = names(box_flak), points = unname(box_flak)))
+  list(box_flak = tibble(key = names(box_flak), points = unname(box_flak)),
+       port_start = tibble(key = paste("Tobruk", 1:2), level = unname(tobruk_levels[[default_rulings()[["F69"]]]])),
+       set_up = set_up_places())
 }
 
 overlay_store <- new.env(parent = emptyenv())

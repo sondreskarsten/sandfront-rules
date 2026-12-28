@@ -65,12 +65,22 @@ port_handles_troops <- function(port = "Tobruk", level = port_spec(port)$level, 
 #' @rdname port_spec
 #' @export
 starting_port_level <- function(port = "Tobruk", group = 1) {
-  if (port == "Tobruk" && group <= 2) return(switch(ruling("F69"), A = 7, B = 5, C = 2))
+  if (port == "Tobruk" && group <= 2) return(tobruk_start(group))
   if (port == "Benghazi" && group == 2) return(0)
   if (port == "Benghazi" && group == 4) return(1)
   if (port == "Bizerta") return(0)
   port_spec(port)$level
 }
+
+# 60.7, 61.6, F69: a ruling on F69 decides; without one the level is that of the version of the game in force.
+tobruk_start <- function(group) {
+  set <- active_rulings()[["F69"]]
+  if (!is.null(set)) return(tobruk_levels[[set]])
+  levels <- tab("port_start")
+  levels$level[match(paste("Tobruk", group), levels$key)]
+}
+
+tobruk_levels <- c(A = 7, B = 5, C = 2)
 
 #' Blocked and mined harbours
 #'
