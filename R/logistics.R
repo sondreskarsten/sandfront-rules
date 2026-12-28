@@ -1699,6 +1699,17 @@ hold_rails <- function(state, side, hexes, ids) {
   set_mark(state, hexes, "rail held", if (side == "axis") 1 else 0, "game")
 }
 
+# F207: under reading B the Axis begins a scenario holding every rail hex west of its most easterly combat unit.
+start_rails <- function(state) {
+  if (ruling("F207") != "B") return(state)
+  rails <- rail_hexes(state)
+  axis <- combat_units(state, "axis")$hex
+  axis <- axis[on_map(axis)]
+  west <- rails[hex_xy(rails)$x < max(hex_xy(axis)$x, -Inf)]
+  if (length(west) == 0) return(state)
+  set_mark(state, west, "rail held", 1, "game")
+}
+
 axis_rails <- function(state, hex = NULL) {
   rails <- rail_hexes(state)
   held <- rails[get_mark(state, rails, "rail held") == 1 | rails %in% combat_units(state, "axis")$hex]

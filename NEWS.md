@@ -32,6 +32,10 @@
 
 ## Rule corrections and new rule functions
 
+* Open point F207 is read by the functions: under reading B the Axis holds, when the first step of a scenario game
+  is left, every rail hex west of its most easterly combat unit on the maps. In The Last Chance that is a connected
+  line of 129 hexes against 4 under reading A, so only under B can the Axis run trains from the start (54.41).
+
 * Open point F127 is read by the functions: under reading B anti-tank and anti-aircraft guns have no transport of
   their own. Their points count as towed guns, so a unit of them moves at the rate of the medium or heavy trucks
   that it or its formation has, and not at all without them. The facts derived from the units of a game are now

@@ -90,3 +90,13 @@ test_that("F127: under reading B anti-tank guns move only on truck points, and t
   expect_gt(unit_cpa(towed, "Towed guns"), 0)
   expect_identical(unit_cpa(game, "Bare guns"), own)
 })
+
+test_that("F207: under reading B the Axis begins The Last Chance with the railway west of its foremost unit", {
+  held <- function(...) {
+    game <- scenario_game("The Last Chance", map = printed_map(), logistics = TRUE, ...)
+    sandfront:::local_rulings(game)
+    length(sandfront:::axis_rails(sandfront:::start_rails(game)))
+  }
+  expect_lt(held(), 5)
+  expect_gt(held(rulings = list(F207 = "B")), 100)
+})
