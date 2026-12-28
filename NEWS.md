@@ -21,6 +21,12 @@
 
 ## Historical reenactment
 
+* The scripted player of `reenact_game()` now gives trucks to supply units: in the organization phase it attaches the
+  medium truck points that stand in a hex to a supply unit there, from several truck units if needed, where the hex
+  holds the 30 points a supply unit needs to move (32.32, 59.64). Before, only a single truck unit of 30 points was
+  used, and no hex had one. It also plans the drive of a supply unit through minefields as `move_supply_unit()` counts
+  it (32.58), and passes over a supply unit with no fuel in its hex (32.24); either one had stopped all supply units of
+  a side for whole game-turns.
 * `history_script(continued = TRUE)` adds the rows for game-turns 13 to 20 to the script of the Italian campaign: 24
   orders, 9 checkpoints and 4 lines of the front for Bardia, Tobruk, Mechili, Derna, Benghazi, Beda Fomm and El Agheila,
   each with its page in Playfair, volume I, chapters XV and XIX. They are kept apart from the default script, because
