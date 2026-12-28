@@ -2103,10 +2103,8 @@ setup_orders <- list(
 #'   list(list(action = "move_unit", arguments = list("1 Test", "C2003")))
 #' }
 #' play_step(game, player = east, tries = 1)$tally
-#' \donttest{
 #' set_up <- setup_player(scenario_game("Graziani's Offensive", logistics = TRUE))
 #' dplyr::count(set_up$tally, action, case)
-#' }
 game_actions <- function() mutate(step_plan, repeated = .data$action %in% repeated_actions)
 
 #' @rdname game_actions

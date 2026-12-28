@@ -846,6 +846,7 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* No example is in `\donttest{}` any more: every example of every help page runs in every check.
 * `?sequence_of_play` runs `rommel_returns_to()` in its examples. `README.md` is knit again and `rule_coverage`
   rebuilt after PRs 126 to 139.
 * `?history_script` runs `history_player()`, `reenactment_journal()` and `reenact_order()` in its examples; they had
