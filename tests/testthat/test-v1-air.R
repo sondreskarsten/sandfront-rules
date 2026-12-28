@@ -125,6 +125,18 @@ test_that("30.25: a ship that bombarded spends the next two stages in Alexandria
   expect_no_error(sail(later, "Valiant", "C2301", sea_hexes = 40))
 })
 
+test_that("30.16, 30.25, F148: under reading B the two stages after a bombardment come on top of the stages in port", {
+  game <- strict_air() |> add_custom_unit("Foot", "Italian", "C2302", strength_of("s", 6, "Italian")) |> add_ship("Valiant", "BB", 6, 12, "Alexandria") |>
+    set_rulings(F148 = "B") |>
+    to("fleet") |> sail("Valiant", "C2301", sea_hexes = 40) |> to("barrage") |> bombard_from_sea("Valiant", "Foot", roll = 33)
+  step <- \(state) to(to(state, "barrage"), "fleet")
+  later <- step(step(to(game, "fleet")))
+  expect_equal(c(later$clock$turn, later$clock$stage), c(2, 1))
+  expect_equal(violation(sail(later, "Valiant", "C2301", sea_hexes = 40)), "30.16")
+  expect_equal(violation(sail(step(later), "Valiant", "C2301", sea_hexes = 40)), "30.16")
+  expect_no_error(sail(step(step(later)), "Valiant", "C2301", sea_hexes = 40))
+})
+
 test_that("40.11, 40.16: a pilot's rating counts for his own plane only (V308)", {
   duel <- function(game) {
     game |> to("air assignment") |> fly_mission("33 Sqn", "C2006", "CAP-O") |> fly_mission("150a", "C2006", "CAP-D") |>

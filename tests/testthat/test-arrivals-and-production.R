@@ -46,6 +46,14 @@ test_that("20.73, 20.78: the diced production of the Commonwealth arrives four g
   expect_equal(sum(game$pool$arrived), nrow(game$pool))
 })
 
+test_that("20.72, F128: under readings B and C the Commonwealth plans eight or two game-turns ahead", {
+  game <- game_new(example_map(), turn = 35, strict = FALSE, logistics = TRUE, air = TRUE)
+  due <- \(state) unique(roll_production(state, truck_rolls = c(3, 4, 5), infantry_roll = 5)$pool$arrives_turn)
+  expect_equal(due(game), 39)
+  expect_equal(due(set_rulings(game, F128 = "B")), 43)
+  expect_equal(due(set_rulings(game, F128 = "C")), 37)
+})
+
 test_that("58.43: a tenth of the trucks of the tables supplies the air facilities without the air game", {
   landed <- sandfront:::add_replacements(game_new(example_map()), "trucks", "Medium", 25, "Tripoli")
   expect_equal(landed$units$medium, 22)

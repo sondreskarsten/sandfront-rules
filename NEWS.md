@@ -16,6 +16,11 @@
 
 ## Rule corrections and new rule functions
 
+* Two more open points are read by the functions. Under ruling F128 the Commonwealth plans its production eight
+  game-turns ahead (reading B, 48.0) or two (reading C, 5.2) instead of the four of the erratum to 20.72. Under F148
+  reading B the two stages in Alexandria after a bombardment come on top of the stages in port that the time in action
+  asks for (30.16, 30.25); without a ruling the same stages serve both, as before. The defaults are unchanged.
+
 * Two more open points are read by the functions. Under ruling F120 reading B forward guns of the phasing player that
   took no part in an assault take no vulnerability losses (15.84, 12.17). Under F162 reading B a ground support unit
   owes fuel and water at the strategic maintenance too (35.14). The defaults are unchanged.

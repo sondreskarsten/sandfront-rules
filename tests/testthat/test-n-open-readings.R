@@ -2,7 +2,7 @@ test_that("a point without a default names the reading the package plays, and a 
   played <- rule_points[!is.na(rule_points$played_as), ]
   expect_true(all(is.na(played$default)))
   expect_true(all(played$effect == "code"))
-  expect_setequal(played$flag, c("F147", "F154", "F155"))
+  expect_setequal(played$flag, c("F147", "F148", "F154", "F155"))
   expect_true(all(is.na(rulings(game_new())$choice[rulings()$flag %in% played$flag])))
 })
 
