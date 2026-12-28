@@ -76,3 +76,17 @@ test_that("F117 (30.41): July 1941 binds the attempt under A and the planning un
   later <- game_new(example_map(), strict = FALSE, turn = july, stage = 1)
   expect_equal(tail(game_log(plan_chariot_raid(set_rulings(later, F117 = "B")))$case, 1), "30.42")
 })
+
+test_that("F127: under reading B anti-tank guns move only on truck points, and the unit caches follow the rulings", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Bare guns", "German", "C2002", strength_of("5cm Pak 38", 4, "German"), category = "anti-tank") |>
+    add_custom_unit("Towed guns", "German", "C2003", strength_of("5cm Pak 38", 4, "German"), category = "anti-tank", trucks = c(0, 4, 0))
+  expect_identical(game$strength$class, c("anti-tank", "anti-tank"))
+  own <- unit_cpa(game, "Bare guns")
+  expect_gt(own, 0)
+  expect_identical(unit_cpa(game, "Towed guns"), own)
+  towed <- set_rulings(game, F127 = "B")
+  expect_identical(unit_cpa(towed, "Bare guns"), 0)
+  expect_gt(unit_cpa(towed, "Towed guns"), 0)
+  expect_identical(unit_cpa(game, "Bare guns"), own)
+})

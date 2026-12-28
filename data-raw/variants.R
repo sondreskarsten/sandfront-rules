@@ -28,7 +28,25 @@ version_overlays <- tribble(
   "vassal-2.1.0", "box_flak", "Tripoli", "points", "25", "26", "vassal-2.1.0", "main map, Tripoli box",
   "vassal-2.1.0", "port_start", "Tobruk 1", "level", "5", "2", "vassal-2.1.0", "set-up of the Italian campaign",
   "vassal-2.1.0", "set_up", "3 commonwealth 11", "at", "C3522", "C3532", "vassal-2.1.0", "set-up of Operation Crusader, 2nd South African Division",
-  "vassal-2.1.0", "sgsu_cpa", "USAAF", "cpa", "25", "30", "vassal-2.1.0", "counters of the ground support units 66, 82 and 451 USAAF"
+  "vassal-2.1.0", "sgsu_cpa", "USAAF", "cpa", "25", "30", "vassal-2.1.0", "counters of the ground support units 66, 82 and 451 USAAF",
+  "vassal-2.1.0", "track_events", "Selby Force disbanded", "stage", "2", "3", "vassal-2.1.0", "game track, box of game-turn 21",
+  "vassal-2.1.0", "training_box", "axis", "box", "Gabes", "Tripoli", "vassal-2.1.0", "training symbol among the off-map boxes",
+  "vassal-2.1.0", "arrivals", "138", "turn", "20", "51", "vassal-2.1.0", "game track, piece of the 22nd Armoured Brigade",
+  "vassal-2.1.0", "arrivals", "138", "stage", "3", "2", "vassal-2.1.0", "game track, piece of the 22nd Armoured Brigade",
+  "vassal-2.1.0", "arrivals", "143", "turn", "21", "20", "vassal-2.1.0", "game track, piece of the 22nd Guards Brigade",
+  "vassal-2.1.0", "arrivals", "407", "stage", "1", "2", "vassal-2.1.0", "game track, piece of the 1st Free French Brigade",
+  "vassal-2.1.0", "arrivals", "895", "turn", "21", "22", "vassal-2.1.0", "game track, piece of the 5th Panzer Regiment",
+  "vassal-2.1.0", "arrivals", "895", "stage", "2", "1", "vassal-2.1.0", "game track, piece of the 5th Panzer Regiment",
+  "vassal-2.1.0", "arrivals", "896", "stage", "1", "2", "vassal-2.1.0", "game track, piece of I/5 Panzer Battalion",
+  "vassal-2.1.0", "arrivals", "897", "turn", "22", "24", "vassal-2.1.0", "game track, piece of II/5 Panzer Battalion",
+  "vassal-2.1.0", "arrivals", "898", "turn", "24", "25", "vassal-2.1.0", "game track, piece of the 2nd Machinegun Battalion",
+  "vassal-2.1.0", "arrivals", "898", "stage", "2", "3", "vassal-2.1.0", "game track, piece of the 2nd Machinegun Battalion",
+  "vassal-2.1.0", "stacking", "650", "points", "5", "3", "vassal-2.1.0", "counter 136 GGFF",
+  "vassal-2.1.0", "stacking", "722", "points", "0", "1", "vassal-2.1.0", "counter XV CD (Derna)",
+  "vassal-2.1.0", "stacking", "917", "points", "3", "2", "vassal-2.1.0", "counter 200 (15)",
+  "vassal-2.1.0", "stacking", "1020", "points", "3", "2", "vassal-2.1.0", "counter 155 (90 Le)",
+  "vassal-2.1.0", "stacking", "421", "points", "3", "2", "vassal-2.1.0", "counter 1 Greek",
+  "vassal-2.1.0", "stacking", "142", "points", "2", "3", "vassal-2.1.0", "counter Selby (Matruh)"
 )
 
 points <- filter(open_points, !is.na(question))

@@ -32,11 +32,18 @@ selby_force <- function(state, disband = FALSE) {
     state <- set_units(state, me$unit_id, name = "Selby Force", garrison = NA_character_) |>
       note("19.24", "the garrison headquarters of Mersa Matruh becomes the Selby Force")
   }
-  if (!disband || stage_index(state) < stage_number(21, 3)) return(state)
+  if (!disband || stage_index(state) < selby_disbanded()) return(state)
   set_units(state, state$units$unit_id[state$units$attached_to %in% me$unit_id], attached_to = NA_integer_) |>
     trucks_stand_alone(me$unit_id) |>
     leave_play(me$unit_id) |>
     note("19.71", "the Selby Force is disbanded")
+}
+
+track_events <- tibble(key = "Selby Force disbanded", turn = 21, stage = 3)
+
+selby_disbanded <- function() {
+  event <- filter(tab("track_events"), .data$key == "Selby Force disbanded")
+  stage_number(event$turn, event$stage)
 }
 
 require_garrison_freed <- function(state, me) {
