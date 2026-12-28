@@ -367,6 +367,10 @@ supply_follows <- function(state, journal, side) {
   if (length(needy) == 0) {
     needy <- unique(state$units$hex[match(ids, state$units$unit_id)])
     units <- units[map_lgl(units$hex, \(hex) length(needy) > 0 && min(hex_distance(rep(hex, length(needy)), needy)) > 2), ]
+  } else {
+    # 32.16: a supply unit that stands with units of the script that draw on it is not taken from them for others.
+    served <- setdiff(unique(state$units$hex[match(ids, state$units$unit_id)]), needy)
+    units <- units[map_lgl(units$hex, \(hex) length(served) == 0 || min(hex_distance(rep(hex, length(served)), served)) > 2), ]
   }
   # 32.24: a supply unit that moves draws a fuel point from the supply units in its hex; one without it is not ordered.
   units <- units[map_lgl(units$hex, \(hex) sum(state$supplies$fuel[state$supplies$hex == hex & state$supplies$side == side & state$supplies$kind == "supply unit"]) >= 1), ]

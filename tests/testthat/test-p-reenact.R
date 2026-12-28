@@ -278,3 +278,19 @@ test_that("17.36, 48.0: units of an open row and their followers are left out of
   expect_false(find_unit(state, green[1]) %in% unlist(map(orders, \(order) order$arguments)))
   for (order in orders) expect_true(is.na(carry_out(state, order)$case))
 })
+
+test_that("32.16: a supply unit that stands with supplied units of the script is not sent to others", {
+  journal <- reenactment_journal(history_script())
+  state <- advance_to(reenact_game(stages = 0)$run$game, "truck convoy", "commonwealth")
+  rows <- which(journal$script$side == "commonwealth" & journal$script$action == "move")[1:2]
+  journal$script$status[rows] <- "open"
+  journal$script$unit[rows] <- c("7th Armored Div HQ", "4th Indian Div HQ")
+  ids <- find_unit(state, c("7th Armored Div HQ", "4th Indian Div HQ"))
+  state$units$hex[match(ids[1], state$units$unit_id)] <- "C3922"
+  state$units$hex[match(ids[2], state$units$unit_id)] <- "D2604"
+  expect_equal(supply_follows(state, journal, "commonwealth")[[1]]$arguments[[1]], "commonwealth supply 14")
+  state$supplies$fuel[state$supplies$hex == "D2604"] <- 0
+  expect_true(in_supply(state, ids[1], ammunition = 1, fuel = 1))
+  expect_false(in_supply(state, ids[2], ammunition = 1, fuel = 1))
+  expect_false("commonwealth supply 13" %in% map_chr(supply_follows(state, journal, "commonwealth"), \(order) order$arguments[[1]]))
+})
