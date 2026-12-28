@@ -247,7 +247,7 @@ add_truck_unit <- function(state, name, nation, hex, points) {
 require_benghazi <- function(state, due) {
   west <- combat_units(state, "commonwealth")$hex
   west <- west[on_map(west)]
-  size <- order_of_battle$stacking_points[match(due$unit_id, order_of_battle$unit_id)]
+  size <- counter_stacking(due$unit_id)
   sites <- port_hexes("Benghazi")
   held <- stack_points(state, sites[1]) + sum(size, na.rm = TRUE) <= stacking_limit(state$map$hexes$terrain[match(sites[1], state$map$hexes$hex)] %|NA|% "clear")
   ok <- benghazi_diversion_ok(sum(size >= 1, na.rm = TRUE), sum(size < 1, na.rm = TRUE), 0, any(hex_xy(west)$x <= hex_xy("D3714")$x), port_level(state, "Benghazi"), held)
@@ -363,7 +363,7 @@ return_unit <- function(state, unit, hex = "E1730") {
   since <- get_mark(state, me$unit_id, "withdrawn in game-turn")
   require_rule(!me$active && since > 0, "20.9", paste(me$name, "was not withdrawn by choice."))
   require_rule(hex %in% home_bases(), "20.14", "Returning units arrive in Cairo or Alexandria.")
-  size <- order_of_battle$stacking_points[match(me$unit_id, order_of_battle$unit_id)] %|NA|% me$stacking
+  size <- counter_stacking(me$unit_id) %|NA|% me$stacking
   room <- stacking_limit(state$map$hexes$terrain[match(hex, state$map$hexes$hex)] %|NA|% "major city")
   require_rule(stack_points(state, hex) + size <= room, "20.14", paste("There is no room for", me$name, "in", hex))
   state |>
@@ -651,4 +651,10 @@ printed_arrivals <- function() {
   dated <- filter(order_of_battle, !is.na(.data$arrives_turn))
   row <- match(dated$name, schedule$name)
   tibble(key = as.character(dated$unit_id), turn = coalesce(schedule$turn[row], dated$arrives_turn), stage = coalesce(schedule$stage[row], dated$arrives_stage))
+}
+
+# 9.1: the stacking points printed on the counter of a unit.
+counter_stacking <- function(unit_id) {
+  printed <- tab("stacking")
+  printed$points[match(as.character(unit_id), printed$key)]
 }

@@ -307,6 +307,7 @@ version_tables <- function() {
        sgsu_cpa = tibble(key = names(sgsu_allowances), cpa = unname(sgsu_allowances)),
        track_events = track_events,
        arrivals = printed_arrivals(),
+       stacking = tibble(key = as.character(order_of_battle$unit_id), points = order_of_battle$stacking_points),
        training_box = tibble(key = "axis", box = "Tripoli"))
 }
 

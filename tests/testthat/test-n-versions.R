@@ -99,3 +99,13 @@ test_that("a game of the Vassal version brings seven units on in the stage of th
   }
   expect_identical(c(landed("spi-1979"), landed("vassal-2.1.0")), c(FALSE, TRUE))
 })
+
+test_that("a game of the Vassal version gives six units the stacking points of the module's counters", {
+  ids <- c(650, 722, 917, 1020, 421, 142)
+  points <- \(version) {
+    game <- add_units(game_new(example_map(), strict = FALSE, version = version), ids, "C2002")
+    game$units$stacking[match(ids, game$units$unit_id)]
+  }
+  expect_identical(points("spi-1979"), c(3, 1, 2, 2, 2, 3))
+  expect_identical(points("vassal-2.1.0"), c(5, 0, 3, 3, 3, 2))
+})
