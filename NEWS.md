@@ -845,6 +845,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* `?sequence_of_play` runs `rommel_returns_to()` in its examples. `README.md` is knit again and `rule_coverage`
+  rebuilt after PRs 126 to 139.
 * `?history_script` runs `history_player()`, `reenactment_journal()` and `reenact_order()` in its examples; they had
   none. `README.md` is knit again and `rule_coverage` rebuilt after PRs 89 to 119.
 * `README.Rmd` is the source of `README.md`; its examples are run when it is knit.

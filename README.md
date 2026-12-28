@@ -95,7 +95,7 @@ dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        124
+#> 1 inferred        125
 #> 2 ruling needed    17
 #> 3 unverifiable      3
 #> 4 verified         11

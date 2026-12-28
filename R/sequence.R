@@ -90,6 +90,15 @@
 #'   advance_to("release")
 #' current_step(game)[, c("key", "player", "side")]
 #' current_step(repeat_movement(game))[, c("key", "player", "side")]
+#' # Rommel is recalled to Germany (31.0). Under reading B of F136 the Axis
+#' # player names the unit he comes back to
+#' away <- game_new(example_map(), turn = 50) |>
+#'   add_custom_unit("Rommel", "German", "C2004", category = "leader") |>
+#'   add_custom_unit("Recce", "German", "C2006", strength_of("Pz III H", 2)) |>
+#'   advance(rolls = c(1, 1), recall = c(6, 6))
+#' named <- set_rulings(away, F136 = "B") |>
+#'   rommel_returns_to("Recce")
+#' tail(game_log(named), 1)
 sequence_of_play <- function(logistics = FALSE, air = FALSE) {
   key <- paste(logistics, air)
   if (is.null(sequence_cache[[key]])) sequence_cache[[key]] <- build_sequence(logistics, air)
