@@ -831,11 +831,13 @@ trucks_lacking <- function(state, id) {
 # arrives with them (4.43).
 script_trucks <- function(state, journal) {
   movers <- script_movers(state, journal, soon = 12)
+  kept <- set_names(2 * (movers$far > 3), movers$unit_id)
+  busy <- movers$name[movers$far > 3]
   movers <- movers[movers$far > 10, ]
   movers$short <- ceiling(map_dbl(movers$unit_id, \(id) trucks_lacking(state, id)))
-  # 21.0: truck points break down on the way, and one point too few puts the whole formation on foot; two go along for that on a long march.
+  # 21.0: truck points break down on the way, and one point too few puts the whole formation on foot; two go along for that on a long march
+  # and stay with the formation until it has arrived.
   movers$lack <- movers$short + 2 * (movers$far > 20)
-  distant <- movers$unit_id[movers$far > 20]
   foot <- filter(state$units, .data$active, .data$side == "commonwealth", .data$category == "infantry", on_map(.data$hex), .data$light + .data$medium + .data$heavy == 0)
   foot <- foot[historically_motorized(foot), ]
   first <- tibble(name = foot$name, goal = foot$hex, unit_id = foot$unit_id, hex = foot$hex, far = rep(0, nrow(foot)),
@@ -857,9 +859,8 @@ script_trucks <- function(state, journal) {
   givers <- filter(active_units(state, "commonwealth"), on_map(.data$hex), is.na(.data$attached_to), .data$category != "truck", .data$medium > 0, .data$cohesion > -5)
   # 59.66: motorization points that still carry the starting supplies of their unit are not detached.
   givers <- givers[get_mark(state, givers$unit_id, "starting ammunition") + get_mark(state, givers$unit_id, "starting fuel") == 0, ]
-  givers$medium <- pmin(givers$medium, floor(-map_dbl(givers$unit_id, \(id) trucks_lacking(state, id))) - 2 * (givers$unit_id %in% distant))
+  givers$medium <- pmin(givers$medium, floor(-map_dbl(givers$unit_id, \(id) trucks_lacking(state, id))) - coalesce(unname(kept[as.character(givers$unit_id)]), 0))
   # 8.97: the battalions of a formation that stays where it is lend their points as well, but only to a formation in their hex.
-  busy <- c(movers$name, script_movers(state, journal, soon = 12)$name)
   lenders <- filter(active_units(state, "commonwealth"), on_map(.data$hex), .data$category == "infantry", .data$medium > 0, .data$hex %in% movers$hex[movers$short > 0])
   lenders <- lenders[!lenders$unit_id %in% givers$unit_id & !historically_motorized(lenders) & !map_lgl(lenders$name, \(name) leader_of(state, name) %in% busy), ]
   sources <- bind_rows(mutate(convoys, own = FALSE), mutate(givers[givers$medium > 0, ], own = TRUE))
@@ -876,7 +877,9 @@ script_trucks <- function(state, journal) {
       if (movers$far[i] == 0) barred <- TRUE
       next
     }
-    for (row in here) {
+    # A formation that stays has no use for its points, and lends eight more for a long march.
+    if (movers$far[i] > 20) lacking <- lacking + 8 * any(sources$lent[here])
+    for (row in here[order(!sources$lent[here])]) {
       given <- min(sources$medium[row], lacking)
       if (given <= 0) break
       orders[[length(orders) + 1]] <- order_of("split_trucks", movers$unit_id[i], sources$unit_id[row], c(0, given, 0))
@@ -1476,6 +1479,9 @@ settle_script <- function(journal, state) {
       at <- state$units$hex[match(names, state$units$name)]
       if (all(on_map(at)) && all(hex_distance(at, rep(goal, length(at))) <= line$within)) {
         close_row(journal, row, "done", "arrived", state)
+      } else if (any(journal$script$action == "assault" & journal$script$status == "done" & journal$script$side != line$side & journal$script$target == line$target & journal$script$closed >= line$index)) {
+        branch(journal, row, paste(line$target, "fell before all units of the row arrived"), "given up")
+        close_row(journal, row, "failed", paste("the place fell; stopped in", paste(unique(at), collapse = ", ")), state)
       } else if (over) {
         branch(journal, row, "not arrived when patience ran out", "given up")
         close_row(journal, row, "failed", paste("stopped in", paste(unique(at), collapse = ", ")), state)

@@ -829,3 +829,26 @@ test_that("8.17, 32.13, 32.16, 20.42: units without room beside a place clear th
   guarded <- add_custom_unit(game, "Garrison", "Italian", "C4419", strength_of("s", 6, "Italian"))
   expect_length(beside_store(guarded, line, "C4321", TRUE), 0)
 })
+
+test_that("a march to a place that the enemy has taken ends", {
+  journal <- script_with_row("Late", "Tobruk")
+  journal$script <- bind_rows(mutate(journal$script, side = "axis", stages = 20, patience = 9),
+                              mutate(journal$script, id = 99, action = "assault", unit = "Winners", status = "done", closed = 2))
+  game <- supply_board() |> add_custom_unit("Late", "Italian", "C4704", strength_of("s", 1, "Italian"))
+  settle_script(journal, game)
+  expect_equal(journal$script$status[1], "failed")
+  expect_match(journal$script$result[1], "the place fell")
+})
+
+test_that("8.97: the battalions of a formation that stays lend their truck points to one that marches on from their hex", {
+  game <- supply_board() |>
+    add_custom_unit("Marching", "Commonwealth", "C4708", strength_of("m", 6, "Commonwealth"), trucks = c(0, 5, 0)) |>
+    add_custom_unit("Division", "Commonwealth", "C4708", category = "headquarters") |>
+    add_custom_unit("Staying", "Commonwealth", "C4708", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    at_step("reorganization")
+  game <- edit_unit(game, "Staying", attached_to = find_unit(game, "Division"))
+  journal <- script_with_row("Marching", "Benghazi")
+  for (order in script_trucks(game, journal)) game <- carry_out(game, order)$state
+  expect_equal(unit_of(game, "Marching")$medium, 16)
+  expect_equal(unit_of(game, "Staying")$medium, 1)
+})

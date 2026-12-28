@@ -46,7 +46,8 @@
   player uses more of the game for it: supply units that move are filled from those that stand in their hex (32.15) and drive
   back to a store when they are empty (32.33); attackers keep ammunition for two assaults (32.21); lorries set out for a
   formation up to twelve stages before its row, from units that have points to spare and from the battalions of a formation that
-  stays (8.96, 8.98), and bring two points more than it lacks against breakdown (21.0); a formation that is due makes a forced
+  stays (8.96 to 8.98), and bring two points more than it lacks against breakdown, or up to ten where a formation that stays lends
+  them (21.0); a formation that is due makes a forced
   march when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
   an assault stays out of it, where the whole assault was refused before (8.17); a formation beside a town that only lorries of the
   enemy hold goes round it, captures them and enters (10.29); units that find no room beside a place clear and take the unguarded
@@ -57,7 +58,7 @@
   bombard it (30.15, 30.21, 30.25). A `barrage` row is done only when its guns fired; before, a march of the guns was enough.
 * The continued script has rows for the return of the British 16th Brigade to Buq Buq, the bombardment of Bardia by Valiant and
   Barham, the artillery at Bardia and Tobruk, the entry into Cyrene on 3 February, and the Italian retreat from Derna and Barce
-  to Agedabia; the 1st Libyan Division leaves Maktila in the night of 9 December
+  to Agedabia, and the occupation of Tobruk on 22 January; a march to a place that the enemy has taken ends; the 1st Libyan Division leaves Maktila in the night of 9 December
   (Playfair, Long). A superseded move whose units all went through its hex counts as done.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
