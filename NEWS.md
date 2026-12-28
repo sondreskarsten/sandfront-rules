@@ -45,6 +45,8 @@
   divisional artillery) are ordered where the script sends the formation (19.1); before, the division marched and they
   stayed where they landed. The scripted Axis player books the Benghazi lane first for its supply units while no enemy
   unit stands in Benghazi (32.62); before, all landed in the Tripoli box, which a supply unit leaves only by air.
+  A follower stops beside the hex its formation is sent to. The search for the dice of an assault ends with the first
+  dice that give the outcome of history.
 * The scripted player of `reenact_game()` now gives trucks to supply units: in the organization phase it attaches the
   medium truck points that stand in a hex to a supply unit there, from several truck units if needed, where the hex
   holds the 30 points a supply unit needs to move (32.32, 59.64). Before, only a single truck unit of 30 points was

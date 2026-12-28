@@ -600,7 +600,7 @@ search_assault <- function(state, ids, hex, wanted, defenders, journal) {
   }
   best <- judge(rolls)
   tried <- 1
-  if (best$refused) return(list(rolls = rolls, best = best, tried = tried))
+  if (best$refused || outcome_met(best$class, wanted)) return(list(rolls = rolls, best = best, tried = tried))
   for (pass in 1:2) {
     improved <- FALSE
     for (die in c("defender_morale", "attacker_morale", "defender", "attacker")) {
@@ -614,6 +614,8 @@ search_assault <- function(state, ids, hex, wanted, defenders, journal) {
           rolls <- now
           improved <- TRUE
         }
+        # The search ends with the first dice that give the outcome of history; a trial assault on a full camp takes seconds.
+        if (outcome_met(best$class, wanted)) return(list(rolls = rolls, best = best, tried = tried))
       }
     }
     if (!improved) break
