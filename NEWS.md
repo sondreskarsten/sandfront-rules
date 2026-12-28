@@ -17,6 +17,8 @@
 * `fly_mission()` with "strafe and bomb" takes the infantry, armor or convoy it strafes as the target of its bombs (41.12);
   before, the bombs were refused over the target.
 * `fly_mission()`, `assign_scramble()`, `abort_mission()` and `reassign_planes()` take whole planes only (37.15).
+* `move_unit()` moves a raider by the rules of `move_raider()`: it may be spotted next to the enemy and never passes its fifty
+  points (27.37, 27.41, 27.43); before, neither limit held there.
 * `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
 
 ## Historical reenactment

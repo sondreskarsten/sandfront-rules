@@ -47,7 +47,7 @@ legal_moves(state, unit, budget = NULL)
 \item{off_road}{Hexes of the path entered without the use of a road or track.}
 
 \item{rolls}{One die for each unit at risk in an enemy minefield the path enters (26.25), or for each hex in which a
-reacting raider may be spotted (27.41); rolled if left out.}
+raider that moves or reacts may be spotted (27.41, 27.43); rolled if left out.}
 
 \item{hex, model}{Hex and model of captured vehicles.}
 
@@ -144,7 +144,8 @@ pasta point that falls to cohesion -10 acts as at -26 (52.6). A ground
 support unit without a combat unit in its hex is eliminated when an enemy
 combat unit moves next to it and it does not get away by \code{react()} before the
 next move (35.12, 35.27, open point F210), and escapees alone in a hex are
-retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
+retaken by a unit of their captor that enters it (28.25). A raider goes by its
+own rules, as in \code{\link[=move_raider]{move_raider()}} (27.32, 27.37, 27.41). A Commonwealth tank
 battalion with six Scorpion points is its own engineer escort (26.24,
 addendum 23.15).
 
