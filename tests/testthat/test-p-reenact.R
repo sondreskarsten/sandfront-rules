@@ -92,3 +92,31 @@ test_that("15.79: the search for the dice of an assault tries only faces and pla
   expect_equal(unique(rolls$reachable), journal$script$status[1] == "done")
   expect_true(any(grepl("^15\\.79", after$log$case)))
 })
+
+test_that("10.2: a scripted formation stops in an enemy zone of control only where it is going", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    add_custom_unit("1 Post", "Italian", "C2009", strength_of("m", 12, "Italian"), stacking = 2) |>
+    advance_to("movement", "commonwealth")
+  zones <- controlled_hexes(game, "axis")
+  expect_true("C2008" %in% zones)
+  past <- way_towards(game, find_unit(game, "1 March"), "C2016")
+  expect_equal(tail(past$path, 1), "C2007")
+  at_it <- way_towards(game, find_unit(game, "1 March"), "C2009")
+  expect_equal(tail(at_it$path, 1), "C2008")
+})
+
+test_that("8.83, 59.2: a unit named in an assault moves with its headquarters, and one in a box is ordered to the map", {
+  skip_on_cran()
+  script <- history_script()
+  game <- scenario_game(script$scenario, printed_map())
+  expect_equal(leader_of(game, "11th Indian Bde HQ"), "4th Indian Div HQ")
+  expect_equal(leader_of(game, "7th Royal Tank Regt"), "7th Royal Tank Regt")
+  journal <- reenactment_journal(script, "live")
+  line <- journal$script[journal$script$id == 20, ]
+  game <- advance_to(game, "movement", "axis")
+  moved <- reenact_move(game, line, "2nd CCNN Div HQ", journal)
+  expect_equal(journal$orders[[1]]$action, "off_map_move")
+  expect_equal(journal$orders[[1]]$result, "played")
+  expect_match(unit_of(moved, "2nd CCNN Div HQ")$hex, "^in transit from Tripoli to Nofilia$")
+})

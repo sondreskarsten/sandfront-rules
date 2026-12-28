@@ -250,7 +250,8 @@ place_hex <- function(journal, place, state = NULL) {
 }
 
 # The way of a formation towards a hex: the hex in reach that is nearest to it and has room (9.2), by the cheapest path;
-# a headquarters leads its units into an enemy zone of control as any unit may (10.2).
+# a headquarters leads its units into an enemy zone of control as any unit may (10.2). It stops in an enemy zone of
+# control only where it is going, as it could not go on from there to another hex of a zone (10.2).
 way_towards <- function(state, id, goal) {
   me <- unit_of(state, id)
   cpa <- unit_cpa(state, id)
@@ -263,6 +264,9 @@ way_towards <- function(state, id, goal) {
   hostile <- setdiff(zones, unique(combat_units(state, me$side)$hex))
   reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% foes)
   far <- hex_distance(reach$hex, rep(goal, nrow(reach)))
+  open <- !reach$hex %in% hostile | far <= (goal %in% foes)
+  reach <- reach[open, ]
+  far <- far[open]
   nearer <- reach$hex[order(far, reach$cp)][sort(far) < hex_distance(me$hex, goal)]
   if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
   weight <- stack_points(state, me$hex, units = with_attached(state, id))
@@ -321,6 +325,11 @@ rides_along <- function(state, name) {
   !is.na(me$attached_to) && state$units$hex[match(me$attached_to, state$units$unit_id)] %in% me$hex
 }
 
+leader_of <- function(state, name) {
+  while (rides_along(state, name)) name <- state$units$name[match(state$units$attached_to[match(name, state$units$name)], state$units$unit_id)]
+  name
+}
+
 in_play <- function(state, names) {
   rows <- match(names, state$units$name)
   names[!is.na(rows) & state$units$active[rows] %in% TRUE]
@@ -336,11 +345,11 @@ script_orders <- function(state, journal, part, side) {
     goal <- place_hex(journal, line$target, state)
     names <- in_play(state, row_units(line))
     if (part == "assault") names <- names[1]
+    if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
     for (name in names) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
       at <- state$units$hex[match(name, state$units$name)]
       if (part == "move" && on_map(at) && hex_distance(at, goal) <= max(line$within, line$action != "move")) next
-      if (part == "move" && line$action != "move" && rides_along(state, name)) next
       orders[[length(orders) + 1]] <- order_of("reenact_order", line$id, name, part, journal)
     }
   }
@@ -390,6 +399,14 @@ note_order <- function(journal, state, line, unit, action, result, case = NA_cha
 reenact_move <- function(state, line, unit, journal) {
   id <- find_unit(state, unit)
   goal <- place_hex(journal, line$target, state)
+  from <- unit_of(state, id)$hex
+  if (!on_map(from)) {
+    done <- carry_out(state, order_of("off_map_move", id, "Nofilia"))
+    note_order(journal, state, line, unit, "off_map_move", if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
+               paste(from, "toward the map for", goal))
+    require_rule(is.na(done$case), done$case, done$why)
+    return(done$state)
+  }
   way <- way_towards(state, id, goal)
   if (is.null(way$path)) {
     note_order(journal, state, line, unit, "move_unit", "no order", detail = paste0("in ", unit_of(state, id)$hex, " for ", goal, ": ", way$why))

@@ -2,6 +2,12 @@
 
 ## Historical reenactment
 
+* The scripted player of `reenact_game()` approaches within the rules it met: a formation stops in an enemy zone of control
+  only where it is going, as it may not go on from there to another hex of a zone (10.2); a brigade or regiment named in an
+  assault or barrage moves with the headquarters it is attached to; and a unit in a box off the map is ordered to the map
+  with `off_map_move()` (8.83 to 8.86). The script puts the rendezvous of 4th Indian Division south-west of Nibeiwa and its
+  way through the gap at Bir Enba, as the official history gives them. With fixed dice Nibeiwa and Sidi Barrani now fall;
+  Tummar and the force east of Buq Buq are still not reached.
 * `reenact_game()` plays a scenario along a script of what happened. The script is data, read by `history_script()` from a
   folder of the package: one row for each historical order with its date, game-turn, stage, source and confidence, the hex of
   each place, and who held which place when. `inst/history/italian-campaign` covers game-turns 1 to 13 of the Italian
