@@ -286,6 +286,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 move_unit <- function(state, unit, path, engineers = FALSE, off_road = character(), rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
+  if (me$category == "raider") return(move_raider(state, unit, path, rolls))
   if (is_phasing(state, me$side)) state <- lose_exposed(state)
   convoy <- me$category %in% c("truck", "replacement", "sgsu")
   if (me$air_pinned) {
