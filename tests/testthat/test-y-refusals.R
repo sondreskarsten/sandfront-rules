@@ -1151,3 +1151,161 @@ test_that("59.2: an entry of the set-up goes to its area", {
   expect_false(is.na(entry))
   refused(place_setup(game, entry, "E3101"), "59.2", "outside the area")
 })
+
+test_that("20.51: points that upgrade a recce unit are trained", {
+  game <- field(turn = 40) |>
+    add_custom_unit("Aufkl", "German", "C2102", points("ff", 6, "German"), category = "recce") |>
+    add_custom_unit("Pz II points", "German", "C2102", points("Pz II", 2, "German"), category = "replacement", stacking = 0) |>
+    edit_unit("Aufkl", max_toe = 8)
+  expect_no_error(upgrade_recce_unit(edit_unit(game, "Pz II points", training = 6), "Aufkl", "Pz II points"))
+  refused(upgrade_recce_unit(edit_unit(game, "Pz II points", training = 0), "Aufkl", "Pz II points"), "20.43", "need training")
+})
+
+test_that("42.41, 42.46, 42.48: what is dropped, where and how often", {
+  game <- field(air = TRUE, turn = 20) |>
+    add_custom_unit("Folgore para", "Italian", "C2009", points("s", 4, "Italian")) |>
+    add_planes("Ju. 52/3m", 6, "C2009", "German", "KGzbV") |>
+    fly_mission("KGzbV", "C2005", "airdrop")
+  drop <- function(game, ...) deliver_by_air(game, "KGzbV", ...)
+  expect_no_error(drop(game, "Folgore para"))
+  before <- function(stages) marked(game, "Folgore para", "dropped", stage_index(game) - stages)
+  refused(drop(before(11), "Folgore para"), "42.48", "less than twelve stages")
+  expect_no_error(drop(before(12), "Folgore para"))
+  heavy <- game
+  heavy$strength <- dplyr::bind_rows(heavy$strength, dplyr::mutate(points("105/28 Gun", 1, "Italian"), unit_id = id(game, "Folgore para")))
+  refused(drop(heavy, "Folgore para"), "42.41", "105/28 Gun")
+  expect_no_error(drop(game, ammunition = 1, feature_distance = 2))
+  refused(drop(game, ammunition = 1, feature_distance = 3), "42.46", "No supplies may be dropped")
+})
+
+test_that("20.85: two weak units do not share a substitute", {
+  game <- field(turn = 23, stage = 3) |> add_units(c(4, 14:16), "E1730") |> edit_unit("1st Armored Bde HQ", heavy = 20)
+  game$strength$toe[game$strength$unit_id %in% 15:16] <- 1
+  expect_no_error(withdraw_formations(game, substitutes = setNames("10th Royal Hussars", 15)))
+  refused(withdraw_formations(game, substitutes = setNames(rep("10th Royal Hussars", 2), 15:16)), "20.85", "Each substitute goes for one unit")
+})
+
+test_that("19.26: a battalion is exchanged only for one of the brigade it joins", {
+  game <- field() |>
+    add_custom_unit("Bde HQ", "Commonwealth", "C2102", category = "headquarters", stacking = 2) |>
+    add_custom_unit("Other HQ", "Commonwealth", "C2102", category = "headquarters", stacking = 2) |>
+    add_custom_unit("2 Bn", "Commonwealth", "C2102", points()) |>
+    add_custom_unit("7 RTR", "Commonwealth", "C2102", points("Matilda Mk.II", 4)) |>
+    add_custom_unit("Loose Bn", "Commonwealth", "C2102", points())
+  game <- edit_unit(game, "2 Bn", assigned_to = id(game, "Bde HQ")) |> edit_unit("7 RTR", assigned_to = id(game, "Other HQ"), attached_to = id(game, "Bde HQ"))
+  expect_no_error(assign_unit(game, "7 RTR", "Bde HQ", swap = "2 Bn"))
+  refused(assign_unit(game, "7 RTR", "Bde HQ", swap = "Loose Bn"), "19.26", "exchanged between Commonwealth brigades")
+})
+
+test_that("60.31: an armored car point goes to a combat unit", {
+  game <- scenario_game("Graziani's Offensive")
+  car <- game$units$unit_id[grepl("^Autoblinda 40 point", game$units$name)][1]
+  combat <- game$units$unit_id[game$units$side == "axis" & game$units$category == "infantry"][1]
+  expect_no_error(setup_attach(game, car, combat))
+  game <- edit_unit(game, combat, category = "truck")
+  refused(setup_attach(game, car, combat), "60.31", "Axis combat unit")
+})
+
+test_that("62.33: Ethiopia takes no planes when its scenario lists no facility there", {
+  game <- field(air = TRUE, turn = 57) |> add_planes("Wellington Mk. I", 12, "Port Said", squadron = "37 Sqn")
+  game$options$scenario <- "Operation Crusader"
+  expect_equal(offmap_squadrons(game, "Ethiopia"), 0)
+  refused(fly_mission(game, "37 Sqn", "Ethiopia", "transfer", distance = 10), "62.33", "no facility in Ethiopia")
+})
+
+test_that("63.45: four supply units of the pool stand on maps A to C", {
+  game <- scenario_game("The Last Chance", map = printed_map())
+  put <- function(game, hex) place_setup_supply_unit(game, "axis", "other dumps", hex)
+  full <- set_mark(game, paste("axis", "other dumps"), "supply units in the rear", 4, "game")
+  expect_no_error(put(set_mark(full, paste("axis", "other dumps"), "supply units in the rear", 3, "game"), "C4021"))
+  refused(put(full, "C4021"), "63.82", "maps A to C")
+  expect_no_error(put(full, "D2720"))
+})
+
+test_that("8.56: a unit does not react away when that leaves its headquarters a shell", {
+  game <- on(field(), "movement", "axis") |>
+    add_custom_unit("Bde HQ", "Commonwealth", "C2303", category = "headquarters", stacking = 2) |>
+    add_custom_unit("Cars", "Commonwealth", "C2303", points("ll", 6), category = "recce") |>
+    add_custom_unit("Aufkl", "German", "C2304", points("ff", 6, "German"), category = "recce", stacking = 0)
+  game <- edit_unit(game, "Cars", attached_to = id(game, "Bde HQ"), assigned_to = id(game, "Bde HQ"))
+  expect_no_error(react(game, "Cars", "C2302", "Aufkl"))
+  refused(react(game, "Cars", "C2302", "Aufkl", close_assault_declared = TRUE), "8.56", "would become a shell")
+})
+
+test_that("63.77: no minefield is laid in a major city", {
+  game <- scenario_game("The Last Chance", map = printed_map())
+  lay <- function(hex) place_setup_work(game, "axis", "minefields near Tobruk", hex)
+  expect_no_error(lay("C4806"))
+  refused(lay("C4807"), "63.77", "No minefield can be built")
+})
+
+test_that("34.85: air planning waits for the squadrons that leave", {
+  turn <- charts[["34.86"]]$arrivals |> purrr::keep(\(r) !is.null(r$withdraw_squadrons)) |> purrr::pluck(1, "turns", 1)
+  game <- field(air = TRUE, turn = turn)
+  type <- withdrawals_due(game)$type[1]
+  expect_no_error(require_withdrawals(game))
+  model <- c(`combat air patrol` = "Hurricane Mk. I", bombing = "Wellington Mk. I", reconnaissance = "167 Maryland")[[type]]
+  refused(require_withdrawals(add_planes(game, model, 12, "Port Said", squadron = "33 Sqn")), "34.85", "still withdraws")
+})
+
+test_that("31.0: a unit that starts with a German unit goes to its hex", {
+  game <- scenario_game("Operation Crusader", map = printed_map())
+  entry <- which(purrr::map_chr(game$setup$at, \(at) setup_area(at)$kind) == "beside")
+  german <- game$units$hex[game$units$active & game$units$nation == "German" & on_map(game$units$hex)][1]
+  other <- setdiff(game$units$hex[game$units$active & game$units$nation == "Italian" & on_map(game$units$hex)], game$units$hex[game$units$active & game$units$nation == "German"])[1]
+  expect_no_error(place_setup(game, entry, german))
+  refused(place_setup(game, entry, other), "31.0", "No German unit stands")
+})
+
+test_that("62.41: a unit that starts attached to an Italian division goes to its hex", {
+  game <- scenario_game("Operation Crusader", map = printed_map())
+  entry <- which(purrr::map_chr(game$setup$at, \(at) setup_area(at)$kind) == "with")[1]
+  game <- set_units(game, game$setup$units[[entry]], active = FALSE)
+  game$units <- game$units[!game$units$unit_id %in% game$setup$units[[entry]], ]
+  expect_no_error(place_setup(game, entry, unit_of(game, "17th Pavia Div HQ")$hex))
+  refused(place_setup(game, entry, unit_of(game, "Ariete (132nd) Div HQ")$hex), "62.41", "Italian infantry division")
+  refused(place_setup(game, entry, "A1816"), "62.41", "Italian infantry division")
+})
+
+test_that("59.2: the set-up keeps to the stacking limit", {
+  game <- scenario_game("The Race for Tobruk", map = printed_map())
+  entry <- which(game$setup$unit == "Pavia Div")
+  expect_no_error(place_setup(game, entry, "A2308"))
+  crowd <- game
+  for (n in 1:12) crowd <- add_custom_unit(crowd, paste("Battalion", n), "Italian", "A2308", points("s", 6, "Italian"))
+  refused(place_setup(crowd, entry, "A2308"), "59.2", "within the stacking limit")
+})
+
+test_that("19.42: the 15th Schutzen Brigade holds six battalions, three of them directly", {
+  brigade <- "15th Schutzen Bde HQ"
+  names <- paste("Schutzen", 1:4)
+  game <- field(turn = 30) |> add_units(sheet_unit(brigade), "C2102")
+  for (name in names) game <- add_custom_unit(game, name, "German", "C2102", points("s", 4, "German"), category = "infantry")
+  game$units$assigned_to[game$units$name %in% names] <- id(game, brigade)
+  for (name in names[1:3]) game <- attach_unit(game, name, brigade)
+  refused(attach_unit(game, names[4], brigade), "19.42", "at most six infantry battalions")
+})
+
+test_that("44.21: the strategic raid on Malta strafes only the air facilities", {
+  game <- field(air = TRUE, turn = 30) |> add_planes("Bf. 109E", 9, "Sicily", "German", "JG 53")
+  up <- fly_mission(marked_plane(marked_plane(game, "Malta", "raid level", 1), "Malta", "raid in play Bf. 109E", 9), "JG 53", "Valetta", "strafe", distance = 10)
+  refused(strafe_target(up, "JG 53", "flak"), "44.21", "air facilities")
+})
+
+test_that("19.92: anti-tank points go to a battalion rated 1/2 or 2/2", {
+  battalion <- function(code) field(turn = 80) |>
+    add_custom_unit("Rifles", "Commonwealth", "C2102", points(code, 6), category = "infantry") |>
+    add_custom_unit("Guns", "Commonwealth", "C2102", points("6-pounder", 5), category = "replacement", stacking = 0) |>
+    edit_unit("Guns", training = 9)
+  give <- function(code) { game <- battalion(code); game$units$id_code[game$units$name == "Rifles"] <- code; augment_anti_tank(on(game, "reorganization"), "Rifles", "Guns", 1) }
+  expect_no_error(give("m"))
+  refused(give("v"), "19.92", "rated 1/2 or 2/2")
+})
+
+test_that("43.1: play does not begin while too few German bombers are based in Italy, Sicily and Crete", {
+  game <- scenario_game("The Race for Tobruk", air = TRUE, map = printed_map())
+  game$setup$placed <- TRUE
+  bombers <- function(base) add_planes(game, "He. 111", 12, base, "German", "KG 26")
+  expect_no_error(advance(bombers("Sicily")))
+  refused(advance(bombers("Tripoli")), "43.1", "not divided")
+})

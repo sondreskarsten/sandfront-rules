@@ -1,5 +1,10 @@
 # sandfront (development version)
 
+## Set-up
+
+* `place_setup()` attaches the two tank battalions of Operation Crusader only to an Italian infantry division (62.41). A hex with
+  the armored Ariete Division was accepted before; the simulated player never chose it.
+
 ## Construction
 
 * Nothing is built in an enemy zone of control, also when a friendly combat unit stands in the hex (24.36, 24.44, 24.55, 24.65,
