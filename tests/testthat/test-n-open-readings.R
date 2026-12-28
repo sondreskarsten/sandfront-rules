@@ -2,7 +2,7 @@ test_that("a point without a default names the reading the package plays, and a 
   played <- rule_points[!is.na(rule_points$played_as), ]
   expect_true(all(is.na(played$default)))
   expect_true(all(played$effect == "code"))
-  expect_setequal(played$flag, c("F147", "F148", "F154", "F155"))
+  expect_setequal(played$flag, c("F147", "F148", "F150", "F154", "F155"))
   expect_true(all(is.na(rulings(game_new())$choice[rulings()$flag %in% played$flag])))
 })
 
@@ -99,4 +99,18 @@ test_that("F207: under reading B the Axis begins The Last Chance with the railwa
   }
   expect_lt(held(), 5)
   expect_gt(held(rulings = list(F207 = "B")), 100)
+})
+
+test_that("F150: under reading B the owner gives up planes without a rated pilot before the pilot's plane", {
+  game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
+    add_custom_unit("Flak", "German", "C2005", strength_of("Heavy (88mm Flak)", 6, "German")) |>
+    add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn") |>
+    assign_pilot("33 Sqn", 4) |>
+    fly_mission("33 Sqn", "C2005", "strafe")
+  down <- function(game) {
+    withr::local_seed(1)
+    sum(map_lgl(1:40, \(i) fire_flak(game, "C2005", "axis", rolls = rep(66, 4))$pilots$down))
+  }
+  expect_gt(down(game), 0)
+  expect_identical(down(set_rulings(game, F150 = "B")), 0L)
 })
