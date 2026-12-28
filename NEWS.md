@@ -55,6 +55,11 @@
 * `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
   (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
   move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
+* Open point F150 is read by the functions: `fire_flak()` draws the planes a group loses at random (reading A, the
+  one played while there is no ruling); under reading B the owner chooses, and the planes without a rated pilot go
+  first, then the pilots of the lowest rating. With two of twelve Hurricanes shot down forty times, the one rated
+  pilot went down 8 times under A and never under B.
+
 * Open point F207 is read by the functions: under reading B the Axis holds, when the first step of a scenario game
   is left, every rail hex west of its most easterly combat unit on the maps. In The Last Chance that is a connected
   line of 129 hexes against 4 under reading A, so only under B can the Axis run trains from the start (54.41).
