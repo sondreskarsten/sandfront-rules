@@ -10,6 +10,15 @@
   the 21st Panzer Division (63.41). `setup_notation()` gives such an entry as `now`.
 * Every rule case that had a test of only a part of it has one of the rest.
 
+## Air missions and movement
+
+* `drop_bombs()` refuses a night mission over a hex while a regular mission there has still to bomb or strafe (41.44);
+  before, the regular one was lost.
+* `fly_mission()` with "strafe and bomb" takes the infantry, armor or convoy it strafes as the target of its bombs (41.12);
+  before, the bombs were refused over the target.
+* `fly_mission()`, `assign_scramble()`, `abort_mission()` and `reassign_planes()` take whole planes only (37.15).
+* `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
+
 ## Historical reenactment
 
 * The scripted player of `reenact_game()` approaches within the rules it met: a formation stops in an enemy zone of control
