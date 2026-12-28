@@ -179,7 +179,6 @@ script <- history_script()
 dplyr::count(script$orders, turn, side, action)
 # with the rows from the frontier to Beda Fomm
 range(history_script(continued = TRUE)$orders$turn)
-\donttest{
 played <- reenact_game(stages = 1)
 played$orders
 played$measures
@@ -192,7 +191,6 @@ start <- advance_to(reenact_game(stages = 0)$run$game, "movement", "axis")
 tried <- reenact_order(start, row = 1, unit = "1st Libyan Infantry HQ", part = "move",
   journal = journal)
 journal$orders[[1]][, c("step", "unit", "target", "result", "detail")]
-}
 }
 \seealso{
 Other scenarios: 

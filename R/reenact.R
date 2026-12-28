@@ -122,7 +122,6 @@
 #' dplyr::count(script$orders, turn, side, action)
 #' # with the rows from the frontier to Beda Fomm
 #' range(history_script(continued = TRUE)$orders$turn)
-#' \donttest{
 #' played <- reenact_game(stages = 1)
 #' played$orders
 #' played$measures
@@ -135,7 +134,6 @@
 #' tried <- reenact_order(start, row = 1, unit = "1st Libyan Infantry HQ", part = "move",
 #'   journal = journal)
 #' journal$orders[[1]][, c("step", "unit", "target", "result", "detail")]
-#' }
 history_script <- function(path = system.file("history", "italian-campaign", package = "sandfront"), continued = FALSE) {
   further <- system.file("history", "italian-campaign-1941", package = "sandfront")
   table <- \(folder, file) as_tibble(utils::read.csv(file.path(folder, file), colClasses = "character", na.strings = "", strip.white = TRUE))

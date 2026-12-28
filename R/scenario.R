@@ -35,10 +35,8 @@
 #' @examples
 #' scenario_list()
 #' scenario_setup("Graziani's Offensive", "commonwealth")
-#' \donttest{
 #' game <- scenario_game("Graziani's Offensive")
 #' table(game$setup$placed)
-#' }
 scenario_list <- function() {
   map(scenarios, \(group) {
     map(group$scenarios, \(s) {
@@ -1022,12 +1020,10 @@ start_squadrons <- function(state) {
 #' infantry_six_pounders(c(10, 20))
 #' upgrade_share(11)
 #' alamein_upgrades("axis")
-#' \donttest{
 #' # scenario_game() on the printed map takes more than five seconds
 #' game <- scenario_game("The Last Chance", printed_map()) |>
 #'   upgrade_at_start("605th SP Panzerjaeger Bn")
 #' game_log(game, 1)
-#' }
 reduced_toe <- function(toe = 6, fraction = 2 / 3) ceiling(toe * fraction - 1e-9)
 
 #' @rdname reduced_toe
@@ -1558,7 +1554,6 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' @family scenarios
 #' @export
 #' @examples
-#' \donttest{
 #' game <- scenario_game("Graziani's Offensive", logistics = TRUE)
 #' setup_pools(game)[, c("side", "pool", "kind", "area", "real", "dummy")]
 #' game <- place_setup_dump(game, "axis", "Dump 1", "C4510")
@@ -1583,7 +1578,6 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' race <- scenario_game("The Race for Tobruk")
 #' race <- place_setup_work(race, "commonwealth", "fortifications", "C4806")
 #' race$works[race$works$hex == "C4806", ]
-#' }
 setup_pools <- function(state) {
   local_rulings(state)
   state$setup_pools
@@ -2025,7 +2019,6 @@ require_setup_complete <- function(state) {
 #'     trucks = c(10, 25, 10)) |>
 #'   add_custom_unit("Convoy", "Italian", "C2002", trucks = c(5, 30, 0))
 #' setup_motorization(game)
-#' \donttest{
 #' # scenario_game() on the printed map takes more than five seconds
 #' # Before a scenario begins: a convoy with a supply unit, a battery with ammunition
 #' crusader <- scenario_game("Operation Crusader", printed_map())
@@ -2038,7 +2031,6 @@ require_setup_complete <- function(state) {
 #'   load_starting_points("Battery", ammunition = 2)
 #' supply_units(crusader, "axis", "C4210")
 #' game_log(crusader, 2)
-#' }
 motorization_points <- function(light = 0, medium = 0, heavy = 0) medium + heavy + 0 * light
 
 #' @rdname motorization_points
@@ -2181,7 +2173,6 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #' @export
 #' @examples
 #' scenario_rules("The Race for Tobruk")
-#' \donttest{
 #' game <- scenario_game("Graziani's Offensive")
 #' scenario_allows(game, "fleet")
 #' scenario_initiative(game)
@@ -2191,7 +2182,6 @@ clock_stage <- function(state) stage_number(state$clock$turn, min(max(state$cloc
 #'   rule_violation = function(cnd) conditionMessage(cnd))
 #' convoy_lanes_allowed("Graziani's Offensive", turn = 1)
 #' game_log(apply_scenario_initiative(game), 1)[, c("case", "text")]
-#' }
 scenario_rules <- function(name = "Graziani's Offensive") {
   listed <- scenario_list()
   row <- listed[match(name, listed$name), ]
@@ -2478,7 +2468,6 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' @family scenarios
 #' @export
 #' @examples
-#' \donttest{
 #' game <- scenario_game("The Race for Tobruk")
 #' sum(held_in_base(game, game$units$unit_id))
 #' # The Polish brigade sets up in Cairo and is held there
@@ -2495,7 +2484,6 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' crusader <- scenario_game("Operation Crusader")
 #' crusader$clock$turn <- 58
 #' game_log(stage_events(crusader), 1)[, c("case", "text")]
-#' }
 release_from_base <- function(state, unit) {
   local_rulings(state)
   me <- unit_of(state, unit)
@@ -2834,14 +2822,12 @@ place_free_setup <- function(state) {
 #'   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))
 #' game_invariants(game)
 #' open_map(game, radius = 1)
-#' \donttest{
 #' run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 #' run$ok
 #' run$units
 #' run$orders
 #' more <- simulate_game(resume = run, stages = 1)
 #' more$stages
-#' }
 simulate_game <- function(name = "Graziani's Offensive", stages = 1, seed = 1, map = printed_map(), moves = 3, budget = Inf, max_units = Inf, combat = TRUE,
                           resume = NULL, file = NULL, place_free = TRUE, logistics = TRUE, air = TRUE, player = random_player, rulings = list(), version = "spi-1979") {
   if (length(active_rulings()) > 0) {
