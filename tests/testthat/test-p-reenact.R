@@ -415,3 +415,42 @@ test_that("8.75, 19.43, 19.41: a scripted formation of more than two stacking po
   expect_equal(joins, list(order_of("attach_unit", find_unit(game, "One"), over)))
   expect_true(is.na(carry_out(at_step(together, "reorganization"), joins[[1]])$case))
 })
+
+test_that("8.97, 32.53: a scripted unit with more truck points than its men need gives them to another in the hex that lacks them", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Lorried", "Commonwealth", "E1830", strength_of("m", 6, "Commonwealth"), trucks = c(0, 22, 0)) |>
+    add_custom_unit("Battalion", "Commonwealth", "E1830", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1830", category = "truck", trucks = c(0, 1, 0)) |>
+    at_step("reorganization")
+  for (order in script_trucks(game, script_with_row("Lorried; Battalion"))) {
+    done <- carry_out(game, order)
+    expect_true(is.na(done$case))
+    game <- done$state
+  }
+  expect_equal(unit_of(game, "Battalion")$medium, 6)
+  expect_equal(unit_of(game, "Lorried")$medium, 6)
+  expect_equal(unit_of(game, "Lorries")$medium, 11)
+})
+
+test_that("32.37: the supply unit a side may fly goes to a scripted unit without supply on its way, and none flies without one", {
+  start <- reenact_game(stages = 0)$run$game
+  state <- advance_to(start, "reorganization")
+  staff <- filter(active_units(state, "axis"), .data$headquarters, .data$stacking >= 2, on_map(.data$hex))
+  staff <- staff[map_lgl(staff$hex, \(hex) place_of(state, hex) %in% c("major city", "village")), ]
+  journal <- script_with_row(staff$name[1], "Bardia")
+  journal$script$side <- "axis"
+  goal <- place_hex(journal, "Bardia", state)
+  expect_gt(hex_distance(staff$hex[1], goal), 2)
+  state$supplies <- filter(state$supplies, .data$side != "axis" | .data$kind != "supply unit")
+  state <- add_supply_unit(state, "Tripoli", "axis", name = "Flown", ammunition = 40, fuel = 60)
+  expect_false(in_supply(state, find_unit(state, staff$name[1]), ammunition = 1, fuel = 1))
+  orders <- script_flight(state, journal, "axis")
+  expect_length(orders, 1)
+  expect_equal(orders[[1]]$action, "fly_supply_unit")
+  done <- carry_out(state, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_true(in_supply(done$state, find_unit(state, staff$name[1]), ammunition = 1, fuel = 1))
+  expect_length(script_flight(done$state, journal, "axis"), 0)
+  journal$script$status <- "done"
+  expect_length(script_flight(state, journal, "axis"), 0)
+})

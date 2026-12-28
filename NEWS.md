@@ -38,13 +38,16 @@
 
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex, and
-  units in no open row give those what they hold beyond their own men (8.92, 8.96, 8.97, 32.53, 32.54); the same spare
-  points go to supply units with fuel that stand without the 30 points to move (32.32). Truck units drive in the truck
-  convoy phase to a formation that lacks points (8.98, 9.29). Units left on foot on the railway wait for the
-  train and ride it west, two stacking points a stage (8.72 to 8.75); a larger formation is broken down for it and
-  joined again where its headquarters is set down (19.41, 19.43). Before, the lorries stayed with the units they landed
-  with (4.43) and the railway carried a random unit. In the continued script 6th Australian Division starts for Bardia
-  on its historical date again.
+  other units give those what they hold beyond their own men (8.92, 8.96, 8.97, 32.53, 32.54); the same spare points go
+  to supply units with fuel that stand without the 30 points to move (32.32). Truck units drive in the truck convoy phase
+  to a formation that lacks points (8.98, 9.29). Units left on foot on the railway wait for the train and ride it west,
+  two stacking points a stage (8.72 to 8.75); a larger formation is broken down for it and joined again where its
+  headquarters is set down (19.41, 19.43). Before, the lorries stayed with the units they landed with (4.43) and the
+  railway carried a random unit. In the continued script 6th Australian Division starts for Bardia on its historical date
+  again.
+* The one supply unit a side flies in a game-turn (32.37) goes to a headquarters in a village or city within five hexes of
+  a unit of an open row that is still under way without fuel or ammunition, and none flies without such a unit. Before, the
+  random player flew it anywhere, and whether a camp surrendered for want of ammunition (15.15) hung on that.
 * The scripted player of `reenact_game()` goes round road hexes that are full where the ground beside them is closed
   (9.33, 8.37), as the default player does; before, a formation behind the full hexes west of Cairo stood still with
   "no room". In the continued script the assaults on Bardia and Tobruk name 19th Australian Brigade, at Bardia also the British 16th

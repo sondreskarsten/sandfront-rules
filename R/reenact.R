@@ -51,12 +51,14 @@
 #' without it the units of the script stop for want of fuel (32.23). The
 #' Commonwealth units of the open rows also use the transport of the game, for
 #' which no source gives orders either: a formation on foot takes the truck
-#' points it lacks from truck units in its hex, to which idle units give what
+#' points it lacks from truck units in its hex, to which other units give what
 #' they hold beyond their own men (8.92, 8.97, 32.53); truck units drive to
 #' a formation that lacks them (8.98); and units
 #' left on foot on the railway ride it west, two stacking points a stage, a
 #' larger formation broken down for it and joined again (8.72 to 8.75,
-#' 19.41, 19.43). With `logistics = TRUE` supply and transport are left to
+#' 19.41, 19.43). The supply unit that either side may fly in a game-turn goes
+#' to units of the open rows that are out of supply on their way, or none
+#' flies (32.37). With `logistics = TRUE` supply and transport are left to
 #' the random player.
 #'
 #' Each row has a small decision tree for the case that play leaves history,
@@ -197,6 +199,11 @@ history_player <- function(script = history_script(), journal = reenactment_jour
     if (action == "motorize_supply_unit" && !state$options$logistics) {
       orders <- supply_trucks(state, side)
       if (length(orders) > 0) journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] <- (journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] %||% 0) + length(orders)
+      return(orders)
+    }
+    if (action == "fly_supply_unit" && !state$options$logistics) {
+      orders <- script_flight(state, journal, side)
+      if (length(orders) > 0) journal$defaults[["fly_supply_unit, to units of the script"]] <- (journal$defaults[["fly_supply_unit, to units of the script"]] %||% 0) + 1
       return(orders)
     }
     if (action == "train_units") return(script_training(state, journal))
@@ -570,14 +577,13 @@ trucks_lacking <- function(state, id) {
 
 # 8.92, 8.96, 8.97, 32.53, 32.54: truck points carry infantry that has none of its own, and they are attached and detached
 # in the organization phase. A formation of the script with more than ten hexes to go takes the medium points it lacks from
-# the truck units in its hex. Units that are in no open row give the truck unit in their hex what they hold beyond their own
+# the truck units in its hex. Units give the truck unit in their hex what they hold beyond their own
 # men, while a formation lacks points or a supply unit with fuel stands without the points to move (32.32, see
 # supply_trucks). A formation whose hex has too few is noted in `fetch` when the truck units elsewhere have enough
 # (script_convoys), and in `on_foot` when they have not. History gives no order for it: the divisions came up by lorry
 # and by rail, and the game lands the lorries with whoever arrives with them (4.43).
 script_trucks <- function(state, journal) {
   movers <- script_movers(state, journal)
-  busy <- unlist(map(movers$unit_id, \(id) with_attached(state, id)))
   movers <- movers[movers$far > 10, ]
   movers$lack <- ceiling(map_dbl(movers$unit_id, \(id) trucks_lacking(state, id)))
   movers <- movers[movers$lack > 0, ]
@@ -586,7 +592,7 @@ script_trucks <- function(state, journal) {
   stores <- filter(supply_units(state, "commonwealth"), .data$kind == "supply unit", .data$fuel > 0, .data$motorization < supply_unit_limits("supply unit")$motorization)
   convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex))
   if (nrow(movers) == 0) convoys <- convoys[convoys$hex %in% stores$hex, ]
-  givers <- filter(active_units(state, "commonwealth"), .data$hex %in% convoys$hex, is.na(.data$attached_to), !.data$unit_id %in% busy, .data$category != "truck",
+  givers <- filter(active_units(state, "commonwealth"), .data$hex %in% convoys$hex, is.na(.data$attached_to), .data$category != "truck",
                    .data$medium > 0, .data$cohesion > -5)
   # 59.66: motorization points that still carry the starting supplies of their unit are not detached.
   givers <- givers[get_mark(state, givers$unit_id, "starting ammunition") + get_mark(state, givers$unit_id, "starting fuel") == 0, ]
@@ -629,8 +635,11 @@ script_trucks <- function(state, journal) {
 
 # 8.98, 9.29: truck points that are attached to no unit move in the truck convoy phase, and count on a road as units do.
 # For each formation that lacks truck points (script_trucks) truck units drive to the hex where it stands after its move:
-# the smallest that holds what is lacking, or else the largest, as far as they get there in the phase.
+# the smallest that holds what is lacking, or else the largest, four at most, as far as they get there in the phase.
 script_convoys <- function(state, journal) {
+  key <- paste(state$clock$turn, state$clock$stage)
+  if (identical(journal$convoyed, key)) return(list())
+  journal$convoyed <- key
   fetch <- journal$fetch %||% tibble(lack = numeric())
   convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex), .data$medium > 0, .data$cp_spent == 0, !.data$moved_now)
   orders <- list()
@@ -638,7 +647,7 @@ script_convoys <- function(state, journal) {
     at <- state$units$hex[match(fetch$unit_id[i], state$units$unit_id)]
     lacking <- fetch$lack[i] - sum(convoys$medium[convoys$hex == at])
     away <- which(convoys$hex != at)
-    for (row in away[order(convoys$medium[away] < lacking, if_else(convoys$medium[away] < lacking, -convoys$medium[away], convoys$medium[away]))]) {
+    for (row in head(away[order(convoys$medium[away] < lacking, if_else(convoys$medium[away] < lacking, -convoys$medium[away], convoys$medium[away]))], 4)) {
       if (lacking <= 0) break
       way <- way_towards(state, convoys$unit_id[row], at)
       if (is.null(way$path) || tail(way$path, 1) != at) next
@@ -807,6 +816,38 @@ supply_trucks <- function(state, side) {
     }
   }
   orders
+}
+
+# 32.37: a side flies one supply unit in a game-turn, between major cities, villages and the boxes off the map, to a hex with a
+# division or brigade headquarters. It goes to the nearest such hex within five hexes (32.16) of a unit of an open row that has
+# more than two hexes to go and no fuel or no ammunition in reach, from a box off the map first. Without such a unit none flies:
+# a supply unit flown by the random player to a camp that ran out of ammunition decides whether it surrenders (15.15).
+script_flight <- function(state, journal, side) {
+  if (get_mark(state, side, "supply unit flown") > 0) return(list())
+  rows <- journal$script[journal$script$status == "open" & journal$script$side == side & journal$script$action == "move", ]
+  movers <- bind_rows(map(seq_len(nrow(rows)), \(i) {
+    names <- in_play(state, row_units(rows[i, ]))
+    tibble(name = names, goal = rep(place_hex(journal, rows$target[i], state), length(names)))
+  }))
+  if (nrow(movers) == 0) return(list())
+  movers$hex <- state$units$hex[match(movers$name, state$units$name)]
+  movers <- movers[on_map(movers$hex), ]
+  movers <- movers[hex_distance(movers$hex, movers$goal) > 2, ]
+  movers <- movers[!map_lgl(movers$name, \(name) in_supply(state, find_unit(state, name), ammunition = 1, fuel = 1)), ]
+  staff <- unique(filter(active_units(state, side), .data$headquarters, .data$stacking >= 2, on_map(.data$hex))$hex)
+  staff <- staff[map_lgl(staff, \(hex) place_of(state, hex) %in% c("major city", "village"))]
+  if (nrow(movers) == 0 || length(staff) == 0) return(list())
+  gap <- map_dbl(staff, \(hex) min(hex_distance(rep(hex, nrow(movers)), movers$hex)))
+  staff <- staff[order(gap)][sort(gap) <= 5]
+  units <- filter(supply_units(state, side), .data$kind == "supply unit", !is.na(.data$name), .data$fuel > 12, .data$ammunition > 0)
+  units <- units[order(on_map(units$hex), -units$fuel), ]
+  for (to in staff) {
+    for (name in units$name[units$hex != to]) {
+      order <- order_of("fly_supply_unit", name, to)
+      if (is.na(carry_out(state, order)$case)) return(list(order))
+    }
+  }
+  list()
 }
 
 # 32.33: in the movement phase a supply unit may go with a combat unit that it starts and ends with. A formation of the
