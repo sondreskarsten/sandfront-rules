@@ -94,7 +94,6 @@ arrive <- function(state, commonwealth = "E1730", axis = "Tripoli", units = NULL
       arrive_attached(due$unit_id) |>
       berth_commandos() |>
       settle_homes() |>
-      join_panzer_division(due$name) |>
       note("20.11", nrow(due), " units arrive: ", paste(due$name, collapse = ", "))
   }
   state <- return_construction(state, hex_id(commonwealth))
@@ -148,8 +147,7 @@ announce_arrivals <- function(state) {
 }
 
 # Notes of the unit sheets: a headquarters that is reorganized on a date gets another counter. What belonged to the
-# old one belongs to the new one. A new counter whose old one is out of play arrives as a reinforcement. With the 21st Panzer Division come the 104th and 155th Regiments, and the II/155 takes
-# the place of the I/75.
+# old one belongs to the new one. A new counter whose old one is out of play arrives as a reinforcement.
 replace_counters <- function(state) {
   state <- selby_force(state)
   row <- match(names(taken_over), order_of_battle$name)
@@ -157,18 +155,9 @@ replace_counters <- function(state) {
   if (!now[2] %in% 1:3) return(state)
   due <- order_of_battle$arrives_turn[row] * 10 + order_of_battle$arrives_stage[row] <= now[1] * 10 + now[2]
   for (name in names(taken_over)[due]) {
-    before <- state$units$name
     state <- replace_counter(state, taken_over[[name]], name)
-    state <- join_panzer_division(state, setdiff(state$units$name, before))
   }
   state
-}
-
-join_panzer_division <- function(state, arrived) {
-  if (!"21st Panzer Div HQ" %in% arrived) return(state)
-  ids <- order_of_battle$unit_id[match(c("21st Panzer Div HQ", "104th Schutzen Regt HQ", "155th Artillery Regt HQ"), order_of_battle$name)]
-  state$units$assigned_to[state$units$unit_id %in% ids[-1]] <- ids[1]
-  if (ids[3] %in% state$units$unit_id) replace_counter(state, "I/75 Artillery Bn", "II/155 Artillery Bn") else state
 }
 
 replace_counter <- function(state, old, new) {

@@ -56,7 +56,10 @@ on the chart has room for the number of units it was given at the start, and
 \code{limit} sets a number for any parent. Commonwealth battalions pass
 from one brigade to another without being independent, and a battalion given
 in \code{swap} goes the other way (19.26); units assigned to a parent that never
-came to Africa move in no other way (19.27). By the notes of the unit sheets
+came to Africa move in no other way (19.27). The 104th and the 155th Regiment
+may pass to the 21st Panzer Division in November 1941, as the notes of the unit
+sheets date it, or not at all (19.24); with the 155th the I/75 Artillery becomes
+the II/155. By the notes of the unit sheets
 the 22nd Guards Brigade attached to an armored division takes the place of a
 motor brigade group and may follow its row, and the artillery regiments of the
 brigades of the 10th Indian Division count against the three artillery units of
