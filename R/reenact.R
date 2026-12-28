@@ -72,6 +72,11 @@
 #' A stage that ends in an error stops the run and is noted in `stall`.
 #'
 #' @param path Folder of a script.
+#' @param continued `TRUE` adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
+#'   Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
+#'   front. They are sourced like the others, but the game does not yet carry
+#'   most of them out: the formations stand without fuel in reach (32.3), as the
+#'   scripted player moves few supply units forward.
 #' @param script A script as `history_script()` reads it.
 #' @param dice `"scripted"` to choose the dice of scripted orders, `"live"` to
 #'   roll them.
@@ -103,6 +108,8 @@
 #' @examples
 #' script <- history_script()
 #' dplyr::count(script$orders, turn, side, action)
+#' # with the rows from the frontier to Beda Fomm
+#' range(history_script(continued = TRUE)$orders$turn)
 #' \donttest{
 #' played <- reenact_game(stages = 1)
 #' played$orders
@@ -117,8 +124,10 @@
 #'   journal = journal)
 #' journal$orders[[1]][, c("step", "unit", "target", "result", "detail")]
 #' }
-history_script <- function(path = system.file("history", "italian-campaign", package = "sandfront")) {
-  read <- \(file) as_tibble(utils::read.csv(file.path(path, file), colClasses = "character", na.strings = "", strip.white = TRUE))
+history_script <- function(path = system.file("history", "italian-campaign", package = "sandfront"), continued = FALSE) {
+  further <- system.file("history", "italian-campaign-1941", package = "sandfront")
+  table <- \(folder, file) as_tibble(utils::read.csv(file.path(folder, file), colClasses = "character", na.strings = "", strip.white = TRUE))
+  read <- \(file) if (continued && file.exists(file.path(further, file))) bind_rows(table(path, file), table(further, file)) else table(path, file)
   orders <- read("orders.csv") |>
     mutate(across(c("id", "turn", "stage", "stages", "within", "patience"), as.numeric)) |>
     mutate(stages = coalesce(.data$stages, 1), within = coalesce(.data$within, 0), patience = coalesce(.data$patience, 3),
