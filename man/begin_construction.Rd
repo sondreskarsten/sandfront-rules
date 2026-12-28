@@ -42,7 +42,9 @@ finishes those that are ready: a fortification level (24.42), a real or dummy
 minefield (24.32, 24.34), road and railroad hexes, air facilities, a temporary
 repair facility or its dismantling for 120 stores and 25 fuel points (24.86),
 a destroyed railroad hex (24.66). \code{stop_construction()} ends the work of units
-by choice (24.16). Dumps are built with \code{\link[=build_dump]{build_dump()}} (24.9).
+by choice (24.16). Dumps are built with \code{\link[=build_dump]{build_dump()}} (24.9). A friendly unit in
+the hex does not lift the enemy zone of control for the work: 10.26 does so for
+movement only (24.36, 24.44, 24.55, 24.65, 24.73, 24.87, chart 24.17).
 }
 \details{
 \code{progress_construction()} reads the capability points spent in the stage, so it

@@ -1,5 +1,18 @@
 # sandfront (development version)
 
+## Set-up
+
+* `place_setup()` attaches the two tank battalions of Operation Crusader only to an Italian infantry division (62.41). A hex with
+  the armored Ariete Division was accepted before; the simulated player never chose it.
+
+## Construction
+
+* Nothing is built in an enemy zone of control, also when a friendly combat unit stands in the hex (24.36, 24.44, 24.55, 24.65,
+  24.73, 24.87, chart 24.17). 10.26 lifts the zone for movement only; before, `begin_construction()`, `start_project()` and
+  `build_dump()` let a friendly unit lift it for the work too.
+* `build_dump()` takes a unit with a strength point (24.9), and refuses a dummy that would pass half of the real dumps in play
+  (chart 24.17). Whose dumps count is open point F219.
+
 ## Assignments
 
 * The 104th and the 155th Regiment no longer pass to the 21st Panzer Division by themselves. The player may assign them with
@@ -17,10 +30,37 @@
 * `fly_mission()` with "strafe and bomb" takes the infantry, armor or convoy it strafes as the target of its bombs (41.12);
   before, the bombs were refused over the target.
 * `fly_mission()`, `assign_scramble()`, `abort_mission()` and `reassign_planes()` take whole planes only (37.15).
+* `move_unit()` moves a raider by the rules of `move_raider()`: it may be spotted next to the enemy and never passes its fifty
+  points (27.37, 27.41, 27.43); before, neither limit held there.
 * `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
 
 ## Historical reenactment
 
+* The scripted player of `reenact_game()` now gives trucks to supply units: in the organization phase it attaches the
+  medium truck points that stand in a hex to a supply unit there, from several truck units if needed, where the hex
+  holds the 30 points a supply unit needs to move (32.32, 59.64). Before, only a single truck unit of 30 points was
+  used, and no hex had one. It also plans the drive of a supply unit through minefields as `move_supply_unit()` counts
+  it (32.58), and passes over a supply unit with no fuel in its hex (32.24); either one had stopped all supply units of
+  a side for whole game-turns.
+* `history_script(continued = TRUE)` adds the rows for game-turns 13 to 20 to the script of the Italian campaign: 24
+  orders, 9 checkpoints and 4 lines of the front for Bardia, Tobruk, Mechili, Derna, Benghazi, Beda Fomm and El Agheila,
+  each with its page in Playfair, volume I, chapters XV and XIX. They are kept apart from the default script, because
+  the game does not yet carry most of them out: beyond the frontier the formations stand without fuel in reach (32.3).
+  The Commonwealth has two supply units that trucks can move, and the scripted player gives trucks to no other. The
+  game's own data also differ from history here, and the rows say where: the 6th Australian Division is near Cairo in
+  game-turn 13, the Sirte and Sabratha Divisions come to Tripoli as reinforcements in game-turns 10 and 12, and there is
+  no Babini group and no hex named for Beda Fomm.
+* The scripted player of `reenact_game()` finds its way round what is in it: it ranks the hexes in reach by the capability
+  points of the cheapest way left to the goal (8.3), where before it took the hex nearest in a straight line and stood
+  still when none was nearer. Supply units go to a formation of the script that has no ammunition in reach as well as to
+  one without fuel (32.21), and a formation that would end its way without either takes a supply unit along from its hex
+  (32.33). In the script the 2nd Blackshirt Division marches from the Tripoli box from the first stage (set-up 60.31,
+  read on printed p. 27) and a supply unit at Benghazi has trucks to meet it (60.33); the assaults on Nibeiwa, Tummar
+  and Sidi Barrani, made by the same tanks on 9 and 10 December (Playfair XIV pp. 266 to 270), take the three stages of
+  the week in that order, as a unit assaults once in a stage. With fixed dice 32 of the 39 rows are now carried out:
+  Nibeiwa is taken, Tummar and Sidi Barrani are destroyed and the Blackshirt division is at Halfaya. The assault east of
+  Buq Buq is still refused: 7th Armoured Division stands next to it without ammunition in reach (32.21), and a supply
+  unit alone may not follow into the enemy zone of control (10.29).
 * The scripted player of `reenact_game()` approaches within the rules it met: a formation stops in an enemy zone of control
   only where it is going, as it may not go on from there to another hex of a zone (10.2); a brigade or regiment named in an
   assault or barrage moves with the headquarters it is attached to; and a unit in a box off the map is ordered to the map
@@ -45,6 +85,9 @@
   units called map D dumps may be set up anywhere on maps A to D and those called other dumps on maps A to C. In
   The Long Retreat a supply unit of the map D dumps is refused on map D under A and placed there under B.
 
+* `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
+  (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
+  move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
 * Open point F150 is read by the functions: `fire_flak()` draws the planes a group loses at random (reading A, the
   one played while there is no ruling); under reading B the owner chooses, and the planes without a rated pilot go
   first, then the pilots of the lowest rating. With two of twelve Hurricanes shot down forty times, the one rated

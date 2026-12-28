@@ -50,7 +50,7 @@ test_that("21.37, 29.45: only the points of the phase decide the sandstorm shift
 
 test_that("29.42, 29.54: no dump is built in a storm", {
   game <- small_game() |>
-    add_custom_unit("Foot", "Commonwealth", "C2301", category = "infantry")
+    add_custom_unit("Foot", "Commonwealth", "C2301", strength_of("m", 6, "Commonwealth"), category = "infantry")
   expect_gt(nrow(build_dump(game, "Foot")$supplies), 0)
   for (kind in c("sandstorm", "rainstorm")) {
     game$weather <- list(kind = kind, sections = "C")

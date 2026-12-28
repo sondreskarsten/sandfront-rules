@@ -1694,7 +1694,7 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
   require_rule(!any(state$units$active & state$units$hex == hex & state$units$side != line$side), "8.13", paste("The enemy stands in", hex))
   area <- setup_area(line$at)
   if (area$kind == "with") {
-    hosts <- filter(state$units, .data$side == line$side, .data$hex == .env$hex, .data$stacking >= 5, .data$nation == "Italian")
+    hosts <- filter(infantry_division_hosts(state, line$side), .data$hex == .env$hex)
     require_rule(nrow(hosts) > 0, "62.41", "The unit starts attached to an Italian infantry division and goes to its hex.")
   } else if (area$kind == "beside") {
     require_rule(any(state$units$active & state$units$nation == area$nation & state$units$hex == hex), "31.0", paste("No", area$nation, "unit stands in", hex))
@@ -2570,6 +2570,13 @@ stage_events <- function(state) {
     set_mark("game", "42 RTR joined", 1, "game") |>
     note("62.32", "42 RTR takes on 7 Matilda points")
 }
+
+infantry_division_hosts <- function(state, side) {
+  sheet <- order_of_battle$sheet[match(state$units$unit_id, order_of_battle$unit_id)]
+  state$units[state$units$side == side & state$units$stacking >= 5 & state$units$nation == "Italian" & on_map(state$units$hex) &
+                !str_detect(coalesce(sheet, ""), "Armored|Tank"), ]
+}
+
 setup_candidates <- function(state, entry, strict = TRUE) {
   line <- state$setup[entry, ]
   area <- setup_area(line$at)
@@ -2581,8 +2588,7 @@ setup_candidates <- function(state, entry, strict = TRUE) {
     between = hex_ring(area$ends[1], hex_distance(area$ends[1], area$ends[2]) + 2),
     triangle = hex_ring(area$corners[1], max(hex_distance(area$corners[1], area$corners[-1])) + 1),
     maps = state$map$hexes$hex,
-    with = unique(filter(state$units, .data$side == line$side, .data$stacking >= 5, .data$nation == "Italian", on_map(.data$hex),
-                         !str_detect(coalesce(order_of_battle$sheet[match(.data$unit_id, order_of_battle$unit_id)], ""), "Armored|Tank"))$hex),
+    with = unique(infantry_division_hosts(state, line$side)$hex),
     beside = unique(filter(state$units, .data$active, .data$side == line$side, .data$nation == area$nation, on_map(.data$hex))$hex),
     character()
   )
@@ -2660,7 +2666,7 @@ place_free_setup <- function(state) {
     groups <- c(if (length(lead) > 0) list(lead), as.list(rest))
     sizes <- map_dbl(groups, \(group) weight(group[1]))
     if (area$kind == "with") {
-      hosts <- filter(state$units, .data$side == line$side, .data$hex %in% hexes, .data$stacking >= 5, .data$nation == "Italian")
+      hosts <- filter(infantry_division_hosts(state, line$side), .data$hex %in% hexes)
       for (hex in hexes) {
         joined <- tryCatch(place_setup(setup_gather(state, hosts$unit_id[match(hex, hosts$hex)]), entry, hex), rule_violation = function(refused) NULL)
         if (is.null(joined)) next

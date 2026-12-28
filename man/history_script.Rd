@@ -9,7 +9,8 @@
 \title{Historical reenactment}
 \usage{
 history_script(
-  path = system.file("history", "italian-campaign", package = "sandfront")
+  path = system.file("history", "italian-campaign", package = "sandfront"),
+  continued = FALSE
 )
 
 reenact_game(
@@ -41,6 +42,12 @@ reenact_order(
 }
 \arguments{
 \item{path}{Folder of a script.}
+
+\item{continued}{\code{TRUE} adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
+Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
+front. They are sourced like the others, but the game does not yet carry
+most of them out: the formations stand without fuel in reach (32.3), as the
+scripted player moves few supply units forward.}
 
 \item{script}{A script as \code{history_script()} reads it.}
 
@@ -158,16 +165,18 @@ A stage that ends in an error stops the run and is noted in \code{stall}.
 \examples{
 script <- history_script()
 dplyr::count(script$orders, turn, side, action)
+# with the rows from the frontier to Beda Fomm
+range(history_script(continued = TRUE)$orders$turn)
 \donttest{
 played <- reenact_game(stages = 1)
 played$orders
 played$measures
 
-# One order of the script, given by hand at the start of the game. Outside the
-# movement segment the unit has no hex to go to, and the journal says so
+# One order of the script, given by hand in the first movement segment of the
+# Axis; the journal says what became of it
 journal <- reenactment_journal(script, dice = "live")
 player <- history_player(script, journal)
-start <- reenact_game(stages = 0)$run$game
+start <- advance_to(reenact_game(stages = 0)$run$game, "movement", "axis")
 tried <- reenact_order(start, row = 1, unit = "1st Libyan Infantry HQ", part = "move",
   journal = journal)
 journal$orders[[1]][, c("step", "unit", "target", "result", "detail")]

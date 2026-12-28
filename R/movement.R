@@ -224,7 +224,8 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' support unit without a combat unit in its hex is eliminated when an enemy
 #' combat unit moves next to it and it does not get away by `react()` before the
 #' next move (35.12, 35.27, open point F210), and escapees alone in a hex are
-#' retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
+#' retaken by a unit of their captor that enters it (28.25). A raider goes by its
+#' own rules, as in [move_raider()] (27.32, 27.37, 27.41). A Commonwealth tank
 #' battalion with six Scorpion points is its own engineer escort (26.24,
 #' addendum 23.15).
 #'
@@ -242,7 +243,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' @param engineers Whether engineers go along through minefields.
 #' @param off_road Hexes of the path entered without the use of a road or track.
 #' @param rolls One die for each unit at risk in an enemy minefield the path enters (26.25), or for each hex in which a
-#'   reacting raider may be spotted (27.41); rolled if left out.
+#'   raider that moves or reacts may be spotted (27.41, 27.43); rolled if left out.
 #' @param approached_by Unit that moved adjacent.
 #' @param close_assault_declared Whether its owner announces a close assault (8.53).
 #' @param budget Capability points; the rest of the allowance if left out.
@@ -286,6 +287,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 move_unit <- function(state, unit, path, engineers = FALSE, off_road = character(), rolls = NULL) {
   local_rulings(state)
   me <- unit_of(state, unit)
+  if (me$category == "raider") return(move_raider(state, unit, path, rolls))
   if (is_phasing(state, me$side)) state <- lose_exposed(state)
   convoy <- me$category %in% c("truck", "replacement", "sgsu")
   if (me$air_pinned) {
@@ -870,7 +872,9 @@ legal_moves <- function(state, unit, budget = NULL) {
   hostile <- enemy_controlled(state, me$side)
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
-  if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
+  # 10.29: a headquarters that brings combat units with it is not a non-combat unit alone, as in move_unit().
+  formed <- me$category == "headquarters" && !all(state$units$category[state$units$unit_id %in% with_attached(state, me$unit_id)] %in% non_combat)
+  if (me$category %in% non_combat && !formed || me$reserve == 1) foes <- c(foes, hostile)
   if (me$side == "commonwealth") foes <- c(foes, west_hexes(state$map))
   stays <- me$reserve == 2 || me$reserve == 1 && get_mark(state, me$unit_id, "moved in segment") > 0 || me$pinned || !collapsed_may("move", me$cohesion)
   from_reserve <- get_mark(state, me$unit_id, "released from")

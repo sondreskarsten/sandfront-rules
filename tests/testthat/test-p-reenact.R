@@ -59,7 +59,7 @@ test_that("59.11: a stage of the reenactment passes every order through the rule
   expect_true(played$run$ok)
   expect_equal(played$run$stages, 1)
   expect_true(all(played$orders$result %in% c("played", "refused", "no order")))
-  expect_true(all(played$orders$action == "move_unit"))
+  expect_true(all(played$orders$action %in% c("move_unit", "off_map_move", "move_supply_unit")))
   expect_gt(sum(played$orders$result == "played"), 0)
   expect_equal(nrow(played$measures), 1)
   expect_true(all(played$run$game$log$case %in% c(rules$id, names(charts), sentences$rule_id) | sub("\\.0$", "", played$run$game$log$case) %in% as.character(rules$section)))
@@ -119,4 +119,89 @@ test_that("8.83, 59.2: a unit named in an assault moves with its headquarters, a
   expect_equal(journal$orders[[1]]$action, "off_map_move")
   expect_equal(journal$orders[[1]]$result, "played")
   expect_match(unit_of(moved, "2nd CCNN Div HQ")$hex, "^in transit from Tripoli to Nofilia$")
+})
+
+test_that("8.3: the way left to a goal is counted in capability points along the cheapest way, and in hexes farther off", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    advance_to("movement", "commonwealth")
+  near <- reachable_hexes(game$map, "C2009", 8, mover = "motorized", weather = game$weather, cpa = 4)
+  near <- near[near$hex != "C2009", ]
+  far <- setdiff(game$map$hexes$hex, c(near$hex, "C2009"))[1]
+  left <- way_left(game, "C2009", c(near$hex, far), character(), "motorized", NULL, 4)
+  expect_equal(left[seq_len(nrow(near))], near$cp)
+  expect_equal(left[nrow(near) + 1], 1000 + hex_distance(far, "C2009"))
+  held <- near$hex[1]
+  round <- way_left(game, "C2009", near$hex[-1], held, "motorized", NULL, 4)
+  expect_true(all(round >= near$cp[-1]))
+})
+
+test_that("10.29: a headquarters that brings combat units may be shown a hex in an enemy zone of control", {
+  skip_on_cran()
+  game <- scenario_game(history_script()$scenario, printed_map()) |> advance_to("movement", "commonwealth")
+  id <- find_unit(game, "7th Armored Div HQ")
+  here <- unit_of(game, id)$hex
+  ring <- game$map$hexes$hex[hex_distance(game$map$hexes$hex, rep(here, nrow(game$map$hexes))) == 2]
+  foe <- find_unit(game, "64th Catanzaro Div HQ")
+  shown <- map_lgl(ring, \(there) {
+    set <- set_units(game, with_attached(game, foe), hex = there)
+    between <- intersect(intersect(hex_neighbours(here), hex_neighbours(there)), controlled_hexes(set, "axis"))
+    length(between) > 0 && any(between %in% legal_moves(set, id)$hex)
+  })
+  expect_true(any(shown))
+})
+
+test_that("59.11: the script continues to game-turn 20 when asked, with a source and known units and places in each row", {
+  skip_on_cran()
+  script <- history_script()
+  more <- history_script(continued = TRUE)
+  expect_equal(max(script$orders$turn), 13)
+  expect_equal(max(more$orders$turn), 20)
+  expect_equal(more$orders[seq_len(nrow(script$orders)), ], script$orders)
+  expect_false(anyDuplicated(more$orders$id) > 0)
+  expect_false(anyNA(more$orders$source))
+  expect_gt(nrow(more$checkpoints), nrow(script$checkpoints))
+  expect_gt(nrow(more$front), nrow(script$front))
+  keys <- utils::read.csv(system.file("history", "italian-campaign", "sources.csv", package = "sandfront"))$key
+  expect_true(all(map_lgl(more$orders$source, \(cited) any(str_starts(cited, keys)))))
+  named <- unique(str_squish(unlist(str_split(more$orders$unit[!is.na(more$orders$unit)], ";"))))
+  expect_true(all(named %in% c(order_of_battle$name, scenario_game(script$scenario, printed_map())$units$name)))
+  places <- setdiff(more$orders$target[!str_starts(more$orders$target, "unit:")], script$places$place)
+  expect_true(all(map_int(places, \(place) length(hexes_of(place))) > 0))
+})
+
+test_that("32.32, 59.64: the scripted player gathers 30 truck points in a hex for a supply unit, and none where the hex holds fewer", {
+  start <- advance_to(reenact_game(stages = 0)$run$game, "reorganization")
+  expect_length(supply_trucks(start, "commonwealth"), 0)
+  start$units$medium[start$units$name == "commonwealth convoy 332"] <- 10
+  orders <- supply_trucks(start, "commonwealth")
+  expect_gt(length(orders), 1)
+  expect_equal(unique(map_chr(orders, \(order) order$arguments[[1]])), "commonwealth supply 7")
+  expect_equal(sum(map_dbl(orders, \(order) order$arguments[[3]])), 30)
+  state <- start
+  for (order in orders) {
+    done <- carry_out(state, order)
+    expect_true(is.na(done$case))
+    state <- done$state
+  }
+  expect_equal(get_mark(state, "commonwealth supply 7", "motorization"), 30)
+  expect_equal(sum(state$units$medium[state$units$hex == "E3613" & state$units$category == "truck"]), 0)
+  expect_length(supply_trucks(state, "commonwealth"), 0)
+})
+
+test_that("32.58, 32.24: a supply unit is sent only as far as its 15 points go through minefields, and not without fuel in its hex", {
+  journal <- reenactment_journal(history_script())
+  journal$script$status[which(journal$script$side == "commonwealth")[1]] <- "open"
+  state <- advance_to(reenact_game(stages = 0)$run$game, "truck convoy", "commonwealth")
+  order <- supply_follows(state, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "commonwealth supply 14")
+  mined <- state
+  mined$works <- bind_rows(mined$works, tibble(hex = hex_neighbours("E1829"), kind = "minefield", level = 1, max_level = 1, side = "commonwealth"))
+  expect_equal(carry_out(mined, order)$case, "32.58")
+  shorter <- supply_follows(mined, journal, "commonwealth")[[1]]
+  expect_lt(length(shorter$arguments[[2]]), length(order$arguments[[2]]))
+  expect_true(is.na(carry_out(mined, shorter)$case))
+  dry <- state
+  dry$supplies$fuel[dry$supplies$hex == "E1829"] <- 0
+  expect_false("commonwealth supply 14" %in% map_chr(supply_follows(dry, journal, "commonwealth"), \(order) order$arguments[[1]]))
 })
