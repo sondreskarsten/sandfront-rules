@@ -78,3 +78,24 @@ test_that("a game of the Vassal version sets up the 2nd South African Division w
   expect_identical(home("spi-1979"), "C3532")
   expect_identical(home("vassal-2.1.0"), "C3522")
 })
+
+test_that("a game of the Vassal version brings seven units on in the stage of their piece on its game track", {
+  dated <- \(game) {
+    sandfront:::local_rulings(game)
+    dates <- arrival_dates()
+    row <- match(c("22nd Armored Bde HQ", "22nd Guards Bde HQ", "1st Free French Bde HQ", "5th Panzer Regt HQ", "I/5 Panzer Bn", "II/5 Panzer Bn",
+                   "2nd Machinegewehr Bn", "102nd Anti-tank Regt"), dates$name)
+    dates$arrives_turn[row] * 10 + dates$arrives_stage[row]
+  }
+  base <- game_new(example_map(), strict = FALSE)
+  module <- game_new(example_map(), strict = FALSE, version = "vassal-2.1.0")
+  expect_identical(dated(base), c(512, 203, 622, 221, 222, 242, 253, 431))
+  expect_identical(dated(module), c(203, 213, 621, 212, 221, 222, 242, 431))
+  expect_identical(dated(set_rulings(module, F90 = "B")), c(203, 203, 622, 212, 221, 222, 242, 451))
+  landed <- \(version) {
+    game <- game_new(example_map(), turn = 21, stage = 2, strict = FALSE, version = version)
+    game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "arrival" & sequence_of_play(FALSE, FALSE)$stage == 2)[1]
+    "5th Panzer Regt HQ" %in% arrive(game)$units$name
+  }
+  expect_identical(c(landed("spi-1979"), landed("vassal-2.1.0")), c(FALSE, TRUE))
+})

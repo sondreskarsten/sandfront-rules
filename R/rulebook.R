@@ -306,6 +306,7 @@ version_tables <- function() {
        set_up = set_up_places(),
        sgsu_cpa = tibble(key = names(sgsu_allowances), cpa = unname(sgsu_allowances)),
        track_events = track_events,
+       arrivals = printed_arrivals(),
        training_box = tibble(key = "axis", box = "Tripoli"))
 }
 

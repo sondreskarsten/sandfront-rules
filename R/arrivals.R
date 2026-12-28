@@ -432,24 +432,14 @@ replacement_instructed <- function(state, me) {
 #' arrival_dates() |> dplyr::filter(arrives_turn == 22)
 #' arrival_dates("The Race for Tobruk") |> dplyr::filter(name == "2/9 Aus Infantry Bn")
 arrival_dates <- function(scenario = NA) {
-  schedule <- tribble(
-    ~name, ~turn, ~stage,
-    "22nd Armored Bde HQ", 51, 2,
-    "102nd Anti-tank Regt", 43, 1,
-    "78th Field Artillery Regt", 56, 2,
-    "1st Bn d'inf de marine", 65, 3,
-    "5th Panzer Regt HQ", 22, 1,
-    "I/5 Panzer Bn", 22, 2,
-    "II/5 Panzer Bn", 24, 2,
-    "2nd Machinegewehr Bn", 25, 3
-  )
   unlisted <- c("146th Field Artillery Regt", "27th Light AA Regt", "14th Bde Anti-tank Coy", "16th Bde Anti-tank Coy")
   dates <- order_of_battle |>
     filter(!is.na(.data$arrives_turn), !.data$details_on_other_sheet, .data$name != "11th Royal Horse Arty Regt") |>
     select("unit_id", "name", "nation", "arrives_turn", "arrives_stage")
   if (ruling("F90") == "A") {
-    row <- match(dates$name, schedule$name)
-    dates <- mutate(dates, arrives_turn = coalesce(schedule$turn[row], .data$arrives_turn), arrives_stage = coalesce(schedule$stage[row], .data$arrives_stage))
+    printed <- tab("arrivals")
+    row <- match(as.character(dates$unit_id), printed$key)
+    dates <- mutate(dates, arrives_turn = printed$turn[row], arrives_stage = printed$stage[row])
   }
   if (ruling("F91") == "B") dates <- filter(dates, !.data$name %in% unlisted)
   if (!scenario %in% "The Race for Tobruk") return(dates)
@@ -639,4 +629,26 @@ return_construction <- function(state, hex) {
       note("20.3", state$units$name[match(id, state$units$unit_id)], " comes back as a reinforcement, six operations stages after it was eliminated")
   }
   state
+}
+
+# 20.11 with F90: the dates of the reinforcement schedule, and those of the unit sheets for the units it does not correct.
+arrival_schedule <- function() {
+  tribble(
+    ~name, ~turn, ~stage,
+    "22nd Armored Bde HQ", 51, 2,
+    "102nd Anti-tank Regt", 43, 1,
+    "78th Field Artillery Regt", 56, 2,
+    "1st Bn d'inf de marine", 65, 3,
+    "5th Panzer Regt HQ", 22, 1,
+    "I/5 Panzer Bn", 22, 2,
+    "II/5 Panzer Bn", 24, 2,
+    "2nd Machinegewehr Bn", 25, 3
+  )
+}
+
+printed_arrivals <- function() {
+  schedule <- arrival_schedule()
+  dated <- filter(order_of_battle, !is.na(.data$arrives_turn))
+  row <- match(dated$name, schedule$name)
+  tibble(key = as.character(dated$unit_id), turn = coalesce(schedule$turn[row], dated$arrives_turn), stage = coalesce(schedule$stage[row], dated$arrives_stage))
 }
