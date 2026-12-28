@@ -262,3 +262,19 @@ test_that("9.2: a unit that follows its formation stops beside the hex the forma
   beside <- tail(way_towards(game, id, "C2004", beside = TRUE)$path, 1)
   expect_equal(hex_distance(beside, "C2004"), 1)
 })
+
+test_that("17.36, 48.0: units of an open row and their followers are left out of training", {
+  script <- history_script(continued = TRUE)
+  journal <- reenactment_journal(script, "scripted")
+  state <- advance_to(reenact_game(stages = 0)$run$game, "training")
+  expect_equal(script_training(state, journal), list(order_of("train_units")))
+  green <- state$units$name[state$units$active & state$units$nation == "Commonwealth" & state$units$morale < state$units$basic_morale & !state$units$category %in% c("truck", "sgsu", "replacement")]
+  skip_if(length(green) == 0)
+  journal$script$unit[1] <- green[1]
+  journal$script$side[1] <- "commonwealth"
+  journal$script$action[1] <- "move"
+  journal$script$index[1] <- 1
+  orders <- script_training(state, journal)
+  expect_false(find_unit(state, green[1]) %in% unlist(map(orders, \(order) order$arguments)))
+  for (order in orders) expect_true(is.na(carry_out(state, order)$case))
+})

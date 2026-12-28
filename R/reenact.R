@@ -191,6 +191,7 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       if (length(orders) > 0) journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] <- (journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] %||% 0) + length(orders)
       return(orders)
     }
+    if (action == "train_units") return(script_training(state, journal))
     if (action == "plan_abstract_convoy" && !state$options$logistics) {
       orders <- supply_lanes(state)
       if (length(orders) > 0) journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] <- (journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] %||% 0) + length(orders)
@@ -297,7 +298,9 @@ way_towards <- function(state, id, goal, beside = FALSE) {
   far <- far[open]
   mover <- step_movers(state, id)
   mines <- minefields_for(state, me$side)
-  left <- way_left(state, goal, c(me$hex, reach$hex), setdiff(foes, goal), mover, mines, cpa)
+  # 10.2: the way left does not lead through enemy zones of control away from the goal, where the formation could not go on.
+  shut <- hostile[hex_distance(hostile, rep(goal, length(hostile))) > (goal %in% foes)]
+  left <- way_left(state, goal, c(me$hex, reach$hex), c(setdiff(foes, goal), shut), mover, mines, cpa)
   nearer <- reach$hex[order(left[-1], reach$cp)][sort(left[-1]) < left[1]]
   # 9.2: a unit that follows its formation leaves the hex the formation is sent to free for it.
   if (beside) nearer <- setdiff(nearer, goal)
@@ -504,6 +507,21 @@ reenact_move <- function(state, line, unit, journal) {
              paste(way$path[1], "to", tail(way$path, 1), "for", goal))
   require_rule(is.na(done$case), done$case, done$why)
   supply_comes(done$state, line, unit, id, way$path, journal)
+}
+
+# 17.36, 48.0: training is optional, and a unit that trains does not move in that stage. The units of the open rows,
+# and those that follow them, do not train; the others train as the default player has them.
+script_training <- function(state, journal) {
+  open_rows(journal, state)
+  rows <- journal$script[journal$script$status == "open" & journal$script$side == "commonwealth" & journal$script$action != "weather", ]
+  names <- in_play(state, unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ]))))
+  names <- union(names, followers(state, names))
+  busy <- unlist(map(find_unit(state, names), \(id) with_attached(state, id)))
+  units <- filter(state$units, .data$active, .data$nation == "Commonwealth", .data$morale < .data$basic_morale, !.data$category %in% c("truck", "sgsu", "replacement"))
+  if (!any(units$unit_id %in% busy)) return(list(order_of("train_units")))
+  free <- units[!units$unit_id %in% busy, ]
+  free <- free$unit_id[map_lgl(seq_len(nrow(free)), \(i) is.null(training_bar(state, free[i, ])))]
+  if (length(free) == 0) list() else list(order_of("train_units", free))
 }
 
 # 32.61, 32.62: the Axis supply units of a game-turn sail three to a lane, with 20 motorization points. While no enemy
