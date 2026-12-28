@@ -266,7 +266,8 @@ versions <- function() {
   changes <- left_join(version_readings, select(rule_points, "flag", "effect"), by = "flag")
   rule_versions |>
     mutate(readings = map_int(.data$version, \(v) sum(changes$version == v)),
-           played = map_int(.data$version, \(v) sum(changes$version == v & changes$effect == "code")))
+           played = map_int(.data$version, \(v) sum(changes$version == v & changes$effect == "code")),
+           cells = map_int(.data$version, \(v) sum(version_overlays$version == v)))
 }
 
 #' @rdname versions
@@ -284,8 +285,9 @@ local_rulings <- function(choices = list(), frame = parent.frame()) {
   active <- active_rulings()
   if (inherits(choices, "sandfront_game")) {
     own <- as.list(choices$rulings)
-    if (identical(active, own)) return(invisible(active))
-    rlang::local_options(sandfront.rulings = own, .frame = frame)
+    version <- choices$version %||% "spi-1979"
+    if (identical(active, own) && identical(active_version(), version)) return(invisible(active))
+    rlang::local_options(sandfront.rulings = own, sandfront.version = version, .frame = frame)
     return(invisible(active))
   }
   if (length(choices) == 0 || identical(active[names(choices)], as.list(choices))) return(invisible(active))
@@ -294,13 +296,52 @@ local_rulings <- function(choices = list(), frame = parent.frame()) {
 
 active_rulings <- function() as.list(getOption("sandfront.rulings", list()))
 
+active_version <- function() getOption("sandfront.version", "spi-1979")
+
+# The tables in which a version may differ from the print, each with a column `key`. A function that reads one of
+# them takes it from tab(), which lays the cells of the version in force over the base (version_overlays).
+version_tables <- function() {
+  list(box_flak = tibble(key = names(box_flak), points = unname(box_flak)))
+}
+
+overlay_store <- new.env(parent = emptyenv())
+
+tab <- function(name) {
+  version <- active_version()
+  slot <- paste(version, name)
+  if (is.null(overlay_store[[slot]])) {
+    overlay_store[[slot]] <- overlaid(version_tables()[[name]], filter(version_overlays, .data$version == .env$version, .data$table == .env$name))
+  }
+  overlay_store[[slot]]
+}
+
+# A cell is laid over the base only while the base still holds the value the overlay was written against.
+overlaid <- function(base, cells) {
+  for (i in seq_len(nrow(cells))) {
+    row <- match(cells$key[i], base$key)
+    now <- base[[cells$column[i]]][row]
+    if (is.na(row) || !identical(as.character(now), cells$base_value[i])) {
+      abort(paste0("Version ", cells$version[i], " changes ", cells$table[i], " ", cells$key[i], " from ", cells$base_value[i], ", which the table does not hold."),
+            class = "stale_overlay")
+    }
+    base[[cells$column[i]]][row] <- if (is.numeric(now)) as.numeric(cells$value[i]) else cells$value[i]
+  }
+  base
+}
+
+version_cells <- function(version = "spi-1979") {
+  mine <- filter(version_overlays, .data$version == .env$version)
+  set_names(mine$value, paste(mine$table, mine$key, mine$column, sep = "/"))
+}
+
 resolved_rulings <- function(state, played = FALSE) {
   table <- rulings(state)
   if (played) table <- filter(table, .data$effect == "code")
   set_names(table$choice, table$flag)
 }
 
-rules_hash <- function(resolved) {
+rules_hash <- function(resolved, cells = character()) {
+  resolved <- c(resolved, cells)
   path <- tempfile()
   on.exit(unlink(path))
   link <- file(path, "wb")

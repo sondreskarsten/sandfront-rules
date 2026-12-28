@@ -121,7 +121,11 @@
 #' sources share has several rows. Only a source of authority `base` or `fill`
 #' gives a default. `rule_versions` names the versions of the game, see
 #' [versions()], and `version_readings` the readings in which each departs from
-#' the print, with the source that decides for the reading. The same tables are in the folder `variants` of the
+#' the print, with the source that decides for the reading. `version_overlays`
+#' has the cells of charts, boxes, map and counters in which a version departs
+#' from the print: the table, the key of its row, the column, the value of the
+#' version and `base_value`, the value of the print that it replaces. A function
+#' that reads such a table gets the cells of the version of its game. The same tables are in the folder `variants` of the
 #' installed package as text files, for other programs.
 #'
 #' @format Tibbles.
@@ -147,6 +151,9 @@
 
 #' @rdname rule_readings
 "version_readings"
+
+#' @rdname rule_readings
+"version_overlays"
 
 #' Charts and tables
 #'

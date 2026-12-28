@@ -36,5 +36,28 @@ test_that("the same seed plays differently under the Vassal version", {
   expect_false(identical(base$settings$rules_hash, other$settings$rules_hash))
   shots <- \(run) grep("raw points on .* damage", run$game$log$text, value = TRUE)
   expect_false(identical(shots(base), shots(other)))
-  expect_identical(simulate_game(stages = 2, seed = 4, logistics = FALSE, air = FALSE, rulings = list(F130 = "B"))$settings$rules_hash, other$settings$rules_hash)
+  alone <- simulate_game(stages = 2, seed = 4, logistics = FALSE, air = FALSE, rulings = list(F130 = "B"))
+  expect_identical(shots(alone), shots(other))
+  expect_false(identical(alone$settings$rules_hash, other$settings$rules_hash))
+})
+
+test_that("every cell of a version lies over a table that still holds the value of the print", {
+  expect_true(all(version_overlays$version %in% rule_versions$version))
+  expect_true(all(version_overlays$table %in% names(sandfront:::version_tables())))
+  expect_identical(versions()$cells[versions()$version == "spi-1979"], 0L)
+  for (version in unique(version_overlays$version)) {
+    withr::local_options(sandfront.version = version)
+    for (table in unique(version_overlays$table[version_overlays$version == version])) expect_no_error(sandfront:::tab(table))
+  }
+  stale <- dplyr::mutate(version_overlays[1, ], base_value = "0")
+  expect_error(sandfront:::overlaid(sandfront:::version_tables()[[stale$table]], stale), class = "stale_overlay")
+})
+
+test_that("a game of the Vassal version sets up the Tripoli box with the flak points of the module", {
+  flak <- \(state) sandfront:::get_mark(state, c("Tunis", "Gabes", "Tripoli", "Tripolitania"), "flak points")
+  base <- scenario_game("Graziani's Offensive", air = TRUE)
+  other <- scenario_game("Graziani's Offensive", air = TRUE, version = "vassal-2.1.0")
+  expect_identical(flak(base), c(15, 10, 26, 10))
+  expect_identical(flak(other), c(15, 10, 25, 10))
+  expect_identical(sandfront:::tab("box_flak")$points, c(15, 10, 26, 10))
 })

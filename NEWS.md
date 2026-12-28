@@ -22,6 +22,13 @@
 
 ## Rule corrections and new rule functions
 
+* A version of the game can now differ from the print in a cell of a table, not only in a reading. `version_overlays`
+  lists such cells with the value of the print that each replaces, and the functions read the table through one
+  accessor that lays the cells of the version of the game over the base; it stops when the print value named is no
+  longer the one in the table. The first cell is the flak of the Tripoli box, 26 points in the print and 25 on the map
+  of the Vassal module: a game of `version = "vassal-2.1.0"` is set up with 25. `versions()` counts the cells, and the
+  hash of the rules of a simulated game covers them.
+
 * Two more open points are read by the functions. Under ruling F128 the Commonwealth plans its production eight
   game-turns ahead (reading B, 48.0) or two (reading C, 5.2) instead of the four of the erratum to 20.72. Under F148
   reading B the two stages in Alexandria after a bombardment come on top of the stages in port that the time in action
