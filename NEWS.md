@@ -22,6 +22,19 @@
 
 ## Rule corrections and new rule functions
 
+* Two more cells of the Vassal version are played: its game track disbands the Selby Force in the second stage of
+  game-turn 21 (print: third), and its map has the Axis training symbol in the Gabes box and none in the Tripoli box
+  (print: Tripoli). Not brought: the squadron withdrawal the module's track shows in game-turn 12 and lacks in 35
+  and 39, since the track does not say which squadrons leave.
+* Seven units arrive in a game of the Vassal version in the stage in which their piece stands on its game track:
+  the 22nd Armoured and 22nd Guards Brigades, the 1st Free French Brigade, the 5th Panzer Regiment with its two
+  battalions and the 2nd Machinegun Battalion (ten cells). The dates under point F90, reading A, are read through
+  the accessor of `version_overlays`; a ruling for reading B still takes the unit sheets. Only the unit of the piece
+  moves: the module has no pieces for the battalions inside the two brigades.
+* Six units carry in a game of the Vassal version the stacking points drawn on the module's counters (136th Giovani
+  Fascisti Division 5, XV Coastal Defence AA Group 0, 200th and 155th Schutzen Regiments 3, 1st Greek Brigade 3,
+  Matruh garrison 2). The stacking points of a counter are read through the accessor of `version_overlays`.
+
 * One more cell of the Vassal version is played: its counters give the ground support units of the USAAF a capability
   point allowance of 25, the print 30. The allowances of ground support units are read through the accessor of
   `version_overlays`, and the facts derived from the units of a game are kept for each version apart.

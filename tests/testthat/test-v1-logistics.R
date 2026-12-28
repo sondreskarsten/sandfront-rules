@@ -326,6 +326,13 @@ test_that("17.32, 20.43: Commonwealth replacement points train in the places of 
     add_custom_unit("Lehr", "German", "C2001", strength_of("m", 6, "German"), stacking = 1) |>
     train_replacements()
   expect_equal(axis$units$training[1], 1)
+  box <- function(place, version) {
+    game <- training_game(place, "German") |> add_custom_unit("Lehr", "German", place, strength_of("m", 6, "German"), stacking = 1)
+    game$version <- version
+    train_replacements(game)$units$training[1]
+  }
+  expect_equal(c(box("Tripoli", "spi-1979"), box("Gabes", "spi-1979")), c(1, 0))
+  expect_equal(c(box("Tripoli", "vassal-2.1.0"), box("Gabes", "vassal-2.1.0")), c(0, 1))
 })
 
 test_that("17.35, 20.43: replacement points train only with a battalion of their kind in the hex", {

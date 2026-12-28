@@ -304,7 +304,11 @@ version_tables <- function() {
   list(box_flak = tibble(key = names(box_flak), points = unname(box_flak)),
        port_start = tibble(key = paste("Tobruk", 1:2), level = unname(tobruk_levels[[default_rulings()[["F69"]]]])),
        set_up = set_up_places(),
-       sgsu_cpa = tibble(key = names(sgsu_allowances), cpa = unname(sgsu_allowances)))
+       sgsu_cpa = tibble(key = names(sgsu_allowances), cpa = unname(sgsu_allowances)),
+       track_events = track_events,
+       arrivals = printed_arrivals(),
+       stacking = tibble(key = as.character(order_of_battle$unit_id), points = order_of_battle$stacking_points),
+       training_box = tibble(key = "axis", box = "Tripoli"))
 }
 
 overlay_store <- new.env(parent = emptyenv())
