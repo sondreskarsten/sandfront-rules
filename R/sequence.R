@@ -15,7 +15,9 @@
 #' the Axis player rolls two dice: on a 12 Rommel is in Germany, the counter is
 #' off the maps for the game-turn and the Axis rating is 3; he is back in the
 #' hex he left at the start of the next game-turn, before the dice are rolled
-#' again (31.0, ruling F136). On leaving the breakdown segment every unit of
+#' again (31.0, ruling F136). Under reading B of F136 the Axis player may name
+#' another Axis unit with `rommel_returns_to()` while Rommel is away, and he
+#' comes back in the hex of that unit. On leaving the breakdown segment every unit of
 #' both sides that owes a breakdown check gets it (21.24, 21.26; segment 2 of
 #' the movement and combat phase in 5.2, 33.0 and 48.0). A sandstorm undoes a
 #' fifth of the refits on the airfields it covers as soon as the weather is
@@ -412,15 +414,31 @@ start_initiative <- function(state, rolls, recall = NULL) {
 
 rommel_away <- function(state) get_mark(state, "Rommel", "in Germany") > 0
 
+#' @rdname sequence_of_play
+#' @param unit A unit of the Axis on the maps, by name or number.
+#' @export
+rommel_returns_to <- function(state, unit) {
+  local_rulings(state)
+  require_rule(ruling("F136") == "B", "31.0", "Rommel returns to the hex he left unless ruling F136 is B.")
+  require_rule(rommel_away(state), "31.0", "Rommel is not in Germany.")
+  me <- pick_rows(state$units, match(find_unit(state, unit), state$units$unit_id))
+  require_rule(me$side == "axis" && me$active && on_map(me$hex), "31.0", paste(me$name, "is no Axis unit on the maps."))
+  state$marks <- filter(state$marks, .data$mark != "Rommel returns")
+  set_mark(state, me$hex, "Rommel returns", state$clock$turn, "game") |>
+    note("31.0", "Rommel will return to ", me$name, " in ", me$hex)
+}
+
 rommel_recall <- function(state, recall = NULL) {
   if (get_mark(state, "Rommel", "recall rolled") > 0) return(state)
   left <- filter(state$marks, .data$mark == "Rommel left")
   gone <- which(state$units$name == "Rommel" & state$units$active & state$units$hex == "Germany")
   if (nrow(left) > 0 && length(gone) > 0) {
-    state$units$hex[gone] <- left$subject[1]
-    state <- note(state, "31.0", "Rommel is back from Germany in ", left$subject[1])
+    chosen <- filter(state$marks, .data$mark == "Rommel returns")$subject
+    back <- if (ruling("F136") == "B" && length(chosen) > 0) chosen[1] else left$subject[1]
+    state$units$hex[gone] <- back
+    state <- note(state, "31.0", "Rommel is back from Germany in ", back)
   }
-  state$marks <- filter(state$marks, .data$mark != "Rommel left")
+  state$marks <- filter(state$marks, !.data$mark %in% c("Rommel left", "Rommel returns"))
   here <- which(state$units$name == "Rommel" & state$units$active & on_map(state$units$hex))
   if (length(here) == 0) return(state)
   dice <- recall %||% roll_d6(2)

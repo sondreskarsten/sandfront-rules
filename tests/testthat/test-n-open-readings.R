@@ -123,3 +123,15 @@ test_that("F75: under reading B the two Axis labels of 63.82 are read as swapped
   expect_identical(c(placed("other dumps"), placed("map D dumps")), c(TRUE, FALSE))
   expect_identical(c(placed("other dumps", rulings = list(F75 = "B")), placed("map D dumps", rulings = list(F75 = "B"))), c(FALSE, TRUE))
 })
+
+test_that("F122: under reading B the loss to hunger is rounded once for the units of a hex", {
+  game <- game_new(example_map(), logistics = TRUE, strict = FALSE)
+  for (name in c("One", "Two", "Three")) game <- add_custom_unit(game, name, "German", "C1903", strength_of("m", 12, "German"))
+  game$units$no_stores <- c(1, 1, 1)
+  left <- function(game) {
+    sandfront:::local_rulings(game)
+    sandfront:::spend_stores(game)$strength$toe
+  }
+  expect_identical(sum(left(game)), 36)
+  expect_identical(sum(left(set_rulings(game, F122 = "B"))), 35)
+})

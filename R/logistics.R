@@ -708,12 +708,29 @@ stores_need <- function(state, unit, half = FALSE) {
   stores_use(toe, kind, half)
 }
 
+# 51.22, F122: under reading B the loss to hunger is rounded once for the units of a side in a hex that lack stores.
+# Each unit loses the whole points of its own share, and the points the rounding adds go to the largest remainders.
+starve_by_hex <- function(state, hungry) {
+  if (is.null(hungry)) return(state)
+  hungry <- mutate(hungry, share = if_else(.data$turns >= 2 & .data$turns %% 2 == 0, .data$men * .data$turns / 100, 0))
+  for (group in split(hungry, paste(hungry$hex, hungry$side))) {
+    lost <- floor(group$share)
+    extra <- round_half_up(sum(group$share)) - sum(lost)
+    first <- order(-(group$share - lost))[seq_len(extra)]
+    lost[first] <- lost[first] + 1
+    lost <- pmin(lost, group$men)
+    for (i in which(lost > 0)) state <- lose_infantry(state, group$unit_id[i], lost[i]) |> note("51.22", group$name[i], " loses ", lost[i], " points to hunger")
+  }
+  state
+}
+
 spend_stores <- function(state) {
   guarded <- filter(camps(state$prisoners), .data$guards > 0)
   for (i in seq_len(nrow(guarded))) state <- feed_captives(state, guarded$hex[i], guarded$side[i], stores_use(guarded$guards[i], "guard"), "51.17")
   units <- filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu"))
   oasis <- place_of(state, units$hex) %in% "oasis" | on_own_supplies(state, units$unit_id)
   half <- get_mark(state, units$unit_id, "half rations") > 0
+  hungry <- NULL
   for (i in seq_len(nrow(units))) {
     unit <- pick_rows(units, i)
     row <- match(unit$unit_id, state$units$unit_id)
@@ -729,10 +746,16 @@ spend_stores <- function(state) {
       state$units$no_stores[row] <- unit$no_stores + 1
       state$units$cohesion[row] <- change_cohesion(unit$cohesion, 1)
       state <- note(state, "51.21", unit$name, " goes without stores")
-      starved <- starvation(sum(state$strength$toe[infantry_rows(state, unit$unit_id)]), unit$no_stores + 1)
-      if (starved > 0) state <- lose_infantry(state, unit$unit_id, starved) |> note("51.22", unit$name, " loses ", starved, " points to hunger")
+      men <- sum(state$strength$toe[infantry_rows(state, unit$unit_id)])
+      starved <- starvation(men, unit$no_stores + 1)
+      if (ruling("F122") == "B") {
+        hungry <- bind_rows(hungry, tibble(unit_id = unit$unit_id, name = unit$name, hex = unit$hex, side = unit$side, men = men, turns = unit$no_stores + 1))
+      } else if (starved > 0) {
+        state <- lose_infantry(state, unit$unit_id, starved) |> note("51.22", unit$name, " loses ", starved, " points to hunger")
+      }
     }
   }
+  state <- starve_by_hex(state, hungry)
   italians <- filter(state$units, .data$active, .data$nation == "Italian", unit_size(.data$stacking) == "battalion", !.data$headquarters,
                      !.data$category %in% c("truck", "sgsu"), on_map(.data$hex))
   flows <- water_flows(state, italians$hex, italians$side)

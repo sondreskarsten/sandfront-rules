@@ -54,6 +54,16 @@ test_that("31.0: Rommel is back the next game-turn unless another 12 is rolled",
   expect_equal(again$clock$initiative, "commonwealth")
 })
 
+test_that("31.0, F136: under reading B Rommel returns to the Axis unit the Axis player names", {
+  game <- rommel_game() |> add_custom_unit("Recce", "German", "C2006", strength_of("Pz III H", 2))
+  away <- advance(game, rolls = c(1, 1), recall = c(6, 6))
+  expect_error(rommel_returns_to(away, "Recce"), class = "rule_violation")
+  chosen <- set_rulings(away, F136 = "B") |> rommel_returns_to("Recce") |> advance_to("turn end") |> advance(rolls = c(1, 1), recall = c(1, 1))
+  expect_equal(chosen$units$hex[chosen$units$name == "Rommel"], "C2006")
+  plain <- set_rulings(away, F136 = "B") |> advance_to("turn end") |> advance(rolls = c(1, 1), recall = c(1, 1))
+  expect_equal(plain$units$hex[plain$units$name == "Rommel"], "C2004")
+})
+
 test_that("31.0: the recall is rolled for a game that starts on its first step", {
   game <- game_new(example_map(), turn = 50) |>
     add_custom_unit("Rommel", "German", "C2004", category = "leader") |>
