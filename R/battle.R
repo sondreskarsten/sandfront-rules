@@ -1037,9 +1037,9 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   far_guns <- filter(fighting, .data$category %in% forward_gun_kinds(), !is_back(fighting) | result$overrun)
   before_a <- toe_in(state, union(units$unit_id, near_guns$unit_id))
   before_d <- toe_in(state, fighting$unit_id)
-  state <- take_losses(state, by_hex, split_losses(lost_a, map_dbl(per_hex, 3)), "close_assault_attack", result$attacker_captured, other_side(side), hex,
-                       attacker_losses)
-  state <- take_losses(state, whole, lost_d, "close_assault_defense", result$defender_captured, side, hex,
+  state <- take_losses(state, by_hex, split_losses(raw_beside_guns(lost_a, near_guns), map_dbl(per_hex, 3)), "close_assault_attack", result$attacker_captured,
+                       other_side(side), hex, attacker_losses)
+  state <- take_losses(state, whole, raw_beside_guns(lost_d, far_guns), "close_assault_defense", result$defender_captured, side, hex,
                        defender_losses)
   worn <- function(guns, attacking) {
     strength_in(state, guns$unit_id) |>
@@ -1071,6 +1071,10 @@ assault_hex <- function(state, attackers, hex, toe = NULL, defender_toe = NULL, 
   }
   state
 }
+
+# 15.84(b), F118: the vulnerability points of forward guns are lost on top of the raw points (A); under B they are
+# part of them, so the other units absorb what is left of the raw points.
+raw_beside_guns <- function(lost, guns) if (ruling("F118") == "B" && nrow(guns) > 0) lost - gun_losses(lost) else lost
 
 add_dp <- function(state, ids, dp, case = "15.87") {
   rows <- match(ids, state$units$unit_id)

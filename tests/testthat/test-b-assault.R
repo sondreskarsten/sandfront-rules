@@ -331,6 +331,16 @@ test_that("15.84, F120: forward guns of the phasing player that took no part pay
   expect_equal(toe_of(other, "Riflemen"), toe_of(fight(game), "Riflemen"))
 })
 
+test_that("15.84, F118: forward guns lose points on top of the raw points under A and as part of them under B", {
+  game <- melee() |> add_custom_unit("Gunners", "Commonwealth", "C2003", guns())
+  fight <- \(state) close_assault(state, c("Riflemen", "Sappers"), "C2004", attacker_roll = 11, defender_roll = 66, morale_rolls = c(11, 11))
+  men <- \(state) toe_of(state, "Riflemen") + toe_of(state, "Sappers")
+  on_top <- fight(game)
+  part <- fight(set_rulings(game, F118 = "B"))
+  expect_lt(toe_of(part, "Gunners"), 6)
+  expect_gt(men(part), men(on_top))
+})
+
 test_that("15.88: a unit at cohesion -17 surrenders when assaulted", {
   game <- melee() |> edit_unit("Fanti", cohesion = -17) |> edit_unit("Cannoni", cohesion = -17)
   fought <- close_assault(game, "Riflemen", "C2004")
