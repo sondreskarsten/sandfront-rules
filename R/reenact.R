@@ -462,6 +462,7 @@ script_orders <- function(state, journal, part, side) {
     names <- in_play(state, row_units(line))
     if (part == "assault") names <- names[1]
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
+    if (part == "move" && line$action == "move") names <- names[map_lgl(names, \(name) leader_of(state, name) == name || !leader_of(state, name) %in% names)]
     behind <- if (part == "move") setdiff(followers(state, names), unlist(map(seq_len(nrow(rows)), \(j) row_units(rows[j, ])))) else character()
     for (name in c(names, behind)) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
@@ -597,7 +598,14 @@ script_trucks <- function(state, journal) {
   movers <- movers[movers$lack > 0 & !movers$unit_id %in% first$unit_id, ]
   journal$on_foot <- character()
   journal$fetch <- movers[0, ]
+  journal$stores <- NULL
   stores <- filter(supply_units(state, "commonwealth"), .data$kind == "supply unit", .data$fuel > 0, .data$motorization < supply_unit_limits("supply unit")$motorization)
+  stores <- stores[on_map(stores$hex) & stores$fuel > supply_unit_limits("supply unit")$fuel / 2, ]
+  under_way <- script_movers(state, journal)
+  if (nrow(under_way) > 0 && nrow(stores) > 0) {
+    gap <- map_dbl(stores$hex, \(hex) min(hex_distance(rep(hex, nrow(under_way)), under_way$hex)))
+    journal$stores <- head(stores[order(gap), ], 2)
+  }
   if (nrow(movers) > 0) movers <- bind_rows(first, movers)
   convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex))
   givers <- filter(active_units(state, "commonwealth"), on_map(.data$hex), is.na(.data$attached_to), .data$category != "truck", .data$medium > 0, .data$cohesion > -5)
@@ -626,7 +634,7 @@ script_trucks <- function(state, journal) {
       lacking <- lacking - given
     }
   }
-  for (row in which(sources$own & sources$medium > 0 & (length(without) > 0 | sources$hex %in% stores$hex))) {
+  for (row in which(sources$own & sources$medium > 0 & (length(without) > 0 | nrow(stores) > 0))) {
     to <- convoys$unit_id[match(sources$hex[row], convoys$hex)]
     if (is.na(to)) next
     orders[[length(orders) + 1]] <- order_of("split_trucks", sources$unit_id[row], to, c(0, -sources$medium[row], 0))
@@ -667,18 +675,23 @@ convoy_way <- function(state, id, goal) {
 }
 
 # 8.98, 9.29: truck points that are attached to no unit move in the truck convoy phase, and count on a road as units do.
-# For each formation that lacks truck points (script_trucks) truck units drive to the hex where it stands after its move:
-# the smallest that holds what is lacking, or else the largest, four at most, as far as they get there in the phase.
+# For each formation that lacks truck points (script_trucks) truck units drive to the hex where it stands after its move, and
+# then to the two supply units more than half full of fuel that lack the points to move and are nearest to the units under way (32.32): the
+# smallest that holds what is lacking, or else the largest, four at most, as far as they get there in the phase.
 script_convoys <- function(state, journal) {
   key <- paste(state$clock$turn, state$clock$stage)
   if (identical(journal$convoyed, key)) return(list())
   journal$convoyed <- key
   fetch <- journal$fetch %||% tibble(lack = numeric())
+  fetch$at <- state$units$hex[match(fetch$unit_id, state$units$unit_id)]
+  if (!is.null(journal$stores)) {
+    fetch <- bind_rows(fetch, tibble(at = journal$stores$hex, lack = supply_unit_limits("supply unit")$motorization - journal$stores$motorization))
+  }
   convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex), .data$medium > 0, .data$cp_spent == 0, !.data$moved_now)
   convoys$gone <- rep(FALSE, nrow(convoys))
   orders <- list()
   for (i in seq_len(nrow(fetch))) {
-    at <- state$units$hex[match(fetch$unit_id[i], state$units$unit_id)]
+    at <- fetch$at[i]
     lacking <- fetch$lack[i] - sum(convoys$medium[convoys$hex == at])
     convoys$gone[convoys$hex == at] <- TRUE
     away <- which(convoys$hex != at & !convoys$gone)
@@ -771,8 +784,14 @@ script_detach <- function(state, journal) {
 }
 
 script_attach <- function(state, journal) {
-  parts <- parts_apart(state, journal)
-  parts <- parts[parts$hex == parts$over_hex & !parts$name %in% rail_queue(state, journal)$name & !parts$over %in% journal$on_foot, ]
+  movers <- script_movers(state, journal)
+  parts <- filter(state$units, .data$active, .data$name %in% c(movers$name, journal$detached), is.na(.data$attached_to), on_map(.data$hex), !is.na(.data$assigned_to))
+  over <- match(parts$assigned_to, state$units$unit_id)
+  waiting <- c(rail_queue(state, journal)$name, journal$on_foot)
+  lead <- map_chr(state$units$name[over], \(name) if (is.na(name)) NA_character_ else leader_of(state, name))
+  same <- movers$goal[match(lead, movers$name)] == movers$goal[match(parts$name, movers$name)]
+  here <- state$units$active[over] & state$units$hex[over] == parts$hex & (same | parts$name %in% journal$detached)
+  parts <- parts[here %in% TRUE & !parts$name %in% waiting & !lead %in% waiting, ]
   map(seq_len(nrow(parts)), \(i) order_of("attach_unit", parts$unit_id[i], parts$assigned_to[i]))
 }
 
@@ -992,11 +1011,24 @@ note_override <- function(journal, played, line, event, chart, value, result, re
   )
 }
 
+units_above <- function(state, id) {
+  above <- integer()
+  repeat {
+    id <- state$units$attached_to[match(id, state$units$unit_id)]
+    if (is.na(id)) return(above)
+    above <- c(above, id)
+  }
+}
+
 reenact_assault <- function(state, line, journal) {
   hex <- place_hex(journal, line$target, state)
   names <- in_play(state, row_units(line))
   ids <- find_unit(state, names)
   near <- ids[map_lgl(state$units$hex[match(ids, state$units$unit_id)], \(at) on_map(at) && hexes_adjacent(at, hex))]
+  # 3.33: a headquarters attacks only with combat units attached to it.
+  bare <- state$units$headquarters[match(near, state$units$unit_id)] & !leads_combat_units(state, near)
+  near <- near[!bare]
+  near <- near[!map_lgl(near, \(id) any(setdiff(near, id) %in% units_above(state, id)))]
   side <- line$side
   defenders <- combat_units(state, other_side(side), hex)$unit_id
   if (length(defenders) == 0) {

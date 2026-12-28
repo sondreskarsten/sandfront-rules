@@ -498,3 +498,44 @@ test_that("32.34: supply units go by rail to the rail hex nearest to a scripted 
   expect_true(is.na(done$case))
   expect_true(in_supply(done$state, id, ammunition = 1, fuel = 1))
 })
+
+test_that("19.41: a scripted unit joins the headquarters it is assigned to where both are under way to one goal and stand together", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Brigade", "Commonwealth", "E1830", strength_of("m", 1, "Commonwealth"), trucks = c(0, 10, 0)) |>
+    edit_unit("Brigade", headquarters = TRUE) |>
+    add_custom_unit("With", "Commonwealth", "E1830", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Away", "Commonwealth", "E1829", strength_of("m", 6, "Commonwealth")) |>
+    at_step("reorganization")
+  over <- find_unit(game, "Brigade")
+  game <- game |> edit_unit("With", assigned_to = over) |> edit_unit("Away", assigned_to = over)
+  journal <- script_with_row("Brigade")
+  orders <- script_attach(game, journal)
+  expect_equal(orders, list(order_of("attach_unit", find_unit(game, "With"), over)))
+  joined <- carry_out(game, orders[[1]])$state
+  expect_length(script_attach(joined, journal), 0)
+  journal <- script_with_row("Brigade; With; Away")
+  names <- map_chr(script_orders(at_step(joined, "movement"), journal, "move", "commonwealth"), \(order) order$arguments[[2]])
+  expect_equal(names, "Brigade")
+  expect_equal(units_above(joined, find_unit(game, "With")), over)
+})
+
+test_that("32.32: truck units drive to a full supply unit without the points to move while units of the script are under way", {
+  game <- reenact_game(stages = 0)$run$game
+  game$supplies <- filter(game$supplies, .data$side != "commonwealth" | .data$kind != "supply unit")
+  game$units <- filter(game$units, .data$side != "commonwealth")
+  game <- game |>
+    add_custom_unit("Battalion", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1829", category = "truck", trucks = c(0, 30, 0)) |>
+    add_supply_unit("E2123", "commonwealth", name = "Full", ammunition = 40, fuel = 60) |>
+    add_supply_unit("E2122", "commonwealth", name = "Low", ammunition = 40, fuel = 20)
+  journal <- script_with_row("Battalion")
+  expect_length(script_trucks(at_step(game, "reorganization"), journal), 0)
+  expect_equal(journal$stores$name, "Full")
+  orders <- script_convoys(at_step(game, "truck convoy"), journal)
+  expect_length(orders, 1)
+  done <- carry_out(at_step(game, "truck convoy"), orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(unit_of(done$state, "Lorries")$hex, "E2123")
+  orders <- supply_trucks(at_step(done$state, "reorganization"), "commonwealth")
+  expect_equal(orders[[1]]$arguments[[1]], "Full")
+})

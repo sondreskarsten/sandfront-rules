@@ -40,7 +40,9 @@
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
   units there that hold more than their own men need (8.92, 8.96, 8.97, 32.53); infantry that was motorized historically
   and has lost its trucks is served first (32.54). Spare points also go to supply units with fuel that stand without the
-  30 points to move (32.32), and supply units go by rail to units near the line that are out of supply (32.34). Truck units drive in the truck convoy phase
+  30 points to move (32.32), and supply units go by rail to units near the line that are out of supply (32.34). Units join the headquarters they are
+  assigned to where they stand with it on the way (19.41), and an assault is ordered without headquarters that have no
+  combat unit attached (3.33); before, one such headquarters had the whole assault refused. Truck units drive in the truck convoy phase
   to a formation that lacks points (8.98, 9.29). Units left on foot on the railway wait for the train and ride it west,
   two stacking points a stage (8.72 to 8.75); a larger formation is broken down for it and joined again where its
   headquarters is set down (19.41, 19.43). Before, the lorries stayed with the units they landed with (4.43) and the
