@@ -53,6 +53,15 @@ test_that("15.15, 32.21: a hex without ammunition surrenders, with abstract supp
   expect_false(taken$units$active[taken$units$name == "Def"])
 })
 
+test_that("15.15, 15.21, 15.29: units with no close assault points to commit make no one surrender", {
+  game <- free_game(logistics = FALSE) |>
+    add_custom_unit("Att", "Commonwealth", "C1808", strength_of("Scorpion", 4, "Commonwealth"), stacking = 1) |>
+    add_custom_unit("Def", "Italian", "C1809", foot(6, "s", "Italian"), stacking = 1) |>
+    add_supply_unit("C1808", "commonwealth")
+  expect_equal(case_of(close_assault(game, "Att", "C1809", attacker_roll = 33, defender_roll = 33, morale_rolls = c(33, 33))), "15.29")
+  expect_true(game$units$active[game$units$name == "Def"])
+})
+
 test_that("50.12 erratum: units without ammunition surrender under anti-armor fire", {
   fire <- function(ammunition) {
     free_game(logistics = TRUE) |>
