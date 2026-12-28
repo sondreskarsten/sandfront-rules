@@ -162,14 +162,12 @@ game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))
 game_invariants(game)
 open_map(game, radius = 1)
-\donttest{
 run <- simulate_game("The Race for Tobruk", stages = 1, seed = 1, moves = 2, max_units = 20)
 run$ok
 run$units
 run$orders
 more <- simulate_game(resume = run, stages = 1)
 more$stages
-}
 }
 \seealso{
 Other scenarios: 

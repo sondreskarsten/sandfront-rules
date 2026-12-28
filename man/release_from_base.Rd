@@ -40,7 +40,6 @@ that is. \code{stage_events()} does what a scenario fixes for the start of a sta
 the tanks that join 42 RTR in game-turn 58 (62.32).
 }
 \examples{
-\donttest{
 game <- scenario_game("The Race for Tobruk")
 sum(held_in_base(game, game$units$unit_id))
 # The Polish brigade sets up in Cairo and is held there
@@ -57,7 +56,6 @@ game_log(game, 1)[, c("case", "text")]
 crusader <- scenario_game("Operation Crusader")
 crusader$clock$turn <- 58
 game_log(stage_events(crusader), 1)[, c("case", "text")]
-}
 }
 \seealso{
 Other scenarios: 
