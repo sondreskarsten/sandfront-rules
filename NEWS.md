@@ -36,10 +36,24 @@
 
 ## Historical reenactment
 
+* The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
+  A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
+  units there that hold more than their own men need (8.92, 8.96, 8.97, 32.53); infantry that was motorized historically
+  and has lost its trucks is served first (32.54). Spare points also go to supply units with fuel that stand without the
+  30 points to move (32.32), and supply units go by rail to units near the line that are out of supply (32.34). Units join the headquarters they are
+  assigned to where they stand with it on the way (19.41), and an assault is ordered without headquarters that have no
+  combat unit attached (3.33); before, one such headquarters had the whole assault refused. Truck units drive in the truck convoy phase
+  to a formation that lacks points (8.98, 9.29). Units left on foot on the railway wait for the train and ride it west,
+  two stacking points a stage (8.72 to 8.75); a larger formation is broken down for it and joined again where its
+  headquarters is set down (19.41, 19.43). Before, the lorries stayed with the units they landed with (4.43) and the
+  railway carried a random unit. In the continued script 6th Australian Division starts for Bardia on its historical date
+  again.
+* The one supply unit a side flies in a game-turn (32.37) goes to a headquarters in a village or city within five hexes of
+  a unit of an open row that is still under way without fuel or ammunition, and none flies without such a unit. Before, the
+  random player flew it anywhere, and whether a camp surrendered for want of ammunition (15.15) hung on that.
 * The scripted player of `reenact_game()` goes round road hexes that are full where the ground beside them is closed
   (9.33, 8.37), as the default player does; before, a formation behind the full hexes west of Cairo stood still with
-  "no room". In the continued script 6th Australian Division, which walks in the game, starts for Bardia in the second
-  week of December, and the assaults on Bardia and Tobruk name 19th Australian Brigade, at Bardia also the British 16th
+  "no room". In the continued script the assaults on Bardia and Tobruk name 19th Australian Brigade, at Bardia also the British 16th
   Brigade, and are tried by the units at the place where the division is late.
 * Units assigned to a scripted formation that stand apart from it as counters of their own (battalions of a brigade,
   divisional artillery) are ordered where the script sends the formation (19.1); before, the division marched and they
