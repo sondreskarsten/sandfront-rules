@@ -51,10 +51,11 @@ unit_facts <- function(state) {
   units <- unclass(state$units)[c("unit_id", "name", "nation", "side", "category", "id_code", "hex", "attached_to", "light", "medium", "heavy", "active")]
   strength <- unclass(state$strength)[c("unit_id", "class", "toe", "cpa")]
   marks <- state$marks
-  read <- list(units = units, strength = strength, marks = marks, supplies = unclass(state$supplies)[c("kind", "holder", "ammunition", "fuel", "stores", "water")])
+  read <- list(units = units, strength = strength, marks = marks, supplies = unclass(state$supplies)[c("kind", "holder", "ammunition", "fuel", "stores", "water")],
+               version = active_version(), rulings = active_rulings())
   if (identical(derived_cache$read, read)) return(derived_cache$facts)
   led <- marks$subject[marks$mark == "began stage with Rommel" & coalesce(marks$value, 0) != 0]
-  seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state))
+  seen <- list(units = units, strength = strength, led = led, cargo = first_line_cargo(state), version = active_version(), rulings = active_rulings())
   facts <- keep_recent("kept", seen, \() derive_units(spare_trucks(units, seen$cargo), strength, led))
   derived_cache$read <- read
   derived_cache$facts <- facts
@@ -143,7 +144,10 @@ carried_by_formation <- function(units, men, guns) {
   list(rides = enough[top], light = pool$light[top], medium = pool$medium[top], heavy = pool$heavy[top])
 }
 
-goes_on_foot <- function(class, cpa) class %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0
+goes_on_foot <- function(class, cpa) class %in% c("infantry", "engineer", "construction") & cpa <= 10 | cpa == 0 | class %in% towed_classes()
+
+# F127: under reading B anti-tank and anti-aircraft guns have no transport of their own and move only on truck points.
+towed_classes <- function() if (ruling("F127") == "B") c("anti-tank", "anti-air")
 
 own_allowance <- function(units, strength) {
   n <- length(units$unit_id)
@@ -154,7 +158,7 @@ own_allowance <- function(units, strength) {
   extra <- strength$class[live] == "anti-tank" & units$category[row] == "infantry" & units$nation[row] == "Commonwealth"
   live <- live[!extra]
   row <- row[!extra]
-  cpa <- strength$cpa[live]
+  cpa <- if_else(strength$class[live] %in% towed_classes(), 0, strength$cpa[live])
   toe <- strength$toe[live]
   walks <- goes_on_foot(strength$class[live], cpa)
   on_foot <- tabulate(row[walks], n) > 0
@@ -189,7 +193,7 @@ own_allowance <- function(units, strength) {
 derive_units <- function(units, strength, led = character()) {
   placeless <- units[names(units) != "hex"]
   placeless$apart <- units$hex != units$hex[match(units$attached_to, units$unit_id)]
-  formed <- keep_recent("formed", list(units = placeless, strength = strength), \() derive_formations(placeless, strength))
+  formed <- keep_recent("formed", list(units = placeless, strength = strength, version = active_version(), rulings = active_rulings()), \() derive_formations(placeless, strength))
   cpa <- formed$cpa
   rommel <- which(units$name == "Rommel" & units$active)
   if (length(rommel) == 1) {

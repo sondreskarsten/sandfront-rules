@@ -95,15 +95,50 @@ test_that("notes of the unit sheets: a headquarters gets another counter on its 
   after <- replace_counters(state)
   now <- unit_of(after, "21st Panzer Div HQ")
   expect_equal(c(now$hex, now$cohesion, now$light), c("C4806", "-3", "4"))
-  expect_false(any(c("5th Light Panzer Div HQ", "I/75 Artillery Bn", "3rd Armored Bde HQ") %in% after$units$name))
-  expect_equal(after$units$assigned_to[match(c("5th Panzer Regt HQ", "104th Schutzen Regt HQ", "155th Artillery Regt HQ"), after$units$name)], rep(now$unit_id, 3))
-  expect_equal(unit_of(after, "II/155 Artillery Bn")$assigned_to, id_of("155th Artillery Regt HQ"))
-  expect_equal(unname(points_of(after, "II/155 Artillery Bn")), unname(points_of(state, "I/75 Artillery Bn")))
+  expect_false(any(c("5th Light Panzer Div HQ", "3rd Armored Bde HQ") %in% after$units$name))
+  expect_equal(unit_of(after, "5th Panzer Regt HQ")$assigned_to, now$unit_id)
+  regiments <- c("104th Schutzen Regt HQ", "155th Artillery Regt HQ")
+  expect_equal(after$units$assigned_to[match(regiments, after$units$name)], state$units$assigned_to[match(regiments, state$units$name)])
   expect_true("7th Support Group HQ" %in% after$units$name)
   lost <- set_units(state, id_of("5th Light Panzer Div HQ"), active = FALSE) |> arrive()
   expect_true(all(c("5th Light Panzer Div HQ", "21st Panzer Div HQ") %in% lost$units$name))
-  expect_equal(unit_of(lost, "155th Artillery Regt HQ")$assigned_to, id_of("21st Panzer Div HQ"))
   expect_equal(nrow(after$units), nrow(state$units))
+})
+
+test_that("19.24: the 104th and the 155th Regiment pass to the 21st Panzer in November 1941 if the player wants it, or not at all", {
+  id_of <- \(name) order_of_battle$unit_id[match(name, order_of_battle$name)]
+  state <- start_of("The Race for Tobruk")
+  names <- c("21st Panzer Div HQ", "104th Schutzen Regt HQ", "155th Artillery Regt HQ")
+  state <- add_units(state, setdiff(id_of(names), state$units$unit_id), "C4807")
+  before <- state$units$assigned_to[match(names[-1], state$units$name)]
+  expect_false(any(before %in% id_of(names[1])))
+  state <- add_units(state, setdiff(id_of(c("I/75 Artillery Bn", "15th Panzer Div HQ", "15th Schutzen Bde HQ")), state$units$unit_id), "C4807")
+  expect_error(assign_unit(state, names[2], names[1]), class = "rule_violation", regexp = "19.21")
+  state <- set_units(state, id_of(names[-1]), attached_to = id_of(names[1]))
+  in_turn <- function(turn) {
+    state$clock$turn <- turn
+    state
+  }
+  for (turn in c(54, 59)) for (regiment in names[-1]) {
+    expect_error(assign_unit(in_turn(turn), regiment, names[1], limit = 99), class = "rule_violation", regexp = "19.24")
+  }
+  moved <- assign_unit(in_turn(58), names[2], names[1])
+  expect_equal(unit_of(moved, names[2])$assigned_to, id_of(names[1]))
+  expect_equal(tail(moved$log$case, 1), "19.24")
+  expect_true("I/75 Artillery Bn" %in% moved$units$name)
+  guns <- assign_unit(in_turn(58), names[3], names[1])
+  expect_equal(unit_of(guns, "II/155 Artillery Bn")$assigned_to, id_of("155th Artillery Regt HQ"))
+  expect_equal(unname(points_of(guns, "II/155 Artillery Bn")), unname(points_of(state, "I/75 Artillery Bn")))
+  expect_false("I/75 Artillery Bn" %in% guns$units$name)
+})
+
+test_that("62.31, 63.41: a unit that the set-up lists as independent or now assigned starts so", {
+  parent <- \(game, name) game$units$name[match(game$units$assigned_to[match(name, game$units$name)], game$units$unit_id)]
+  crusader <- start_of("Operation Crusader")
+  expect_true("4th Armored Bde HQ" %in% crusader$units$name)
+  expect_equal(parent(crusader, "4th Armored Bde HQ"), NA_character_)
+  expect_equal(parent(crusader, "22nd Armored Bde HQ"), "7th Armored Div HQ")
+  expect_equal(parent(start_of("The Last Chance"), "104th Schutzen Regt HQ"), "21st Panzer Div HQ")
 })
 
 test_that("the 2/1 Australian Pioneers are infantry with the capabilities of an engineer battalion", {

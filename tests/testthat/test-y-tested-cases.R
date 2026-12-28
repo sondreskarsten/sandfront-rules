@@ -35,11 +35,11 @@ test_that("the list of cases without a test has no stale row", {
   expect_equal(intersect(listed$case, tested_cases(test_path())), character())
   expect_equal(setdiff(listed$case, rule_cases()), character())
   expect_equal(anyDuplicated(listed$case), 0)
-  expect_setequal(listed$reason, c("chart", "counters and records", "description", "heading", "no order does it", "not built", "nothing is forbidden", "overruled", "partly", "same as"))
+  expect_setequal(listed$reason, c("chart", "counters and records", "description", "heading", "no order does it", "nothing is forbidden", "overruled", "same as"))
 })
 
 test_that("a case that is the same as another points to one that has a test", {
-  same <- listed$reason %in% c("overruled", "partly", "same as")
+  same <- listed$reason %in% c("overruled", "same as")
   expect_equal(setdiff(listed$see[same], tested_cases(test_path())), character())
   expect_true(all(listed$see[!same] == ""))
 })

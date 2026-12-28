@@ -666,7 +666,10 @@ random_orders <- list(
   },
   assign_unit = function(state, side) {
     held <- filter(active_units(state, side), !is.na(.data$attached_to), is.na(.data$assigned_to) | .data$assigned_to != .data$attached_to, !(.data$headquarters & .data$stacking >= 5))
-    held <- held[is.na(held$assigned_to) | !held$assigned_to %in% active_units(state, side)$unit_id, ]
+    over <- state$units$name[match(held$attached_to, state$units$unit_id)]
+    shift <- match(paste(held$name, over), paste(historical_shifts$name, historical_shifts$parent))
+    shifts <- !is.na(shift) & map_lgl(historical_shifts$month[shift], \(month) same_month(state, month))
+    held <- held[is.na(held$assigned_to) | !held$assigned_to %in% active_units(state, side)$unit_id | shifts, ]
     me <- pick_row(held)
     map(seq_len(nrow(me)), \(i) order_of("assign_unit", me$unit_id, me$attached_to))
   },

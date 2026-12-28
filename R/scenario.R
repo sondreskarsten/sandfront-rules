@@ -176,7 +176,7 @@ split_top <- function(x, sep = ";") {
 #' @param x Abbreviations.
 #'
 #' @returns `setup_notation()` a list with `name`, `type`, `parent`, `det`, `less`,
-#'   `assg`, `att` and `consists`; `unit_abbreviation()` a character vector.
+#'   `assg`, `att` and `consists`, and the formation it is `now` assigned to; `unit_abbreviation()` a character vector.
 #' @family scenarios
 #' @export
 #' @examples
@@ -187,7 +187,7 @@ setup_notation <- function(unit = "3 RHA (AT, 7 Spt/7)") {
   name <- str_squish(str_remove(unit, "\\s*\\((?!M\\)|L\\)).*$"))
   inside <- str_match(unit, "\\((?!M\\)|L\\))(.*)\\)\\s*$")[, 2]
   out <- list(name = name, type = NA_character_, parent = NA_character_, det = character(), less = character(), assg = character(),
-              att = character(), consists = character())
+              att = character(), consists = character(), now = NA_character_)
   if (is.na(inside)) return(out)
   codes <- c(I = "infantry", R = "recce", T = "tank", Ar = "artillery", AT = "anti-tank", AA = "anti-air", HQ = "headquarters")
   for (part in split_top(inside, ";")) {
@@ -198,6 +198,8 @@ setup_notation <- function(unit = "3 RHA (AT, 7 Spt/7)") {
         out$type <- unname(codes[items[1]])
         items <- items[-1]
       }
+      now <- if (any(items == "independent")) "independent" else str_match(items, "^now assg to (.*)$")[, 2]
+      out$now <- coalesce(out$now, c(stats::na.omit(now), NA_character_)[1])
       items <- items[!str_detect(items, "^(printed|no parent|independent|see |TOE|now |LTC|in training)")]
       if (length(items) > 0) out$parent <- items[1]
       next
@@ -556,6 +558,22 @@ roster_units <- function(items, over, assigned, side, used, keys) {
   out
 }
 
+# The place a set-up line names, as the version of the game in force prints it (version_overlays).
+set_up_place <- function(group, side, line, printed) {
+  places <- tab("set_up")
+  places$at[match(set_up_key(group, side, line), places$key)] %|NA|% printed
+}
+
+set_up_key <- function(group, side, line) paste(group, side, line)
+
+set_up_places <- function() {
+  map(scenarios, \(group) {
+    map(c("axis", "commonwealth"), \(side) {
+      tibble(key = set_up_key(group$group, side, seq_along(group[[side]]$land)), at = map_chr(group[[side]]$land, \(entry) entry$at %||% NA_character_))
+    }) |> list_rbind()
+  }) |> list_rbind()
+}
+
 #' @rdname scenario_list
 #' @export
 scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
@@ -565,7 +583,7 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   keys <- oob_keys()
   lines <- map(c("axis", "commonwealth"), \(s) {
     imap(group[[s]]$land, \(entry, i) {
-      at <- entry$at %||% NA_character_
+      at <- set_up_place(group$group, s, i, entry$at %||% NA_character_)
       zone <- setup_area(at)
       tibble(side = s, line = i, at = at, area = zone$kind, hex = if (zone$kind %in% c("hex", "box")) zone$hexes[1] else NA_character_,
              unit = unlist(entry$units), light = entry$first_line_trucks$light %||% 0, medium = entry$first_line_trucks$medium %||% 0,
@@ -600,6 +618,7 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   apart <- vector("list", n)
   homes <- map(seq_len(n), \(i) tibble(unit = integer(), home = integer(), assigned = logical()))
   qualified <- logical(n)
+  now <- rep(NA_integer_, n)
   for (i in seq_len(n)) {
     inside[[i]] <- integer()
     added[[i]] <- integer()
@@ -607,6 +626,7 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
     apart[[i]] <- integer()
     if (length(main[[i]]) == 0 || whole[i]) next
     notation <- setup_notation(lines$unit[i])
+    if (!is.na(notation$now)) now[i] <- if (notation$now == "independent") 0L else formation_named(notation$now, lines$side[i], keys)
     qualified[i] <- length(c(notation$det, notation$less, notation$assg, notation$att, notation$consists)) > 0
     own <- setdiff(descendants(main[[i]]), main[[i]])
     own <- own[arrived_by(own, start$start_turn, start$start_stage)]
@@ -649,7 +669,7 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   }
   out <- lines |>
     mutate(unit_id = map_int(main, \(m) if (length(m) == 0) NA_integer_ else m[1]), units = units, attached = attached, apart = apart,
-           homes = homes, whole = whole,
+           homes = homes, now = now, whole = whole,
            qualified = qualified, garrison = garrison, unresolved = map_chr(missing, \(m) paste(m, collapse = "; ")), .after = "unit") |>
     dplyr::relocate("light", "medium", "heavy", .after = dplyr::last_col())
   if (is.null(side)) out else filter(out, .data$side %in% .env$side)
@@ -706,7 +726,17 @@ put_entry <- function(state, entry, hex, ids = entry$units[[1]]) {
   if (state$options$setup_group %in% 2 && entry$side == "commonwealth" && str_detect(entry$at, "Alexandria|Cairo")) {
     state <- set_mark(state, ids, "held in base", 1, "game")
   }
-  start_strengths(state, ids) |> settle_homes()
+  start_strengths(state, ids) |> settle_homes() |> assign_as_listed(entry)
+}
+
+# 62.31, 63.41: a set-up line may say that a unit is by now assigned to another formation, or independent.
+assign_as_listed <- function(state, entry) {
+  if (is.na(entry$now)) return(state)
+  set_units(state, entry$unit_id, assigned_to = if (entry$now == 0) NA_integer_ else entry$now)
+}
+
+formation_named <- function(name, side, keys) {
+  item_units(if (str_detect(name, " Div$")) name else paste(name, "Div"), side, integer(), keys)$ids[1]
 }
 
 set_tanks <- function(state, unit_id, models) {
@@ -866,10 +896,10 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   listed <- scenario_list()
   row <- match(name, listed$name)
   group <- scenario_group(name)
-  setup <- scenario_setup(name)
   state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict, version)
   state <- do.call(set_rulings, c(list(state), rulings))
   local_rulings(state)
+  setup <- scenario_setup(name)
   state$options$scenario <- name
   state$options$group <- listed$group[row]
   state$options$setup_group <- group$group

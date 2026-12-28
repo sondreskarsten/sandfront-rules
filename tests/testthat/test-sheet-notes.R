@@ -20,6 +20,11 @@ test_that("the Matruh garrison headquarters holds six units, stays, and becomes 
   game <- selby_force(game, disband = TRUE)
   expect_false(game$units$active[game$units$name == "Selby Force"])
   expect_true(all(is.na(game$units$attached_to)))
+  early <- game_new(example_map(), turn = 21, stage = 2, strict = FALSE) |> add_units(unit_no("Matruh Garrison HQ"), "C2002")
+  expect_true(selby_force(early, disband = TRUE)$units$active[1])
+  early$version <- "vassal-2.1.0"
+  sandfront:::local_rulings(early)
+  expect_false(selby_force(early, disband = TRUE)$units$active[1])
 })
 
 test_that("one gun unit goes to the Matruh garrison and no reconnaissance unit to the Selby Force (chart 19.5)", {

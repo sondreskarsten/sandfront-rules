@@ -1,5 +1,15 @@
 # sandfront (development version)
 
+## Assignments
+
+* The 104th and the 155th Regiment no longer pass to the 21st Panzer Division by themselves. The player may assign them with
+  `assign_unit()` in November 1941 or not at all (19.24, notes of the unit sheets); the I/75 Artillery becomes the II/155 with
+  the 155th. Outside that month neither shift is made, also with a `limit` given.
+* The set-ups follow the assignments they print: the 4th Armored Brigade starts Operation Crusader independent and the 22nd
+  Armored Brigade in the 7th Armored Division (62.31), and the 104th Regiment starts The Last Chance and The Long Retreat in
+  the 21st Panzer Division (63.41). `setup_notation()` gives such an entry as `now`.
+* Every rule case that had a test of only a part of it has one of the rest.
+
 ## Historical reenactment
 
 * The scripted player of `reenact_game()` finds its way round what is in it: it ranks the hexes in reach by the capability
@@ -36,6 +46,34 @@
 * `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
   (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
   move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
+* Open point F127 is read by the functions: under reading B anti-tank and anti-aircraft guns have no transport of
+  their own. Their points count as towed guns, so a unit of them moves at the rate of the medium or heavy trucks
+  that it or its formation has, and not at all without them. The facts derived from the units of a game are now
+  kept apart for each set of rulings as well as for each version.
+
+* Two more cells of the Vassal version are played: its game track disbands the Selby Force in the second stage of
+  game-turn 21 (print: third), and its map has the Axis training symbol in the Gabes box and none in the Tripoli box
+  (print: Tripoli). Not brought: the squadron withdrawal the module's track shows in game-turn 12 and lacks in 35
+  and 39, since the track does not say which squadrons leave.
+* Seven units arrive in a game of the Vassal version in the stage in which their piece stands on its game track:
+  the 22nd Armoured and 22nd Guards Brigades, the 1st Free French Brigade, the 5th Panzer Regiment with its two
+  battalions and the 2nd Machinegun Battalion (ten cells). The dates under point F90, reading A, are read through
+  the accessor of `version_overlays`; a ruling for reading B still takes the unit sheets. Only the unit of the piece
+  moves: the module has no pieces for the battalions inside the two brigades.
+* Six units carry in a game of the Vassal version the stacking points drawn on the module's counters (136th Giovani
+  Fascisti Division 5, XV Coastal Defence AA Group 0, 200th and 155th Schutzen Regiments 3, 1st Greek Brigade 3,
+  Matruh garrison 2). The stacking points of a counter are read through the accessor of `version_overlays`.
+
+* One more cell of the Vassal version is played: its counters give the ground support units of the USAAF a capability
+  point allowance of 25, the print 30. The allowances of ground support units are read through the accessor of
+  `version_overlays`, and the facts derived from the units of a game are kept for each version apart.
+
+* Two more cells of the Vassal version are played. A game of `version = "vassal-2.1.0"` starts the port of Tobruk at
+  level 5 in the Italian campaign (the package plays 2 under ruling F69; a ruling on F69 still goes on top of the
+  version), and sets up the 2nd South African Division of Operation Crusader in C3522 where the print has C3532
+  (62.31). The starting level of Tobruk and the places of the set-up lines are read through the accessor of
+  `version_overlays`.
+
 * A version of the game can now differ from the print in a cell of a table, not only in a reading. `version_overlays`
   lists such cells with the value of the print that each replaces, and the functions read the table through one
   accessor that lays the cells of the version of the game over the base; it stops when the print value named is no
@@ -689,6 +727,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* `?history_script` runs `history_player()`, `reenactment_journal()` and `reenact_order()` in its examples; they had
+  none. `README.md` is knit again and `rule_coverage` rebuilt after PRs 89 to 119.
 * `README.Rmd` is the source of `README.md`; its examples are run when it is knit.
 * New vignettes: `vignette("sandfront")` on the rulebook tables, rule functions and state actions, and
   `vignette("unclear-rules")` on open points, rulings and coverage.
