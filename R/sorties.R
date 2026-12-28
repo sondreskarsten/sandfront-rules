@@ -247,6 +247,10 @@ pilots_down <- function(state, ids) {
   note(state, "45.66", length(ids), " rated pilots of ", paste(unique(state$pilots$squadron[at]), collapse = ", "), " are shot down")
 }
 
+# F150: which planes of a group flak shoots down. Drawn at random (A); under B the owner chooses, and the planes
+# without a rated pilot go first, then the pilots of the lowest rating (the seats are in the order of pilots_in()).
+flak_struck <- function(held, lost) if (played_reading("F150") == "B") rev(seq_len(held))[seq_len(lost)] else sample.int(held, lost)
+
 table_squadron <- function(squadron) str_starts(squadron, "Malta table ")
 
 # Losses of a raid on Malta fall on the planes in play by their share of the raid (44.28).
@@ -903,7 +907,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
       state <- add_count(state, state$planes$squadron[rows[k]], "shot down", shared$lost[k])
       crew <- pilots_in(state, state$planes$squadron[rows[k]], hex)
       if (length(crew) == 0 || shared$lost[k] == 0) next
-      struck <- if (shared$lost[k] >= held[k]) seq_len(held[k]) else sample.int(held[k], shared$lost[k])
+      struck <- if (shared$lost[k] >= held[k]) seq_len(held[k]) else flak_struck(held[k], shared$lost[k])
       state <- pilots_down(state, crew[struck[struck <= length(crew)]])
     }
     state <- note(state, "46.3", left, " flak points over ", hex, " at ", str_squish(kinds[i]), ": ", hit$destroyed, " planes shot down, ", hit$aborted, " turned back")
