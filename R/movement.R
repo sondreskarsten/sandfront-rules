@@ -870,7 +870,9 @@ legal_moves <- function(state, unit, budget = NULL) {
   hostile <- enemy_controlled(state, me$side)
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   foes <- unique(state$units$hex[which(state$units$active & state$units$side != me$side)])
-  if (me$category %in% non_combat || me$reserve == 1) foes <- c(foes, hostile)
+  # 10.29: a headquarters that brings combat units with it is not a non-combat unit alone, as in move_unit().
+  formed <- me$category == "headquarters" && !all(state$units$category[state$units$unit_id %in% with_attached(state, me$unit_id)] %in% non_combat)
+  if (me$category %in% non_combat && !formed || me$reserve == 1) foes <- c(foes, hostile)
   if (me$side == "commonwealth") foes <- c(foes, west_hexes(state$map))
   stays <- me$reserve == 2 || me$reserve == 1 && get_mark(state, me$unit_id, "moved in segment") > 0 || me$pinned || !collapsed_may("move", me$cohesion)
   from_reserve <- get_mark(state, me$unit_id, "released from")
