@@ -224,7 +224,8 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' support unit without a combat unit in its hex is eliminated when an enemy
 #' combat unit moves next to it and it does not get away by `react()` before the
 #' next move (35.12, 35.27, open point F210), and escapees alone in a hex are
-#' retaken by a unit of their captor that enters it (28.25). A Commonwealth tank
+#' retaken by a unit of their captor that enters it (28.25). A raider goes by its
+#' own rules, as in [move_raider()] (27.32, 27.37, 27.41). A Commonwealth tank
 #' battalion with six Scorpion points is its own engineer escort (26.24,
 #' addendum 23.15).
 #'
@@ -242,7 +243,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' @param engineers Whether engineers go along through minefields.
 #' @param off_road Hexes of the path entered without the use of a road or track.
 #' @param rolls One die for each unit at risk in an enemy minefield the path enters (26.25), or for each hex in which a
-#'   reacting raider may be spotted (27.41); rolled if left out.
+#'   raider that moves or reacts may be spotted (27.41, 27.43); rolled if left out.
 #' @param approached_by Unit that moved adjacent.
 #' @param close_assault_declared Whether its owner announces a close assault (8.53).
 #' @param budget Capability points; the rest of the allowance if left out.

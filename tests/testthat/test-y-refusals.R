@@ -770,3 +770,101 @@ test_that("34.83: a die total is given for the pilots of each nation that receiv
   refused(land_pilots(game, turn, 1, c(Italian = 7)), "34.83", "Two dice")
   refused(land_pilots(game, turn, 1, c(Commonwealth = 13, German = 7, Italian = 7)), "34.83", "Two dice")
 })
+
+test_that("41.45: no torpedoes at night", {
+  game <- planes_up() |> add_planes("Beaufort Mk. I", 12, "C2002", squadron = "39 Sqn")
+  game$map <- printed_map()
+  raid <- fly_mission(game, "39 Sqn", "A4827", "bomb", distance = 10, aim = "port")
+  expect_no_error(drop_bombs(raid, "39 Sqn", "port", roll = 33))
+  refused(drop_bombs(set_mark(raid, flight_key("39 Sqn", "A4827"), "night", 1, "stage"), "39 Sqn", "port", roll = 33), "41.45", "at night")
+})
+
+test_that("39.44: night missions are not intercepted", {
+  game <- planes_up() |> add_planes("He. 111", 9, "C2009", "German", "KG 26") |> over("33 Sqn", "C2006", "CAP-O", count = 3)
+  expect_no_error(intercept_mission(over(game, "KG 26", "C2005", "bomb"), "33 Sqn", "KG 26", c("C2007", "C2006", "C2005"), rolls = rep(33, 40)))
+  refused(intercept_mission(over(game, "KG 26", "C2005", "bomb", night = TRUE), "33 Sqn", "KG 26", c("C2007", "C2006", "C2005")), "39.44", "not intercepted")
+})
+
+test_that("36.3, 34.11: planes flee to a facility of their kind and within range", {
+  game <- panzers(planes_up(), "C2003") |> add_work("C2008", "airfield", 6, "commonwealth") |> add_work("C2106", "flying boat basin", 1, "commonwealth")
+  expect_no_error(emergency_flight_from(game, "37 Sqn", "C2008", rolls = rep(3, 12)))
+  refused(emergency_flight_from(game, "37 Sqn", "C2106", rolls = rep(3, 12)), "36.3", "may not use")
+  lost <- over(planes_up(), "33 Sqn", "C2004", "CAP-O") |> panzers("C2002") |> add_work("C2008", "airfield", 6, "commonwealth") |>
+    add_work("Cairo", "airfield", 6, "commonwealth")
+  far <- lost
+  far$planes$target[far$planes$squadron == "33 Sqn"] <- "A0101"
+  far$map$hexes <- bind_rows(far$map$hexes, mutate(far$map$hexes[1, ], hex = "A0101"))
+  expect_no_error(land_elsewhere(lost, "33 Sqn", "C2008"))
+  refused(land_elsewhere(far, "33 Sqn", "C2008"), "34.11", "out of range")
+})
+
+test_that("41.14: a mining mission without mines", {
+  game <- planes_up() |> add_planes("He. 111", 9, "C2009", "German", "KG 26")
+  game$map <- printed_map()
+  sown <- fly_mission(game, "KG 26", port_hexes("Tobruk")[1], "mine", distance = 10)
+  refused(lay_mines(emptied(sown, "KG 26", "armed"), "KG 26"), "41.14", "no mines")
+  expect_no_error(lay_mines(sown, "KG 26", rolls = rep(3, 20)))
+})
+
+test_that("27.13: a raider is formed from a point", {
+  game <- on(field(), "reorganization") |> add_custom_unit("Cars", "Commonwealth", "C2002", points("Stuart M3", 3), category = "recce")
+  expect_no_error(form_raiders(game, "Cars"))
+  bare <- game
+  bare$strength$toe[bare$strength$unit_id == id(game, "Cars")] <- 0
+  refused(form_raiders(bare, "Cars"), "27.13", "no point to give")
+})
+
+test_that("8.11, 8.13, 8.44, 10.23, 13.1: men who leave their vehicles behind", {
+  game <- on(field(), "movement") |>
+    add_custom_unit("Lorried", "Commonwealth", "C2004", points(), trucks = c(0, 6, 0))
+  expect_equal(unit_of(leave_vehicles(game, "Lorried", "C1905"), "Lorried")$hex, "C1905")
+  refused(leave_vehicles(game, "Lorried", "C2006"), "8.11", "not next to")
+  refused(leave_vehicles(marked(game, "Lorried", "stopped"), "Lorried", "C1905"), "10.23", "may not move on")
+  refused(leave_vehicles(panzers(game, "C1905"), "Lorried", "C1905"), "8.13", "enemy is in")
+  refused(leave_vehicles(on(game, "retreat"), "Lorried", "C1905"), "13.1", "non-phasing")
+  expect_no_error(leave_vehicles(on(game, "retreat", "axis"), "Lorried", "C1905"))
+})
+
+test_that("41.91, 12.44: units pinned by barrage and from the air", {
+  game <- on(field(), "movement") |> add_custom_unit("Foot", "Commonwealth", "C2002", points())
+  expect_equal(unit_of(move_unit(game, "Foot", "C2003"), "Foot")$hex, "C2003")
+  refused(move_unit(edit_unit(game, "Foot", pinned = TRUE), "Foot", "C2003"), "12.44", "is pinned")
+  bombed <- edit_unit(game, "Foot", air_pinned = TRUE)
+  expect_no_error(move_unit(bombed, "Foot", "C2003"))
+  refused(move_unit(panzers(bombed, "C2004"), "Foot", "C2003"), "41.91", "pinned from the air")
+})
+
+test_that("51.23: a unit on half rations does not retreat into a zone of control", {
+  game <- on(edit_unit(facing(logistics = TRUE), "Matildas", active = FALSE), "retreat", "axis") |> edit_unit("Panzers", active = FALSE)
+  flank <- supplied(add_dump(game, "C2202", "commonwealth", ammunition = 50, fuel = 50), "C2302")
+  expect_no_error(retreat_before_assault(flank, "Foot", "C2202"))
+  hungry <- marked(flank, "Foot", "half rations")
+  refused(retreat_before_assault(hungry, "Foot", "C2202"), "51.23", "zone")
+})
+
+test_that("19.13, 20.76, 36.12: a second assignment, a wrong base, a full landing strip", {
+  game <- on(columns(field()), "reorganization") |> add_custom_unit("Staff", "Commonwealth", "C2002", category = "headquarters", stacking = 1) |>
+    edit_unit("Staff", headquarters = TRUE) |> add_custom_unit("Foot", "Commonwealth", "C2002", points())
+  refused(assign_unit(edit_unit(game, "Foot", assigned_to = id(game, "Staff")), "Foot", "Staff"), "19.13", "assigned to")
+  refused(return_formations(field(), "C2002"), "20.76", "Cairo or Alexandria")
+  expect_no_error(return_formations(field(), "E1730"))
+  crowded <- planes_up()
+  crowded <- crowded |> add_work("C2007", "landing strip", 1, "commonwealth")
+  for (i in 1:12) {
+    outcome <- tryCatch(add_sgsu(crowded, "33 Sqn", "C2007"), rule_violation = identity)
+    if (inherits(outcome, "rule_violation")) break
+    crowded <- outcome
+  }
+  expect_equal(outcome$case, "36.12")
+  expect_gt(i, 1)
+})
+
+test_that("34.81, 34.84: planes of the week arrive in their number, a tenth of the month at Malta", {
+  game <- field(air = TRUE)
+  game$clock$turn <- 11
+  come <- function(base, count) tibble(plane = "Wellington Mk. I", base = base, count = count)
+  most <- malta_arrival_limit(sum(planes_arriving(11)$month))
+  expect_no_error(land_planes(game, 11, 1, come("Malta", most)))
+  refused(land_planes(game, 11, 1, come("Malta", most + 1)), "34.81", "tenth")
+  refused(land_planes(game, 11, 1, come("Cairo", 41)), "34.84", "Only 40")
+})
