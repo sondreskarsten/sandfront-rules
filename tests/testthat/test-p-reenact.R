@@ -252,3 +252,13 @@ test_that("19.1: units assigned to a scripted formation that stand apart from it
   expect_equal(followers(game, "Division"), "Apart")
   expect_length(followers(game, "Other"), 0)
 })
+
+test_that("9.2: a unit that follows its formation stops beside the hex the formation is sent to", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    advance_to("movement", "commonwealth")
+  id <- find_unit(game, "1 March")
+  expect_equal(tail(way_towards(game, id, "C2004")$path, 1), "C2004")
+  beside <- tail(way_towards(game, id, "C2004", beside = TRUE)$path, 1)
+  expect_equal(hex_distance(beside, "C2004"), 1)
+})
