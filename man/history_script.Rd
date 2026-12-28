@@ -9,7 +9,8 @@
 \title{Historical reenactment}
 \usage{
 history_script(
-  path = system.file("history", "italian-campaign", package = "sandfront")
+  path = system.file("history", "italian-campaign", package = "sandfront"),
+  continued = FALSE
 )
 
 reenact_game(
@@ -41,6 +42,12 @@ reenact_order(
 }
 \arguments{
 \item{path}{Folder of a script.}
+
+\item{continued}{\code{TRUE} adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
+Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
+front. They are sourced like the others, but the game does not yet carry
+most of them out: the formations stand without fuel in reach (32.3), as the
+scripted player moves few supply units forward.}
 
 \item{script}{A script as \code{history_script()} reads it.}
 
@@ -158,6 +165,8 @@ A stage that ends in an error stops the run and is noted in \code{stall}.
 \examples{
 script <- history_script()
 dplyr::count(script$orders, turn, side, action)
+# with the rows from the frontier to Beda Fomm
+range(history_script(continued = TRUE)$orders$turn)
 \donttest{
 played <- reenact_game(stages = 1)
 played$orders

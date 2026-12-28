@@ -150,3 +150,22 @@ test_that("10.29: a headquarters that brings combat units may be shown a hex in 
   })
   expect_true(any(shown))
 })
+
+test_that("59.11: the script continues to game-turn 20 when asked, with a source and known units and places in each row", {
+  skip_on_cran()
+  script <- history_script()
+  more <- history_script(continued = TRUE)
+  expect_equal(max(script$orders$turn), 13)
+  expect_equal(max(more$orders$turn), 20)
+  expect_equal(more$orders[seq_len(nrow(script$orders)), ], script$orders)
+  expect_false(anyDuplicated(more$orders$id) > 0)
+  expect_false(anyNA(more$orders$source))
+  expect_gt(nrow(more$checkpoints), nrow(script$checkpoints))
+  expect_gt(nrow(more$front), nrow(script$front))
+  keys <- utils::read.csv(system.file("history", "italian-campaign", "sources.csv", package = "sandfront"))$key
+  expect_true(all(map_lgl(more$orders$source, \(cited) any(str_starts(cited, keys)))))
+  named <- unique(str_squish(unlist(str_split(more$orders$unit[!is.na(more$orders$unit)], ";"))))
+  expect_true(all(named %in% c(order_of_battle$name, scenario_game(script$scenario, printed_map())$units$name)))
+  places <- setdiff(more$orders$target[!str_starts(more$orders$target, "unit:")], script$places$place)
+  expect_true(all(map_int(places, \(place) length(hexes_of(place))) > 0))
+})

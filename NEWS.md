@@ -21,6 +21,14 @@
 
 ## Historical reenactment
 
+* `history_script(continued = TRUE)` adds the rows for game-turns 13 to 20 to the script of the Italian campaign: 24
+  orders, 9 checkpoints and 4 lines of the front for Bardia, Tobruk, Mechili, Derna, Benghazi, Beda Fomm and El Agheila,
+  each with its page in Playfair, volume I, chapters XV and XIX. They are kept apart from the default script, because
+  the game does not yet carry most of them out: beyond the frontier the formations stand without fuel in reach (32.3).
+  The Commonwealth has two supply units that trucks can move, and the scripted player gives trucks to no other. The
+  game's own data also differ from history here, and the rows say where: the 6th Australian Division is near Cairo in
+  game-turn 13, the Sirte and Sabratha Divisions come to Tripoli as reinforcements in game-turns 10 and 12, and there is
+  no Babini group and no hex named for Beda Fomm.
 * The scripted player of `reenact_game()` finds its way round what is in it: it ranks the hexes in reach by the capability
   points of the cheapest way left to the goal (8.3), where before it took the hex nearest in a straight line and stood
   still when none was nearer. Supply units go to a formation of the script that has no ammunition in reach as well as to
