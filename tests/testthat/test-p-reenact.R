@@ -324,7 +324,7 @@ test_that("8.92, 8.97, 32.53: a scripted formation on foot takes the truck point
   expect_equal(trucks_lacking(game, id), 6)
   expect_equal(unit_mover(game, id), "foot")
   orders <- script_trucks(game, journal)
-  expect_equal(orders[[1]], order_of("split_trucks", find_unit(game, "Idle"), find_unit(game, "Lorries"), c(0, -5, 0)))
+  expect_equal(orders, list(order_of("split_trucks", id, find_unit(game, "Lorries"), c(0, 2, 0)), order_of("split_trucks", id, find_unit(game, "Idle"), c(0, 4, 0))))
   for (order in orders) {
     done <- carry_out(game, order)
     expect_true(is.na(done$case))
@@ -332,7 +332,7 @@ test_that("8.92, 8.97, 32.53: a scripted formation on foot takes the truck point
   }
   expect_equal(trucks_lacking(game, id), 0)
   expect_false(unit_mover(game, id) == "foot")
-  expect_equal(trucks_lacking(game, find_unit(game, "Idle")), 0)
+  expect_equal(unit_of(game, "Idle")$medium, 7)
   expect_length(script_trucks(game, journal), 0)
   expect_length(journal$on_foot, 0)
 })
@@ -428,8 +428,8 @@ test_that("8.97, 32.53: a scripted unit with more truck points than its men need
     game <- done$state
   }
   expect_equal(unit_of(game, "Battalion")$medium, 6)
-  expect_equal(unit_of(game, "Lorried")$medium, 6)
-  expect_equal(unit_of(game, "Lorries")$medium, 11)
+  expect_equal(unit_of(game, "Lorried")$medium, 17)
+  expect_equal(unit_of(game, "Lorries")$medium, 0)
 })
 
 test_that("32.37: the supply unit a side may fly goes to a scripted unit without supply on its way, and none flies without one", {
@@ -453,4 +453,48 @@ test_that("32.37: the supply unit a side may fly goes to a scripted unit without
   expect_length(script_flight(done$state, journal, "axis"), 0)
   journal$script$status <- "done"
   expect_length(script_flight(state, journal, "axis"), 0)
+})
+
+test_that("32.54: infantry motorized historically that has lost its trucks is served before a scripted formation, which is barred until then", {
+  start <- reenact_game(stages = 0)$run$game
+  foot <- filter(active_units(start, "commonwealth"), .data$category == "infantry", on_map(.data$hex))
+  foot <- foot[historically_motorized(foot), ]
+  expect_gt(nrow(foot), 0)
+  state <- start
+  state$units <- filter(state$units, .data$side != "commonwealth" | .data$unit_id %in% foot$unit_id)
+  state <- edit_unit(state, foot$name[1], hex = "E1930", light = 0, medium = 0, heavy = 0, attached_to = NA_integer_)
+  for (name in foot$name[-1]) state <- edit_unit(state, name, medium = 1)
+  state <- add_custom_unit(state, "Battalion", "Commonwealth", "E1829", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1829", category = "truck", trucks = c(0, 30, 0)) |>
+    at_step("reorganization")
+  expect_equal(expect_error(split_trucks(state, "Battalion", "Lorries", c(0, 6, 0)), class = "rule_violation")$case, "32.54")
+  journal <- script_with_row("Battalion")
+  expect_length(script_trucks(state, journal), 0)
+  expect_equal(journal$on_foot, "Battalion")
+  expect_equal(journal$fetch$name, c(foot$name[1], "Battalion"))
+  state <- edit_unit(state, foot$name[1], hex = "E1829")
+  orders <- script_trucks(state, journal)
+  expect_equal(orders[[1]]$arguments[[1]], find_unit(state, foot$name[1]))
+  for (order in orders) {
+    done <- carry_out(state, order)
+    expect_true(is.na(done$case))
+    state <- done$state
+  }
+  expect_equal(trucks_lacking(state, find_unit(state, "Battalion")), 0)
+})
+
+test_that("32.34: supply units go by rail to the rail hex nearest to a scripted unit without supply", {
+  state <- reenact_game(stages = 0)$run$game
+  state$supplies <- filter(state$supplies, .data$side != "commonwealth" | .data$kind != "supply unit")
+  state <- add_custom_unit(state, "Battalion", "Commonwealth", "E3001", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_supply_unit("E1829", "commonwealth", name = "By rail", ammunition = 40, fuel = 60) |>
+    at_step("rail")
+  journal <- script_with_row("Battalion")
+  id <- find_unit(state, "Battalion")
+  expect_false(in_supply(state, id, ammunition = 1, fuel = 1))
+  orders <- script_rail_supply(state, journal)
+  expect_equal(orders, list(order_of("rail_supply_units", "By rail", "E3001")))
+  done <- carry_out(state, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_true(in_supply(done$state, id, ammunition = 1, fuel = 1))
 })
