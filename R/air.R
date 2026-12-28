@@ -926,7 +926,13 @@ extra_sgsu_ok <- function(nation = "Commonwealth", off_map_full = FALSE, off_map
 }
 
 # 35.12: the allowance printed on the counters.
-sgsu_cpa <- function(nation, id_code = NA) if_else(id_code %in% "USAAF", 30, if_else(nation == "Italian", 20, 25))
+sgsu_cpa <- function(nation, id_code = NA) {
+  printed <- tab("sgsu_cpa")
+  of <- \(key) printed$cpa[match(key, printed$key)]
+  if_else(id_code %in% "USAAF", of("USAAF"), if_else(nation == "Italian", of("Italian"), of("other")))
+}
+
+sgsu_allowances <- c(USAAF = 30, Italian = 20, other = 25)
 
 sgsu_counters <- c(Commonwealth = 53, German = 38, Italian = 41)
 

@@ -32,6 +32,10 @@
 
 ## Rule corrections and new rule functions
 
+* One more cell of the Vassal version is played: its counters give the ground support units of the USAAF a capability
+  point allowance of 25, the print 30. The allowances of ground support units are read through the accessor of
+  `version_overlays`, and the facts derived from the units of a game are kept for each version apart.
+
 * Two more cells of the Vassal version are played. A game of `version = "vassal-2.1.0"` starts the port of Tobruk at
   level 5 in the Italian campaign (the package plays 2 under ruling F69; a ruling on F69 still goes on top of the
   version), and sets up the 2nd South African Division of Operation Crusader in C3522 where the print has C3532
