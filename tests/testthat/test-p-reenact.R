@@ -46,7 +46,7 @@ test_that("59.2: the script names units of the scenario and hexes of the map", {
   expect_true(all(script$places$hex %in% printed_map()$hexes$hex))
   places <- c(script$orders$target, script$checkpoints$place, script$front$place)
   expect_equal(setdiff(places[!startsWith(places, "unit:")], script$places$place), character())
-  expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "weather")))
+  expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "bombard", "weather")))
   expect_true(all(script$orders$outcome[script$orders$action == "assault"] %in% c("destroyed", "taken", "held")))
   expect_false(anyNA(script$orders$source))
   expect_false(anyDuplicated(script$orders$id) > 0)
@@ -538,4 +538,267 @@ test_that("32.32: truck units drive to a full supply unit without the points to 
   expect_equal(unit_of(done$state, "Lorries")$hex, "E2123")
   orders <- supply_trucks(at_step(done$state, "reorganization"), "commonwealth")
   expect_equal(orders[[1]]$arguments[[1]], "Full")
+})
+
+board <- new.env()
+
+supply_board <- function() {
+  if (is.null(board$game)) {
+    game <- reenact_game(stages = 0)$run$game
+    game$supplies <- filter(game$supplies, .data$side != "commonwealth" | .data$kind != "supply unit")
+    game$units <- filter(game$units, .data$side != "commonwealth")
+    board$game <- game
+  }
+  board$game
+}
+
+with_points <- function(game, name) set_mark(game, name, "motorization", 30, "game")
+
+test_that("32.15: the supply units of a hex that can move are filled from those that stand, and none is emptied", {
+  game <- supply_board() |>
+    add_supply_unit("E2123", "commonwealth", name = "Moves", ammunition = 40, fuel = 5) |>
+    add_supply_unit("E2123", "commonwealth", name = "Stands", ammunition = 0, fuel = 50) |>
+    add_supply_unit("E2122", "commonwealth", name = "Elsewhere", ammunition = 40, fuel = 60) |>
+    with_points("Moves") |>
+    at_step("reorganization")
+  orders <- fill_supply_units(game, "commonwealth")
+  expect_equal(orders, list(order_of("rearrange_supply", "Stands", "Moves", ammunition = 0, fuel = 49)))
+  done <- carry_out(game, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(done$state$supplies$fuel[match(c("Moves", "Stands"), done$state$supplies$holder)], c(54, 1))
+  expect_length(fill_supply_units(supply_board(), "commonwealth"), 0)
+})
+
+test_that("32.33: a supply unit that has used up its fuel drives back to a store, one that others still draw on does not", {
+  game <- supply_board() |>
+    add_supply_unit("E2123", "commonwealth", name = "Empty", ammunition = 40, fuel = 3) |>
+    add_supply_unit("E1829", "commonwealth", name = "Store", ammunition = 40, fuel = 60) |>
+    with_points("Empty") |>
+    at_step("truck convoy")
+  orders <- supply_returns(game, "commonwealth")
+  expect_equal(orders[[1]]$arguments[[1]], "Empty")
+  done <- carry_out(game, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(done$state$supplies$hex[match("Empty", done$state$supplies$holder)], "E1829")
+  last <- game
+  last$supplies$fuel[match("Empty", last$supplies$holder)] <- 8
+  expect_length(supply_returns(last, "commonwealth"), 0)
+  low <- game
+  low$supplies$fuel[match("Store", low$supplies$holder)] <- 30
+  expect_length(supply_returns(low, "commonwealth"), 0)
+})
+
+test_that("8.96: a truck unit drives to a hex where units hold spare truck points and no truck unit stands", {
+  game <- supply_board() |>
+    add_custom_unit("Battalion", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_custom_unit("Idle", "Commonwealth", "E1930", strength_of("m", 6, "Commonwealth"), trucks = c(0, 28, 0)) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1829", category = "truck", trucks = c(0, 2, 0)) |>
+    add_supply_unit("E2123", "commonwealth", name = "Full", ammunition = 40, fuel = 60)
+  journal <- script_with_row("Battalion")
+  expect_length(script_trucks(at_step(game, "reorganization"), journal), 0)
+  expect_equal(journal$collect, "E1930")
+  journal$stores <- NULL
+  orders <- script_convoys(at_step(game, "truck convoy"), journal)
+  done <- carry_out(at_step(game, "truck convoy"), orders[[1]])$state
+  expect_equal(unit_of(done, "Lorries")$hex, "E1930")
+  orders <- script_trucks(at_step(done, "reorganization"), journal)
+  given <- carry_out(at_step(done, "reorganization"), orders[[1]])$state
+  expect_equal(unit_of(given, "Lorries")$medium, 24)
+})
+
+test_that("a station of a march is done when all its units have gone through it", {
+  journal <- script_with_row("One; Two", "Bardia")
+  journal$script$status <- "superseded"
+  journal$script$within <- 0
+  game <- supply_board() |>
+    add_custom_unit("One", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Two", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth"))
+  pass_stations(journal, game, "One", c("C4221", "C4321", "C4420"))
+  expect_equal(journal$script$status, "superseded")
+  pass_stations(journal, game, "Two", c("C4122", "C4221"))
+  expect_equal(journal$script$status, "superseded")
+  pass_stations(journal, game, "Two", c("C4221", "C4321"))
+  expect_equal(journal$script$status, "done")
+})
+
+test_that("9.2: beside a hex the enemy holds, followers and units that are to stand farther off leave room", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2001", strength_of("m", 2, "Commonwealth")) |>
+    add_custom_unit("Garrison", "Italian", "C2004", strength_of("s", 6, "Italian")) |>
+    advance_to("movement", "commonwealth")
+  id <- find_unit(game, "1 March")
+  end <- \(...) hex_distance(tail(way_towards(game, id, "C2004", ...)$path, 1), "C2004")
+  expect_equal(end(), 1)
+  expect_equal(end(beside = TRUE), 2)
+  expect_equal(end(within = 1), 1)
+  expect_equal(end(within = 2), 2)
+})
+
+test_that("19.12, 19.43: a unit with a row of its own to another place is detached from its formation", {
+  game <- supply_board() |>
+    add_custom_unit("Division", "Commonwealth", "C4708", strength_of("m", 1, "Commonwealth"), trucks = c(0, 10, 0)) |>
+    edit_unit("Division", headquarters = TRUE) |>
+    add_custom_unit("Brigade", "Commonwealth", "C4708", strength_of("m", 6, "Commonwealth")) |>
+    at_step("reorganization")
+  over <- find_unit(game, "Division")
+  game <- edit_unit(game, "Brigade", assigned_to = over, attached_to = over)
+  journal <- script_with_row("Brigade", "Derna")
+  orders <- script_detach(game, journal)
+  expect_equal(orders, list(order_of("detach_unit", find_unit(game, "Brigade"))))
+  apart <- carry_out(game, orders[[1]])
+  expect_true(is.na(apart$case))
+  expect_length(script_detach(apart$state, journal), 0)
+  expect_true(is.na(join_hex(apart$state, journal, "Brigade", "C5419")))
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = 99, unit = "Division"))
+  expect_length(script_detach(game, journal), 0)
+})
+
+test_that("6.15: a unit slower than its formation is attached to it near the goal and not on the march", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Commonwealth", "C4131", strength_of("m", 1, "Commonwealth"), trucks = c(0, 1, 0)) |>
+    edit_unit("Column", headquarters = TRUE) |>
+    add_custom_unit("Walkers", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth")) |>
+    at_step("reorganization")
+  over <- find_unit(game, "Column")
+  game <- edit_unit(game, "Walkers", assigned_to = over)
+  expect_lt(unit_cpa(game, "Walkers"), unit_cpa(game, "Column"))
+  expect_length(script_attach(game, script_with_row("Column", "Bardia")), 0)
+  expect_length(script_attach(game, script_with_row("Column", "Sidi Barrani")), 1)
+})
+
+test_that("30.15, 30.21, 30.25: the ships of a row stay in port until its stage, sail to the target and bombard it", {
+  journal <- script_with_row("Barham; Valiant")
+  journal$script$action <- "bombard"
+  journal$script$status <- "waiting"
+  journal$script$index <- 100
+  game <- supply_board()
+  game$clock$turn <- 15
+  game$clock$stage <- 1
+  fleet <- which(game$ships$ship == "Valiant")
+  game$ships <- game$ships[rep(fleet, 2), ]
+  game$ships$ship <- c("Valiant", "Barham")
+  game$ships$hex <- "Alexandria"
+  game$ships$in_port <- 9
+  game$units <- filter(game$units, .data$name == "none")
+  game <- add_custom_unit(game, "Garrison", "Italian", "C4321", strength_of("s", 6, "Italian"))
+  sailing <- at_step(game, "fleet")
+  expect_length(unlist(map(1:10, \(i) script_fleet(sailing, journal, "commonwealth"))), 0)
+  journal$script$status <- "open"
+  journal$script$index <- script_stage(15, 1)
+  orders <- script_fleet(sailing, journal, "commonwealth")
+  expect_equal(orders[[1]], order_of("sail", "Barham", "C4321", sea_hexes = 100))
+  for (order in orders) sailing <- carry_out(sailing, order)$state
+  expect_equal(sailing$ships$hex, c("C4321", "C4321"))
+  firing <- at_step(sailing, "barrage")
+  orders <- script_orders(firing, journal, "bombard", "commonwealth")
+  expect_length(orders, 2)
+  fired <- reenact_bombard(firing, journal$script, "Valiant", journal)
+  expect_equal(fired$ships$fired, c(TRUE, FALSE))
+  expect_true(unit_of(fired, "Garrison")$pinned || get_mark(fired, find_unit(game, "Garrison"), "combat barrage loss") > 0)
+  settle_script(journal, fired)
+  expect_equal(journal$script$result, "fired")
+  again <- reenact_bombard(fired, journal$script, "Valiant", journal)
+  expect_equal(again, fired)
+})
+
+test_that("12.3: a barrage row for guns that only marched is not done", {
+  journal <- script_with_row("Guns")
+  journal$script$action <- "barrage"
+  journal$script$stages <- 1
+  journal$script$patience <- 0
+  game <- supply_board() |> add_custom_unit("Guns", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth"))
+  game$clock$stage <- 1
+  journal$orders <- list(tibble(row = journal$script$id, action = "move_unit", result = "played"))
+  settle_script(journal, game)
+  expect_equal(journal$script$result, "not fired")
+})
+
+test_that("32.21: supply units come up until the attackers have ammunition for two assaults", {
+  game <- supply_board() |>
+    add_custom_unit("Attackers", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_custom_unit("Marchers", "Commonwealth", "D3714", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_supply_unit("C4131", "commonwealth", name = "There", ammunition = 1, fuel = 60) |>
+    add_supply_unit("D3518", "commonwealth", name = "Next", ammunition = 40, fuel = 60) |>
+    with_points("There") |>
+    with_points("Next") |>
+    at_step("truck convoy")
+  journal <- script_with_row("Attackers", "Bardia")
+  journal$script$action <- "assault"
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = 99, action = "move", unit = "Marchers"))
+  expect_equal(abstract_need(game, find_unit(game, "Attackers"), "assault"), 1)
+  goes <- \(game) tail(supply_follows(game, journal, "commonwealth")[[1]]$arguments[[2]], 1)
+  expect_lt(hex_distance(goes(game), "C4131"), hex_distance("D3714", "C4131"))
+  game$supplies$ammunition[match("There", game$supplies$holder)] <- 2
+  expect_equal(goes(game), "D3714")
+})
+
+test_that("6.21, 8.17: a formation that is due goes over its allowance when that brings it to its place, and pays in cohesion", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Commonwealth", "C4131", strength_of("m", 1, "Commonwealth"), trucks = c(0, 1, 0)) |>
+    add_supply_unit("C4131", "commonwealth", name = "There", ammunition = 40, fuel = 60) |>
+    at_step("movement")
+  id <- find_unit(game, "Column")
+  reach <- legal_moves(game, id, budget = unit_cpa(game, id) + 6)
+  goal <- reach$hex[reach$cp > unit_cpa(game, id) + 3 & !reach$hex %in% legal_moves(game, id)$hex][1]
+  journal <- script_with_row("Column")
+  line <- mutate(journal$script, index = script_stage(game$clock$turn, game$clock$stage), stages = 1, within = 0)
+  way <- way_towards(game, id, goal)
+  expect_false(tail(way$path, 1) == goal)
+  forced <- forced_march(game, line, id, goal, way, TRUE)
+  expect_equal(tail(forced$path, 1), goal)
+  expect_equal(forced_march(game, mutate(line, stages = 3), id, goal, way, TRUE), way)
+  expect_equal(forced_march(edit_unit(game, "Column", cohesion = -12), line, id, goal, way, TRUE), way)
+  gone <- carry_out(game, order_of("move_unit", id, forced$path, off_road = forced$off_road))
+  expect_true(is.na(gone$case))
+  expect_lt(unit_of(gone$state, id)$cohesion, 0)
+})
+
+test_that("10.29: a brigade beside a town that only lorries of the enemy hold goes round it, captures them and enters", {
+  game <- supply_board()
+  game$units <- filter(game$units, .data$hex != "A4827")
+  game <- game |>
+    add_custom_unit("Brigade", "Commonwealth", "A4828", strength_of("m", 10, "Commonwealth"), stacking = 2, trucks = c(0, 10, 0)) |>
+    add_custom_unit("Lorries", "Italian", "A4827", category = "truck", trucks = c(0, 20, 0)) |>
+    add_supply_unit("A4828", "commonwealth", name = "There", ammunition = 40, fuel = 60) |>
+    at_step("movement")
+  id <- find_unit(game, "Brigade")
+  expect_equal(carry_out(game, order_of("move_unit", id, c("A4828", "A4827")))$case, "8.13")
+  journal <- script_with_row("Brigade", "Benghazi")
+  journal$script$within <- 0
+  entered <- reenact_move(game, journal$script, "Brigade", journal)
+  expect_equal(unit_of(entered, id)$hex, "A4827")
+  expect_false(entered$units$active[match("Lorries", entered$units$name)])
+  guarded <- add_custom_unit(game, "Garrison", "Italian", "A4827", strength_of("s", 6, "Italian"))
+  expect_length(past_helpless(guarded, id, "A4827"), 0)
+})
+
+test_that("8.17: a unit that has marched too far stays out of an assault, which the others carry out", {
+  game <- supply_board()
+  game$units <- filter(game$units, .data$hex != "C4321")
+  game <- game |>
+    add_custom_unit("Fresh", "Commonwealth", "C4420", strength_of("m", 6, "Commonwealth"), stacking = 2) |>
+    add_custom_unit("Tired", "Commonwealth", "C4420", strength_of("m", 6, "Commonwealth"), stacking = 1) |>
+    add_custom_unit("Garrison", "Italian", "C4321", strength_of("s", 6, "Italian")) |>
+    add_supply_unit("C4420", "commonwealth", name = "There", ammunition = 40, fuel = 60) |>
+    at_step("assault")
+  game <- edit_unit(game, "Tired", cp_spent = 14)
+  both <- find_unit(game, c("Fresh", "Tired"))
+  expect_equal(carry_out(game, order_of("close_assault", both, "C4321"))$case, "8.17")
+  journal <- script_with_row("Fresh; Tired")
+  journal$script$action <- "assault"
+  journal$script$outcome <- "held"
+  set.seed(1)
+  reenact_assault(game, journal$script, journal)
+  played <- bind_rows(journal$orders)
+  expect_equal(played$unit, "Fresh")
+  expect_equal(played$result, "played")
+})
+
+test_that("9.31, 9.33: marches come before approaches, the longest first", {
+  game <- supply_board() |>
+    add_custom_unit("Near", "Commonwealth", "C4131", strength_of("m", 1, "Commonwealth")) |>
+    add_custom_unit("Far", "Commonwealth", "E1829", strength_of("m", 1, "Commonwealth"))
+  journal <- script_with_row("Near")
+  rows <- bind_rows(mutate(journal$script, id = 97, action = "assault"), mutate(journal$script, id = 98), mutate(journal$script, id = 99, unit = "Far"))
+  expect_equal(marching_order(game, journal, rows)$id, c(99, 98, 97))
 })

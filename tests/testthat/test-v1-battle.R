@@ -52,6 +52,20 @@ test_that("15.82, 9.35 (X03): the default retreat skips a hex that is full", {
   expect_true(stack_ok(game, there))
 })
 
+test_that("9.35: a stack of more than an empty hex holds retreats in parts", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("First", "Italian", "C2004", v1_foot(6), stacking = 4) |>
+    add_custom_unit("Second", "Italian", "C2004", v1_foot(6), stacking = 4)
+  ids <- find_unit(game, c("First", "Second"))
+  expect_length(find_retreat(game, ids, "C2004", 1), 0)
+  expect_length(find_retreat(game, ids[1], "C2004", 1), 2)
+  back <- force_retreat(game, ids, "C2004", 1)
+  went <- back$state$units$hex[match(ids, back$state$units$unit_id)]
+  expect_equal(back$short, 0)
+  expect_false(any(went == "C2004"))
+  expect_true(all(map_lgl(went, \(hex) stack_ok(back$state, hex))))
+})
+
 test_that("15.82 (X03): a major city on the way ends the retreat", {
   game <- game_new(example_map(), strict = FALSE) |>
     add_custom_unit("Riflemen", "Commonwealth", "C2007", v1_foot(8)) |>

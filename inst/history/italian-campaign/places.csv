@@ -6,6 +6,8 @@ Bardia,C4321,locations table,game,high
 Sidi Omar,C3618,locations table,game,high
 Mersa Matruh,D3714,locations table,game,high
 Fort Capuzzo,C4020,name printed on map sheet C,game,high
+Buq Buq,C3926,"printed on map sheet C",Playfair XI,high
+Cyrene,B5916,name printed on map sheet B,game,high
 East of Buq Buq,C3927,"Buq Buq is printed on map sheet C in hex C3926; this is the next hex east on the road",Playfair XI,medium
 East of Sidi Barrani,C4132,inferred: the next hex east on the coast road,Playfair XI,medium
 Maktila,C4033,"inferred, the name is not printed on map sheet C: 16 km beyond Sidi Barrani, two hexes along the coast road at about 7.5 km to the hex as the map spaces Sollum, Sidi Barrani, Bardia and Tobruk; another passage says 15 miles",WP Compass,low

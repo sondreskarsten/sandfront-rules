@@ -45,9 +45,7 @@ reenact_order(
 
 \item{continued}{\code{TRUE} adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
 Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
-front. They are sourced like the others, but the game does not yet carry
-most of them out: the formations stand without fuel in reach (32.3), as the
-scripted player moves few supply units forward.}
+front. They are sourced like the others.}
 
 \item{script}{A script as \code{history_script()} reads it.}
 
@@ -77,7 +75,7 @@ force, see \code{\link[=simulate_game]{simulate_game()}}.}
 
 \item{unit}{Name of one unit of the row.}
 
-\item{part}{\code{"move"}, \code{"assault"} or \code{"barrage"}.}
+\item{part}{\code{"move"}, \code{"assault"}, \code{"barrage"} or \code{"bombard"}.}
 }
 \value{
 \code{history_script()} a list of five tibbles and the name of the
@@ -104,14 +102,15 @@ the result notes each refusal with its case. Nothing is written into the
 game by hand.
 }
 \details{
-A script has four kinds of order. \code{move} sends the named units towards a
+A script has five kinds of order. \code{move} sends the named units towards a
 place, each as far as its capability points take it in a stage (8.0), on the
 way \code{\link[=legal_moves]{legal_moves()}} finds, and goes on in later stages until they stand
 within \code{within} hexes of it. \code{assault} brings the units next to the hex in
 the movement segment and assaults it in the close assault segment (15.2);
 its \code{outcome} is \code{destroyed} (no defender is left in play), \code{taken} (no
 defender is left in the hex) or \code{held}. \code{barrage} fires the named guns at
-the hex (12.3). \code{weather} names the weather of a stage (29.6).
+the hex (12.3). \code{bombard} sends the named ships to sea and has them shell the
+hex (30.15, 30.21). \code{weather} names the weather of a stage (29.6).
 
 With \code{dice = "scripted"} the dice of a scripted order are chosen: for an
 assault the two rolls of chart 15.79 and the two morale rolls of chart 17.4
@@ -146,7 +145,7 @@ points it lacks from truck units in its hex and from units there that hold
 more than their own men need (8.92, 8.97, 32.53), after the infantry that
 was motorized historically (32.54); supply units go by rail to units near
 the line that are out of supply (32.34); truck units drive to
-a formation that lacks them (8.98); and units
+a formation that lacks them, up to twelve stages before its row (8.98); and units
 left on foot on the railway ride it west, two stacking points a stage, a
 larger formation broken down for it and joined again (8.72 to 8.75,
 19.41, 19.43). The supply unit that either side may fly in a game-turn goes
@@ -162,7 +161,8 @@ tried again in the next stage (\code{on_fail} \code{retry}), given up (\code{ski
 given up with the units sent to a place (\verb{withdraw:<place>}). A row still
 open \code{patience} stages after its last scheduled stage is given up. A move
 is superseded when a later row for the same unit begins, which is how a
-unit that fell behind joins the historical line again. A row whose units
+unit that fell behind joins the historical line again; it still counts as
+done when all its units have gone through its hex. A row whose units
 are all out of play is void. \code{branches} counts the branches taken.
 
 \code{measures} has one row for each stage played: the rows due and how they

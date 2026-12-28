@@ -34,8 +34,31 @@
   points (27.37, 27.41, 27.43); before, neither limit held there.
 * `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
 
+## Retreats
+
+* A defender's retreat that the player leaves to the game no longer ends in an empty hex that holds less than the stack
+  (9.35). Only hexes with units of the side were counted before, so eight stacking points could go from a major city into a
+  clear hex and stop the next movement phase (9.31). Such a stack now goes in parts, as before a full hex.
+
 ## Historical reenactment
 
+* The continued script of `reenact_game()` runs from the approach march of December 1940 to El Agheila. The scripted
+  player uses more of the game for it: supply units that move are filled from those that stand in their hex (32.15) and drive
+  back to a store when they are empty (32.33); attackers keep ammunition for two assaults (32.21); lorries set out for a
+  formation up to twelve stages before its row, from units that have points to spare and from the battalions of a formation that
+  stays (8.96, 8.98), and bring two points more than it lacks against breakdown (21.0); a formation that is due makes a forced
+  march when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
+  an assault stays out of it, where the whole assault was refused before (8.17); a formation beside a town that only lorries of the
+  enemy hold goes round it, captures them and enters (10.29); a unit with a march of its own is detached
+  from its formation (19.12, 19.43), and one that is slower than its formation joins it only near the goal (6.15); marches come
+  before approaches, the longest first (9.31, 9.33).
+* A script has a new action `bombard`: the ships of the row stay in port until its stage, sail to the target and
+  bombard it (30.15, 30.21, 30.25). A `barrage` row is done only when its guns fired; before, a march of the guns was enough.
+* The continued script has rows for the return of the British 16th Brigade to Buq Buq, the bombardment of Bardia by Valiant and
+  Barham, the artillery at Bardia and Tobruk, the entry into Cyrene on 3 February, and the Italian retreat from Derna and Barce
+  to Agedabia; the 1st Libyan Division leaves Maktila in the night of 9 December
+  (Playfair, Long). A superseded move whose units all went through its hex counts as done.
+* The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
   units there that hold more than their own men need (8.92, 8.96, 8.97, 32.53); infantry that was motorized historically
