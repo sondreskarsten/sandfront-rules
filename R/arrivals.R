@@ -247,7 +247,7 @@ add_truck_unit <- function(state, name, nation, hex, points) {
 require_benghazi <- function(state, due) {
   west <- combat_units(state, "commonwealth")$hex
   west <- west[on_map(west)]
-  size <- order_of_battle$stacking_points[match(due$unit_id, order_of_battle$unit_id)]
+  size <- counter_stacking(due$unit_id)
   sites <- port_hexes("Benghazi")
   held <- stack_points(state, sites[1]) + sum(size, na.rm = TRUE) <= stacking_limit(state$map$hexes$terrain[match(sites[1], state$map$hexes$hex)] %|NA|% "clear")
   ok <- benghazi_diversion_ok(sum(size >= 1, na.rm = TRUE), sum(size < 1, na.rm = TRUE), 0, any(hex_xy(west)$x <= hex_xy("D3714")$x), port_level(state, "Benghazi"), held)
@@ -363,7 +363,7 @@ return_unit <- function(state, unit, hex = "E1730") {
   since <- get_mark(state, me$unit_id, "withdrawn in game-turn")
   require_rule(!me$active && since > 0, "20.9", paste(me$name, "was not withdrawn by choice."))
   require_rule(hex %in% home_bases(), "20.14", "Returning units arrive in Cairo or Alexandria.")
-  size <- order_of_battle$stacking_points[match(me$unit_id, order_of_battle$unit_id)] %|NA|% me$stacking
+  size <- counter_stacking(me$unit_id) %|NA|% me$stacking
   room <- stacking_limit(state$map$hexes$terrain[match(hex, state$map$hexes$hex)] %|NA|% "major city")
   require_rule(stack_points(state, hex) + size <= room, "20.14", paste("There is no room for", me$name, "in", hex))
   state |>
@@ -383,7 +383,7 @@ train_replacements <- function(state) {
   city <- filter(state$map$hexes, .data$place %in% "major city")$hex
   rows <- which(state$units$active & state$units$category == "replacement")
   placed <- map_lgl(rows, \(row) {
-    if (state$units$side[row] == "axis") state$units$hex[row] %in% c("Tripoli", city) else in_training_place(state, state$units$hex[row])
+    if (state$units$side[row] == "axis") state$units$hex[row] %in% c(tab("training_box")$box, city) else in_training_place(state, state$units$hex[row])
   })
   rows <- rows[placed]
   commandos <- filter(state$units, .data$active, !is.na(commando_kind(.data$name)), .data$hex %in% c("Alexandria", port_hexes("Alexandria")))
@@ -432,24 +432,14 @@ replacement_instructed <- function(state, me) {
 #' arrival_dates() |> dplyr::filter(arrives_turn == 22)
 #' arrival_dates("The Race for Tobruk") |> dplyr::filter(name == "2/9 Aus Infantry Bn")
 arrival_dates <- function(scenario = NA) {
-  schedule <- tribble(
-    ~name, ~turn, ~stage,
-    "22nd Armored Bde HQ", 51, 2,
-    "102nd Anti-tank Regt", 43, 1,
-    "78th Field Artillery Regt", 56, 2,
-    "1st Bn d'inf de marine", 65, 3,
-    "5th Panzer Regt HQ", 22, 1,
-    "I/5 Panzer Bn", 22, 2,
-    "II/5 Panzer Bn", 24, 2,
-    "2nd Machinegewehr Bn", 25, 3
-  )
   unlisted <- c("146th Field Artillery Regt", "27th Light AA Regt", "14th Bde Anti-tank Coy", "16th Bde Anti-tank Coy")
   dates <- order_of_battle |>
     filter(!is.na(.data$arrives_turn), !.data$details_on_other_sheet, .data$name != "11th Royal Horse Arty Regt") |>
     select("unit_id", "name", "nation", "arrives_turn", "arrives_stage")
   if (ruling("F90") == "A") {
-    row <- match(dates$name, schedule$name)
-    dates <- mutate(dates, arrives_turn = coalesce(schedule$turn[row], .data$arrives_turn), arrives_stage = coalesce(schedule$stage[row], .data$arrives_stage))
+    printed <- tab("arrivals")
+    row <- match(as.character(dates$unit_id), printed$key)
+    dates <- mutate(dates, arrives_turn = printed$turn[row], arrives_stage = printed$stage[row])
   }
   if (ruling("F91") == "B") dates <- filter(dates, !.data$name %in% unlisted)
   if (!scenario %in% "The Race for Tobruk") return(dates)
@@ -639,4 +629,32 @@ return_construction <- function(state, hex) {
       note("20.3", state$units$name[match(id, state$units$unit_id)], " comes back as a reinforcement, six operations stages after it was eliminated")
   }
   state
+}
+
+# 20.11 with F90: the dates of the reinforcement schedule, and those of the unit sheets for the units it does not correct.
+arrival_schedule <- function() {
+  tribble(
+    ~name, ~turn, ~stage,
+    "22nd Armored Bde HQ", 51, 2,
+    "102nd Anti-tank Regt", 43, 1,
+    "78th Field Artillery Regt", 56, 2,
+    "1st Bn d'inf de marine", 65, 3,
+    "5th Panzer Regt HQ", 22, 1,
+    "I/5 Panzer Bn", 22, 2,
+    "II/5 Panzer Bn", 24, 2,
+    "2nd Machinegewehr Bn", 25, 3
+  )
+}
+
+printed_arrivals <- function() {
+  schedule <- arrival_schedule()
+  dated <- filter(order_of_battle, !is.na(.data$arrives_turn))
+  row <- match(dated$name, schedule$name)
+  tibble(key = as.character(dated$unit_id), turn = coalesce(schedule$turn[row], dated$arrives_turn), stage = coalesce(schedule$stage[row], dated$arrives_stage))
+}
+
+# 9.1: the stacking points printed on the counter of a unit.
+counter_stacking <- function(unit_id) {
+  printed <- tab("stacking")
+  printed$points[match(as.character(unit_id), printed$key)]
 }

@@ -556,6 +556,22 @@ roster_units <- function(items, over, assigned, side, used, keys) {
   out
 }
 
+# The place a set-up line names, as the version of the game in force prints it (version_overlays).
+set_up_place <- function(group, side, line, printed) {
+  places <- tab("set_up")
+  places$at[match(set_up_key(group, side, line), places$key)] %|NA|% printed
+}
+
+set_up_key <- function(group, side, line) paste(group, side, line)
+
+set_up_places <- function() {
+  map(scenarios, \(group) {
+    map(c("axis", "commonwealth"), \(side) {
+      tibble(key = set_up_key(group$group, side, seq_along(group[[side]]$land)), at = map_chr(group[[side]]$land, \(entry) entry$at %||% NA_character_))
+    }) |> list_rbind()
+  }) |> list_rbind()
+}
+
 #' @rdname scenario_list
 #' @export
 scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
@@ -565,7 +581,7 @@ scenario_setup <- function(name = "Graziani's Offensive", side = NULL) {
   keys <- oob_keys()
   lines <- map(c("axis", "commonwealth"), \(s) {
     imap(group[[s]]$land, \(entry, i) {
-      at <- entry$at %||% NA_character_
+      at <- set_up_place(group$group, s, i, entry$at %||% NA_character_)
       zone <- setup_area(at)
       tibble(side = s, line = i, at = at, area = zone$kind, hex = if (zone$kind %in% c("hex", "box")) zone$hexes[1] else NA_character_,
              unit = unlist(entry$units), light = entry$first_line_trucks$light %||% 0, medium = entry$first_line_trucks$medium %||% 0,
@@ -866,10 +882,10 @@ scenario_game <- function(name = "Graziani's Offensive", map = example_map(), lo
   listed <- scenario_list()
   row <- match(name, listed$name)
   group <- scenario_group(name)
-  setup <- scenario_setup(name)
   state <- game_new(map, listed$start_turn[row], listed$start_stage[row], logistics, air, strict, version)
   state <- do.call(set_rulings, c(list(state), rulings))
   local_rulings(state)
+  setup <- scenario_setup(name)
   state$options$scenario <- name
   state$options$group <- listed$group[row]
   state$options$setup_group <- group$group

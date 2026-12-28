@@ -227,6 +227,10 @@ test_that("35.12: the allowance of a ground support unit is that of its counter"
     add_sgsu("JG 27", "C2009", "German") |>
     add_sgsu("4 Stormo", "C2010", "Italian")
   expect_equal(map_dbl(c("33 Sqn", "57 FG", "JG 27", "4 Stormo"), \(name) unit_cpa(game, name)), c(25, 30, 25, 20))
+  module <- game
+  module$version <- "vassal-2.1.0"
+  expect_equal(map_dbl(c("33 Sqn", "57 FG", "JG 27", "4 Stormo"), \(name) unit_cpa(module, name)), c(25, 25, 25, 20))
+  expect_equal(unit_cpa(game, "57 FG"), 30)
 })
 
 test_that("35.12 and 35.27: an exposed ground support unit is lost and its planes captured", {
