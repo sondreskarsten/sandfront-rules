@@ -170,7 +170,7 @@ test_that("59.11: the script continues to game-turn 20 when asked, with a source
   expect_true(all(map_int(places, \(place) length(hexes_of(place))) > 0))
 })
 
-test_that("32.32, 59.64: the scripted player gathers 30 truck points in a hex for a supply unit, and none where the hex holds fewer", {
+test_that("32.32, 59.63, 59.64: the scripted player gathers 30 truck points in a hex for a supply unit, and none where the hex holds fewer", {
   start <- advance_to(reenact_game(stages = 0)$run$game, "reorganization")
   expect_length(supply_trucks(start, "commonwealth"), 0)
   start$units$medium[start$units$name == "commonwealth convoy 332"] <- 10
@@ -185,7 +185,7 @@ test_that("32.32, 59.64: the scripted player gathers 30 truck points in a hex fo
     state <- done$state
   }
   expect_equal(get_mark(state, "commonwealth supply 7", "motorization"), 30)
-  expect_equal(sum(state$units$medium[state$units$hex == "E3613" & state$units$category == "truck"]), 0)
+  expect_equal(sum((state$units$medium + state$units$heavy)[state$units$hex == "E3613" & state$units$category == "truck"]), 2)
   expect_length(supply_trucks(state, "commonwealth"), 0)
 })
 
@@ -204,4 +204,93 @@ test_that("32.58, 32.24: a supply unit is sent only as far as its 15 points go t
   dry <- state
   dry$supplies$fuel[dry$supplies$hex == "E1829"] <- 0
   expect_false("commonwealth supply 14" %in% map_chr(supply_follows(dry, journal, "commonwealth"), \(order) order$arguments[[1]]))
+})
+
+test_that("9.33: a scripted formation goes round road hexes that are full where the ground beside them is closed", {
+  game <- game_new(printed_map(), strict = FALSE)
+  game <- add_custom_unit(game, "Battalion", "Commonwealth", "E1730", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0))
+  id <- find_unit(game, "Battalion")
+  for (hex in c("E1829", "E1830")) for (i in 1:5) {
+    game <- add_custom_unit(game, paste(hex, i), "Commonwealth", hex, strength_of("m", 6, "Commonwealth"))
+  }
+  game$clock$step <- which(sequence_of_play(FALSE, FALSE)$key == "movement")[1]
+  game$clock$player_a <- "commonwealth"
+  way <- way_towards(game, id, "D3714")
+  expect_false(is.null(way$path))
+  expect_false(any(c("E1829", "E1830") %in% way$path))
+  expect_true(is.na(carry_out(game, order_of("move_unit", id, way$path, off_road = way$off_road))$case))
+})
+
+test_that("32.62: the scripted Axis player books the Benghazi lane first while no enemy unit stands in Benghazi", {
+  state <- advance_to(reenact_game(stages = 0)$run$game, "convoy schedule")
+  state <- set_mark(state, "axis", paste("supply units due", state$clock$turn + 1), 4, "game")
+  lanes <- convoy_lanes(state$clock$turn + 1)
+  orders <- supply_lanes(state)
+  expect_equal(orders[[1]]$arguments[[1]], lanes$lane[lanes$port == "Benghazi"])
+  expect_equal(map_dbl(orders, \(order) order$arguments$supply_units), c(3, 1, 0))
+  for (order in orders) {
+    done <- carry_out(state, order)
+    expect_true(is.na(done$case))
+    state <- done$state
+  }
+  taken <- add_custom_unit(state, "Raiders", "Commonwealth", port_hexes("Benghazi")[1], strength_of("m", 6, "Commonwealth"))
+  expect_false(supply_lanes(taken)[[1]]$arguments[[1]] == lanes$lane[lanes$port == "Benghazi"])
+})
+
+test_that("19.1: units assigned to a scripted formation that stand apart from it are ordered where the formation goes", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Division", "Commonwealth", "E3613", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Brigade", "Commonwealth", "E3613", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Apart", "Commonwealth", "E3714", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("With", "Commonwealth", "E3613", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Other", "Commonwealth", "E3714", strength_of("m", 6, "Commonwealth"))
+  ids <- set_names(game$units$unit_id, game$units$name)
+  game <- game |>
+    edit_unit("Brigade", attached_to = ids[["Division"]], assigned_to = ids[["Division"]]) |>
+    edit_unit("Apart", assigned_to = ids[["Brigade"]]) |>
+    edit_unit("With", attached_to = ids[["Division"]], assigned_to = ids[["Division"]])
+  expect_equal(followers(game, "Division"), "Apart")
+  expect_length(followers(game, "Other"), 0)
+})
+
+test_that("9.2: a unit that follows its formation stops beside the hex the formation is sent to", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    advance_to("movement", "commonwealth")
+  id <- find_unit(game, "1 March")
+  expect_equal(tail(way_towards(game, id, "C2004")$path, 1), "C2004")
+  beside <- tail(way_towards(game, id, "C2004", beside = TRUE)$path, 1)
+  expect_equal(hex_distance(beside, "C2004"), 1)
+})
+
+test_that("17.36, 48.0: units of an open row and their followers are left out of training", {
+  script <- history_script(continued = TRUE)
+  journal <- reenactment_journal(script, "scripted")
+  state <- advance_to(reenact_game(stages = 0)$run$game, "training")
+  expect_equal(script_training(state, journal), list(order_of("train_units")))
+  green <- state$units$name[state$units$active & state$units$nation == "Commonwealth" & state$units$morale < state$units$basic_morale & !state$units$category %in% c("truck", "sgsu", "replacement")]
+  skip_if(length(green) == 0)
+  journal$script$unit[1] <- green[1]
+  journal$script$side[1] <- "commonwealth"
+  journal$script$action[1] <- "move"
+  journal$script$index[1] <- 1
+  orders <- script_training(state, journal)
+  expect_false(find_unit(state, green[1]) %in% unlist(map(orders, \(order) order$arguments)))
+  for (order in orders) expect_true(is.na(carry_out(state, order)$case))
+})
+
+test_that("32.16: a supply unit that stands with supplied units of the script is not sent to others", {
+  journal <- reenactment_journal(history_script())
+  state <- advance_to(reenact_game(stages = 0)$run$game, "truck convoy", "commonwealth")
+  rows <- which(journal$script$side == "commonwealth" & journal$script$action == "move")[1:2]
+  journal$script$status[rows] <- "open"
+  journal$script$unit[rows] <- c("7th Armored Div HQ", "4th Indian Div HQ")
+  ids <- find_unit(state, c("7th Armored Div HQ", "4th Indian Div HQ"))
+  state$units$hex[match(ids[1], state$units$unit_id)] <- "C3922"
+  state$units$hex[match(ids[2], state$units$unit_id)] <- "D2604"
+  expect_equal(supply_follows(state, journal, "commonwealth")[[1]]$arguments[[1]], "commonwealth supply 14")
+  state$supplies$fuel[state$supplies$hex == "D2604"] <- 0
+  expect_true(in_supply(state, ids[1], ammunition = 1, fuel = 1))
+  expect_false(in_supply(state, ids[2], ammunition = 1, fuel = 1))
+  expect_false("commonwealth supply 13" %in% map_chr(supply_follows(state, journal, "commonwealth"), \(order) order$arguments[[1]]))
 })

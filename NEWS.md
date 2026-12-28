@@ -36,6 +36,21 @@
 
 ## Historical reenactment
 
+* The scripted player of `reenact_game()` goes round road hexes that are full where the ground beside them is closed
+  (9.33, 8.37), as the default player does; before, a formation behind the full hexes west of Cairo stood still with
+  "no room". In the continued script 6th Australian Division, which walks in the game, starts for Bardia in the second
+  week of December, and the assaults on Bardia and Tobruk name 19th Australian Brigade, at Bardia also the British 16th
+  Brigade, and are tried by the units at the place where the division is late.
+* Units assigned to a scripted formation that stand apart from it as counters of their own (battalions of a brigade,
+  divisional artillery) are ordered where the script sends the formation (19.1); before, the division marched and they
+  stayed where they landed. The scripted Axis player books the Benghazi lane first for its supply units while no enemy
+  unit stands in Benghazi (32.62); before, all landed in the Tripoli box, which a supply unit leaves only by air.
+  A follower stops beside the hex its formation is sent to. The search for the dice of an assault ends with the first
+  dice that give the outcome of history.
+* Units of open rows and their followers are left out of training, which is optional and holds a unit in its hex
+  for the stage (17.36, 48.0); the default player trained every unit that could, so battalions that landed in Cairo
+  never marched. The way left to a goal no longer leads through enemy zones of control away from the goal (10.2), and
+  a supply unit that stands with supplied units of the script is not sent to others (32.16).
 * The scripted player of `reenact_game()` now gives trucks to supply units: in the organization phase it attaches the
   medium truck points that stand in a hex to a supply unit there, from several truck units if needed, where the hex
   holds the 30 points a supply unit needs to move (32.32, 59.64). Before, only a single truck unit of 30 points was
@@ -81,6 +96,8 @@
 
 ## Rule corrections and new rule functions
 
+* `motorize_supply_unit()` counts heavy truck points as motorization points as well as medium ones (59.63, printed
+  p. 26 of the air and logistics rules); it took medium points only. The default player follows.
 * Open point F136 is read by the functions: under reading B the Axis player names with the new `rommel_returns_to()`
   the Axis unit to which Rommel returns from Germany; without a choice, and under reading A, he returns to the hex
   he left (31.0).

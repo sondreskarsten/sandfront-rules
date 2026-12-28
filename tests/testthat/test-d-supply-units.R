@@ -229,6 +229,16 @@ test_that("32.32: motorization points are attached in the organization phase", {
   expect_equal(back$units$medium, 40)
 })
 
+test_that("59.63: heavy truck points are motorization points as medium ones are", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_supply_unit("C2002", "commonwealth", name = "S1") |>
+    add_custom_unit("Lorries", "Commonwealth", "C2002", category = "truck", trucks = c(5, 20, 12))
+  ready <- motorize_supply_unit(game, "S1", "Lorries", 30)
+  expect_equal(supply_units(ready)$motorization, 30)
+  expect_equal(c(ready$units$light, ready$units$medium, ready$units$heavy), c(5, 0, 2))
+  expect_error(motorize_supply_unit(game, "S1", "Lorries", 33), class = "rule_violation")
+})
+
 test_that("32.24, 32.33, 32.58: a supply unit moves on 15 points and burns one fuel", {
   game <- abstract_game() |> move_supply_unit("S1", c("C2003", "C2004"))
   expect_equal(supply_units(game)$hex, "C2004")

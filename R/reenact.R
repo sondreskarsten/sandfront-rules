@@ -191,6 +191,12 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       if (length(orders) > 0) journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] <- (journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] %||% 0) + length(orders)
       return(orders)
     }
+    if (action == "train_units") return(script_training(state, journal))
+    if (action == "plan_abstract_convoy" && !state$options$logistics) {
+      orders <- supply_lanes(state)
+      if (length(orders) > 0) journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] <- (journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] %||% 0) + length(orders)
+      return(orders)
+    }
     if (action %in% silent_actions) return(list())
     orders <- random_player(state, action, side)
     if (length(orders) > 0) journal$defaults[[action]] <- (journal$defaults[[action]] %||% 0) + length(orders)
@@ -275,7 +281,7 @@ place_hex <- function(journal, place, state = NULL) {
 # The way of a formation towards a hex: the hex in reach with the cheapest way left to it (way_left) and room (9.2), by the cheapest path;
 # a headquarters leads its units into an enemy zone of control as any unit may (10.2). It stops in an enemy zone of
 # control only where it is going, as it could not go on from there to another hex of a zone (10.2).
-way_towards <- function(state, id, goal) {
+way_towards <- function(state, id, goal, beside = FALSE) {
   me <- unit_of(state, id)
   cpa <- unit_cpa(state, id)
   points <- cpa - me$cp_spent
@@ -292,20 +298,43 @@ way_towards <- function(state, id, goal) {
   far <- far[open]
   mover <- step_movers(state, id)
   mines <- minefields_for(state, me$side)
-  left <- way_left(state, goal, c(me$hex, reach$hex), setdiff(foes, goal), mover, mines, cpa)
+  # 10.2: the way left does not lead through enemy zones of control away from the goal, where the formation could not go on.
+  shut <- hostile[hex_distance(hostile, rep(goal, length(hostile))) > (goal %in% foes)]
+  left <- way_left(state, goal, c(me$hex, reach$hex), c(setdiff(foes, goal), shut), mover, mines, cpa)
   nearer <- reach$hex[order(left[-1], reach$cp)][sort(left[-1]) < left[1]]
+  # 9.2: a unit that follows its formation leaves the hex the formation is sent to free for it.
+  if (beside) nearer <- setdiff(nearer, goal)
   if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
   weight <- stack_points(state, me$hex, units = with_attached(state, id))
   why <- "finds no room in the hexes nearer (9.2)"
+  full <- character()
   for (target in head(nearer, 40)) {
     if (!stack_ok(state, target, weight)) next
     path <- cheapest_path(state$map, me$hex, target, points, foes, hostile, mover, state$weather, mines, cpa = cpa)
     if (is.null(path) || length(path) < 2 || (me$hex %in% zones && path[2] %in% hostile)) next
     aside <- if (mover[1] == "foot") character() else crowded_roads(state, id, path[-1])
     cost <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
-    if (!all(cost$allowed) || sum(cost$cp) > points) next
+    if (!all(cost$allowed) || sum(cost$cp) > points) {
+      full <- union(full, aside)
+      next
+    }
     if (can_run(state, id, sum(cost$cp))) return(list(path = path, off_road = aside))
     why <- if (state$options$logistics) "has no fuel for the way (49.1)" else "has no fuel for the way (32.3)"
+  }
+  # 9.33: where the road is full and the ground beside it closed or too dear, the formation goes round the full hexes,
+  # to the hex with the cheapest way left that it reaches so.
+  if (length(full) > 0) {
+    round <- reachable_hexes(state$map, me$hex, points, c(foes, full), hostile, mover, state$weather, mines, cpa = cpa)
+    for (target in head(intersect(nearer, round$hex), 40)) {
+      if (!stack_ok(state, target, weight)) next
+      path <- cheapest_path(state$map, me$hex, target, points, c(foes, full), hostile, mover, state$weather, mines, cpa = cpa)
+      if (is.null(path) || length(path) < 2 || (me$hex %in% zones && path[2] %in% hostile)) next
+      aside <- crowded_roads(state, id, path[-1])
+      cost <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
+      if (!all(cost$allowed) || sum(cost$cp) > points) next
+      if (can_run(state, id, sum(cost$cp))) return(list(path = path, off_road = aside))
+      why <- if (state$options$logistics) "has no fuel for the way (49.1)" else "has no fuel for the way (32.3)"
+    }
   }
   list(why = why)
 }
@@ -338,6 +367,10 @@ supply_follows <- function(state, journal, side) {
   if (length(needy) == 0) {
     needy <- unique(state$units$hex[match(ids, state$units$unit_id)])
     units <- units[map_lgl(units$hex, \(hex) length(needy) > 0 && min(hex_distance(rep(hex, length(needy)), needy)) > 2), ]
+  } else {
+    # 32.16: a supply unit that stands with units of the script that draw on it is not taken from them for others.
+    served <- setdiff(unique(state$units$hex[match(ids, state$units$unit_id)]), needy)
+    units <- units[map_lgl(units$hex, \(hex) length(served) == 0 || min(hex_distance(rep(hex, length(served)), served)) > 2), ]
   }
   # 32.24: a supply unit that moves draws a fuel point from the supply units in its hex; one without it is not ordered.
   units <- units[map_lgl(units$hex, \(hex) sum(state$supplies$fuel[state$supplies$hex == hex & state$supplies$side == side & state$supplies$kind == "supply unit"]) >= 1), ]
@@ -371,6 +404,25 @@ leader_of <- function(state, name) {
   name
 }
 
+# 19.1: the units assigned to a formation that stand apart from it, not attached, go where the script sends the
+# formation; history moved the division, and the game holds some of its battalions and regiments as counters of their own.
+# One with a row of its own that is open follows that row, and a follower stops beside the hex the formation is sent to.
+followers <- function(state, names) {
+  units <- state$units
+  apart <- which(units$active & is.na(units$attached_to) & !is.na(units$assigned_to) & !units$category %in% c("truck", "replacement", "sgsu") & !units$name %in% names)
+  led <- map_lgl(apart, \(row) {
+    over <- units$assigned_to[row]
+    for (level in 1:4) {
+      up <- match(over, units$unit_id)
+      if (is.na(up)) return(FALSE)
+      if (units$name[up] %in% names) return(units$active[up])
+      over <- coalesce(units$attached_to[up], units$assigned_to[up])
+    }
+    FALSE
+  })
+  units$name[apart[led]]
+}
+
 in_play <- function(state, names) {
   rows <- match(names, state$units$name)
   names[!is.na(rows) & state$units$active[rows] %in% TRUE]
@@ -387,10 +439,11 @@ script_orders <- function(state, journal, part, side) {
     names <- in_play(state, row_units(line))
     if (part == "assault") names <- names[1]
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
-    for (name in names) {
+    behind <- if (part == "move") setdiff(followers(state, names), unlist(map(seq_len(nrow(rows)), \(j) row_units(rows[j, ])))) else character()
+    for (name in c(names, behind)) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
       at <- state$units$hex[match(name, state$units$name)]
-      if (part == "move" && on_map(at) && hex_distance(at, goal) <= max(line$within, line$action != "move")) next
+      if (part == "move" && on_map(at) && hex_distance(at, goal) <= max(line$within, line$action != "move") + name %in% behind) next
       orders[[length(orders) + 1]] <- order_of("reenact_order", line$id, name, part, journal)
     }
   }
@@ -448,7 +501,7 @@ reenact_move <- function(state, line, unit, journal) {
     require_rule(is.na(done$case), done$case, done$why)
     return(done$state)
   }
-  way <- way_towards(state, id, goal)
+  way <- way_towards(state, id, goal, beside = !unit %in% row_units(line) && !leader_of(state, unit) %in% row_units(line) && line$action == "move")
   if (is.null(way$path)) {
     note_order(journal, state, line, unit, "move_unit", "no order", detail = paste0("in ", unit_of(state, id)$hex, " for ", goal, ": ", way$why))
     return(state)
@@ -460,23 +513,56 @@ reenact_move <- function(state, line, unit, journal) {
   supply_comes(done$state, line, unit, id, way$path, journal)
 }
 
-# 32.32, 59.64: a supply unit moves with 30 motorization points, attached in the organization phase from truck points in
+# 17.36, 48.0: training is optional, and a unit that trains does not move in that stage. The units of the open rows,
+# and those that follow them, do not train; the others train as the default player has them.
+script_training <- function(state, journal) {
+  open_rows(journal, state)
+  rows <- journal$script[journal$script$status == "open" & journal$script$side == "commonwealth" & journal$script$action != "weather", ]
+  names <- in_play(state, unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ]))))
+  names <- union(names, followers(state, names))
+  busy <- unlist(map(find_unit(state, names), \(id) with_attached(state, id)))
+  units <- filter(state$units, .data$active, .data$nation == "Commonwealth", .data$morale < .data$basic_morale, !.data$category %in% c("truck", "sgsu", "replacement"))
+  if (!any(units$unit_id %in% busy)) return(list(order_of("train_units")))
+  free <- units[!units$unit_id %in% busy, ]
+  free <- free$unit_id[map_lgl(seq_len(nrow(free)), \(i) is.null(training_bar(state, free[i, ])))]
+  if (length(free) == 0) list() else list(order_of("train_units", free))
+}
+
+# 32.61, 32.62: the Axis supply units of a game-turn sail three to a lane, with 20 motorization points. While no enemy
+# unit stands in Benghazi they go there first, where the truck points of Cyrenaica can take them on (32.32); from the
+# Tripoli box a supply unit comes to the map only by air, one a game-turn (32.37). History gives no order for it.
+supply_lanes <- function(state) {
+  sails <- state$clock$turn + 1
+  due <- get_mark(state, "axis", paste("supply units due", sails))
+  lanes <- filter(convoy_lanes(sails), .data$port != "Bizerta")
+  first <- lanes$port == "Benghazi" & !any(port_hexes("Benghazi") %in% active_units(state, "commonwealth")$hex)
+  orders <- list()
+  for (lane in lanes$lane[order(!first)]) {
+    part <- min(3, due)
+    due <- due - part
+    orders[[length(orders) + 1]] <- order_of("plan_abstract_convoy", lane, supply_units = part, motorization = 20)
+  }
+  orders
+}
+
+# 32.32, 59.63, 59.64: a supply unit moves with 30 motorization points, attached in the organization phase from truck points in
 # its hex. The points may come from several truck units; they are given only where the hex holds enough to make a supply
 # unit move. History gives no order for it; without it the supply units stay where the game sets them up.
 supply_trucks <- function(state, side) {
   need <- supply_unit_limits("supply unit")$motorization
   units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", .data$motorization < need)
-  trucks <- filter(convoy_units(state, side), .data$medium > 0, .data$hex %in% units$hex)
+  trucks <- filter(convoy_units(state, side), .data$medium + .data$heavy > 0, .data$hex %in% units$hex)
+  trucks$points <- trucks$medium + trucks$heavy
   orders <- list()
   for (i in seq_len(nrow(units))) {
-    here <- which(trucks$hex == units$hex[i] & trucks$medium > 0)
+    here <- which(trucks$hex == units$hex[i] & trucks$points > 0)
     lacking <- need - units$motorization[i]
-    if (sum(trucks$medium[here]) < lacking) next
+    if (sum(trucks$points[here]) < lacking) next
     for (row in here) {
-      given <- min(trucks$medium[row], lacking)
+      given <- min(trucks$points[row], lacking)
       if (given <= 0) break
       orders[[length(orders) + 1]] <- order_of("motorize_supply_unit", units$name[i], trucks$unit_id[row], given)
-      trucks$medium[row] <- trucks$medium[row] - given
+      trucks$points[row] <- trucks$points[row] - given
       lacking <- lacking - given
     }
   }
@@ -536,7 +622,7 @@ search_assault <- function(state, ids, hex, wanted, defenders, journal) {
   }
   best <- judge(rolls)
   tried <- 1
-  if (best$refused) return(list(rolls = rolls, best = best, tried = tried))
+  if (best$refused || outcome_met(best$class, wanted)) return(list(rolls = rolls, best = best, tried = tried))
   for (pass in 1:2) {
     improved <- FALSE
     for (die in c("defender_morale", "attacker_morale", "defender", "attacker")) {
@@ -550,6 +636,8 @@ search_assault <- function(state, ids, hex, wanted, defenders, journal) {
           rolls <- now
           improved <- TRUE
         }
+        # The search ends with the first dice that give the outcome of history; a trial assault on a full camp takes seconds.
+        if (outcome_met(best$class, wanted)) return(list(rolls = rolls, best = best, tried = tried))
       }
     }
     if (!improved) break
