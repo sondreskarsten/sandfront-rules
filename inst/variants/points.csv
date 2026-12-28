@@ -32,7 +32,7 @@
 "F70","reading","Who wins the Desert Fox scenario when the Axis holds Tobruk but not Bardia?","inferred","A","61.8 opens with the plain statement that the holder of Tobruk wins.","code",
 "F72","reading","How long does initiative last in the Crusader and Alamein scenarios?","inferred","B","62.7 and 63.6 are special rules of the scenarios, which override section 7 where they differ.","code",
 "F73","reading","When does the Long Retreat end?","inferred","A","December IV 1942 is game-turn 110; stage 3 of it ends where the stray 'game-turn 111, stage 1' would start.","code",
-"F75","reading","How are the dump labels in 63.82 read?","unverifiable","A","No other passage settles the labels; the print is followed.","none",
+"F75","reading","How are the dump labels in 63.82 read?","unverifiable","A","No other passage settles the labels; the print is followed.","code",
 "F85","value","How many B.R. 20 arrive in game-turns 63 to 66?","unverifiable","8","The printed letter B is read as the digit it resembles. No other passage gives the number.","code",
 "F90","reading","Which arrival date counts where schedule and unit sheet differ?","inferred","A","20.11 makes the reinforcement track decide, and the errata correct the track, not the sheets.","code",
 "F91","reading","Do units arrive that are missing from the schedule but dated on the sheet?","inferred","A","The unit sheet is the only passage that dates these units, and nothing bars their arrival.","code",

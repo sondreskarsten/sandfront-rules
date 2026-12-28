@@ -92,6 +92,10 @@
 
 * `motorize_supply_unit()` counts heavy truck points as motorization points as well as medium ones (59.63, printed
   p. 26 of the air and logistics rules); it took medium points only. The default player follows.
+* Open point F75 is read by the functions: under reading B the two Axis labels of 63.82 are swapped, so the supply
+  units called map D dumps may be set up anywhere on maps A to D and those called other dumps on maps A to C. In
+  The Long Retreat a supply unit of the map D dumps is refused on map D under A and placed there under B.
+
 * `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
   (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
   move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
