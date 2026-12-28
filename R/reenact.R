@@ -186,6 +186,11 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       if (length(orders) > 0) journal$defaults[["move_supply_unit, towards units of the script"]] <- (journal$defaults[["move_supply_unit, towards units of the script"]] %||% 0) + 1
       return(orders)
     }
+    if (action == "motorize_supply_unit" && !state$options$logistics) {
+      orders <- supply_trucks(state, side)
+      if (length(orders) > 0) journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] <- (journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] %||% 0) + length(orders)
+      return(orders)
+    }
     if (action %in% silent_actions) return(list())
     orders <- random_player(state, action, side)
     if (length(orders) > 0) journal$defaults[[action]] <- (journal$defaults[[action]] %||% 0) + length(orders)
@@ -334,19 +339,22 @@ supply_follows <- function(state, journal, side) {
     needy <- unique(state$units$hex[match(ids, state$units$unit_id)])
     units <- units[map_lgl(units$hex, \(hex) length(needy) > 0 && min(hex_distance(rep(hex, length(needy)), needy)) > 2), ]
   }
+  # 32.24: a supply unit that moves draws a fuel point from the supply units in its hex; one without it is not ordered.
+  units <- units[map_lgl(units$hex, \(hex) sum(state$supplies$fuel[state$supplies$hex == hex & state$supplies$side == side & state$supplies$kind == "supply unit"]) >= 1), ]
   if (length(needy) == 0 || nrow(units) == 0) return(list())
   cpa <- supply_unit_limits("supply unit")$cpa
+  mines <- minefields_for(state, side)
   foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
   gaps <- outer(units$hex, needy, hex_distance)
   for (pair in order(gaps)) {
     me <- units[row(gaps)[pair], ]
     goal <- needy[col(gaps)[pair]]
-    found <- reachable_hexes(state$map, me$hex, cpa, foes, character(), "truck", state$weather, cpa = cpa)
+    found <- reachable_hexes(state$map, me$hex, cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
     found <- found[hex_distance(found$hex, rep(goal, nrow(found))) < hex_distance(me$hex, goal), ]
     found <- found[map_lgl(found$hex, \(hex) supply_stack_ok(state, hex, "supply unit", me$name)), ]
     if (nrow(found) == 0) next
     to <- found$hex[order(hex_distance(found$hex, rep(goal, nrow(found))), found$cp)][1]
-    path <- cheapest_path(state$map, me$hex, to, cpa, foes, character(), "truck", state$weather, cpa = cpa)
+    path <- cheapest_path(state$map, me$hex, to, cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
     if (length(path) >= 2) return(list(order_of("move_supply_unit", me$name, path)))
   }
   list()
@@ -450,6 +458,29 @@ reenact_move <- function(state, line, unit, journal) {
              paste(way$path[1], "to", tail(way$path, 1), "for", goal))
   require_rule(is.na(done$case), done$case, done$why)
   supply_comes(done$state, line, unit, id, way$path, journal)
+}
+
+# 32.32, 59.64: a supply unit moves with 30 motorization points, attached in the organization phase from truck points in
+# its hex. The points may come from several truck units; they are given only where the hex holds enough to make a supply
+# unit move. History gives no order for it; without it the supply units stay where the game sets them up.
+supply_trucks <- function(state, side) {
+  need <- supply_unit_limits("supply unit")$motorization
+  units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", .data$motorization < need)
+  trucks <- filter(convoy_units(state, side), .data$medium > 0, .data$hex %in% units$hex)
+  orders <- list()
+  for (i in seq_len(nrow(units))) {
+    here <- which(trucks$hex == units$hex[i] & trucks$medium > 0)
+    lacking <- need - units$motorization[i]
+    if (sum(trucks$medium[here]) < lacking) next
+    for (row in here) {
+      given <- min(trucks$medium[row], lacking)
+      if (given <= 0) break
+      orders[[length(orders) + 1]] <- order_of("motorize_supply_unit", units$name[i], trucks$unit_id[row], given)
+      trucks$medium[row] <- trucks$medium[row] - given
+      lacking <- lacking - given
+    }
+  }
+  orders
 }
 
 # 32.33: in the movement phase a supply unit may go with a combat unit that it starts and ends with. A formation of the

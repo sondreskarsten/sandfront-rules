@@ -169,3 +169,39 @@ test_that("59.11: the script continues to game-turn 20 when asked, with a source
   places <- setdiff(more$orders$target[!str_starts(more$orders$target, "unit:")], script$places$place)
   expect_true(all(map_int(places, \(place) length(hexes_of(place))) > 0))
 })
+
+test_that("32.32, 59.64: the scripted player gathers 30 truck points in a hex for a supply unit, and none where the hex holds fewer", {
+  start <- advance_to(reenact_game(stages = 0)$run$game, "reorganization")
+  expect_length(supply_trucks(start, "commonwealth"), 0)
+  start$units$medium[start$units$name == "commonwealth convoy 332"] <- 10
+  orders <- supply_trucks(start, "commonwealth")
+  expect_gt(length(orders), 1)
+  expect_equal(unique(map_chr(orders, \(order) order$arguments[[1]])), "commonwealth supply 7")
+  expect_equal(sum(map_dbl(orders, \(order) order$arguments[[3]])), 30)
+  state <- start
+  for (order in orders) {
+    done <- carry_out(state, order)
+    expect_true(is.na(done$case))
+    state <- done$state
+  }
+  expect_equal(get_mark(state, "commonwealth supply 7", "motorization"), 30)
+  expect_equal(sum(state$units$medium[state$units$hex == "E3613" & state$units$category == "truck"]), 0)
+  expect_length(supply_trucks(state, "commonwealth"), 0)
+})
+
+test_that("32.58, 32.24: a supply unit is sent only as far as its 15 points go through minefields, and not without fuel in its hex", {
+  journal <- reenactment_journal(history_script())
+  journal$script$status[which(journal$script$side == "commonwealth")[1]] <- "open"
+  state <- advance_to(reenact_game(stages = 0)$run$game, "truck convoy", "commonwealth")
+  order <- supply_follows(state, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "commonwealth supply 14")
+  mined <- state
+  mined$works <- bind_rows(mined$works, tibble(hex = hex_neighbours("E1829"), kind = "minefield", level = 1, max_level = 1, side = "commonwealth"))
+  expect_equal(carry_out(mined, order)$case, "32.58")
+  shorter <- supply_follows(mined, journal, "commonwealth")[[1]]
+  expect_lt(length(shorter$arguments[[2]]), length(order$arguments[[2]]))
+  expect_true(is.na(carry_out(mined, shorter)$case))
+  dry <- state
+  dry$supplies$fuel[dry$supplies$hex == "E1829"] <- 0
+  expect_false("commonwealth supply 14" %in% map_chr(supply_follows(dry, journal, "commonwealth"), \(order) order$arguments[[1]]))
+})
