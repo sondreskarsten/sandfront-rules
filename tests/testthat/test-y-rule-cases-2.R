@@ -606,7 +606,8 @@ test_that("41.44, 39.41: the regular missions over a hex are resolved before the
     fly_mission("55 Sqn", "C2005", "bomb", aim = "dump")
   first <- drop_bombs(game, "55 Sqn", "dump", roll = 33)
   expect_no_error(drop_bombs(first, "37 Sqn", "fortification", roll = 33))
-  expect_equal(case_of(drop_bombs(game, "37 Sqn", "fortification", roll = 33) |> drop_bombs("55 Sqn", "dump", roll = 33)), "41.44")
+  expect_equal(case_of(drop_bombs(game, "37 Sqn", "fortification", roll = 33)), "41.44")
+  expect_no_error(drop_bombs(abort_mission(game, "55 Sqn"), "37 Sqn", "fortification", roll = 33))
   axis <- add_planes(game, "Bf. 109E", 6, "C2006", "German", "JG")
   only <- function(dark) { axis$planes <- axis$planes[!axis$planes$squadron %in% if (dark) "55 Sqn" else "37 Sqn", ]; axis }
   expect_equal(case_of(scramble_planes(only(TRUE), "JG", "C2005", roll = 1)), "39.43")
@@ -761,4 +762,30 @@ test_that("14.24, 50.14: the ammunition of a barrage leaves the dump", {
     add_dump("C2005", "axis", ammunition = 100)
   after <- fire_barrage(on(game, "barrage", "axis"), "Guns", "Near", roll = 33)
   expect_equal(stock(after, "C2005", "axis")$ammunition, 100 - ammunition_use(4, "barrage"))
+})
+
+test_that("41.12, 40.54: bombers that strafe and bomb an infantry unit bomb the unit they were sent against", {
+  plane <- purrr::detect(unique(aircraft$plane), \(plane) mission_capable(plane, "strafe and bomb") && plane_spec(plane)$nation[1] == "Commonwealth")
+  game <- field(air = TRUE) |>
+    add_custom_unit("Foot", "German", "C2005", foot(6, "German")) |>
+    add_planes(plane, 6, "C2002", squadron = "33 Sqn") |>
+    fly_mission("33 Sqn", "C2005", "strafe and bomb", aim = "infantry")
+  expect_no_error(drop_bombs(game, "33 Sqn", "units", units = "Foot", roll = 33))
+  expect_no_error(strafe_target(game, "33 Sqn", "infantry", units = "Foot", roll = 33))
+  expect_equal(case_of(drop_bombs(game, "33 Sqn", "dump", roll = 33)), "41.12")
+})
+
+test_that("37.15: planes fly whole", {
+  game <- field(air = TRUE) |> add_planes("Hurricane Mk. I", 12, "C2002", squadron = "33 Sqn")
+  expect_equal(case_of(fly_mission(game, "33 Sqn", "C2005", "CAP-O", count = 1.5)), "37.15")
+  expect_equal(case_of(assign_scramble(game, "33 Sqn", 1.5)), "37.15")
+  expect_equal(case_of(abort_mission(fly_mission(game, "33 Sqn", "C2005", "CAP-O"), "33 Sqn", 1.5)), "39.34")
+})
+
+test_that("8.13: a unit moves over hexes of the map, and enters a box with off_map_move()", {
+  game <- field() |> add_custom_unit("Foot", "German", "C2005", foot(6, "German"))
+  for (goal in c("Malta", "Tripoli")) {
+    refused <- expect_no_warning(expect_error(move_unit(game, "Foot", goal), class = "rule_violation"))
+    expect_equal(refused$case, "8.13")
+  }
 })
