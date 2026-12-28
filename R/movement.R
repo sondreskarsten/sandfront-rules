@@ -316,6 +316,7 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   require_rule(!me$pinned, "12.44", paste(me$name, "is pinned."))
   require_unpinned_attached(state, me)
   path <- full_path(me, path)
+  require_rule(all(on_map(path[-1])), "8.13", paste(paste(path[-1][!on_map(path[-1])], collapse = ", "), "is no hex of the map; the boxes off the map are entered with off_map_move()."))
   if (me$reserve == 1) {
     require_rule(length(path) == 2 && !path[2] %in% enemy_controlled(state, me$side), "18.22", "A unit in Reserve I moves one hex, not into an enemy zone of control.")
     require_rule(get_mark(state, me$unit_id, "moved in segment") == 0, "18.22", paste(me$name, "is in Reserve I and has moved its one hex."))

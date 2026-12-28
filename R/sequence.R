@@ -233,7 +233,7 @@ start_game <- function(state) {
     mark_rommel_stack() |>
     berth_commandos(raid_stage(state) - 1)
   if (scenario && !state$options$air) state <- remove_anti_air(state)
-  if (scenario) mark_setup_stacks(start_tanks(state)) else state
+  if (scenario) mark_setup_stacks(start_tanks(start_rails(state))) else state
 }
 
 setup_stack <- "set-up stack"

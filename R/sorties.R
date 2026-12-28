@@ -355,6 +355,14 @@ require_passage <- function(state, rows) {
   require_rule(!by_day || get_mark(state, hex, "night missions") == 0, "41.44", paste0("The night missions over ", hex, " are resolved already, and regular missions come first."))
 }
 
+# 41.44: planes over a hex that have still to bomb or strafe it by day
+regular_waits <- function(state, hex) {
+  rows <- which(state$planes$mission %in% c("bomb", "strafe", "strafe and bomb") & state$planes$target %in% hex & state$planes$count > 0 & state$planes$armed > 0)
+  any(flight_mark(state, rows, "night") == 0)
+}
+
+whole_planes <- function(count) is.null(count) || all(count == round(count))
+
 add_count <- function(state, subject, mark, n, until = "turn") {
   if (n <= 0) return(state)
   set_mark(state, subject, mark, get_mark(state, subject, mark) + n, until)
@@ -495,6 +503,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
   waiting <- get_mark(state, paste(squadron, mine$plane), "scramble assigned")
   ready <- max(0, min(if (transfer) mine$fuelled else min(mine$fuelled, mine$refitted), mine$count - mending) - waiting)
   if (mission %in% c("bomb", "strafe and bomb", "mine")) ready <- min(ready, mine$armed)
+  require_rule(whole_planes(count), "37.15", "Whole planes fly.")
   count <- count %||% ready
   require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", ready, "planes ready."))
   if (malta_raiding && !extra) {
@@ -564,6 +573,7 @@ fly_mission <- function(state, squadron, hex, mission = "bomb", count = NULL, co
     require_rule(aim != "coastal shipping", "41.34", "Axis coastal shipping cannot be bombed.")
     known <- c(if (mission != "strafe") bomb_targets, if (mission != "bomb") strafe_targets)
     require_rule(aim %in% known, if (mission == "strafe") "40.52" else "41.12", paste(aim, "is no kind of target for this mission."))
+    if (mission == "strafe and bomb") aim <- bombed_as(aim)
   }
   if (!is.null(aim) && mission %in% c("bomb", "strafe and bomb")) {
     if (aim == "fleet") require_rule(!night, "41.34", "The fleet is not bombed at night.")
@@ -945,7 +955,10 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   }
   night <- night || any(flight_mark(state, rows, "night") > 0)
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
-  if (night) require_rule(night_bombing_ok(target, spot$coastal %in% TRUE), if (target == "fleet") "41.34" else "41.37", paste("No night mission against", target))
+  if (night) {
+    require_rule(!regular_waits(state, hex), "41.44", paste("The regular missions over", hex, "are resolved first; planes that will not fly theirs go home (39.31)."))
+    require_rule(night_bombing_ok(target, spot$coastal %in% TRUE), if (target == "fleet") "41.34" else "41.37", paste("No night mission against", target))
+  }
   if (base_region(hex) == "Tripoli") require_rule(tripoli_target_ok(target), "41.81", "Only the port and grounded planes are bombed there.")
   city <- if (spot$place %in% "major city") fort_level(state, hex) else 0
   require_rule(bombing_allowed(target, city), "41.31", paste("The", target, "in", hex, "may not be bombed."))
@@ -1610,7 +1623,7 @@ reassign_planes <- function(state, from, to, count = 1) {
   require_rule(may_change_squadron(orphan, new$count, ready), "35.22", paste(to, "has half its planes or more, and", from, "has its ground support unit."))
   class <- c(fighter = "fighter", transport = "transport", bomber = "bomber", `dive-bomber` = "bomber", `flying boat` = "bomber")[plane_kind(new$plane)]
   require_rule(squadron_takes(new$nation, old$nation, unname(class), old$plane), "35.21", paste(to, "does not take", old$plane))
-  require_rule(count >= 1 && count <= old$count, "35.22", paste(from, "has", old$count, "planes."))
+  require_rule(count >= 1 && count <= old$count && whole_planes(count), "35.22", paste(from, "has", old$count, "planes."))
   held <- sum(state$planes$count[state$planes$squadron == to])
   most <- sum(squadron_capacity(new$nation, state$clock$turn))
   require_rule(held + count <= most, "35.23", paste(to, "holds", held, "planes and may have", most))
@@ -1671,7 +1684,7 @@ abort_mission <- function(state, squadron, count = NULL) {
                  paste(squadron, "cannot get away from the enemy fighters."))
   }
   count <- count %||% mine$count
-  require_rule(count >= 1 && count <= mine$count, "39.34", paste(squadron, "has", mine$count, "planes on this mission."))
+  require_rule(count >= 1 && count <= mine$count && whole_planes(count), "39.34", paste(squadron, "has", mine$count, "planes on this mission."))
   state$planes$count[row] <- mine$count - count
   state$planes <- filter(bind_rows(state$planes, mutate(mine, count = .env$count, mission = "aborted", armed = if (carries_load(mine)) 0 else aborted_arms(.data$armed, .env$mine$count, .env$count))), .data$count > 0)
   state$planes$armed <- pmin(state$planes$armed, state$planes$count)
@@ -1723,6 +1736,7 @@ assign_scramble <- function(state, squadron, count = NULL, night = FALSE, plane 
   mending <- get_mark(state, squadron, paste("repaired", state$clock$turn))
   aloft <- sum(state$planes$count[state$planes$squadron == squadron & !is.na(state$planes$mission)])
   ready <- min(min(mine$fuelled, mine$refitted, mine$count - mending) - held, squadron_capacity(mine$nation, state$clock$turn)[["ready"]] - aloft - scramblers(state, squadron))
+  require_rule(whole_planes(count), "37.15", "Whole planes fly.")
   count <- count %||% ready
   require_rule(count > 0 && count <= ready, "37.15", paste(squadron, "has", max(ready, 0), "planes ready."))
   set_mark(state, paste(squadron, mine$plane), "scramble assigned", held + count, "stage") |>

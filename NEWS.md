@@ -10,6 +10,15 @@
   the 21st Panzer Division (63.41). `setup_notation()` gives such an entry as `now`.
 * Every rule case that had a test of only a part of it has one of the rest.
 
+## Air missions and movement
+
+* `drop_bombs()` refuses a night mission over a hex while a regular mission there has still to bomb or strafe (41.44);
+  before, the regular one was lost.
+* `fly_mission()` with "strafe and bomb" takes the infantry, armor or convoy it strafes as the target of its bombs (41.12);
+  before, the bombs were refused over the target.
+* `fly_mission()`, `assign_scramble()`, `abort_mission()` and `reassign_planes()` take whole planes only (37.15).
+* `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
+
 ## Historical reenactment
 
 * The scripted player of `reenact_game()` finds its way round what is in it: it ranks the hexes in reach by the capability
@@ -46,6 +55,10 @@
 * `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
   (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
   move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
+* Open point F207 is read by the functions: under reading B the Axis holds, when the first step of a scenario game
+  is left, every rail hex west of its most easterly combat unit on the maps. In The Last Chance that is a connected
+  line of 129 hexes against 4 under reading A, so only under B can the Axis run trains from the start (54.41).
+
 * Open point F127 is read by the functions: under reading B anti-tank and anti-aircraft guns have no transport of
   their own. Their points count as towed guns, so a unit of them moves at the rate of the medium or heavy trucks
   that it or its formation has, and not at all without them. The facts derived from the units of a game are now
