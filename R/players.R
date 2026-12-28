@@ -797,7 +797,7 @@ random_orders <- list(
   motorize_supply_unit = function(state, side) {
     if (state$options$logistics) return(list())
     units <- supply_units(state, side)
-    pair <- pick_row(inner_join(select(filter(units, .data$motorization == 0), "name", "hex"), select(filter(convoy_units(state, side), .data$medium >= 30), "unit_id", "hex"),
+    pair <- pick_row(inner_join(select(filter(units, .data$motorization == 0), "name", "hex"), select(filter(convoy_units(state, side), .data$medium + .data$heavy >= 30), "unit_id", "hex"),
                                 by = "hex", relationship = "many-to-many"))
     map(seq_len(nrow(pair)), \(i) order_of("motorize_supply_unit", pair$name, pair$unit_id, 30))
   },

@@ -191,6 +191,11 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       if (length(orders) > 0) journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] <- (journal$defaults[["motorize_supply_unit, from the truck points in the hex"]] %||% 0) + length(orders)
       return(orders)
     }
+    if (action == "plan_abstract_convoy" && !state$options$logistics) {
+      orders <- supply_lanes(state)
+      if (length(orders) > 0) journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] <- (journal$defaults[["plan_abstract_convoy, Benghazi before Tripoli"]] %||% 0) + length(orders)
+      return(orders)
+    }
     if (action %in% silent_actions) return(list())
     orders <- random_player(state, action, side)
     if (length(orders) > 0) journal$defaults[[action]] <- (journal$defaults[[action]] %||% 0) + length(orders)
@@ -297,15 +302,34 @@ way_towards <- function(state, id, goal) {
   if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
   weight <- stack_points(state, me$hex, units = with_attached(state, id))
   why <- "finds no room in the hexes nearer (9.2)"
+  full <- character()
   for (target in head(nearer, 40)) {
     if (!stack_ok(state, target, weight)) next
     path <- cheapest_path(state$map, me$hex, target, points, foes, hostile, mover, state$weather, mines, cpa = cpa)
     if (is.null(path) || length(path) < 2 || (me$hex %in% zones && path[2] %in% hostile)) next
     aside <- if (mover[1] == "foot") character() else crowded_roads(state, id, path[-1])
     cost <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
-    if (!all(cost$allowed) || sum(cost$cp) > points) next
+    if (!all(cost$allowed) || sum(cost$cp) > points) {
+      full <- union(full, aside)
+      next
+    }
     if (can_run(state, id, sum(cost$cp))) return(list(path = path, off_road = aside))
     why <- if (state$options$logistics) "has no fuel for the way (49.1)" else "has no fuel for the way (32.3)"
+  }
+  # 9.33: where the road is full and the ground beside it closed or too dear, the formation goes round the full hexes,
+  # to the hex with the cheapest way left that it reaches so.
+  if (length(full) > 0) {
+    round <- reachable_hexes(state$map, me$hex, points, c(foes, full), hostile, mover, state$weather, mines, cpa = cpa)
+    for (target in head(intersect(nearer, round$hex), 40)) {
+      if (!stack_ok(state, target, weight)) next
+      path <- cheapest_path(state$map, me$hex, target, points, c(foes, full), hostile, mover, state$weather, mines, cpa = cpa)
+      if (is.null(path) || length(path) < 2 || (me$hex %in% zones && path[2] %in% hostile)) next
+      aside <- crowded_roads(state, id, path[-1])
+      cost <- path_cost(state$map, path, mover, state$weather, mines, cpa = cpa, off_road = aside)
+      if (!all(cost$allowed) || sum(cost$cp) > points) next
+      if (can_run(state, id, sum(cost$cp))) return(list(path = path, off_road = aside))
+      why <- if (state$options$logistics) "has no fuel for the way (49.1)" else "has no fuel for the way (32.3)"
+    }
   }
   list(why = why)
 }
@@ -371,6 +395,24 @@ leader_of <- function(state, name) {
   name
 }
 
+# 19.1: the units assigned to a formation that stand apart from it, not attached, go where the script sends the
+# formation; history moved the division, and the game holds some of its battalions and regiments as counters of their own.
+followers <- function(state, names) {
+  units <- state$units
+  apart <- which(units$active & is.na(units$attached_to) & !is.na(units$assigned_to) & !units$category %in% c("truck", "replacement", "sgsu") & !units$name %in% names)
+  led <- map_lgl(apart, \(row) {
+    over <- units$assigned_to[row]
+    for (level in 1:4) {
+      up <- match(over, units$unit_id)
+      if (is.na(up)) return(FALSE)
+      if (units$name[up] %in% names) return(units$active[up])
+      over <- coalesce(units$attached_to[up], units$assigned_to[up])
+    }
+    FALSE
+  })
+  units$name[apart[led]]
+}
+
 in_play <- function(state, names) {
   rows <- match(names, state$units$name)
   names[!is.na(rows) & state$units$active[rows] %in% TRUE]
@@ -387,6 +429,7 @@ script_orders <- function(state, journal, part, side) {
     names <- in_play(state, row_units(line))
     if (part == "assault") names <- names[1]
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
+    if (part == "move") names <- union(names, followers(state, names))
     for (name in names) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
       at <- state$units$hex[match(name, state$units$name)]
@@ -460,23 +503,41 @@ reenact_move <- function(state, line, unit, journal) {
   supply_comes(done$state, line, unit, id, way$path, journal)
 }
 
-# 32.32, 59.64: a supply unit moves with 30 motorization points, attached in the organization phase from truck points in
+# 32.61, 32.62: the Axis supply units of a game-turn sail three to a lane, with 20 motorization points. While no enemy
+# unit stands in Benghazi they go there first, where the truck points of Cyrenaica can take them on (32.32); from the
+# Tripoli box a supply unit comes to the map only by air, one a game-turn (32.37). History gives no order for it.
+supply_lanes <- function(state) {
+  sails <- state$clock$turn + 1
+  due <- get_mark(state, "axis", paste("supply units due", sails))
+  lanes <- filter(convoy_lanes(sails), .data$port != "Bizerta")
+  first <- lanes$port == "Benghazi" & !any(port_hexes("Benghazi") %in% active_units(state, "commonwealth")$hex)
+  orders <- list()
+  for (lane in lanes$lane[order(!first)]) {
+    part <- min(3, due)
+    due <- due - part
+    orders[[length(orders) + 1]] <- order_of("plan_abstract_convoy", lane, supply_units = part, motorization = 20)
+  }
+  orders
+}
+
+# 32.32, 59.63, 59.64: a supply unit moves with 30 motorization points, attached in the organization phase from truck points in
 # its hex. The points may come from several truck units; they are given only where the hex holds enough to make a supply
 # unit move. History gives no order for it; without it the supply units stay where the game sets them up.
 supply_trucks <- function(state, side) {
   need <- supply_unit_limits("supply unit")$motorization
   units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", .data$motorization < need)
-  trucks <- filter(convoy_units(state, side), .data$medium > 0, .data$hex %in% units$hex)
+  trucks <- filter(convoy_units(state, side), .data$medium + .data$heavy > 0, .data$hex %in% units$hex)
+  trucks$points <- trucks$medium + trucks$heavy
   orders <- list()
   for (i in seq_len(nrow(units))) {
-    here <- which(trucks$hex == units$hex[i] & trucks$medium > 0)
+    here <- which(trucks$hex == units$hex[i] & trucks$points > 0)
     lacking <- need - units$motorization[i]
-    if (sum(trucks$medium[here]) < lacking) next
+    if (sum(trucks$points[here]) < lacking) next
     for (row in here) {
-      given <- min(trucks$medium[row], lacking)
+      given <- min(trucks$points[row], lacking)
       if (given <= 0) break
       orders[[length(orders) + 1]] <- order_of("motorize_supply_unit", units$name[i], trucks$unit_id[row], given)
-      trucks$medium[row] <- trucks$medium[row] - given
+      trucks$points[row] <- trucks$points[row] - given
       lacking <- lacking - given
     }
   }

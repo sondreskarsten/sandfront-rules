@@ -360,7 +360,9 @@ capture_in_hex <- function(state, ids, hex) {
 #' `motorize_supply_unit()` attaches motorization points of a truck counter in the
 #' hex to a supply unit, or detaches them with a negative number, in the
 #' organization phase (32.32): 30 carry a supply unit, 6 a dummy and 50 a depot
-#' (47.31). Motorization points stand in for truck points and count as medium
+#' (47.31). Each medium and each heavy truck point of the counter is one
+#' (59.63); medium points are taken first, and points given back return as
+#' medium ones. Motorization points stand in for truck points and count as medium
 #' trucks (32.5, 32.51, 32.52, 32.53); they do not break down (32.55), are lost
 #' with their unit (32.56) and, with the air game, are strafed and bombed as
 #' trucks (47.5, 47.51, 47.52, 47.53).
@@ -437,9 +439,11 @@ motorize_supply_unit <- function(state, supply_unit, convoy, points = 30) {
   trucks <- unit_of(state, convoy)
   require_rule(trucks$hex == mine$hex && trucks$side == mine$side, "32.32", "Motorization points and supply unit must be in one hex.")
   held <- get_mark(state, supply_unit, "motorization")
-  require_rule(trucks$medium - points >= 0 && held + points >= 0, "32.32", "There are not that many motorization points.")
+  require_rule(trucks$medium + trucks$heavy - points >= 0 && held + points >= 0, "32.32", "There are not that many motorization points.")
+  # 59.63: each medium and each heavy truck point is a motorization point; medium points are taken first.
+  medium <- min(points, trucks$medium)
   state |>
-    set_units(trucks$unit_id, medium = trucks$medium - points) |>
+    set_units(trucks$unit_id, medium = trucks$medium - medium, heavy = trucks$heavy - (points - medium)) |>
     set_mark(supply_unit, "motorization", held + points, "game") |>
     note("32.32", supply_unit, " has ", held + points, " motorization points")
 }

@@ -61,7 +61,9 @@ and air (32.31).
 \code{motorize_supply_unit()} attaches motorization points of a truck counter in the
 hex to a supply unit, or detaches them with a negative number, in the
 organization phase (32.32): 30 carry a supply unit, 6 a dummy and 50 a depot
-(47.31). Motorization points stand in for truck points and count as medium
+(47.31). Each medium and each heavy truck point of the counter is one
+(59.63); medium points are taken first, and points given back return as
+medium ones. Motorization points stand in for truck points and count as medium
 trucks (32.5, 32.51, 32.52, 32.53); they do not break down (32.55), are lost
 with their unit (32.56) and, with the air game, are strafed and bombed as
 trucks (47.5, 47.51, 47.52, 47.53).
