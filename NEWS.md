@@ -81,6 +81,10 @@
 
 ## Rule corrections and new rule functions
 
+* Open point F136 is read by the functions: under reading B the Axis player names with the new `rommel_returns_to()`
+  the Axis unit to which Rommel returns from Germany; without a choice, and under reading A, he returns to the hex
+  he left (31.0).
+
 * Open point F118 is read by the functions: under reading B the vulnerability points that forward guns lose in a
   close assault (15.84) are part of the raw points lost, so the other units absorb only what is left of them; under
   A, the default, the guns lose them on top.

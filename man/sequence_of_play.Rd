@@ -7,6 +7,7 @@
 \alias{advance_to}
 \alias{choose_player_a}
 \alias{repeat_movement}
+\alias{rommel_returns_to}
 \title{Sequence of play}
 \usage{
 sequence_of_play(logistics = FALSE, air = FALSE)
@@ -20,6 +21,8 @@ advance_to(state, key = "movement", side = NULL)
 choose_player_a(state, player_a = "commonwealth")
 
 repeat_movement(state)
+
+rommel_returns_to(state, unit)
 }
 \arguments{
 \item{logistics, air}{Whether these games are played.}
@@ -47,6 +50,8 @@ assault segment without having attacked as they had to (10.36), as in
 \item{side}{Side, or for \code{advance_to()} the phasing side to stop at.}
 
 \item{player_a}{Side that plays first.}
+
+\item{unit}{A unit of the Axis on the maps, by name or number.}
 }
 \value{
 A tibble or a game.
@@ -68,7 +73,9 @@ stage, and the holder is player A unless \code{\link[=choose_player_a]{choose_pl
 the Axis player rolls two dice: on a 12 Rommel is in Germany, the counter is
 off the maps for the game-turn and the Axis rating is 3; he is back in the
 hex he left at the start of the next game-turn, before the dice are rolled
-again (31.0, ruling F136). On leaving the breakdown segment every unit of
+again (31.0, ruling F136). Under reading B of F136 the Axis player may name
+another Axis unit with \code{rommel_returns_to()} while Rommel is away, and he
+comes back in the hex of that unit. On leaving the breakdown segment every unit of
 both sides that owes a breakdown check gets it (21.24, 21.26; segment 2 of
 the movement and combat phase in 5.2, 33.0 and 48.0). A sandstorm undoes a
 fifth of the refits on the airfields it covers as soon as the weather is
