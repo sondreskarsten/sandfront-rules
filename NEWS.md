@@ -49,7 +49,8 @@
   stays (8.96, 8.98), and bring two points more than it lacks against breakdown (21.0); a formation that is due makes a forced
   march when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
   an assault stays out of it, where the whole assault was refused before (8.17); a formation beside a town that only lorries of the
-  enemy hold goes round it, captures them and enters (10.29); a unit with a march of its own is detached
+  enemy hold goes round it, captures them and enters (10.29); units that find no room beside a place clear and take the unguarded
+  supply units that feed its garrison (32.13, 32.16); a formation with a long way ahead keeps the fuel for two marches (32.24); a unit with a march of its own is detached
   from its formation (19.12, 19.43), and one that is slower than its formation joins it only near the goal (6.15); marches come
   before approaches, the longest first (9.31, 9.33).
 * A script has a new action `bombard`: the ships of the row stay in port until its stage, sail to the target and

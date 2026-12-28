@@ -270,7 +270,7 @@ reenact_order <- function(state, row = 1, unit = NULL, part = "move", journal = 
   journal$event <- row
   on.exit(journal$event <- NULL)
   switch(part, move = reenact_move(state, line, unit, journal), assault = reenact_assault(state, line, journal), barrage = reenact_barrage(state, line, unit, journal),
-         bombard = reenact_bombard(state, line, unit, journal))
+         bombard = reenact_bombard(state, line, unit, journal), store = reenact_store(state, line, unit, journal))
 }
 
 # 59.43, 59.66: the truck points that the set-up leaves to the player go where the script puts them, and each 30 of them start
@@ -596,7 +596,12 @@ script_orders <- function(state, journal, part, side) {
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
     if (part == "move" && line$action == "move") names <- names[map_lgl(names, \(name) leader_of(state, name) == name || !leader_of(state, name) %in% names)]
     behind <- if (part == "move") setdiff(followers(state, names), unlist(map(seq_len(nrow(rows)), \(j) row_units(rows[j, ])))) else character()
-    for (name in c(names, behind)) {
+    spare <- if (side == "commonwealth" && line$action %in% c("move", "assault") && part %in% c("move", "assault")) beside_store(state, line, goal, held = part == "assault")
+    if (part == "assault") spare <- head(spare, 1)
+    for (name in spare[!map_chr(spare, \(name) ask_key(state, line$id, name, "store")) %in% journal$asked]) {
+      orders[[length(orders) + 1]] <- order_of("reenact_order", line$id, name, "store", journal)
+    }
+    for (name in setdiff(c(names, behind), if (part == "move") spare)) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
       at <- state$units$hex[match(name, state$units$name)]
       if (part == "move" && side == "commonwealth" && !state$options$logistics) {
@@ -612,6 +617,52 @@ script_orders <- function(state, journal, part, side) {
     }
   }
   orders
+}
+
+# 32.13, 32.16: supply units of the enemy near the place feed its garrison, and a combat unit that enters their hex captures them. The units
+# of a formation that find no room beside the place see to those that no combat unit guards. Lorries and replacement points that stand
+# with them are attacked first (8.13, 20.42).
+beside_store <- function(state, line, goal, held) {
+  free <- setdiff(followers(state, in_play(state, row_units(line))), NA_character_)
+  at <- state$units$hex[match(free, state$units$name)]
+  free <- free[on_map(at)]
+  free[!is.na(map_chr(free, \(name) store_hex(state, name, goal, held)))]
+}
+
+store_hex <- function(state, name, goal, held) {
+  me <- state$units[match(name, state$units$name), ]
+  if (hex_distance(me$hex, goal) > 3 || me$category != "infantry") return(NA_character_)
+  stores <- unique(state$supplies$hex[which(state$supplies$side != me$side & state$supplies$kind == "supply unit" & state$supplies$ammunition > 0)])
+  stores <- setdiff(intersect(stores, hex_neighbours(me$hex)), c(goal, combat_units(state, other_side(me$side))$hex))
+  stores <- stores[(stores %in% active_units(state, other_side(me$side))$hex) == held]
+  stores[1]
+}
+
+reenact_store <- function(state, line, unit, journal) {
+  goal <- place_hex(journal, line$target, state)
+  attack <- current_step(state)$key == "assault"
+  hex <- store_hex(state, unit, goal, attack)
+  if (is.na(hex)) return(state)
+  order <- order_of("move_unit", find_unit(state, unit), c(unit_of(state, unit)$hex, hex))
+  if (attack) {
+    near <- beside_store(state, line, goal, TRUE)
+    near <- find_unit(state, near[map_chr(near, \(name) store_hex(state, name, goal, TRUE)) == hex])
+    near <- near[map_lgl(near, \(id) may_fight(state, id, assault = TRUE))]
+    order <- order_of("close_assault", near, hex)
+    if (journal$dice == "scripted") {
+      foes <- active_units(state, other_side(line$side))
+      found <- search_assault(state, near, hex, "taken", foes$unit_id[foes$hex == hex], journal)
+      order$arguments <- c(order$arguments, list(attacker_roll = found$rolls[["attacker"]], defender_roll = found$rolls[["defender"]],
+                                                 morale_rolls = unname(found$rolls[c("attacker_morale", "defender_morale")])))
+      charts <- c(attacker = "15.79 attacker", defender = "15.79 defender", attacker_morale = "17.4 attacker", defender_morale = "17.4 defender")
+      for (die in names(charts)) note_override(journal, played_at(state), line, paste("supply units in", hex), charts[[die]], found$rolls[[die]], found$best$class, found$best$class != "held", found$tried)
+    }
+  }
+  done <- carry_out(state, order)
+  note_order(journal, state, line, unit, order$action, if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
+             paste("the supply units in", hex, "that feed", goal))
+  require_rule(is.na(done$case), done$case, done$why)
+  done$state
 }
 
 open_rows <- function(journal, state) {
@@ -786,6 +837,7 @@ script_trucks <- function(state, journal) {
   movers$short <- ceiling(map_dbl(movers$unit_id, \(id) trucks_lacking(state, id)))
   # 21.0: truck points break down on the way, and one point too few puts the whole formation on foot; two go along for that on a long march.
   movers$lack <- movers$short + 2 * (movers$far > 20)
+  distant <- movers$unit_id[movers$far > 20]
   foot <- filter(state$units, .data$active, .data$side == "commonwealth", .data$category == "infantry", on_map(.data$hex), .data$light + .data$medium + .data$heavy == 0)
   foot <- foot[historically_motorized(foot), ]
   first <- tibble(name = foot$name, goal = foot$hex, unit_id = foot$unit_id, hex = foot$hex, far = rep(0, nrow(foot)),
@@ -807,7 +859,7 @@ script_trucks <- function(state, journal) {
   givers <- filter(active_units(state, "commonwealth"), on_map(.data$hex), is.na(.data$attached_to), .data$category != "truck", .data$medium > 0, .data$cohesion > -5)
   # 59.66: motorization points that still carry the starting supplies of their unit are not detached.
   givers <- givers[get_mark(state, givers$unit_id, "starting ammunition") + get_mark(state, givers$unit_id, "starting fuel") == 0, ]
-  givers$medium <- pmin(givers$medium, floor(-map_dbl(givers$unit_id, \(id) trucks_lacking(state, id))))
+  givers$medium <- pmin(givers$medium, floor(-map_dbl(givers$unit_id, \(id) trucks_lacking(state, id))) - 2 * (givers$unit_id %in% distant))
   # 8.97: the battalions of a formation that stays where it is lend their points as well, but only to a formation in their hex.
   busy <- c(movers$name, script_movers(state, journal, soon = 12)$name)
   lenders <- filter(active_units(state, "commonwealth"), on_map(.data$hex), .data$category == "infantry", .data$medium > 0, .data$hex %in% movers$hex[movers$short > 0])
@@ -818,7 +870,7 @@ script_trucks <- function(state, journal) {
   barred <- FALSE
   without <- integer()
   for (i in seq_len(nrow(movers))) {
-    here <- which(sources$hex == movers$hex[i] & sources$medium > 0)
+    here <- which(sources$hex == movers$hex[i] & sources$medium > 0 & sources$unit_id != movers$unit_id[i])
     lacking <- movers$lack[i]
     if (movers$far[i] == 0 && sum(sources$medium[here]) > 0) lacking <- min(lacking, sum(sources$medium[here]))
     if (sum(sources$medium[here]) < max(1, min(lacking, movers$short[i])) || barred && movers$far[i] > 0) {
