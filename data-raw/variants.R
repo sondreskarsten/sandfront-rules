@@ -28,7 +28,9 @@ version_overlays <- tribble(
   "vassal-2.1.0", "box_flak", "Tripoli", "points", "25", "26", "vassal-2.1.0", "main map, Tripoli box",
   "vassal-2.1.0", "port_start", "Tobruk 1", "level", "5", "2", "vassal-2.1.0", "set-up of the Italian campaign",
   "vassal-2.1.0", "set_up", "3 commonwealth 11", "at", "C3522", "C3532", "vassal-2.1.0", "set-up of Operation Crusader, 2nd South African Division",
-  "vassal-2.1.0", "sgsu_cpa", "USAAF", "cpa", "25", "30", "vassal-2.1.0", "counters of the ground support units 66, 82 and 451 USAAF"
+  "vassal-2.1.0", "sgsu_cpa", "USAAF", "cpa", "25", "30", "vassal-2.1.0", "counters of the ground support units 66, 82 and 451 USAAF",
+  "vassal-2.1.0", "track_events", "Selby Force disbanded", "stage", "2", "3", "vassal-2.1.0", "game track, box of game-turn 21",
+  "vassal-2.1.0", "training_box", "axis", "box", "Gabes", "Tripoli", "vassal-2.1.0", "training symbol among the off-map boxes"
 )
 
 points <- filter(open_points, !is.na(question))

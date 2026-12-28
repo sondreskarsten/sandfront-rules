@@ -383,7 +383,7 @@ train_replacements <- function(state) {
   city <- filter(state$map$hexes, .data$place %in% "major city")$hex
   rows <- which(state$units$active & state$units$category == "replacement")
   placed <- map_lgl(rows, \(row) {
-    if (state$units$side[row] == "axis") state$units$hex[row] %in% c("Tripoli", city) else in_training_place(state, state$units$hex[row])
+    if (state$units$side[row] == "axis") state$units$hex[row] %in% c(tab("training_box")$box, city) else in_training_place(state, state$units$hex[row])
   })
   rows <- rows[placed]
   commandos <- filter(state$units, .data$active, !is.na(commando_kind(.data$name)), .data$hex %in% c("Alexandria", port_hexes("Alexandria")))
