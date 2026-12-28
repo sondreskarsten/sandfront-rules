@@ -59,7 +59,7 @@ test_that("59.11: a stage of the reenactment passes every order through the rule
   expect_true(played$run$ok)
   expect_equal(played$run$stages, 1)
   expect_true(all(played$orders$result %in% c("played", "refused", "no order")))
-  expect_true(all(played$orders$action == "move_unit"))
+  expect_true(all(played$orders$action %in% c("move_unit", "off_map_move", "move_supply_unit")))
   expect_gt(sum(played$orders$result == "played"), 0)
   expect_equal(nrow(played$measures), 1)
   expect_true(all(played$run$game$log$case %in% c(rules$id, names(charts), sentences$rule_id) | sub("\\.0$", "", played$run$game$log$case) %in% as.character(rules$section)))
@@ -119,4 +119,34 @@ test_that("8.83, 59.2: a unit named in an assault moves with its headquarters, a
   expect_equal(journal$orders[[1]]$action, "off_map_move")
   expect_equal(journal$orders[[1]]$result, "played")
   expect_match(unit_of(moved, "2nd CCNN Div HQ")$hex, "^in transit from Tripoli to Nofilia$")
+})
+
+test_that("8.3: the way left to a goal is counted in capability points along the cheapest way, and in hexes farther off", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("1 March", "Commonwealth", "C2002", strength_of("m", 2, "Commonwealth")) |>
+    advance_to("movement", "commonwealth")
+  near <- reachable_hexes(game$map, "C2009", 8, mover = "motorized", weather = game$weather, cpa = 4)
+  near <- near[near$hex != "C2009", ]
+  far <- setdiff(game$map$hexes$hex, c(near$hex, "C2009"))[1]
+  left <- way_left(game, "C2009", c(near$hex, far), character(), "motorized", NULL, 4)
+  expect_equal(left[seq_len(nrow(near))], near$cp)
+  expect_equal(left[nrow(near) + 1], 1000 + hex_distance(far, "C2009"))
+  held <- near$hex[1]
+  round <- way_left(game, "C2009", near$hex[-1], held, "motorized", NULL, 4)
+  expect_true(all(round >= near$cp[-1]))
+})
+
+test_that("10.29: a headquarters that brings combat units may be shown a hex in an enemy zone of control", {
+  skip_on_cran()
+  game <- scenario_game(history_script()$scenario, printed_map()) |> advance_to("movement", "commonwealth")
+  id <- find_unit(game, "7th Armored Div HQ")
+  here <- unit_of(game, id)$hex
+  ring <- game$map$hexes$hex[hex_distance(game$map$hexes$hex, rep(here, nrow(game$map$hexes))) == 2]
+  foe <- find_unit(game, "64th Catanzaro Div HQ")
+  shown <- map_lgl(ring, \(there) {
+    set <- set_units(game, with_attached(game, foe), hex = there)
+    between <- intersect(intersect(hex_neighbours(here), hex_neighbours(there)), controlled_hexes(set, "axis"))
+    length(between) > 0 && any(between %in% legal_moves(set, id)$hex)
+  })
+  expect_true(any(shown))
 })

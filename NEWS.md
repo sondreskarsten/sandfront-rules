@@ -2,6 +2,17 @@
 
 ## Historical reenactment
 
+* The scripted player of `reenact_game()` finds its way round what is in it: it ranks the hexes in reach by the capability
+  points of the cheapest way left to the goal (8.3), where before it took the hex nearest in a straight line and stood
+  still when none was nearer. Supply units go to a formation of the script that has no ammunition in reach as well as to
+  one without fuel (32.21), and a formation that would end its way without either takes a supply unit along from its hex
+  (32.33). In the script the 2nd Blackshirt Division marches from the Tripoli box from the first stage (set-up 60.31,
+  read on printed p. 27) and a supply unit at Benghazi has trucks to meet it (60.33); the assaults on Nibeiwa, Tummar
+  and Sidi Barrani, made by the same tanks on 9 and 10 December (Playfair XIV pp. 266 to 270), take the three stages of
+  the week in that order, as a unit assaults once in a stage. With fixed dice 32 of the 39 rows are now carried out:
+  Nibeiwa is taken, Tummar and Sidi Barrani are destroyed and the Blackshirt division is at Halfaya. The assault east of
+  Buq Buq is still refused: 7th Armoured Division stands next to it without ammunition in reach (32.21), and a supply
+  unit alone may not follow into the enemy zone of control (10.29).
 * The scripted player of `reenact_game()` approaches within the rules it met: a formation stops in an enemy zone of control
   only where it is going, as it may not go on from there to another hex of a zone (10.2); a brigade or regiment named in an
   assault or barrage moves with the headquarters it is attached to; and a unit in a box off the map is ordered to the map
@@ -22,6 +33,9 @@
 
 ## Rule corrections and new rule functions
 
+* `legal_moves()` no longer bars a headquarters that brings combat units with it from every enemy zone of control
+  (10.29). `move_unit()` already took such a formation for what it is, so the list of moves left out hexes that the
+  move itself allows, and a division that moves under its headquarters was never shown a hex next to the enemy.
 * A version of the game can now differ from the print in a cell of a table, not only in a reading. `version_overlays`
   lists such cells with the value of the print that each replaces, and the functions read the table through one
   accessor that lays the cells of the version of the game over the base; it stops when the print value named is no

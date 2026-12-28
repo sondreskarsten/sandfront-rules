@@ -249,7 +249,7 @@ place_hex <- function(journal, place, state = NULL) {
   if (is.na(listed)) hexes_of(place)[1] else listed
 }
 
-# The way of a formation towards a hex: the hex in reach that is nearest to it and has room (9.2), by the cheapest path;
+# The way of a formation towards a hex: the hex in reach with the cheapest way left to it (way_left) and room (9.2), by the cheapest path;
 # a headquarters leads its units into an enemy zone of control as any unit may (10.2). It stops in an enemy zone of
 # control only where it is going, as it could not go on from there to another hex of a zone (10.2).
 way_towards <- function(state, id, goal) {
@@ -267,11 +267,12 @@ way_towards <- function(state, id, goal) {
   open <- !reach$hex %in% hostile | far <= (goal %in% foes)
   reach <- reach[open, ]
   far <- far[open]
-  nearer <- reach$hex[order(far, reach$cp)][sort(far) < hex_distance(me$hex, goal)]
-  if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
-  weight <- stack_points(state, me$hex, units = with_attached(state, id))
   mover <- step_movers(state, id)
   mines <- minefields_for(state, me$side)
+  left <- way_left(state, goal, c(me$hex, reach$hex), setdiff(foes, goal), mover, mines, cpa)
+  nearer <- reach$hex[order(left[-1], reach$cp)][sort(left[-1]) < left[1]]
+  if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
+  weight <- stack_points(state, me$hex, units = with_attached(state, id))
   why <- "finds no room in the hexes nearer (9.2)"
   for (target in head(nearer, 40)) {
     if (!stack_ok(state, target, weight)) next
@@ -286,15 +287,29 @@ way_towards <- function(state, id, goal) {
   list(why = why)
 }
 
-# 32.16, 32.33: a supply unit that may move goes towards the nearest unit of an open row that has no fuel in reach, and
-# when all have fuel towards the nearest that is more than two hexes away. History gives no order for it; without it the
-# script stops for want of fuel.
+# 8.3: how far each hex is from the goal, in capability points along the cheapest way where one is found within two
+# moves of the goal, so that a formation goes round an escarpment or a held hex. Farther off it is the distance in hexes.
+way_left <- function(state, goal, hexes, foes, mover, mines, cpa) {
+  key <- paste(state$clock$turn, state$clock$stage, goal, paste(mover, collapse = "+"), cpa, paste(sort(foes), collapse = " "))
+  if (!identical(route_box$key, key)) {
+    route_box$key <- key
+    route_box$cost <- spread(state$map, goal, 2 * cpa, NULL, foes, character(), mover = mover, weather = state$weather, minefields = mines, cpa = cpa)$cost
+  }
+  found <- unname(route_box$cost[hexes])
+  if_else(is.na(found), 1000 + hex_distance(hexes, rep(goal, length(hexes))), found)
+}
+
+route_box <- new.env(parent = emptyenv())
+
+# 32.16, 32.33: a supply unit that may move goes towards the nearest unit of an open row that has no fuel or no
+# ammunition in reach (32.21), and when all have both towards the nearest that is more than two hexes away. History
+# gives no order for it; without it the script stops for want of fuel.
 supply_follows <- function(state, journal, side) {
   rows <- journal$script[journal$script$status == "open" & journal$script$side == side & journal$script$action != "weather", ]
   names <- in_play(state, unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ]))))
   ids <- find_unit(state, names)
   ids <- ids[on_map(state$units$hex[match(ids, state$units$unit_id)])]
-  needy <- unique(state$units$hex[match(ids[!map_lgl(ids, \(id) in_supply(state, id, fuel = 1))], state$units$unit_id)])
+  needy <- unique(state$units$hex[match(ids[!map_lgl(ids, \(id) in_supply(state, id, ammunition = 1, fuel = 1))], state$units$unit_id)])
   units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", on_map(.data$hex))
   units <- units[units$motorization >= supply_unit_limits("supply unit")$motorization & get_mark(state, units$name, "moved in") == 0, ]
   if (length(needy) == 0) {
@@ -416,7 +431,22 @@ reenact_move <- function(state, line, unit, journal) {
   note_order(journal, state, line, unit, "move_unit", if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
              paste(way$path[1], "to", tail(way$path, 1), "for", goal))
   require_rule(is.na(done$case), done$case, done$why)
-  done$state
+  supply_comes(done$state, line, unit, id, way$path, journal)
+}
+
+# 32.33: in the movement phase a supply unit may go with a combat unit that it starts and ends with. A formation of the
+# script that would stand without ammunition or fuel in reach at the end of its way (32.21) takes one along, when the hex
+# it leaves keeps another or keeps no combat unit. History gives no order for it.
+supply_comes <- function(state, line, unit, id, path, journal) {
+  if (state$options$logistics || !abstract_supply_on(state) || in_supply(state, id, ammunition = 1, fuel = 1)) return(state)
+  side <- unit_of(state, id)$side
+  here <- filter(supply_units(state, side, path[1]), .data$kind == "supply unit")
+  free <- here[here$motorization >= supply_unit_limits("supply unit")$motorization & get_mark(state, here$name, "moved in") %in% c(0, 1), ]
+  if (nrow(free) == 0 || nrow(here) < 2 && path[1] %in% combat_units(state, side)$hex) return(state)
+  done <- carry_out(state, order_of("move_supply_unit", free$name[1], path, with = id))
+  note_order(journal, state, line, unit, "move_supply_unit", if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
+             paste(free$name[1], "with", unit, "to", tail(path, 1)))
+  if (is.na(done$case)) done$state else state
 }
 
 assault_outcome <- function(before, after, hex, attackers, defenders) {
