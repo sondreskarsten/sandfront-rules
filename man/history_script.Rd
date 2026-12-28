@@ -163,11 +163,11 @@ played <- reenact_game(stages = 1)
 played$orders
 played$measures
 
-# One order of the script, given by hand at the start of the game. Outside the
-# movement segment the unit has no hex to go to, and the journal says so
+# One order of the script, given by hand in the first movement segment of the
+# Axis; the journal says what became of it
 journal <- reenactment_journal(script, dice = "live")
 player <- history_player(script, journal)
-start <- reenact_game(stages = 0)$run$game
+start <- advance_to(reenact_game(stages = 0)$run$game, "movement", "axis")
 tried <- reenact_order(start, row = 1, unit = "1st Libyan Infantry HQ", part = "move",
   journal = journal)
 journal$orders[[1]][, c("step", "unit", "target", "result", "detail")]
