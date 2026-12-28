@@ -22,6 +22,11 @@
 
 ## Rule corrections and new rule functions
 
+* Open point F127 is read by the functions: under reading B anti-tank and anti-aircraft guns have no transport of
+  their own. Their points count as towed guns, so a unit of them moves at the rate of the medium or heavy trucks
+  that it or its formation has, and not at all without them. The facts derived from the units of a game are now
+  kept apart for each set of rulings as well as for each version.
+
 * Two more cells of the Vassal version are played: its game track disbands the Selby Force in the second stage of
   game-turn 21 (print: third), and its map has the Axis training symbol in the Gabes box and none in the Tripoli box
   (print: Tripoli). Not brought: the squadron withdrawal the module's track shows in game-turn 12 and lacks in 35
