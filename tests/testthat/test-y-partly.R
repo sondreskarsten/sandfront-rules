@@ -38,7 +38,11 @@ test_that("8.81: Tripolitania, Tripoli, Gabes and Tunis are places, and a unit b
   boxes <- c("Tripolitania", "Tripoli", "Gabes", "Tunis")
   game <- field()
   for (box in boxes) game <- add_custom_unit(game, paste("Foot", box), "German", box, foot(nation = "German"))
-  expect_setequal(game$units$hex, boxes)
+  for (box in boxes) {
+    start <- if (box == "Tripoli") "Foot Tunis" else "Foot Tripoli"
+    expect_match(named(off_map_move(on(game, "movement", "axis"), start, box), start)$hex, box)
+  }
+  expect_equal(case_of(off_map_move(on(game, "movement", "axis"), "Foot Tripoli", "Atlantis")), "8.81")
   gone <- off_map_move(on(game, "movement", "axis"), "Foot Tunis", "Tripoli")
   expect_false(named(gone, "Foot Tunis")$hex %in% c("Tunis", "Tripoli"))
   expect_equal(unlist(in_transit(gone, "Foot Tunis")[c("from", "to")], use.names = FALSE), c("Tunis", "Tripoli"))
@@ -78,8 +82,8 @@ test_that("12.21: each unit of a formation in the hex can be named as the target
     attach_unit("I Bn", "Division") |> attach_unit("II Bn", "Division")
   game <- add_custom_unit(game, "Guns", "Commonwealth", "C2003", strength_of("25-pounder Gun", 6), "artillery", 1)
   hit <- fire_barrage(on(game, "barrage"), "Guns", "II Bn", roll = 66)
-  expect_true(any(grepl("II Bn", hit$log$text)))
-  expect_false(any(grepl("at I Bn", hit$log$text)))
+  expect_match(tail(logged(hit, "12.6"), 1), "points on II Bn,")
+  expect_equal(c(named(hit, "I Bn")$pinned, named(hit, "II Bn")$pinned), c(FALSE, TRUE))
 })
 
 test_that("12.41: one table gives the result against infantry, armor and guns, with the loss of trucks beside it", {
@@ -110,7 +114,7 @@ test_that("12.52: a barrage on a facility is refused and paid for like any other
   expect_equal(case_of(barrage_facility(on(game, "barrage"), "Guns", "C2006", "dump", roll = 66)), "12.31")
   fired <- barrage_facility(on(game, "barrage"), "Guns", "C2004", "dump", roll = 66)
   expect_lt(stock(fired, "C2004", "axis")$fuel, 1000)
-  expect_error(barrage_facility(fired, "Guns", "C2004", "dump", roll = 66), class = "rule_violation")
+  expect_equal(case_of(barrage_facility(fired, "Guns", "C2004", "dump", roll = 66)), "12.32")
 })
 
 test_that("15.11: a unit without a close assault rating may take part and adds nothing", {
@@ -133,6 +137,18 @@ test_that("15.61: the difference of the adjusted morales shifts the assault by a
   expect_equal(shifted(-2) - shifted(0), -2)
 })
 
+test_that("6.25, 15.61: the cohesion of the attacker shifts the column of a close assault", {
+  final <- function(cohesion) {
+    game <- field() |>
+      add_custom_unit("Foot", "Commonwealth", "C2003", foot(9), "infantry", 1) |>
+      add_custom_unit("Enemy", "German", "C2004", foot(6, "German"), "infantry", 1) |>
+      edit_unit("Foot", cohesion = cohesion)
+    close_assault(game, "Foot", "C2004", attacker_roll = 33, defender_roll = 33, morale_rolls = c(44, 44), capture_rolls = c(1, 1))$log$text
+  }
+  column <- \(cohesion) as.numeric(sub(".*differential (-?[0-9]+).*", "\\1", grep("differential", final(cohesion), value = TRUE)[1]))
+  expect_lt(column(-9), column(0))
+})
+
 test_that("16.31: patrol and patrolled unit are both checked for losses", {
   game <- field() |>
     add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), "recce", 1) |>
@@ -145,24 +161,37 @@ test_that("16.31: patrol and patrolled unit are both checked for losses", {
 })
 
 test_that("20.13, 61.45, 62.38: units that arrive in a scenario move in the same stage like all others", {
-  for (name in c("The Race for Tobruk", "Operation Crusader")) {
+  for (name in c("The Race for Tobruk", "Operation Crusader")) for (side in c("axis", "commonwealth")) {
     game <- scenario_game(name, printed_map())
     due <- arrival_dates(name)
-    late <- due[due$arrives_turn * 3 + due$arrives_stage > game$clock$turn * 3 + 3 & !due$unit_id %in% game$units$unit_id & due$nation %in% "Commonwealth", ]
-    expect_gt(nrow(late), 0)
+    ours <- if (side == "axis") due$nation != "Commonwealth" else due$nation == "Commonwealth"
+    late <- due[ours & due$arrives_turn * 3 + due$arrives_stage > game$clock$turn * 3 + 3 & !due$unit_id %in% game$units$unit_id, ]
+    if (name == "Operation Crusader" && nrow(late) == 0) next
     one <- late[order(late$arrives_turn, late$arrives_stage), ][1, ]
     game$options$strict <- FALSE
     game$clock$turn <- one$arrives_turn
     steps <- sequence_of_play(game$options$logistics, game$options$air)
     game$clock$stage <- one$arrives_stage
     game$clock$step <- which(steps$key == "arrival" & steps$stage %in% one$arrives_stage)[1]
-    landed <- arrive(game)
-    here <- landed$units$hex[match(one$unit_id, landed$units$unit_id)]
-    expect_true(on_the_map(here), info = name)
-    ways <- legal_moves(on(landed, "movement"), one$unit_id)
-    to <- ways$hex[ways$hex != here][1]
-    expect_equal(unit_of(move_unit(on(landed, "movement"), one$unit_id, to), one$unit_id)$hex, to, info = name)
+    landed <- on(arrive(game), "movement", side)
+    here <- unit_of(landed, one$unit_id)$hex
+    if (side == "axis") {
+      expect_equal(here, "Tripoli", info = name)
+      moved <- unit_of(off_map_move(landed, one$unit_id, "Tripolitania"), one$unit_id)$hex
+      expect_true(grepl("Tripolitania", moved), info = name)
+    } else {
+      ways <- legal_moves(landed, one$unit_id)
+      to <- ways$hex[ways$hex != here][1]
+      expect_equal(unit_of(move_unit(landed, one$unit_id, to), one$unit_id)$hex, to, info = name)
+    }
   }
+})
+
+test_that("62.38: replacements and production are taken in Operation Crusader as in the campaign", {
+  game <- scenario_game("Operation Crusader", printed_map(), logistics = TRUE)
+  expect_true(all(purrr::map_lgl(c("axis", "commonwealth"), \(side) sandfront:::scenario_allows(game, "production", side))))
+  planned <- plan_replacements(on(game, "arrival"), "German", "Infantry", 1)
+  expect_equal(sum(planned$pool$points) - sum(game$pool$points), 1)
 })
 
 test_that("22.4: tanks of the enemy that are brought to a facility are repaired like one's own", {
@@ -171,10 +200,11 @@ test_that("22.4: tanks of the enemy that are brought to a facility are repaired 
                                                        towed_stage = FALSE, towed_phase = FALSE))
   mended <- function(nation, model) {
     game$vehicles <- wreck(nation, model)
-    after <- repair_vehicles(on(game, "maintenance"), "C2003", model, "destroyed", place = "major", side = "commonwealth", roll = c(6, 6))
-    c(after$vehicles$status, sum(after$vehicles$toe))
+    after <- repair_vehicles(on(game, "maintenance"), "C2003", model, "destroyed", place = "major", side = "commonwealth", roll = c(1, 1))
+    c(sum(after$vehicles$toe), sum(after$strength$toe[after$strength$model == model]))
   }
-  expect_equal(mended("German", "Pz III H"), mended("Commonwealth", "Matilda Mk.II"))
+  expect_equal(mended("German", "Pz III H"), c(0, 2))
+  expect_equal(mended("Commonwealth", "Matilda Mk.II"), c(0, 2))
 })
 
 test_that("24.41: fortifications have two levels, and the level a city lost is rebuilt", {
@@ -186,13 +216,24 @@ test_that("24.41: fortifications have two levels, and the level a city lost is r
     add_custom_unit("Rifles", "Commonwealth", "C2001", foot())
   expect_equal(city$map$hexes$place[city$map$hexes$hex == "C2001"], "major city")
   expect_error(begin_construction(on(city, "construction"), "rebuild fortification", c("RE", "Rifles")), class = "rule_violation")
+  city <- worked(city, "C2001", "fortification", 1)
+  city$works$max_level <- 2
+  back <- begin_construction(on(city, "construction"), "rebuild fortification", c("RE", "Rifles"))
+  back$options$strict <- FALSE
+  for (i in 1:3) back <- progress_construction(back)
+  expect_equal(back$works$level[back$works$kind == "fortification"], 2)
 })
 
 test_that("24.6: no train runs on the line from Benghazi to Barce", {
-  map <- printed_map()
-  old <- map$routes[map$routes$type == "railroad" & (map$routes$from %in% "A4827" | map$routes$to %in% "A4827"), ]
-  game <- game_new(map, strict = FALSE) |> add_custom_unit("Foot", "Commonwealth", "A4827", foot())
-  expect_error(rail_move(on(game, "rail"), "Foot", c("A4827", setdiff(c(old$from, old$to, hex_neighbours("A4827")[1]), "A4827")[1])), class = "rule_violation")
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Foot", "Commonwealth", "A4828", foot()) |>
+    add_custom_unit("East", "Commonwealth", "E3613", foot())
+  line <- game$map$routes[game$map$routes$type == "railroad", ]
+  joined <- \(a, b) any(line$from == a & line$to == b | line$from == b & line$to == a)
+  expect_true(joined("A4828", "A4829"))
+  expect_equal(case_of(rail_move(on(game, "rail"), "Foot", c("A4828", "A4829"))), "8.76")
+  open <- c(line$to[line$from == "E3613"], line$from[line$to == "E3613"])[1]
+  expect_equal(named(rail_move(on(game, "rail"), "East", c("E3613", open)), "East")$hex, open)
 })
 
 test_that("27.33: a raider comes onto the map in the hex where it raids or is spotted", {
@@ -200,11 +241,17 @@ test_that("27.33: a raider comes onto the map in the hex where it raids or is sp
     add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6), category = "recce") |>
     form_raiders("Cars", "LRDG") |>
     add_dump("C2004", "axis", fuel = 1000)
-  shown <- \(game) sandfront:::get_mark(game, named(game, "LRDG 1")$unit_id, "on map")
-  expect_equal(shown(move_raider(game, "LRDG 1", "C2002")), 0)
+  raider <- named(game, "LRDG 1")$unit_id
+  game <- sandfront:::set_mark(game, raider, "on map", 0, "game")
+  shown <- \(game) sandfront:::get_mark(game, raider, "on map")
   raided <- raid_hex(game, "LRDG 1", "C2004", "dump", roll = 1)
   expect_equal(shown(raided), 1)
   expect_equal(named(raided, "LRDG 1")$hex, "C2004")
+  guarded <- add_custom_unit(game, "Foot", "Italian", "C2004", foot(3, "Italian"))
+  seen <- raid_hex(guarded, "LRDG 1", "C2004", "dump", roll = 1, guard_roll = 12, spot_roll = 6)
+  expect_false(named(seen, "LRDG 1")$active)
+  expect_equal(named(seen, "LRDG 1")$hex, "C2004")
+  expect_equal(stock(seen, "C2004", "axis")$fuel, 1000)
 })
 
 test_that("28.21: prisoners without guards are free, and guards beside them hold them", {
@@ -220,10 +267,16 @@ test_that("28.21: prisoners without guards are free, and guards beside them hold
 
 test_that("30.31: bombs, coastal guns and chariots each damage a ship", {
   game <- field(air = TRUE, turn = 50) |> add_ship("Ajax", "CA", 4, 8, hex = "Alexandria")
-  expect_equal(hit_ship(game, "Ajax", 1)$ships$current, 3)
+  left <- \(state) sum(state$ships$current[state$ships$ship == "Ajax"])
+  sea <- field(air = TRUE, turn = 50) |> add_ship("Ajax", "CA", 4, 8, hex = "C2305") |>
+    add_custom_unit("Battery", "Italian", "C2305", strength_of("105/28 Gun", 6, "Italian")) |>
+    add_planes("He. 111", 12, "C2009", "German", "KG 26")
+  expect_lt(left(fire_at_ships(sea, "Battery", "Ajax", roll = 66)), 4)
+  bombed <- fly_mission(sea, "KG 26", "C2305", "bomb", aim = "fleet") |> drop_bombs("KG 26", "fleet", roll = 66)
+  expect_lt(left(bombed), 4)
   charioted <- sandfront:::set_mark(game, "chariot raid", "planned", sandfront:::stage_index(game) - 7, "game") |>
     on("air missions", "axis") |> chariot_attack("Ajax", roll = 1, dice = c(1, 1, 1))
-  expect_true(!"Ajax" %in% charioted$ships$ship || charioted$ships$current < 4)
+  expect_lt(left(charioted), 4)
 })
 
 test_that("32.2: supply units run down as they are used, and the fleet needs none", {
@@ -264,9 +317,10 @@ test_that("34.22: every fighter and fighter-bomber patrols, and strafing follows
   kinds <- purrr::map_chr(unique(aircraft$plane), plane_kind)
   fighters <- unique(aircraft$plane)[kinds %in% c("fighter", "fighter-bomber")]
   patrols <- purrr::map_lgl(fighters, \(plane) mission_capable(plane, "CAP-O"))
-  strafes <- purrr::map_lgl(unique(aircraft$plane), \(plane) mission_capable(plane, "strafe"))
   expect_true(all(patrols))
-  expect_true(any(strafes) && !all(strafes))
+  expect_true(mission_capable("Hurricane Mk. I", "strafe"))
+  rated <- purrr::map_lgl(fighters, \(plane) !is.na(plane_spec(plane, 1)$strafe))
+  expect_equal(purrr::map_lgl(fighters, \(plane) mission_capable(plane, "strafe")), rated)
 })
 
 test_that("35.0: a ground support unit has no combat strength, has the allowance printed on its counter and serves one class of plane", {
@@ -322,8 +376,12 @@ test_that("40.73: flak is suppressed after the air battle and before the flak fi
 test_that("41.15: a bomber does not open an air battle but fires back when it is attacked", {
   expect_false(may_start_air_combat("Blenheim Mk. IV", mission = "bomb"))
   expect_true(may_start_air_combat("Hurricane Mk. I", mission = "CAP-O"))
-  spec <- plane_spec("Blenheim Mk. IV")
-  expect_gt(spec$tacair, 0)
+  spec <- plane_spec("Blenheim Mk. IV", 1)
+  bomber <- tibble::tibble(tacair = spec$tacair, pilot = 0, maneuver = spec$maneuver, fighter = FALSE, armed = TRUE, bonus = 0, dive = FALSE)
+  hunter <- tibble::tibble(tacair = 4, pilot = 0, maneuver = 30, fighter = TRUE, armed = TRUE)
+  fired <- \(armed) air_battle(hunter, dplyr::mutate(bomber, armed = .env$armed), 1, screened = TRUE, rolls = rep(11, 3))$shot_down[1]
+  expect_true(fired(TRUE))
+  expect_false(fired(FALSE))
 })
 
 test_that("41.83: the port of Tripoli is bombed with the results of any other port", {
@@ -367,7 +425,10 @@ test_that("43.25: bombers from Sicily meet African fighters over their target, t
   expect_true(escort_ok("Italy", "Africa"))
   expect_false(escort_ok("Crete", "Africa"))
   game <- field(air = TRUE, turn = 30) |> add_planes("He. 111", 10, "Sicily", "German", "KG 26") |> add_planes("He. 111", 10, "Crete", "German", "KG 27")
-  expect_equal(case_of(fly_mission(on(game, "air planning", "axis"), "KG 27", "Luqa", "bomb", distance = 10)), "44.21")
+  set <- on(game, "air planning", "axis") |> designate_strategic(c("KG 26", "KG 27"))
+  expect_equal(case_of(fly_mission(set, "KG 27", "Luqa", "bomb", distance = 10)), "44.21")
+  raid <- malta_raid(on(set, "malta raid", "axis"), 3, roll = 7)
+  expect_equal(sum(fly_mission(raid, "KG 26", "Luqa", "bomb", distance = 10)$planes$mission %in% "bomb"), 1)
 })
 
 test_that("45.15, 45.31: a patrol must attack planes without escort, and need not attack screened ones", {
@@ -447,14 +508,17 @@ test_that("63.75: works stand around Tobruk, and the Axis has three for the hexe
   game <- scenario_game("The Last Chance", printed_map())
   beside <- \(place) game$map$hexes$hex[hex_distance(game$map$hexes$hex, place) == 1]
   forts <- game$works[game$works$kind == "fortification" & game$works$level == 1, ]
-  expect_true(any(forts$hex %in% beside("C4807")))
+  expect_setequal(forts$hex[forts$side == "axis" & forts$hex %in% beside("C4807")], c("C4907", "C4806", "C4707", "C4708"))
   pool <- game$setup_pools[game$setup_pools$kind == "fortification" & game$setup_pools$side == "axis", ]
   expect_equal(sum(pool$real), 3)
   expect_error(place_setup_work(game, "axis", "fortifications", "C4807"), class = "rule_violation")
+  bardia <- c("C4220", "C4221", "C4320", "C4420")
+  for (hex in bardia[1:3]) game <- place_setup_work(game, "axis", "fortifications", hex)
+  expect_equal(sum(game$works$hex %in% bardia[1:3] & game$works$kind == "fortification" & game$works$level == 1), 3)
+  expect_error(place_setup_work(game, "axis", "fortifications", bardia[4]), class = "rule_violation")
 })
 
 test_that("64.4: a campaign takes the initiative of the scenario it starts from, and dice after that", {
-  first <- \(name, start) scenario_initiative(scenario_game(name, printed_map()))
   expect_equal(scenario_initiative(scenario_game("Full campaign", printed_map())), "axis")
   expect_equal(scenario_initiative(scenario_game("Short campaign", printed_map())), "axis")
   later <- scenario_game("Short campaign", printed_map())

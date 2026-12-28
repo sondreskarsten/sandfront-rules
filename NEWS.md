@@ -4,7 +4,7 @@
 
 * The 104th and the 155th Regiment no longer pass to the 21st Panzer Division by themselves. The player may assign them with
   `assign_unit()` in November 1941 or not at all (19.24, notes of the unit sheets); the I/75 Artillery becomes the II/155 with
-  the 155th.
+  the 155th. Outside that month neither shift is made, also with a `limit` given.
 * The set-ups follow the assignments they print: the 4th Armored Brigade starts Operation Crusader independent and the 22nd
   Armored Brigade in the 7th Armored Division (62.31), and the 104th Regiment starts The Last Chance and The Long Retreat in
   the 21st Panzer Division (63.41). `setup_notation()` gives such an entry as `now`.

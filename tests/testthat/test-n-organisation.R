@@ -119,7 +119,9 @@ test_that("19.24: the 104th and the 155th Regiment pass to the 21st Panzer in No
     state$clock$turn <- turn
     state
   }
-  for (turn in c(54, 59)) expect_error(assign_unit(in_turn(turn), names[2], names[1]), class = "rule_violation", regexp = "19.24")
+  for (turn in c(54, 59)) for (regiment in names[-1]) {
+    expect_error(assign_unit(in_turn(turn), regiment, names[1], limit = 99), class = "rule_violation", regexp = "19.24")
+  }
   moved <- assign_unit(in_turn(58), names[2], names[1])
   expect_equal(unit_of(moved, names[2])$assigned_to, id_of(names[1]))
   expect_equal(tail(moved$log$case, 1), "19.24")

@@ -295,7 +295,8 @@ assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   shift <- which(historical_shifts$name == me$name & historical_shifts$parent == over$name)
   shifted <- length(shift) == 1 && same_month(state, historical_shifts$month[shift])
   shuffle <- !free && me$nation == "Commonwealth" && me$stacking <= 1 && over$headquarters && over$stacking < 5
-  require_rule(free || shuffle || shifted || length(shift) == 0, "19.24", paste("The shift of", me$name, "to", over$name, "is made in", historical_shifts$month[shift], "or not at all."))
+  dated <- length(shift) == 1 && (!free || historical_shifts$by_sheet[shift])
+  require_rule(shifted || shuffle || !dated, "19.24", paste("The shift of", me$name, "to", over$name, "is made in", historical_shifts$month[shift], "or not at all."))
   require_rule(free || shuffle || shifted, "19.28", paste(me$name, "is assigned to", old$name, "and only independent units are assigned."))
   listed <- sum(order_of_battle$parent %in% over$name)
   ever <- sum(state$units$assigned_to %in% over$unit_id)
