@@ -83,6 +83,7 @@ step_plan <- tribble(
   "fleet", "axis", "chariot_attack",
   "air assignment", "both", "transfer_planes",
   "air assignment", "both", "fly_mission",
+  "air assignment", "both", "assign_scramble",
   "air assignment", "both", "scramble_planes",
   "air assignment", "both", "intercept_mission",
   "air combat", "both", "search_at_night",
@@ -222,7 +223,7 @@ ready_squadrons <- function(state, side) {
   planes <- state$planes[state$planes$side == side & is.na(state$planes$mission) & state$planes$count > 0 & !table_squadron(state$planes$squadron), ]
   mending <- get_mark(state, planes$squadron, paste("repaired", state$clock$turn))
   usable <- get_mark(state, planes$squadron, "usable from") <= state$clock$turn
-  planes$ready <- pmin(planes$fuelled, planes$refitted, planes$count - mending)
+  planes$ready <- pmin(planes$fuelled, planes$refitted, planes$count - mending) - get_mark(state, paste(planes$squadron, planes$plane), "scramble assigned")
   planes$role <- get_mark(state, planes$squadron, "role")
   planes[usable & planes$ready > 0, ]
 }
@@ -506,6 +507,7 @@ random_orders <- list(
     list(order_of("send_malta_flak", pick_some(malta_fields), heavy = 1))
   },
   rebuild_air_facility = function(state, side) {
+    if (!scenario_allows(state, "malta construction", "commonwealth")) return(list())
     hurt <- filter(state$works, .data$hex %in% malta_fields, .data$level < .data$max_level)
     map(hurt$hex, \(field) order_of("rebuild_air_facility", field))
   },
@@ -1057,17 +1059,23 @@ random_orders <- list(
     if (side == "axis" && mission == "bomb" && length(ships) > 0 && stats::runif(1) < 0.5) return(sortie(state, side, mission, ships, "fleet"))
     sortie(state, side, mission, unique(foes$hex))
   },
+  assign_scramble = function(state, side) {
+    planes <- pick_row(filter(capable(ready_squadrons(state, side), "scramble"), on_map(.data$base), .data$role %in% c(0, 1)))
+    if (nrow(planes) == 0) return(list())
+    list(order_of("assign_scramble", planes$squadron, plane = planes$plane))
+  },
   scramble_planes = function(state, side) {
     flown <- filter(busy_planes(state), .data$side != .env$side, on_map(.data$target))
-    planes <- filter(capable(ready_squadrons(state, side), "scramble"), on_map(.data$base), .data$role %in% c(0, 1))
-    planes <- pick_row(planes)
+    planes <- filter(state$planes, .data$side == .env$side, is.na(.data$mission), on_map(.data$base))
+    planes <- pick_row(planes[get_mark(state, paste(planes$squadron, planes$plane), "scramble assigned") > 0, ])
     if (nrow(planes) == 0 || nrow(flown) == 0) return(list())
-    list(order_of("scramble_planes", planes$squadron, flown$target[order(hex_distance(planes$base, flown$target))][1]))
+    list(order_of("scramble_planes", planes$squadron, flown$target[order(hex_distance(planes$base, flown$target))][1], plane = planes$plane))
   },
   intercept_mission = function(state, side) {
     flown <- busy_planes(state)
     mine <- filter(flown, .data$side == .env$side, .data$mission == "CAP-O", on_map(.data$target), .data$count >= 3)
-    foes <- filter(flown, .data$side != .env$side, on_map(.data$target), on_map(.data$base))
+    moved <- in_transfer(state, unique(state$planes$squadron[state$planes$side != side]))
+    foes <- bind_rows(flown, mutate(state$planes[moved, ], target = .data$base)) |> filter(.data$side != .env$side, on_map(.data$target), on_map(.data$base))
     out <- list()
     for (i in seq_len(nrow(mine))) {
       near <- foes[hex_distance(rep(mine$target[i], nrow(foes)), foes$target) <= 1, ]
@@ -1122,7 +1130,9 @@ random_orders <- list(
   },
   drop_bombs = function(state, side) {
     raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, !str_starts(.data$target, "lane "))
-    raid <- pick_row(cleared(state, raid))
+    raid <- cleared(state, raid)
+    late <- get_mark(state, flight_key(raid$squadron, raid$target), "night") > 0
+    raid <- pick_row(raid[!(late & raid$target %in% raid$target[!late]), ])
     if (nrow(raid) == 0) return(list())
     hex <- raid$target
     if (hex %in% malta_fields) return(list(order_of("drop_bombs", raid$squadron, "air facility")))
@@ -1833,6 +1843,7 @@ pool_site <- function(state, pool, first = character(), fits = NULL, anywhere = 
   fields <- state$works$hex[state$works$kind %in% air_facilities & state$works$side == side]
   towns <- state$map$hexes$hex[state$map$hexes$place %in% c("major city", "village")]
   whole <- area_hexes(state, pool)
+  if (pool$special %in% "air facility") fits <- intersect(fits %||% fields, fields)
   sites <- unique(c(intersect(c(own, fields, towns), whole), unlist(setup_area(pool$area)$hexes)))
   sites <- setdiff(sites[on_map(sites)], active_units(state, other_side(side))$hex)
   if (pool$area %in% boxes) return(pool$area)
@@ -1961,11 +1972,13 @@ setup_orders <- list(
       whole <- pool$real == 1 && is.na(pool$max_pct) && is.na(pool$min_pct)
       part <- floor(unlist(pool[supplies]) / pool$real)
       amounts <- if (whole) list() else as.list(part)
-      map(pool_site(state, pool), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
+      taken <- get_mark(state, paste(pool$side, pool$pool, state$map$hexes$hex), "dump placed") > 0
+      map(pool_site(state, pool, fits = state$map$hexes$hex[!taken]), \(hex) do.call(order_of, c(list("place_setup_dump", pool$side, pool$pool, hex), amounts)))
     })
   },
   supply_units = function(state) {
-    pools <- filter(state$setup_pools, .data$kind %in% c("supply unit", "depot"), .data$real + .data$dummy > 0)
+    pools <- filter(state$setup_pools, .data$kind %in% c("supply unit", "depot"), .data$real + .data$dummy > 0) |>
+      arrange(!.data$special %in% "air facility")
     first_pool(pools, \(pool) {
       dummy <- pool$real < 1
       kind <- if (dummy) "dummy supply unit" else pool$kind

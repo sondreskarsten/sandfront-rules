@@ -89,7 +89,7 @@ infantry_and_trucks <- function(turn = 1, truck_rolls = roll_d6(3), infantry_rol
   } else c(0, 0, 0)
   span <- if (turn < 3 || turn > 107) NA else c("turns_3_30", "turns_31_46", "turns_47_102", "turns_103_107")[findInterval(turn, c(3, 31, 47, 103))]
   infantry <- if (is.na(span)) 0 else as.numeric(production$B_infantry[[span]][[infantry_roll - 1]])
-  tibble(light = trucks[1], medium = trucks[2], heavy = trucks[3], infantry = infantry, arrives_turn = turn + 4)
+  tibble(light = trucks[1], medium = trucks[2], heavy = trucks[3], infantry = infantry, arrives_turn = turn + replacement_lead("Commonwealth"))
 }
 
 #' @rdname replacement_limits
@@ -187,7 +187,10 @@ production_weapon <- function(nation, item) unname(production_weapons[paste(nati
 
 #' @rdname replacement_limits
 #' @export
-replacement_lead <- function(nation = "German") if (nation == "Commonwealth") 4 else 2
+replacement_lead <- function(nation = "German") if (nation == "Commonwealth") commonwealth_lead() else 2
+
+# 20.72 with its erratum, F128: one month ahead; reading B takes the two months of 48.0, reading C the two game-turns of 5.2.
+commonwealth_lead <- function() switch(ruling("F128"), B = 8, C = 2, 4)
 
 #' @rdname replacement_limits
 #' @export
