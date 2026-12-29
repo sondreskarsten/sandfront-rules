@@ -774,7 +774,9 @@ script_orders <- function(state, journal, part, side) {
     if (part == "assault") names <- names[1]
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
     if (part == "move" && line$action == "move") names <- names[map_lgl(names, \(name) leader_of(state, name) == name || !leader_of(state, name) %in% names)]
-    behind <- if (part == "move") setdiff(followers(state, names), unlist(map(seq_len(nrow(rows)), \(j) row_units(rows[j, ])))) else character()
+    # A unit that has done a row of its own no earlier than this one stays where that row sent it.
+    sent <- journal$script[journal$script$status == "done" & journal$script$action == "move" & journal$script$index >= line$index, ]
+    behind <- if (part == "move") setdiff(followers(state, names), unlist(map(list(rows, sent), \(own) unlist(map(seq_len(nrow(own)), \(j) row_units(own[j, ])))))) else character()
     spare <- if (side == "commonwealth" && line$action %in% c("move", "assault") && part %in% c("move", "assault")) beside_store(state, line, goal, held = part == "assault")
     if (part == "assault") spare <- head(spare, 1)
     for (name in spare[!map_chr(spare, \(name) ask_key(state, line$id, name, "store")) %in% journal$asked]) {
@@ -1709,6 +1711,12 @@ reenact_assault <- function(state, line, journal) {
     note_order(journal, state, line, line$unit, "close_assault", "no order", detail = paste("no attacker next to", hex))
     return(state)
   }
+  # 17.5: a formation that gives itself up in the movement of its own side later in the stage is held by the units beside it. An assault
+  # could drive it out of their reach (15.82).
+  if (gives_up(state, journal, line)) {
+    note_order(journal, state, line, line$unit, "close_assault", "no order", detail = paste(str_remove(line$target, "^unit:"), "gives itself up in this stage"))
+    return(state)
+  }
   order <- order_of("close_assault", near, hex)
   found <- NULL
   if (journal$dice == "scripted") {
@@ -1734,6 +1742,11 @@ reenact_assault <- function(state, line, journal) {
   journal$script$result[journal$script$id == line$id] <- result$class
   if (met) close_row(journal, line$id, "done", result$class, done$state)
   done$state
+}
+
+gives_up <- function(state, journal, line) {
+  rows <- journal$script[journal$script$status == "open" & journal$script$action == "surrender" & journal$script$side != line$side, ]
+  state$clock$player_a %in% line$side && str_remove(line$target, "^unit:") %in% unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ])))
 }
 
 reenact_barrage <- function(state, line, unit, journal) {

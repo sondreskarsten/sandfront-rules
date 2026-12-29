@@ -908,6 +908,23 @@ test_that("32.21: a unit without ammunition in reach stays out of an assault, an
   expect_equal(played$unit, "Fed")
 })
 
+test_that("17.5: a formation that gives itself up later in the stage is not assaulted before", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Italian", "C2020", strength_of("m", 1, "Italian")) |>
+    add_custom_unit("Fed", "Commonwealth", "C2021", strength_of("m", 6, "Commonwealth")) |>
+    at_step("assault")
+  game <- set_mark(game, find_unit(game, "Fed"), "starting ammunition", 20, "game")
+  game$clock$player_a <- "commonwealth"
+  journal <- script_with_row("Fed", "unit:Column")
+  journal$dice <- "live"
+  line <- mutate(journal$script, action = "assault", outcome = "held")
+  journal$script <- bind_rows(line, mutate(line, id = 900, action = "surrender", side = "axis", unit = "Column", target = NA))
+  expect_identical(reenact_assault(game, line, journal), game)
+  expect_equal(bind_rows(journal$orders)$result, "no order")
+  game$clock$player_a <- "axis"
+  expect_false(gives_up(game, journal, line))
+})
+
 test_that("32.33: a large formation that was brought a supply unit earlier in the phase does not draw a second one from another", {
   sent <- \(game, journal) tail(supply_follows(game, journal, "commonwealth")[[1]]$arguments[[2]], 1)
   game <- supply_board() |>
@@ -1072,6 +1089,22 @@ test_that("32.14, 32.32: a supply unit without fuel beside a full store hands it
   room <- game
   room$supplies$hex[match("Store 3", room$supplies$holder)] <- "E1829"
   expect_equal(nrow(supply_stranded(room, "commonwealth")), 0)
+})
+
+test_that("a unit that has marched off on a row of its own is not called back by an older row of its formation", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Division", "Commonwealth", "C4221", strength_of("m", 3, "Commonwealth"), trucks = c(0, 10, 0)) |>
+    add_custom_unit("Brigade", "Commonwealth", "C4708", strength_of("m", 3, "Commonwealth"), trucks = c(0, 3, 0)) |>
+    at_step("movement")
+  game <- edit_unit(game, "Brigade", assigned_to = find_unit(game, "Division"))
+  journal <- script_with_row("Division", "Bardia")
+  now <- script_stage(game$clock$turn, game$clock$stage)
+  own <- mutate(journal$script, id = 901, unit = "Brigade", target = "Tobruk", status = "done", index = now)
+  journal$script <- bind_rows(mutate(journal$script, id = 900, index = now), own)
+  called <- \(journal) map_chr(script_orders(game, journal, "move", "commonwealth"), \(order) order$arguments[[2]])
+  expect_false("Brigade" %in% called(journal))
+  journal$script$index[2] <- now - 1
+  expect_true("Brigade" %in% called(journal))
 })
 
 test_that("19.12: a unit that sets out does not join a headquarters whose own row still waits", {

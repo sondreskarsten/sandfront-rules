@@ -64,6 +64,8 @@
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
 * A unit that sets out is not attached to a formation that has the same goal but still waits (19.12).
+* A formation that the script lets give itself up later in the stage is not assaulted before, which could drive it off (15.82, 17.5). A unit that
+  has marched off on a row of its own is not called back by an older row of its formation.
 * A row that waits for a march or a surrender begins in the stage in which that is done.
 * An assault row is done in the stage in which the place stands empty, also when the garrison gave itself up after an assault that was held.
   The assault on Bardia lasts to 5 January, and the 1st Libyan Division is attacked up to the stage in which it surrenders (Playfair).
