@@ -188,7 +188,7 @@ take_supplies <- function(state, hex, side, ammunition = 0, fuel = 0, stores = 0
 draw_first <- function(state, unit, source = c("own load", "dump")) {
   local_rulings(state)
   source <- arg_match(source)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   set_mark(state, me$unit_id, "draws on dumps", as.numeric(source == "dump"), "game") |>
     note("49.16", me$name, " uses the supplies of its ", source, " first")
 }
@@ -261,7 +261,7 @@ issue_ammunition <- function(state, units = NULL) {
   local_rulings(state)
   if (!state$options$logistics) return(state)
   if (!is.null(units)) require_step(state, "supply distribution")
-  ids <- if (!is.null(units)) find_unit(state, units) else filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu", "replacement", "raider"))$unit_id
+  ids <- if (!is.null(units)) ids_in_play(state, units) else filter(state$units, .data$active, !.data$category %in% c("truck", "sgsu", "replacement", "raider"))$unit_id
   issued <- 0
   full <- ammunition_loads(state, ids)
   at <- match(ids, state$units$unit_id)
@@ -298,7 +298,7 @@ fuel_load <- function(state, unit) {
 fill_tanks <- function(state, units) {
   local_rulings(state)
   require_step(state, c("supply distribution", "movement", "truck convoy"))
-  for (id in find_unit(state, units)) {
+  for (id in ids_in_play(state, units)) {
     me <- unit_of(state, id)
     wanted <- fuel_load(state, id) - sum(state$supplies$fuel[own_loads(state, id)])
     part <- min(wanted, sum(state$supplies$fuel[usable_supplies(state, me$hex, me$side)]))
@@ -355,7 +355,7 @@ room_rates <- function(cargo) {
 #' @export
 load_supplies <- function(state, unit, ammunition = 0, fuel = 0, stores = 0, water = 0, unload = FALSE) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   free <- current_step(state)$key == "supply distribution"
   own <- state$supplies[state$supplies$holder %in% as.character(me$unit_id) & state$supplies$kind != "load", ]
   trucks <- c(me$light, me$medium, me$heavy)
@@ -436,7 +436,7 @@ dummy_dump_ok <- function(state, side) {
 #' @export
 build_dump <- function(state, unit, kind = "dump") {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_step(state, "construction", NULL)
   require_rule(!me$hex %in% controlled_hexes(state, other_side(me$side)), "24.17", "A dump may not be built in an enemy zone of control.")
   require_rule(!str_starts(me$hex, "in transit"), "54.12", "The In Transit boxes hold no dumps.")
@@ -456,7 +456,7 @@ build_dump <- function(state, unit, kind = "dump") {
 #' @export
 demolish_dump <- function(state, unit, extra_thirds = 0, just_captured = NULL, enemy_cp = NULL, roll = roll_d6(), retreating = FALSE) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(!me$category %in% c("artillery", "anti-tank", "anti-air"), "54.14", "A gun unit may not blow up a dump.")
   phasing <- phasing_side(state)
   require_rule(!state$options$strict || retreating || is.na(phasing) || me$side == phasing, "54.14", "Only a phasing unit, or one that retreats before combat, may blow up a dump.")
@@ -497,7 +497,7 @@ enemy_truck_cp <- function(state, hex, side, limit = 20) {
 #' @export
 draw_from_well <- function(state, unit, roll = roll_d6(), check = roll_d6()) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   place <- state$map$hexes$place[match(me$hex, state$map$hexes$hex)]
   source <- water_source(state, me$hex, me$side)
   require_rule(!is.na(source), "52.11", paste("There is no well in", me$hex))
@@ -614,7 +614,7 @@ pipeline_site_ok <- function(state, hex, side) {
 treat_water <- function(state, unit, attempt = c("poison", "sweeten"), roll = roll_d6()) {
   local_rulings(state)
   attempt <- match.arg(attempt)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   place <- state$map$hexes$place[match(me$hex, state$map$hexes$hex)]
   require_rule(place %in% c("village", "bir"), "52.16", "Only the wells of villages and birs can be poisoned.")
   mark <- paste("poison", me$hex, state$clock$turn, state$clock$stage)
@@ -690,7 +690,7 @@ feed_captives <- function(state, hex, side, stores, case) {
 #' pasta_cohesion(-12, fed = FALSE)
 set_half_rations <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(short_of_stores(state, me$hex, me$side), "51.23", "Half rations are allowed only when the stores do not go round.")
   state |>
     set_mark(me$unit_id, "half rations", 1, "turn") |>
@@ -970,7 +970,7 @@ spend_water <- function(state) {
 start_project <- function(state, project = "minefield", units) {
   local_rulings(state)
   require_step(state, "construction")
-  crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
+  crew <- units_in_play(state, units)
   hex <- crew$hex[1]
   require_rule(all(crew$hex == hex), "24.0", "The crew must be in one hex.")
   busy <- unlist(state$projects$units)
@@ -1654,8 +1654,8 @@ arrivals <- function(state) {
 siphon_fuel <- function(state, from, to, fuel = 1) {
   local_rulings(state)
   if (identical(from, "vehicles")) return(siphon_vehicles(state, to, fuel))
-  giver <- unit_of(state, from)
-  taker <- unit_of(state, to)
+  giver <- unit_in_play(state, from)
+  taker <- unit_in_play(state, to)
   require_step(state, c("movement", "truck convoy"))
   require_rule(giver$hex == taker$hex, "49.17", "Both units must be in the same hex.")
   require_rule(stock_of_dumps(state, giver$hex, giver$side)$fuel <= 0, "49.17", "Fuel is siphoned only when the hex holds no other fuel.")
@@ -1711,7 +1711,7 @@ recovery_allowed <- function(engineering = FALSE, adjacent = TRUE, in_salt_marsh
 #' @export
 recover_vehicles <- function(state, unit, hex, model) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   hex <- hex_id(hex)
   row <- which(state$vehicles$hex == hex & state$vehicles$model == model & state$vehicles$status == "abandoned")
   require_rule(length(row) > 0, "53.32", paste("No abandoned", model, "in", hex))
@@ -1980,7 +1980,7 @@ known_port <- function(state, port) {
 }
 
 harbour_crew <- function(state, units, port, case) {
-  crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
+  crew <- units_in_play(state, units)
   able <- (crew$category == "engineer" | crew$category == "infantry" & crew$engineering) & crew$stacking >= 1 | crew$side == "commonwealth" & crew$headquarters & crew$engineering
   require_rule(all(able) && all(crew$hex %in% port_hexes(port)), case, "The work takes an engineer battalion or a Commonwealth headquarters with engineers in the port hex.")
   require_rule(all(get_mark(state, crew$unit_id, "harbour work") == 0), "55.27", "These engineers do other harbour work this stage.")

@@ -648,7 +648,7 @@ repair_stage_index <- function(state) 3 * state$clock$turn + as.numeric(current_
 #' @export
 squadron_tow <- function(state, unit, model, path, toe = NULL) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_step(state, "towing", me$side)
   require_rule(me$category == "tank recovery", "22.65", paste(me$name, "is no tank delivery squadron."))
   path <- full_path(me, path)

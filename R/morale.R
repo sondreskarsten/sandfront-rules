@@ -147,7 +147,7 @@ train_units <- function(state, units = NULL) {
   local_rulings(state)
   require_step(state, "training")
   named <- !is.null(units)
-  ids <- if (named) find_unit(state, units) else {
+  ids <- if (named) ids_in_play(state, units) else {
     filter(state$units, .data$active, .data$nation == "Commonwealth", .data$morale < .data$basic_morale,
            !.data$category %in% c("truck", "sgsu", "replacement"))$unit_id
   }

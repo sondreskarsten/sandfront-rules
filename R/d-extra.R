@@ -439,7 +439,7 @@ motorize_supply_unit <- function(state, supply_unit, convoy, points = 30) {
   require_step(state, organization_steps)
   row <- supply_row(state, supply_unit)
   mine <- state$supplies[row, ]
-  trucks <- unit_of(state, convoy)
+  trucks <- unit_in_play(state, convoy)
   require_rule(trucks$hex == mine$hex && trucks$side == mine$side, "32.32", "Motorization points and supply unit must be in one hex.")
   held <- get_mark(state, supply_unit, "motorization")
   require_rule(trucks$medium + trucks$heavy - points >= 0 && held + points >= 0, "32.32", "There are not that many motorization points.")
@@ -473,7 +473,7 @@ move_supply_unit <- function(state, supply_unit, path, with = NULL) {
   if (!convoy) {
     require_rule(mine$kind != "depot", "47.32", "A depot moves only in the truck convoy phase.")
     friends <- combat_units(state, mine$side)
-    escort <- if (is.null(with)) friends[0, ] else filter(friends, .data$unit_id %in% find_unit(state, with))
+    escort <- if (is.null(with)) friends[0, ] else filter(friends, .data$unit_id %in% ids_in_play(state, with))
     require_rule(nrow(escort) > 0 && all(escort$hex == there), "32.33", "In the movement phase a supply unit begins and stays with a friendly combat unit.")
   }
   foes <- unique(state$units$hex[state$units$active & state$units$side != mine$side])
@@ -505,7 +505,7 @@ react_supply_unit <- function(state, supply_unit, path, approached_by) {
   local_rulings(state)
   row <- supply_row(state, supply_unit)
   mine <- state$supplies[row, ]
-  foe <- unit_of(state, approached_by)
+  foe <- unit_in_play(state, approached_by)
   require_step(state, "movement")
   require_rule(!mine$side %in% phasing_side(state) && foe$side != mine$side, "8.51", "Only the side that is not phasing reacts.")
   near <- on_map(mine$hex) && on_map(foe$hex) && hex_distance(mine$hex, foe$hex) == 1 && nrow(combat_units(state, foe$side, foe$hex)) > 0

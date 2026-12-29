@@ -156,8 +156,9 @@
 #'   ruling on open point F115 decides: the group, or the hex under ruling B.
 #' @param allocation Under ruling B of open point F114 the flak points given to
 #'   each group fired at, in the order of `groups` (46.0); not used under the
-#'   default ruling, where all points fire at each group (46.27). A group is
-#'   fired at once in a step (46.0, 46.27).
+#'   default ruling, where all points fire at each group (46.27). Whole strength
+#'   points are taken, each fires at one group in a step and pays for that one
+#'   firing (50.2). A group is fired at once in a step (46.0, 46.27).
 #'
 #' @returns A game.
 #' @family aircraft
@@ -192,6 +193,7 @@
 #' raid$planes[, c("squadron", "mission", "count")]
 add_planes <- function(state, plane = "Hurricane Mk. I", count = 12, base = "C2002", nation = plane_spec(plane)$nation[1],
                        squadron = paste(plane, "squadron"), refitted = count, fuelled = refitted, pilot = 0) {
+  local_rulings(state)
   plane_spec(plane)
   base <- hex_id(base)
   there <- filter(state$planes, .data$squadron == .env$squadron, .data$count > 0)
@@ -846,21 +848,15 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
   guns <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side)
   place <- facility_at(state, hex)
   # 30.12, 30.17: the flak of the ships in the hex, the San Giorgio for the Axis
-  ships <- sum(state$ships$aa[ship_in(state, hex) & (state$ships$type == "SG") == (side == "axis")])
-  if (side == "axis" && str_detect(hex, "^lane ")) {
-    sailing <- state$convoys$turn == state$clock$turn & state$convoys$lane == as.numeric(str_extract(hex, "\\d+"))
-    ships <- convoy_flak(sum(state$convoys$tons[sailing]))
-    if (ships > 0) state <- note(state, "56.16", "the convoy in ", hex, " has ", ships, " flak points")
-  }
-  over <- which(!is.na(state$planes$mission) & state$planes$target %in% hex & state$planes$side != side & state$planes$count > 0)
-  cover <- sum(state$planes$count[over][state$planes$mission[over] == "flak suppression"])
-  group <- flak_group(state$planes$mission[over], state$planes$plane[over])
-  dark <- night | flight_mark(state, over, "night") > 0
-  over <- over[!is.na(group)]
-  dark <- dark[!is.na(group)]
-  group <- group[!is.na(group)]
+  ships <- ships_flak(state, hex, side)
+  if (side == "axis" && str_detect(hex, "^lane ") && ships > 0) state <- note(state, "56.16", "the convoy in ", hex, " has ", ships, " flak points")
+  cover <- sum(state$planes$count[planes_over(state, hex, side)][state$planes$mission[planes_over(state, hex, side)] == "flak suppression"])
+  aims <- flak_targets(state, hex, side, night)
+  over <- aims$row
+  dark <- aims$dark
+  group <- aims$group
+  key <- aims$key
   if (length(over) == 0) return(state)
-  key <- paste(if_else(dark, "night", "day"), group, if_else(group == "other", state$planes$mission[over], ""))
   kinds <- sort(unique(key))
   if (!is.null(groups)) {
     require_rule(all(groups %in% str_squish(kinds)) && !anyDuplicated(groups), "46.25",
@@ -878,7 +874,6 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     require_rule(is.numeric(allocation) && length(allocation) == length(kinds) && all(allocation >= 0), "46.0",
                  "Under ruling F114 B each flak point fires at one group: give `allocation`, the points for each group fired at.")
   }
-  allotted <- 0
   rolls <- rolls %||% roll_d66(2 * length(kinds))
   for (i in seq_along(kinds)) {
     rows <- over[key == kinds[i]]
@@ -886,7 +881,7 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     by_night <- dark[key == kinds[i]][1]
     crews <- guns[flak_unit_fires(guns$category, kind), ]
     # 46.0, 46.14: each attack spends its ammunition before the next; guns without it are silent
-    if (state$options$logistics) {
+    if (state$options$logistics && !divided) {
       bill <- map_dbl(crews$unit_id, \(id) ammunition_use(sum(filter(strength_in(state, id), coalesce(.data$anti_air, 0) > 0)$toe), "anti-air"))
       crews <- crews[bill > 0, ]
       bill <- bill[bill > 0]
@@ -901,17 +896,18 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
       crews <- crews[served > 0, ]
     }
     firing <- strength_in(state, crews$unit_id)
-    if (state$options$logistics) firing <- paid_guns(firing, share)
+    if (state$options$logistics && !divided) firing <- paid_guns(firing, share)
     boxed <- get_mark(state, hex, "flak points")
     points <- flak_points(firing, if (is.null(place)) NA else place$kind, kind == "low") + ships + boxed
+    if (divided) {
+      aimed <- aim_flak(state, hex, side, crews, points - raw_points(firing, "anti_air") - ships - boxed, ships + boxed, if (is.null(allocation)) Inf else allocation[i], str_squish(kinds[i]))
+      state <- aimed$state
+      firing <- aimed$firing
+      points <- aimed$points
+      boxed <- min(boxed, aimed$fixed)
+    }
     big <- filter(firing, .data$class == "anti-air", str_detect(.data$model, "Heavy"))
     fixed <- heavy %||% (raw_points(big, "anti_air") + boxed)
-    if (divided && !is.null(allocation)) {
-      require_rule(allocation[i] <= points && allotted + allocation[i] <= max(points, allotted), "46.0",
-                   paste("The flak in", hex, "has", points, "points for", str_squish(kinds[i]), "and", allotted, "are given to other groups (F114 B)."))
-      allotted <- allotted + allocation[i]
-      points <- allocation[i]
-    }
     left <- max(min(points, fixed), suppress_flak(points, cover))
     heavies <- map_chr(state$planes$plane[rows], plane_kind) %in% c("bomber", "dive-bomber", "flying boat", "transport")
     others <- if (density == "group") sum(state$planes$count[rows][heavies]) else sum(state$planes$count[over][group == "other" & dark == by_night])
@@ -945,6 +941,65 @@ fire_flak <- function(state, hex, side = "axis", rolls = NULL, night = FALSE, he
     state <- set_mark(state, paste(hex, side, str_squish(kinds[i])), "flak fired", 1, "segment")
   }
   state
+}
+
+ships_flak <- function(state, hex, side) {
+  if (side != "axis" || !str_detect(hex, "^lane ")) return(sum(state$ships$aa[ship_in(state, hex) & (state$ships$type == "SG") == (side == "axis")]))
+  sailing <- state$convoys$turn == state$clock$turn & state$convoys$lane == as.numeric(str_extract(hex, "\\d+"))
+  convoy_flak(sum(state$convoys$tons[sailing]))
+}
+
+planes_over <- function(state, hex, side) {
+  which(!is.na(state$planes$mission) & state$planes$target %in% hex & state$planes$side != side & state$planes$count > 0)
+}
+
+# 46.25, 46.26: the planes over a hex that flak may fire at, each with its target group
+flak_targets <- function(state, hex, side, night = FALSE) {
+  over <- planes_over(state, hex, side)
+  group <- flak_group(state$planes$mission[over], state$planes$plane[over])
+  dark <- night | flight_mark(state, over, "night") > 0
+  key <- paste(if_else(dark, "night", "day"), group, if_else(group == "other", state$planes$mission[over], ""))
+  tibble(row = over, dark = dark, group = group, key = key)[!is.na(group), ]
+}
+
+# F114 B: the anti-air strength points of a hex that have not fired in this step. Infantry, recce and tanks, which
+# fire at strafing planes only (46.22), stand first, then the best guns.
+flak_guns_left <- function(state, crews) {
+  guns <- filter(strength_in(state, crews$unit_id), coalesce(.data$anti_air, 0) > 0, .data$toe > 0) |>
+    arrange(.data$unit_id, -.data$anti_air) |>
+    mutate(toe = .data$toe - pmin(.data$toe, pmax(0, get_mark(.env$state, .data$unit_id[1], "flak toe fired") - (cumsum(.data$toe) - .data$toe))), .by = "unit_id")
+  guns$low_only <- !flak_unit_fires(crews$category[match(guns$unit_id, crews$unit_id)], "other")
+  arrange(guns, !.data$low_only, -.data$anti_air, .data$unit_id)
+}
+
+# F114 B, 46.0#14, 50.2: the points one target group gets. The air facility and the guns without strength points
+# (ships, boxes) come first, then strength points of the units. Each of them fires once in the step and pays for one firing.
+aim_flak <- function(state, hex, side, crews, facility, fixed, wanted, name) {
+  spot <- paste(hex, side)
+  facility <- max(0, facility - get_mark(state, spot, "facility flak fired"))
+  fixed <- max(0, fixed - get_mark(state, spot, "fixed flak fired"))
+  guns <- flak_guns_left(state, crews)
+  held <- facility + fixed + sum(guns$toe * guns$anti_air)
+  require_rule(wanted <= held || is.infinite(wanted), "46.0", paste("The flak in", hex, "has", held, "points left for", name, "(F114 B)."))
+  from_facility <- min(facility, wanted)
+  from_fixed <- min(fixed, wanted - from_facility)
+  left <- wanted - from_facility - from_fixed
+  each <- ammunition_use(1, "anti-air")
+  for (i in seq_len(nrow(guns))) {
+    asked <- min(guns$toe[i], ceiling_safe(left / guns$anti_air[i]))
+    toe <- asked
+    if (state$options$logistics && asked > 0) {
+      toe <- min(asked, floor_safe(usable_stock(state, hex, side, guns$unit_id[i])$ammunition / each))
+      if (toe > 0) state <- take_supplies(state, hex, side, ammunition = ammunition_use(toe, "anti-air"), holder = guns$unit_id[i], case = "46.14")
+      if (toe < asked) state <- note(state, "46.14", crews$name[match(guns$unit_id[i], crews$unit_id)], if (toe > 0) " has ammunition for a part of its guns only" else " has no ammunition for its guns")
+    }
+    guns$toe[i] <- toe
+    left <- max(0, left - toe * guns$anti_air[i])
+    if (toe > 0) state <- set_mark(state, guns$unit_id[i], "flak toe fired", get_mark(state, guns$unit_id[i], "flak toe fired") + toe, "segment")
+  }
+  state <- set_mark(state, spot, "facility flak fired", get_mark(state, spot, "facility flak fired") + from_facility, "segment") |>
+    set_mark(spot, "fixed flak fired", get_mark(state, spot, "fixed flak fired") + from_fixed, "segment")
+  list(state = state, firing = guns, fixed = from_fixed, points = min(wanted, from_facility + from_fixed + sum(guns$toe * guns$anti_air)))
 }
 
 # 50.2: the guns that a unit short of ammunition can pay for, the best first
@@ -989,7 +1044,7 @@ drop_bombs <- function(state, squadron, target = "units", units = NULL, roll = r
   require_rule(bombing_allowed(target, city), "41.31", paste("The", target, "in", hex, "may not be bombed."))
   spec <- map2(state$planes$plane[rows], state$planes$configuration[rows], plane_spec) |> list_rbind()
   counts <- state$planes$count[rows]
-  ids <- if (target == "fleet") integer() else map_int(units, \(u) find_unit(state, u))
+  ids <- if (target == "fleet") integer() else ids_in_play(state, units)
   # 41.31: the result pins battalion equivalents, chosen as for a barrage (12.2): the units have to be named
   if (target == "units") {
     there <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side != .env$side)
@@ -1219,7 +1274,7 @@ strafe_target <- function(state, squadron, target = "infantry", units = NULL, ro
   }
   power <- sum(map2_dbl(rows, state$planes$count[rows], \(r, n) n * coalesce(as.numeric(plane_spec(state$planes$plane[r], state$planes$configuration[r])$tacair), 0)))
   city <- state$map$hexes$place[match(hex, state$map$hexes$hex)] %in% "major city"
-  ids <- map_int(units, \(u) find_unit(state, u))
+  ids <- ids_in_play(state, units)
   classes <- map(ids, \(id) class_as_target(state, unit_of(state, id)))
   if (target == "infantry") require_rule(all(map_lgl(classes, \(k) "infantry" %in% k)), "40.54", "Only infantry-type units are strafed as infantry.")
   if (target == "armor") require_rule(all(map_lgl(classes, \(k) "armor" %in% k)), "40.65", "Only units with an armor protection rating are strafed as armor.")
@@ -1606,7 +1661,7 @@ supply_sgsus <- function(state, side = NULL) {
 #' @export
 overrun_sgsu <- function(state, sgsu, destroy = FALSE) {
   local_rulings(state)
-  crew <- unit_of(state, sgsu)
+  crew <- unit_in_play(state, sgsu)
   require_rule(crew$category == "sgsu" && crew$active, "35.12", paste(crew$name, "is no ground support unit."))
   guarded <- nrow(combat_units(state, crew$side, crew$hex)) > 0
   require_rule(!guarded && enemy_next_to(state, crew$hex, crew$side), "35.12", paste(crew$name, "is not exposed to an enemy combat unit."))
@@ -2201,7 +2256,7 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
   zoc <- on_map(hex) && hex %in% controlled_hexes(state, other_side(mine$side))
   toe <- 0
   if (!is.null(unit)) {
-    me <- unit_of(state, unit)
+    me <- unit_in_play(state, unit)
     ids <- with_attached(state, me$unit_id)
     toe <- sum(strength_in(state, ids)$toe)
     require_rule(me$hex == mine$base && me$cp_spent == 0, "42.32", paste(me$name, "must start the stage with the transports and spend nothing."))
@@ -2265,7 +2320,8 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' guns stays in port until it has more than half again (30.36). `commandos` go aboard in
 #' Alexandria as the ship is assigned, and are lost if it sinks before they land (30.36, ruling F213). Ships are assigned
 #' before the harbour is attacked in the stage (30.43, 32.73). `bombard_from_sea()`
-#' fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
+#' fires its guns at an enemy unit in play that a barrage may aim at (12.22, 12.31, 30.2)
+#' as a barrage of actual artillery points (30.22):
 #' the unit joins the combat record as barraged, the hex counts as barraged
 #' (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 #' Alexandria (30.25, ruling F43 for Valletta): `sail()` takes it nowhere else and
@@ -2411,6 +2467,11 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66(), facility = 
   mark <- if (is.null(facility)) unit_of(state, target) else list(hex = hex_id(target))
   require_rule(!mine$fired, "30.24", paste(ship, "has fired this stage."))
   require_rule(!ship_recalled(state, ship), "30.25", paste(ship, "bombarded and spends the next two stages in Alexandria."))
+  if (is.null(facility)) {
+    require_in_play(mark, "12.22")
+    require_rule((mark$side == "axis") != (mine$type == "SG"), "12.31", "The target is a friendly unit.")
+    require_rule(barrage_target(state, mark), "12.22", paste(mark$name, "is no target for a barrage."))
+  }
   points <- if (on_map(mine$hex)) ship_bombardment(mine$current, mine$type, hex_distance(mine$hex, mark$hex)) else 0
   require_rule(points > 0, "30.21", paste(ship, "cannot reach", mark$hex))
   if (!is.null(facility)) {
@@ -2519,7 +2580,7 @@ hit_ship <- function(state, ship, damage = 1) {
 #' @export
 move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_step(state, "truck convoy")
   require_rule(me$side == "commonwealth", "30.5", "Only the Commonwealth moves troops by sea.")
   require_rule(me$cp_spent <= get_mark(state, me$unit_id, "barraged cp"), "30.55", paste(me$name, "has spent points this stage."))

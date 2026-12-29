@@ -188,11 +188,11 @@ pick_row <- function(x) x[sample.int(nrow(x), min(1, nrow(x))), ]
 active_units <- function(state, side) pick_rows(state$units, which(state$units$active & state$units$side == side))
 
 free_units <- function(state, side) {
-  filter(active_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$cohesion > -26)
+  filter(active_units(state, side), on_map(.data$hex), has_counter(.env$state, .data$unit_id), !.data$pinned, .data$cohesion > -26)
 }
 
 fighting_units <- function(state, side) {
-  filter(combat_units(state, side), on_map(.data$hex), is.na(.data$attached_to), !.data$pinned, .data$cohesion > -26)
+  filter(combat_units(state, side), on_map(.data$hex), has_counter(.env$state, .data$unit_id), !.data$pinned, .data$cohesion > -26)
 }
 
 contacts <- function(state, units, side) {
@@ -230,6 +230,29 @@ ready_squadrons <- function(state, side) {
 }
 
 busy_planes <- function(state) state$planes[!is.na(state$planes$mission) & state$planes$mission != "aborted" & state$planes$count > 0, ]
+
+# F114 B: the flak of a hex divided over the target groups by their planes, in whole strength points
+divided_flak <- function(state, hex, side) {
+  aims <- flak_targets(state, hex, side)
+  kinds <- sort(unique(aims$key))
+  if (length(kinds) < 2) return(order_of("fire_flak", hex, side))
+  planes <- map_dbl(kinds, \(kind) sum(state$planes$count[aims$row[aims$key == kind]]))
+  low <- aims$group[match(kinds, aims$key)] == "low"
+  crews <- filter(state$units, .data$active, .data$hex == .env$hex, .data$side == .env$side, .data$category != "replacement")
+  guns <- flak_guns_left(state, crews)
+  place <- facility_at(state, hex)
+  pool <- c(rep(1, ships_flak(state, hex, side) + get_mark(state, hex, "flak points")), rep(guns$anti_air[!guns$low_only], floor_safe(guns$toe[!guns$low_only])))
+  points <- numeric(length(kinds))
+  for (i in seq_along(kinds)) {
+    sums <- c(0, cumsum(pool))
+    taken <- if (i == length(kinds)) length(pool) else which.min(abs(sums - sum(pool) * planes[i] / sum(planes[i:length(kinds)]))) - 1
+    points[i] <- sums[taken + 1]
+    pool <- pool[seq_along(pool) > taken]
+  }
+  first <- match(TRUE, low)
+  if (!is.na(first)) points[first] <- points[first] + flak_points(guns[guns$low_only, ], if (is.null(place)) NA else place$kind, TRUE)
+  order_of("fire_flak", hex, side, groups = str_squish(kinds), allocation = points)
+}
 
 # 45.14: flights over which no enemy patrol waits
 cleared <- function(state, planes) {
@@ -564,8 +587,7 @@ random_orders <- list(
   },
   plan_convoy = function(state, side) if (state$options$logistics) convoy_orders(state, state$clock$turn + 1) else list(),
   plan_chariot_raid = function(state, side) {
-    due <- (stage_index(state) + 7 - 1) %/% 3 + 1
-    ready <- state$options$group %in% c(3, 5) && chariot_plan_date(state, due) >= date_turn(1941, 7, 1) && chariot_plan_open(state)
+    ready <- state$options$group %in% c(3, 5) && chariot_in_time(state) && chariot_plan_date(state, chariot_due(state)$turn) >= date_turn(1941, 7, 1) && chariot_plan_open(state)
     if (ready) list(order_of("plan_chariot_raid")) else list()
   },
   plan_supply_units = function(state, side) if (state$options$logistics) list() else list(order_of("plan_supply_units", side)),
@@ -1130,7 +1152,7 @@ random_orders <- list(
   },
   fire_flak = function(state, side) {
     flown <- filter(busy_planes(state), .data$side != .env$side)
-    map(unique(flown$target), \(hex) order_of("fire_flak", hex, side))
+    map(unique(flown$target), \(hex) if (ruling("F114") == "B") divided_flak(state, hex, side) else order_of("fire_flak", hex, side))
   },
   drop_bombs = function(state, side) {
     raid <- filter(busy_planes(state), .data$side == .env$side, .data$mission %in% c("bomb", "strafe and bomb"), .data$armed > 0, !str_starts(.data$target, "lane "))
@@ -2138,6 +2160,7 @@ sides_of <- function(state, who) {
 #' @rdname game_actions
 #' @export
 random_player <- function(state, action, side) {
+  local_rulings(state)
   orders <- random_orders[[action]](state, side)
   if (action %in% stack_actions && length(orders) > 0 && !keeps_stacks(state, orders)) list() else orders
 }

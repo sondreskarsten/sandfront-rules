@@ -247,3 +247,22 @@ test_that("15.EX: the whole combat through the engine, with strengths recalculat
   expect_false(any(paid$units$pinned))
   expect_equal(nrow(paid$combat), 0)
 })
+
+test_that("15.EX n62 to n73: the players name the points of the example, and F119 decides on the 2-pounders", {
+  fight <- function(reading) {
+    game <- set_rulings(printed(crusaders = 7, panzers = 7), F119 = reading)
+    game$strength$bar <- NA_real_
+    game |>
+      edit_unit("Stuarts", pinned = TRUE) |>
+      edit_unit("25-pounders", back = TRUE) |>
+      phase("assault", "axis") |>
+      close_assault(c("I Infantry", "II Infantry", "Panzers", "III Infantry"), "C2106", toe = c(7, 7, 3, 7),
+                    attacker_losses = c("I Infantry" = 1, "II Infantry" = 1), defender_losses = c("Motor infantry" = 3, "Stuarts" = 1),
+                    attacker_roll = 32, defender_roll = 21, morale_rolls = c(21, 53), capture_rolls = c(1, 4), retreat_path = "C2206")
+  }
+  names <- c("I Infantry", "II Infantry", "III Infantry", "Panzers", "105mm regiment", "105mm battery", "Stuarts", "Crusaders", "Motor infantry", "2-pounders", "25-pounders")
+  left <- function(game) vapply(names, \(name) toe_of(game, name), 0)
+  example <- c(6, 6, 7, 7, 5, 4, 7, 7, 2, 6, 6)
+  expect_equal(unname(left(fight("B"))), example)
+  expect_equal(unname(left(fight("A"))), replace(example, 10, 3))
+})

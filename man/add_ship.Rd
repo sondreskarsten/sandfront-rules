@@ -68,7 +68,8 @@ trip is neither time in port nor time at sea (30.18). A ship that fell below hal
 guns stays in port until it has more than half again (30.36). \code{commandos} go aboard in
 Alexandria as the ship is assigned, and are lost if it sinks before they land (30.36, ruling F213). Ships are assigned
 before the harbour is attacked in the stage (30.43, 32.73). \code{bombard_from_sea()}
-fires its guns at a unit (30.2) as a barrage of actual artillery points (30.22):
+fires its guns at an enemy unit in play that a barrage may aim at (12.22, 12.31, 30.2)
+as a barrage of actual artillery points (30.22):
 the unit joins the combat record as barraged, the hex counts as barraged
 (10.34, 16.21) and the loss is taken with the barrage losses (12.45); the ship then spends the next two stages in
 Alexandria (30.25, ruling F43 for Valletta): \code{sail()} takes it nowhere else and

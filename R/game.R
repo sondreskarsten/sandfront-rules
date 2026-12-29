@@ -199,6 +199,18 @@ find_unit <- function(state, unit) {
 
 unit_of <- function(state, unit) pick_rows(state$units, match(find_unit(state, unit), state$units$unit_id))
 
+require_in_play <- function(units, case) {
+  require_rule(all(units$active), case, paste(paste(units$name[!units$active], collapse = ", "), "is not in play."))
+  invisible(units)
+}
+
+# 19.62: a unit that is eliminated, withdrawn or not yet in play takes no part in an order.
+unit_in_play <- function(state, unit, case = "19.62") require_in_play(unit_of(state, unit), case)
+
+units_in_play <- function(state, units, case = "19.62") require_in_play(units_of(state, units), case)
+
+ids_in_play <- function(state, units, case = "19.62") require_in_play(unit_of(state, units), case)$unit_id
+
 set_units <- function(state, id, ...) {
   rows <- match(id, state$units$unit_id)
   changes <- list(...)
@@ -246,7 +258,28 @@ with_rommel <- function(state, id) {
 
 other_side <- function(side) if_else(side == "axis", "commonwealth", "axis")
 
+# 9.21, 19.12, 19.13: a unit is attached to a parent that stands in its hex, and the counter of that parent stands for
+# it. One that is recorded with a parent in another hex (left there under reading A of F113) has its own counter.
+# The row of the parent for each unit, NA for a unit with its own counter.
+parent_beside <- function(units) {
+  over <- match(units$attached_to, units$unit_id)
+  over[!(units$active[over] & units$hex[over] == units$hex) %in% TRUE] <- NA
+  over
+}
+
+has_counter <- function(state, id) is.na(parent_beside(state$units))[match(id, state$units$unit_id)]
+
+# The units that the counter of these units stands for: what is attached to them in their hex.
 with_attached <- function(state, id) {
+  units <- state$units
+  over <- match(units$attached_to, units$unit_id)
+  apart <- units$active[over] & units$hex[over] != units$hex
+  state$units$attached_to[apart %in% TRUE] <- NA
+  recorded_under(state, id)
+}
+
+# The units recorded as attached to these units, wherever they stand.
+recorded_under <- function(state, id) {
   own <- state$units$unit_id
   over <- state$units$attached_to
   active <- state$units$active
@@ -316,7 +349,7 @@ unit_share <- function(state, id) {
     assigned <- pick_rows(state$units, which(state$units$assigned_to %in% id))
     if (nrow(assigned) == 0) return(1)
     weight <- pmax(assigned$stacking, 0)
-    return(if (sum(weight) == 0) 1 else sum(weight[assigned$active & assigned$attached_to %in% id]) / sum(weight))
+    return(if (sum(weight) == 0) 1 else sum(weight[assigned$unit_id %in% state$units$unit_id[state$units$active & parent_beside(state$units) %in% match(id, state$units$unit_id)]]) / sum(weight))
   }
   toe <- sum(state$strength$toe[state$strength$unit_id == id])
   if (unit$max_toe == 0) 1 else toe / unit$max_toe

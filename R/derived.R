@@ -95,7 +95,7 @@ sum_by <- function(x, group, n) {
 formation_pairs <- function(units) {
   n <- length(units$unit_id)
   parent <- match(units$attached_to, units$unit_id)
-  parent[!units$active | is.na(units$attached_to)] <- NA
+  parent[!units$active | is.na(units$attached_to) | units$apart %in% TRUE] <- NA
   over <- member <- top <- at <- seq_len(n)
   repeat {
     top <- parent[top]
@@ -203,10 +203,9 @@ derive_units <- function(units, strength, led = character()) {
   cycles <- unname(c(mcinf = "motorcycle", mcrec = "motorcycle recce")[unit_symbol(units$unit_id)])
   mover <- if_else(cpa <= 10, "foot", if_else(formed$size == 1 & !is.na(cycles), cycles, formed$rides))
   # 19.12: only what stands with its parent counts for it.
-  together <- which(!units$category[formed$member] %in% non_combat & units$hex[formed$member] == units$hex[formed$over])
+  together <- which(!units$category[formed$member] %in% non_combat)
   fighters <- tabulate(formed$over[together], length(units$unit_id)) > 0
-  split <- unique(units$hex[formed$over[units$hex[formed$over] != units$hex[formed$member]]])
-  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, fighters = fighters, split = split, led = led)
+  list(unit_id = units$unit_id, cpa = cpa, mover = mover, size = formed$size, fighters = fighters, led = led)
 }
 
 derive_formations <- function(units, strength) {
