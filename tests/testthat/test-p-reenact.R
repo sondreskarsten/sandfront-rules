@@ -1074,6 +1074,21 @@ test_that("32.14, 32.32: a supply unit without fuel beside a full store hands it
   expect_equal(nrow(supply_stranded(room, "commonwealth")), 0)
 })
 
+test_that("19.12: a unit that sets out does not join a headquarters whose own row still waits", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Division", "Commonwealth", "C4221", category = "headquarters", trucks = c(0, 10, 0)) |>
+    add_custom_unit("Brigade", "Commonwealth", "C4221", strength_of("m", 3, "Commonwealth"), trucks = c(0, 3, 0)) |>
+    at_step("reorganization")
+  game <- edit_unit(game, "Division", headquarters = TRUE)
+  game <- edit_unit(game, "Brigade", assigned_to = find_unit(game, "Division"))
+  journal <- script_with_row("Brigade", "Bardia")
+  now <- script_stage(game$clock$turn, game$clock$stage)
+  journal$script <- bind_rows(mutate(journal$script, id = 900, index = now), mutate(journal$script, id = 901, unit = "Division", status = "waiting", index = now, requires = "900"))
+  expect_length(script_attach(game, journal), 0)
+  journal$script$status[2] <- "open"
+  expect_length(script_attach(game, journal), 1)
+})
+
 test_that("9.31: a scripted unit does not join its headquarters where the hex has no room for both", {
   game <- game_new(printed_map(), strict = FALSE) |>
     add_custom_unit("Brigade", "Commonwealth", "E2122", strength_of("m", 1, "Commonwealth"), trucks = c(0, 10, 0)) |>

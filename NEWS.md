@@ -63,6 +63,7 @@
 * The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
+* A unit that sets out is not attached to a formation that has the same goal but still waits (19.12).
 * A row that waits for a march or a surrender begins in the stage in which that is done.
 * An assault row is done in the stage in which the place stands empty, also when the garrison gave itself up after an assault that was held.
   The assault on Bardia lasts to 5 January, and the 1st Libyan Division is attacked up to the stage in which it surrenders (Playfair).

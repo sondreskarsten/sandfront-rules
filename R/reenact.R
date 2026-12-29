@@ -1409,6 +1409,10 @@ script_attach <- function(state, journal, side = "commonwealth") {
   waiting <- if (side == "commonwealth") c(rail_queue(state, journal)$name, journal$on_foot)
   lead <- map_chr(state$units$name[over], \(name) if (is.na(name)) NA_character_ else leader_of(state, name))
   same <- movers$goal[match(lead, movers$name)] == movers$goal[match(parts$name, movers$name)]
+  # 19.12: a unit whose row is open is not attached to a formation whose own row still waits, for it would have to stay with it.
+  open <- journal$script[journal$script$status == "open" & journal$script$side == side, ]
+  setting_out <- map_chr(in_play(state, unlist(map(seq_len(nrow(open)), \(i) row_units(open[i, ])))), \(name) leader_of(state, name))
+  same <- same & !(parts$name %in% setting_out & !lead %in% setting_out)
   # 6.15: a formation goes as fast as its slowest unit, so a slower one is not attached on the march, only near the goal.
   far <- movers$far[match(parts$name, movers$name)]
   slower <- side == "commonwealth" & map_lgl(seq_len(nrow(parts)), \(i) !is.na(over[i]) && unit_cpa(state, parts$unit_id[i]) < unit_cpa(state, parts$assigned_to[i]))
