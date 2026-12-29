@@ -649,10 +649,23 @@ marching_order <- function(state, journal, rows) {
   rows[order(rows$action != "move", rows$index + rows$stages, -left), ]
 }
 
+# Where several open rows send the same units against different formations, as after the fall of a town whose garrison stands in
+# more than one hex, the units take the formation nearest to them first; the sources give no order for it.
+nearest_target <- function(state, rows) {
+  hunts <- which(rows$action == "assault" & str_starts(rows$target, "unit:"))
+  at <- state$units$hex[match(map_chr(hunts, \(i) row_units(rows[i, ])[1]), state$units$name)]
+  to <- state$units$hex[match(str_remove(rows$target[hunts], "^unit:"), state$units$name)]
+  gap <- if_else(on_map(at) & on_map(to), hex_distance(at, to), Inf)
+  first <- hunts[order(gap)]
+  first <- first[!duplicated(rows$unit[first])]
+  rows[!seq_len(nrow(rows)) %in% setdiff(hunts, first), ]
+}
+
 script_orders <- function(state, journal, part, side) {
   open_rows(journal, state)
   verbs <- switch(part, move = c("move", "assault", "barrage"), part)
   rows <- journal$script[journal$script$status == "open" & journal$script$side == side & journal$script$action %in% verbs, ]
+  rows <- nearest_target(state, rows)
   if (part == "move") rows <- marching_order(state, journal, rows)
   orders <- list()
   for (i in seq_len(nrow(rows))) {
@@ -1227,7 +1240,7 @@ script_attach <- function(state, journal, side = "commonwealth") {
   # 6.15: a formation goes as fast as its slowest unit, so a slower one is not attached on the march, only near the goal.
   far <- movers$far[match(parts$name, movers$name)]
   slower <- side == "commonwealth" & map_lgl(seq_len(nrow(parts)), \(i) !is.na(over[i]) && unit_cpa(state, parts$unit_id[i]) < unit_cpa(state, parts$assigned_to[i]))
-  here <- state$units$active[over] & state$units$hex[over] == parts$hex & (same & (!slower | far <= 2) | parts$name %in% journal$detached)
+  here <- state$units$active[over] & state$units$hex[over] == parts$hex & (same & (!slower | far <= 2) | parts$name %in% journal$detached & !same %in% FALSE)
   parts <- parts[here %in% TRUE & !parts$name %in% waiting & !lead %in% waiting, ]
   # 9.31: the units that a headquarters leads count with it, so a hex with others in it may not have room for them.
   orders <- list()

@@ -768,6 +768,33 @@ test_that("32.21: supply units come up until the attackers have ammunition for t
   expect_equal(goes(game), "D3714")
 })
 
+test_that("units that several rows send against different formations take the nearest one, and other rows are left alone", {
+  game <- supply_board() |>
+    add_custom_unit("Division", "Commonwealth", "C4420", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Behind", "Italian", "C4221", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Beside", "Italian", "C4320", strength_of("m", 6, "Italian"))
+  rows <- script_with_row("Division")$script
+  rows <- bind_rows(mutate(rows, id = 1, action = "assault", target = "unit:Behind"), mutate(rows, id = 2, action = "assault", target = "unit:Beside"),
+                    mutate(rows, id = 3), mutate(rows, id = 4, action = "assault", target = "Bardia"), mutate(rows, id = 5, action = "assault", target = "unit:Behind", unit = "Other"))
+  expect_equal(nearest_target(game, rows)$id, 2:5)
+  game$units$hex[match("Beside", game$units$name)] <- "B5925"
+  expect_equal(nearest_target(game, rows)$id, c(1, 3, 4, 5))
+  expect_equal(nearest_target(game, rows[3, ]), rows[3, ])
+})
+
+test_that("19.12: a unit that was detached for a goal of its own is not attached again in the same phase", {
+  game <- supply_board() |>
+    add_custom_unit("Division", "Commonwealth", "C4420", strength_of("b", 1, "Commonwealth"), category = "headquarters", trucks = c(0, 6, 0)) |>
+    add_custom_unit("Brigade", "Commonwealth", "C4420", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    at_step("reorganization")
+  game <- edit_unit(game, "Brigade", assigned_to = find_unit(game, "Division"))
+  journal <- script_with_row("Division", "Bardia")
+  journal$detached <- "Brigade"
+  expect_length(script_attach(game, journal), 1)
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = 99, unit = "Brigade", target = "Tobruk"))
+  expect_length(script_attach(game, journal), 0)
+})
+
 test_that("32.16: a supply unit that can move leaves a formation that a standing one feeds, and stays where there is no other", {
   game <- supply_board() |>
     add_custom_unit("Fed", "Commonwealth", "D3714", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
