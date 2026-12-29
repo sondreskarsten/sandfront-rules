@@ -62,6 +62,19 @@ has. The whole set-up is in \link{scenarios}.
 The campaign of 64.3 uses the set-up of section 60 from game-turn 1 and that of
 section 61 from game-turn 26.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F73: When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
+with game-turn 111, stage 1.
+\item F202: Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
+the listed dumps and loaded trucks hold supplies. Reading B: yes, their full capacity
+(49.14).
+}
+}
+
 \examples{
 scenario_list()
 scenario_setup("Graziani's Offensive", "commonwealth")

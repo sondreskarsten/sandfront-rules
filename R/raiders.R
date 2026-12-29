@@ -304,6 +304,12 @@ sas_raid_allowed <- function(axis_combat_units = FALSE, air_facility = TRUE, sta
 #' enemy unit that enters a hex where they are alone. Prisoners may ride in trucks
 #' (28.18). The escape rules are meant in fun (28.26).
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F132: How many stores do fewer than five prisoner points cost? Played, reading A: none: one
+#'   point for every full five (28.15#1). Reading B: one point for every five or part of five.
 #' @param points Prisoner points.
 #' @param guards Guard points.
 #' @param moving Whether the prisoners move.

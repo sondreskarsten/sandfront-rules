@@ -237,6 +237,16 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' surrenders (10.36). `legal_moves()` lists the hexes within reach in one
 #' segment.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F127: Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
+#'   A: yes: they move with the CPA of their chart; anti-aircraft units printed 0+ need trucks
+#'   (46.13#2, 6.17#5). Reading B: no: they need truck points to move, like infantry.
+#' * F153: Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
+#'   reading A: a unit that was in the zone when it was pinned (41.91#5). Reading B: every
+#'   pinned unit that is in an enemy zone when it wants to move.
 #' @param state A game.
 #' @param unit Unit number or name.
 #' @param path Hex names; the first may be left out if it is the unit's hex.
@@ -992,6 +1002,13 @@ crowded_roads <- function(state, unit, hexes) {
 #' names. Trained infantry points attached to a truck unit ride on its trucks
 #' (20.44) and take room from the supplies.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F45: What may be done with an eliminated unit of at most one or two strength points
+#'   (addendum to 19.62)? Played, reading A: it may be rebuilt with replacements. Reading B:
+#'   nothing, as for other units.
 #' @param state A game.
 #' @param unit,parent,convoy Unit numbers or names; for `check_breakdowns()` also several
 #'   units that stopped in one hex.
@@ -1458,6 +1475,12 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' whole way when it starts, and one that turns back uses the rest of it.
 #' `in_transit()` tells where a unit off the map is.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F135: May a rail move pass friendly units that stand on the line? Played, reading A: yes:
+#'   8.74 and 8.75 set no such limit. Reading B: no.
 #' @param state A game.
 #' @param units,unit Unit numbers or names.
 #' @param path Rail hexes in order; the first is the hex of the units.

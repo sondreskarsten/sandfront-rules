@@ -55,6 +55,17 @@ gives water and upkeep stores without end (52.3). \code{treat_well()}
 is an attempt to poison or sweeten one (52.16, 52.17). \code{thirst_losses()} are the
 points infantry loses after the first stage without water (52.53).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F134: May the Commonwealth use the Barce-Benghazi railway as a pipeline? Played, reading A:
+no: it is not a working railway (52.22#2, #3). Reading B: yes: 52.22#3 bars the Axis
+only.
+}
+}
+
 \examples{
 water_use(infantry_units = 3, vehicles = 12, weather = "hot")
 draw_water("bir", roll = 5, check = 1)

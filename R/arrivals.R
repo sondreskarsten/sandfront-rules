@@ -37,6 +37,12 @@
 #' Brigade (68/2). The new counter keeps the hex, the state, the units and the stores of
 #' the old one; it arrives as a reinforcement if the old one is out of play.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F155: Do gun replacement points need an instruction battalion for their stage of training?
+#'   Played, reading A: no. Reading B: yes (20.43#3, 17.35#1).
 #' @param state A game.
 #' @param commonwealth,axis Hex or box of arrival.
 #' @param units Which of the units due to bring on, by number; `NULL` for all.

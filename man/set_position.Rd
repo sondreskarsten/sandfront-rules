@@ -177,6 +177,55 @@ out, is taken from the first rows of the strength tables that can absorb it,
 those of headquarters last.
 Destroyed tanks are left as markers after anti-armor fire (14.46).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F119: Do forward anti-tank guns take the vulnerability losses of 15.84(b)? Played, reading
+A: yes. Reading B: no, artillery only.
+\item F120: Do forward guns of the phasing player that took no part in the assault take the
+losses of 15.84(b)? Played, reading A: yes: 15.84#4 and #5 name forward guns without a
+limit. Reading B: no: only guns that took part; 12.17#1 charges guns that take no part on
+the non-phasing side only.
+\item F121: Does a headquarters that loses all its own TOE points survive as a non-combat
+headquarters when the points were not guns? Played, reading A: no: only a headquarters
+that loses all its gun points survives (3.34#3); any other is eliminated (19.63). Reading
+B: yes: every headquarters survives the loss of its own points.
+\item F123: May anti-tank units be placed back? Played, reading A: no: only units with a barrage
+rating take a position (12.11#1, addendum to 12.0); anti-armor guns are forward when they
+fire (14.13#2). Reading B: yes: every gun-class unit is placed forward or back (5.2#50,
+33.0#78, 48.0#67).
+\item F124: Which basic morale does a battalion use while attached to a force it is not assigned
+to? Played, reading A: its own rating from the OA sheet (17.1#2). Reading B: that of the
+force it is attached to.
+\item F143: Does any barrage meet the duty to attack of 10.31? Played, reading A: no: only a
+holding off barrage with the points of 10.34; otherwise the hex must be close assaulted
+(10.33#1, 10.34#1, 10.35#1). Reading B: yes: any barrage (10.31#1).
+\item F145: Which fire of a unit released from Reserve II earns the disorganization point of
+18.24 (3)? Played, reading A: every close assault, anti-armor fire or barrage it makes in
+that stage, return fire included (18.24#6). Reading B: only attacks that it starts.
+\item F146: Who gets the column shift for a minefield in anti-armor fire and close assault?
+Played, reading A: as chart 8.37: a defender in a minefield of its own side shifts one
+column, a defender in an enemy minefield none; an assaulting force in an enemy minefield
+gives the non-phasing side one column (note 13). Reading B: as 26.26#1: the defender
+shifts one column also when it stands in an enemy minefield.
+\item F151: May the units of a formation that are not pinned fire and assault while a battalion
+attached to it is pinned? Played, reading A: yes: the pin affects the battalion only
+(erratum to 12.44). Reading B: no.
+\item F203: What becomes of the trucks and cargo of an eliminated unit without a parent in its
+hex? Played, reading A: they leave play with it. Reading B: they stay as a truck convoy
+of the same nation.
+\item F204: Does the hexside that the phasing player assaults across shift the anti-armor fire of
+the non-phasing player? Played, reading A: no, only the hex of the armor fired at shifts
+it. Reading B: yes, as it shifts the fire of the phasing player.
+\item F216: Does a unit without ammunition stop a rating in parentheses from being used in its
+hex (15.17, key of chart 4.46)? Played, reading A: yes: the rating counts only where no
+unit in the hex has the rating without parentheses (erratum to 3.4, 15.17). Reading B:
+no: only units that have ammunition stop it (key of charts 4.46 to 4.49).
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Tanks", "Commonwealth", "C2003", strength_of("Matilda Mk.II", 8),

@@ -99,6 +99,16 @@ attack is one need not be said before it is over (15.94, ruling F12).
 count all that the attacking units use in this or another attack of the segment.
 \code{parenthesized_defence()} gives the two effects of 15.18.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F22: What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
+A: 10\%. Reading B: 5\%.
+}
+}
+
 \examples{
 assault_differential(60, 80)
 assault_result(4, attacker_roll = 44, defender_roll = 35, capture_rolls = c(1, 1))

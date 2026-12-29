@@ -71,6 +71,16 @@ anti-armor follow the notes to chart 14.6 and are zero at best.
 \code{assault_barred()} and \code{anti_armor_barred()} tell whether the hexside or hex
 rules the attack out (8.44, 14.34, 15.34).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F103: How far does a level 2 fortification shift close assault? Played, reading A: three
+columns (chart 8.37). Reading B: two columns (example in 15.35).
+}
+}
+
 \examples{
 barrage_shift("rough", fortification = 2)
 anti_armor_shift("rough", sides = "ridge")

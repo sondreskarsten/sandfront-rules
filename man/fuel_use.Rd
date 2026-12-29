@@ -39,6 +39,17 @@ carried (49.14). \code{evaporate()} is the loss of fuel and water each game-turn
 or 9\% for the Commonwealth to the end of August 1941, and 5\% in hot weather
 (49.3, 52.44).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F133: Does fuel in the boxes off the map and aboard coastal ships evaporate? Played,
+reading B: no: only fuel on the map (49.3#3). Reading A: yes: fuel is lost wherever it is
+kept (49.3#2); only convoys at sea are exempt (49.3#3).
+}
+}
+
 \examples{
 fuel_use(strength_of("Matilda Mk.II", 4), cp = 12)
 fuel_capacity(strength_of("Matilda Mk.II", 4))
