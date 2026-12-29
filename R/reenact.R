@@ -1630,7 +1630,8 @@ settle_script <- function(journal, state) {
         close_row(journal, row, "failed", line$result %|NA|% "never in contact", state)
       }
     } else if (line$action == "surrender" && over) {
-      close_row(journal, row, "failed", "never given up", state)
+      given <- any(map_lgl(journal$orders, \(order) order$row == row && order$action == "voluntary_surrender" && order$result == "played"))
+      close_row(journal, row, if (given) "done" else "failed", if (given) paste(paste(names, collapse = ", "), "got away") else "never given up", state)
     } else if (line$action %in% c("barrage", "bombard") && now >= line$index + line$stages - 1) {
       fired <- any(map_lgl(journal$orders, \(order) order$row == row && order$action %in% c("fire_barrage", "bombard_from_sea") && order$result == "played"))
       close_row(journal, row, if (fired) "done" else "failed", if (fired) "fired" else "not fired", state)
