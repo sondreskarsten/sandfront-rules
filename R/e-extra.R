@@ -13,7 +13,9 @@
 #' end of the fleet phase, after the ships have gone out, with one die on chart 30.46
 #' (30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
 #' so the raid may be written down before July 1941 for a stage in July; the Crusader
-#' scenario has it too, from December (62.37). A ship on its way between the ports is
+#' scenario has it too, from December (62.37). The two scenarios of El Alamein do not
+#' have it (63.5), and no raid is written down whose seventh stage comes after the end
+#' of the scenario (30.42). A ship on its way between the ports is
 #' not worked on (30.18), and one worked on stays in port for the stage (30.37). Work
 #' goes on in Valletta as in Alexandria, both being ports for recovery (30.18), and
 #' stages in port after the first order count without another order. The
@@ -73,12 +75,23 @@
 plan_chariot_raid <- function(state, campaign = TRUE) {
   local_rulings(state)
   require_rule(campaign, "30.45", "The raid is made only in the campaign game.")
-  due <- (stage_index(state) + 7 - 1) %/% 3 + 1
-  require_rule(chariot_plan_date(state, due) >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
-  require_rule(scenario_allows(state, "flotilla", "axis", due, (stage_index(state) + 7 - 1) %% 3 + 1), "62.37", "The scenario has no raid on Alexandria at that time.")
+  due <- chariot_due(state)
+  require_rule(chariot_plan_date(state, due$turn) >= date_turn(1941, 7, 1), "30.41", "The raid may be attempted from July 1941.")
+  require_rule(!state$options$group %in% 4, "63.5", "The scenario does not use the Italian 10th Light Flotilla.")
+  require_rule(scenario_allows(state, "flotilla", "axis", due$turn, due$stage), "62.37", "The scenario has no raid on Alexandria at that time.")
+  require_rule(chariot_in_time(state), "30.42", "The scenario ends before the seventh operations stage from now.")
   require_rule(chariot_plan_open(state), "30.45", "The raid is made once in a game.")
   set_mark(state, "chariot raid", "planned", stage_index(state), "game") |>
     note("30.42", "the raid on Alexandria is planned for the seventh operations stage from now")
+}
+
+# 30.42: the raid takes place in the seventh operations stage after the one in which it is planned.
+chariot_due <- function(state) list(turn = (stage_index(state) + 7 - 1) %/% 3 + 1, stage = (stage_index(state) + 7 - 1) %% 3 + 1)
+
+chariot_in_time <- function(state) {
+  due <- chariot_due(state)
+  end <- state$options$end
+  is.null(end) || stage_number(due$turn, due$stage) <= stage_number(end[1], end[2])
 }
 
 # 30.42, 30.45, F147: a raid that was planned and not made in its seventh stage is lost (played as A); under B
@@ -173,7 +186,7 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
     points <- gun$current
     state$ships$fired[ship_row(state, "San Giorgio")] <- TRUE
   } else {
-    ids <- map_int(units, \(u) find_unit(state, u))
+    ids <- ids_in_play(state, units)
     crews <- state$units[match(ids, state$units$unit_id), ]
     require_rule(all(crews$hex == mark$hex) && all(crews$side == "axis") && all(crews$active), "30.35", "Guns fire at ships in their own hex.")
     require_rule(all(get_mark(state, ids, "fired at ships") == 0) && all(map_dbl(ids, \(id) fired_toe(state, id)) == 0), "30.35",

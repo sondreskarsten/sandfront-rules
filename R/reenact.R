@@ -291,6 +291,7 @@ reenactment_journal <- function(script = history_script(), dice = "scripted") {
 #' @rdname history_script
 #' @export
 reenact_order <- function(state, row = 1, unit = NULL, part = "move", journal = reenactment_journal()) {
+  local_rulings(state)
   line <- journal$script[journal$script$id == row, ]
   journal$asked <- c(journal$asked, ask_key(state, row, unit, part))
   journal$event <- row

@@ -72,12 +72,12 @@ over_organization <- function(state, over) {
 brigade_battalions_ok <- function(state, me, over) {
   brigade <- sheet_unit("15th Schutzen Bde HQ")
   if (!me$category %in% "infantry" && !me$headquarters) return(TRUE)
-  if (!over$unit_id %in% with_attached(state, brigade)) return(TRUE)
+  if (!over$unit_id %in% recorded_under(state, brigade)) return(TRUE)
   battalions <- function(ids) {
     rows <- state$units[match(ids, state$units$unit_id), ]
     sum(rows$category == "infantry" & rows$stacking >= 1)
   }
-  under <- battalions(setdiff(with_attached(state, brigade), with_attached(state, me$unit_id))) + battalions(with_attached(state, me$unit_id))
+  under <- battalions(setdiff(recorded_under(state, brigade), recorded_under(state, me$unit_id))) + battalions(recorded_under(state, me$unit_id))
   direct <- battalions(state$units$unit_id[state$units$attached_to %in% brigade & state$units$active]) + battalions(me$unit_id) * (over$unit_id == brigade)
   under <= 6 && direct <= 3
 }
@@ -285,14 +285,14 @@ fixed_guns <- function(state, table) {
 #' tail(game_log(game), 1)
 begin_refit <- function(state, unit, replacement = NULL) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_step(state, "reorganization", me$side)
   deacons <- me$unit_id == sheet_unit("102nd Anti-tank Regt")
   require_rule(deacons || is_horse_artillery(state, me), "4.45", paste(me$name, "is neither the 102nd Anti-tank Regiment nor horse artillery assigned to an armored division."))
   require_rule(me$active && in_cairo(me$hex), "4.45", paste(me$name, "refits in Cairo."))
   if (deacons) {
     require_rule(!is.null(replacement), "4.45", "The refit needs trained points of the SP 6-pounder.")
-    from <- unit_of(state, replacement)
+    from <- unit_in_play(state, replacement)
     table <- strength_in(state, from$unit_id)
     trained <- from$category == "replacement" && from$training >= training_stages("gun") && all(table$model == "SP 6-pounder (Deacon)") && sum(table$toe) > 0
     require_rule(trained && in_cairo(from$hex), "4.45", paste(from$name, "are no trained SP 6-pounder points in Cairo."))

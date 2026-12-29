@@ -1080,7 +1080,7 @@ alamein_upgrades <- function(side = "commonwealth") {
 #' @export
 upgrade_at_start <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(setup_is_open(state) && state$options$group %in% 4, "63.31", "Units change their guns without replacement points before play begins, in The Last Chance and The Long Retreat.")
   case <- if (me$side == "commonwealth") "63.31" else "63.48"
   change <- start_upgrade(state, me)
@@ -1310,11 +1310,10 @@ pool_row <- function(side, pool, kind, case, area = NA_character_, real = 0, dum
 }
 
 # 63.82, F75: the print lets the supply units called other dumps go anywhere on maps A to D and those called map D
-# dumps on maps A to C (A); under B the two labels are read as swapped.
-retreat_dump_area <- function(label) {
-  areas <- c(`other dumps` = "anywhere on maps A to D", `map D dumps` = "anywhere on maps A to C")
-  if (ruling("F75") == "B") areas <- set_names(rev(areas), names(areas))
-  areas[[label]]
+# dumps on maps A to C (A); under B the two labels are read as swapped. The numbers and the footnote stay with their row.
+retreat_dump_label <- function(label) {
+  labels <- c(`other dumps` = "map D dumps", `map D dumps` = "other dumps")
+  if (ruling("F75") == "B") labels[[label]] else label
 }
 
 # 60.51, 61.72, 62.62, 63.82: the supply units and dummies that the players place themselves, and with the air game those at air facilities.
@@ -1338,8 +1337,8 @@ supply_unit_pools <- function(group, air = TRUE) {
              special = "or maps: D 2", per_hex = 1)),
     list(row("commonwealth", "front line", units("commonwealth", 1), "anywhere on map D or E", "63.82", special = "front"),
          row("commonwealth", "rear", units("commonwealth", 2), "anywhere on map E", "63.82", special = "behind front"),
-         row("axis", "other dumps", units("axis", 1), retreat_dump_area("other dumps"), "63.82", dummy = 2, special = "four in the rear"),
-         row("axis", "map D dumps", units("axis", 2), retreat_dump_area("map D dumps"), "63.82", dummy = 1))
+         row("axis", retreat_dump_label("other dumps"), units("axis", 1), "anywhere on maps A to D", "63.82", dummy = 2, special = "four in the rear"),
+         row("axis", retreat_dump_label("map D dumps"), units("axis", 2), "anywhere on maps A to C", "63.82", dummy = 1))
   )
   if (!air) return(front)
   given <- function(side) group[[side]]$abstract_supply$air_game_extra
@@ -1545,7 +1544,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' Without the logistics rules `place_setup_supply_unit()` places supply units,
 #' depots and dummies instead of dumps, those that stand together in one order
 #' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go
-#' where the print puts them; under reading B of open point F75 their two areas are swapped.
+#' where the print puts them; under reading B of open point F75 their two names are swapped.
 #' `place_setup_work()` places fortifications, air facilities, repair facilities
 #' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 #' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not
@@ -1736,7 +1735,7 @@ place_setup <- function(state, entry = 1, hex = "C2002", units = NULL, parent = 
 setup_load <- function(state, unit, load = c(ammunition = 0, fuel = 0, stores = 0, water = 0)) {
   local_rulings(state)
   require_rule(setup_is_open(state), "59.45", "First line trucks are loaded without cost before play begins.")
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   load <- utils::modifyList(list(ammunition = 0, fuel = 0, stores = 0, water = 0), as.list(load))
   held <- filter(state$supplies, .data$kind == "cargo", .data$holder %in% as.character(me$unit_id))
   trucks <- c(me$light, me$medium, me$heavy)
@@ -1751,11 +1750,11 @@ setup_load <- function(state, unit, load = c(ammunition = 0, fuel = 0, stores = 
 setup_attach <- function(state, unit, parent, detach = FALSE) {
   local_rulings(state)
   require_rule(setup_is_open(state), "59.2", "Free attachment ends when play begins.")
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   if (detach) {
     return(note(set_units(state, me$unit_id, attached_to = NA_integer_), "59.2", me$name, " starts detached"))
   }
-  over <- unit_of(state, parent)
+  over <- unit_in_play(state, parent)
   if (is_autoblinda(me)) {
     require_rule(over$side == "axis" && !over$category %in% c("truck", "sgsu", "replacement"), "60.31", "An Autoblinda 40 point goes to an Axis combat unit.")
     require_rule(!any(is_autoblinda(state$units[state$units$attached_to %in% over$unit_id, ])), "60.31", "The two Autoblinda 40 points go to different units.")
@@ -2070,7 +2069,7 @@ attached_point_load <- function(points = 1, load = c("ammunition", "fuel")) poin
 load_starting_points <- function(state, unit, ammunition = 0, fuel = 0, depot = FALSE) {
   local_rulings(state)
   require_rule(setup_is_open(state) && !state$options$logistics, "59.66", "Motorization points are loaded before play begins, in a game without logistics.")
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   if (me$category == "truck") {
     field <- state$options$air && air_facility_at(state, me$hex, me$side)
     require_rule(field || !depot, "59.66", "Depots start only on motorization points at an air facility, with the air game.")
@@ -2503,7 +2502,7 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' game_log(stage_events(crusader), 1)[, c("case", "text")]
 release_from_base <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(get_mark(state, me$unit_id, "held in base") == 1, "61.38", paste(me$name, "is not held in Cairo or Alexandria."))
   require_rule(state$clock$turn > 26, "61.38", "No unit in Cairo or Alexandria moves in game-turn 26.")
   family <- descendants(me$unit_id)

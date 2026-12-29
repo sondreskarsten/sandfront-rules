@@ -54,7 +54,9 @@ later, in the mission completion segment (30.43), or without the air game at the
 end of the fleet phase, after the ships have gone out, with one die on chart 30.46
 (30.44), once in a campaign game (30.45). The date of 30.41 binds the attempt,
 so the raid may be written down before July 1941 for a stage in July; the Crusader
-scenario has it too, from December (62.37). A ship on its way between the ports is
+scenario has it too, from December (62.37). The two scenarios of El Alamein do not
+have it (63.5), and no raid is written down whose seventh stage comes after the end
+of the scenario (30.42). A ship on its way between the ports is
 not worked on (30.18), and one worked on stays in port for the stage (30.37). Work
 goes on in Valletta as in Alexandria, both being ports for recovery (30.18), and
 stages in port after the first order count without another order. The

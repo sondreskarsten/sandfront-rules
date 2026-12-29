@@ -411,8 +411,8 @@ light_tanks <- c("CV 33 (L3/35)", "L 6/40", "M 11/39", "Mark VI Light", "Stuart 
 #' @export
 upgrade_infantry_unit <- function(state, unit, replacement) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  from <- unit_of(state, replacement)
+  me <- unit_in_play(state, unit)
+  from <- unit_in_play(state, replacement)
   require_step(state, "reorganization", me$side)
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   own <- which(state$strength$unit_id == me$unit_id & state$strength$class == "infantry" & state$strength$toe > 0)
@@ -450,8 +450,8 @@ recce_upgrade_ok <- function(nation = "German", id_code = "gg", anti_armor = 0, 
 #' @export
 upgrade_recce_unit <- function(state, unit, replacement) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  from <- unit_of(state, replacement)
+  me <- unit_in_play(state, unit)
+  from <- unit_in_play(state, replacement)
   require_step(state, "reorganization", me$side)
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
   source <- strength_in(state, from$unit_id) |> filter(.data$toe > 0)

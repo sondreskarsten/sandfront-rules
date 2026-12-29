@@ -74,7 +74,8 @@ formation_is_shell <- function(size = "division", allowed = 3, present = 3, shel
 #'
 #' `stack_points()` adds up the stacking points in a hex as the rules count them:
 #' only units that are not attached, because a parent stands for all that is with
-#' it (9.21); a shell at the value of the next lower size (9.28, 19.41, chart 9.4);
+#' it (9.21), while a unit whose parent stands in another hex counts its own points
+#' (9.21, 19.13); a shell at the value of the next lower size (9.28, 19.41, chart 9.4);
 #' headquarters, garrisons and guns without their trucks as
 #' [stacking_value()] says (9.12, 9.16); the free anti-aircraft units of a major
 #' city, airfield or landing strip (9.16); replacement points at one point for
@@ -113,7 +114,7 @@ stack_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units 
   hex <- hex_id(hex)
   all <- state$units
   here <- which(all$active & all$hex == hex)
-  here <- here[is.na(all$attached_to[here]) | !all$attached_to[here] %in% all$unit_id[all$active]]
+  here <- here[is.na(parent_beside(all)[here])]
   if (!is.null(side)) here <- here[all$side[here] == side]
   if (!is.null(units)) here <- here[all$unit_id[here] %in% units]
   if (length(here) == 0) return(0)
@@ -162,7 +163,7 @@ stack_ok <- function(state, hex = "C2002", extra = 0) {
   hex <- hex_id(hex)
   spot <- pick_rows(state$map$hexes, match(hex, state$map$hexes$hex))
   if (is.na(spot$hex)) return(TRUE)
-  here <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & is.na(state$units$attached_to)))
+  here <- pick_rows(state$units, which(state$units$active & state$units$hex == hex & is.na(parent_beside(state$units))))
   spent <- here$stacking == 1 & map_lgl(match(here$unit_id, state$units$unit_id), \(row) shell_at(state, row))
   small <- sum((here$stacking == 0 | spent) & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
   stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
@@ -203,7 +204,7 @@ shell_at <- function(state, row) {
   lower <- lower[!units$category[lower] %in% non_combat | units$headquarters[lower]]
   lower <- lower[units$stacking[lower] >= if (size == "division" && any(units$stacking[lower] >= 2)) 2 else 1]
   if (length(lower) == 0) return(FALSE)
-  with <- lower[units$active[lower] & units$attached_to[lower] %in% units$unit_id[row]]
+  with <- lower[units$active[lower] & parent_beside(units)[lower] %in% row]
   formation_is_shell(size, length(lower), length(with), sum(map_lgl(with, \(at) shell_at(state, at))))
 }
 

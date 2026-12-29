@@ -382,7 +382,7 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 begin_construction <- function(state, project = "minefield", units, hexes = NULL) {
   local_rulings(state)
   require_step(state, "construction")
-  crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
+  crew <- units_in_play(state, units)
   hex <- crew$hex[1]
   side <- crew$side[1]
   known <- construction_projects()
@@ -602,7 +602,7 @@ complete_construction <- function(state, job, spot) {
 #' @export
 stop_construction <- function(state, units) {
   local_rulings(state)
-  ids <- find_unit(state, units)
+  ids <- ids_in_play(state, units)
   mine <- map_lgl(state$projects$units, \(crew) any(crew %in% ids))
   require_rule(any(mine), "24.16", "These units are not constructing.")
   stopped <- state$projects[mine, ]

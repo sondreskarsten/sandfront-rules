@@ -18,6 +18,31 @@
 * F75 keeps reading A and is `inferred`. The other eight stay open, with what was searched and
   played added to their basis.
 
+## Units out of play and units apart from their parent
+
+* An order that names a unit that is eliminated, withdrawn or not yet in play is refused (19.62), and as the target of a
+  barrage or a bombardment from the sea such a unit is refused by 12.22. Before, some 35 functions, `move_unit()`,
+  `close_assault()` and `fire_barrage()` among them, carried the order out. `return_unit()`, `return_squadron()`,
+  `rebuild_headquarters()` and `absorb_replacements()` still take the units they bring back.
+* A unit attached to a parent in another hex counts its own stacking points (9.21, 19.13): `stack_points()` gave 0, so that a
+  hex could pass its limit (9.14) unnoticed, as after a retreat before assault under reading A of F113. The same holds for
+  shells (9.26), the size of the units in an assault (15.53), morale (17.1), cohesion and the allowance of the formation.
+* `bombard_from_sea()` refuses friendly units (12.31), units out of play and units that no barrage may aim at (12.22).
+
+## Readings of open points
+
+* Under reading B of F114 a strength point fires at one target group in a step and pays for one firing (46.0, 50.2); before it paid
+  for every group. `allocation` takes whole strength points, points spent on one group are gone for the next order of the step, and
+  the simulated player divides its flak.
+* Reading B of F75 swaps the names of the two groups of supply units of 63.82 and nothing else; before, 10 units and 2 dummies
+  could not be placed.
+* `add_planes()`, `random_player()`, `reenact_order()` and the arrival of planes (34.87, F85) follow the rulings of the game when they are called directly.
+
+## Chariot raid
+
+* `plan_chariot_raid()` refuses a raid in the two scenarios of El Alamein (63.5) and one whose seventh stage comes after the end of the
+  scenario (30.42).
+
 ## Set-up
 
 * `place_setup()` attaches the two tank battalions of Operation Crusader only to an Italian infantry division (62.41). A hex with

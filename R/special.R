@@ -83,7 +83,7 @@
 send_patrol <- function(state, units, hex, points = 1, rolls = roll_d6(3), victim = NULL) {
   local_rulings(state)
   hex <- hex_id(hex)
-  crew <- map(units, \(u) unit_of(state, u)) |> list_rbind()
+  crew <- units_in_play(state, units)
   points <- rep_len(points, nrow(crew))
   side <- crew$side[1]
   require_step(state, "patrol", side)
@@ -382,7 +382,7 @@ form_raiders <- function(state, unit, kind = c("LRDG", "Almasy")) {
   local_rulings(state)
   kind <- match.arg(kind)
   require_step(state, c("reorganization", "construction", "training", "supply distribution"))
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   limits <- raider_limits(kind)
   require_rule(me$side == limits$side && me$category == "recce" && (kind != "Almasy" || me$nation == "German"),
                if (kind == "Almasy") "27.2" else "27.13", paste(me$name, "may not form", kind))
@@ -427,8 +427,8 @@ eliminate_raider <- function(state, id, case, why) {
 #' @export
 move_raider <- function(state, unit, path, rolls = NULL, with = NULL) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  sas <- if (!is.null(with)) unit_of(state, with)
+  me <- unit_in_play(state, unit)
+  sas <- if (!is.null(with)) unit_in_play(state, with)
   require_rule(me$category == "raider", "27.32", paste(me$name, "is no raider."))
   require_step(state, "movement", me$side)
   walk_raider(state, me, path, rolls, sas)
@@ -473,7 +473,7 @@ walk_raider <- function(state, me, path, rolls = NULL, sas = NULL) {
 #' @export
 supply_raider <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(me$category == "raider", "27.35", paste(me$name, "is no raider."))
   spot <- state$map$hexes[match(me$hex, state$map$hexes$hex), ]
   well <- spot$place %in% c("oasis", "bir")
@@ -517,8 +517,8 @@ require_raider_fuel <- function(state, me) {
 #' @export
 spot_raider <- function(state, unit, raider, roll = roll_d6()) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  prey <- unit_of(state, raider)
+  me <- unit_in_play(state, unit)
+  prey <- unit_in_play(state, raider)
   require_rule(prey$category == "raider" && prey$active && prey$side != me$side && prey$hex == me$hex, "27.44", paste(me$name, "is not in the hex of an enemy raider."))
   tried <- get_mark(state, me$unit_id, "spotting") == 1
   require_rule(spotting_allowed(tried, Inf), "27.44", paste(me$name, "has tried to spot a raider this stage."))
@@ -534,7 +534,7 @@ spot_raider <- function(state, unit, raider, roll = roll_d6()) {
 raid_hex <- function(state, unit, hex, target = "dump", roll = roll_d6(), guard = NULL, guard_roll = roll_2d6(), replacements = NULL,
                      second_roll = roll_d6(), cargo = NULL, convoy = NULL, plane = NULL, spot_roll = roll_d6()) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   hex <- hex_id(hex)
   foe <- other_side(me$side)
   require_rule(me$category == "raider" && me$active, "27.5", paste(me$name, "is no raider."))
@@ -648,8 +648,8 @@ raider_pick <- function(state, id, cargo = NULL) {
 intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements = NULL, second_roll = roll_d6(), exit_path = NULL, cargo = NULL,
                              spot_roll = roll_d6()) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  trucks <- unit_of(state, convoy)
+  me <- unit_in_play(state, unit)
+  trucks <- unit_in_play(state, convoy)
   require_step(state, "truck convoy", trucks$side)
   require_rule(me$category == "raider" && trucks$category == "truck" && trucks$side != me$side, "27.59", "A raider intercepts an enemy truck convoy.")
   costs <- intercept_costs()
@@ -681,7 +681,7 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
 raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE, spot_roll = roll_d6()) {
   local_rulings(state)
   require_scenario(state, "raid on rommel", "commonwealth")
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(me$category == "raider" && raider_kind(me$name) %in% "LRDG" && me$active, "27.61", "Only the Long Range Desert Group raids Rommel.")
   require_step(state, "movement", me$side)
   rommel <- filter(state$units, .data$name == "Rommel", .data$active)
@@ -718,7 +718,7 @@ raid_on_rommel <- function(state, unit, roll = roll_2d6(), kin = FALSE, spot_rol
 land_commandos <- function(state, unit, hex, sea_hexes = NULL, by = c("sea", "air"), feature_distance = NULL) {
   local_rulings(state)
   by <- match.arg(by)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   who <- commando_kind(me$name)
   require_rule(!is.na(who), "27.7", paste(me$name, "is no commando unit."))
   require_step(state, "movement", me$side)
@@ -794,7 +794,7 @@ on_own_supplies <- function(state, ids) commando_supplied(repair_stage_index(sta
 #' @export
 reembark_commandos <- function(state, unit) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(commando_kind(me$name) %in% "Layforce", "27.77", "Only Layforce goes back aboard.")
   ships <- which(state$ships$hex == me$hex)
   require_rule(commando_may_reembark(length(ships) > 0), "27.77", paste("No ship stayed in", me$hex))
@@ -809,7 +809,7 @@ reembark_commandos <- function(state, unit) {
 #' @export
 sas_raid <- function(state, unit, roll = roll_d6()) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_rule(commando_kind(me$name) %in% "SAS", "27.82", paste(me$name, "is not the SAS Brigade."))
   require_step(state, c("movement", "breakdown", "position", "barrage", "retreat", "assignment", "anti-armor", "assault"), me$side)
   facility <- any(state$works$hex == me$hex & state$works$side == "axis" &
@@ -917,7 +917,7 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
   mover <- "foot"
   budget <- limits$cpa
   if (!is.null(convoy)) {
-    trucks <- unit_of(state, convoy)
+    trucks <- unit_in_play(state, convoy)
     room <- 0.5 * trucks$light + trucks$medium + 2 * trucks$heavy
     require_rule(trucks$category == "truck" && trucks$side == group$side && trucks$hex == from && room >= group$points + watch, "28.18",
                  "The trucks cannot carry these prisoners and their guards.")
@@ -1010,7 +1010,7 @@ move_prisoners_free <- function(state, from, to) {
 #' @export
 form_guards <- function(state, unit, points = 1) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   limits <- prisoner_limits()
   table <- strength_in(state, me$unit_id)
   require_rule(me$category == "infantry" && sum(table$toe[table$class == "infantry"]) >= points, "28.22", paste(me$name, "cannot give", points, "guard points."))
@@ -1030,7 +1030,7 @@ form_guards <- function(state, unit, points = 1) {
 #' @export
 return_guards <- function(state, guard) {
   local_rulings(state)
-  me <- unit_of(state, guard)
+  me <- unit_in_play(state, guard)
   origin <- get_mark(state, me$unit_id, "guards of", missing = NA)
   require_rule(str_starts(me$name, "Guards ") && me$active && !is.na(origin), "28.22", paste(me$name, "is no guard unit."))
   home <- unit_of(state, origin)

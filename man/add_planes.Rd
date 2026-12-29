@@ -166,8 +166,9 @@ ruling on open point F115 decides: the group, or the hex under ruling B.}
 
 \item{allocation}{Under ruling B of open point F114 the flak points given to
 each group fired at, in the order of \code{groups} (46.0); not used under the
-default ruling, where all points fire at each group (46.27). A group is
-fired at once in a step (46.0, 46.27).}
+default ruling, where all points fire at each group (46.27). Whole strength
+points are taken, each fires at one group in a step and pays for that one
+firing (50.2). A group is fired at once in a step (46.0, 46.27).}
 
 \item{target}{Kind of target, see \code{\link[=bombard]{bombard()}} and \code{\link[=strafe]{strafe()}}.}
 

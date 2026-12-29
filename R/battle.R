@@ -194,7 +194,7 @@
 set_position <- function(state, unit, position = c("forward", "back")) {
   local_rulings(state)
   position <- match.arg(position)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   require_step(state, "position")
   require_rule(has_guns(state, me), "12.11", paste(me$name, "has no guns to place."))
   require_rule(position == "forward" || me$category != "anti-tank" || ruling("F123") == "B", "12.11", paste(me$name, "is an anti-tank unit: only artillery takes a back position."))
@@ -443,8 +443,10 @@ dummy_hexes <- function(state, side) state$works$hex[state$works$kind == "dummy 
 # formation from fire and assault too.
 held_by_pin <- function(state, units) {
   if (ruling("F151") != "B") return(units$pinned)
-  pinned <- filter(state$units, .data$active, .data$pinned)
-  units$pinned | coalesce(units$attached_to, units$unit_id) %in% c(pinned$attached_to, pinned$unit_id)
+  all <- state$units
+  head <- coalesce(all$unit_id[parent_beside(all)], all$unit_id)
+  pinned <- all$active & all$pinned
+  units$pinned | head[match(units$unit_id, all$unit_id)] %in% c(head[pinned], all$unit_id[pinned])
 }
 
 # 15.84(b), F119: forward anti-tank guns take the vulnerability losses as forward artillery does (A); under B
@@ -491,7 +493,7 @@ require_organized <- function(units) {
 fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), truck_roll = roll_d66(), target_hex = NULL) {
   local_rulings(state)
   require_step(state, "barrage")
-  guns <- units_of(state, firing)
+  guns <- units_in_play(state, firing)
   blind <- blind_target(state, guns, target, target_hex)
   if (is.list(blind)) {
     require_rule(all(get_mark(state, guns$unit_id, "fired at ships") == 0), "30.35", "Guns that fired at ships do not barrage this stage.")
@@ -500,7 +502,7 @@ fire_barrage <- function(state, firing, target, toe = NULL, roll = roll_d66(), t
     require_organized(guns)
     return(shell_dummy(state, guns, target, blind$dummy, toe, roll))
   }
-  mark <- unit_of(state, blind %||% target)
+  mark <- unit_in_play(state, blind %||% target, "12.22")
   if (!is.null(blind)) mark$name <- paste(target, "in", mark$hex)
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, mark$hex))), "12.31", "Artillery fires at adjacent hexes.")
   require_rule(all(guns$side != mark$side), "12.31", "The target is a friendly unit.")
@@ -628,7 +630,7 @@ fire_anti_armor <- function(state, firing, hex, toe = NULL, roll = roll_d66()) {
   require_step(state, "anti-armor")
   state <- resolve_barrages(state)
   hex <- hex_id(hex)
-  guns <- units_of(state, firing)
+  guns <- units_in_play(state, firing)
   side <- guns$side[1]
   phasing <- is_phasing(state, side)
   if (phasing) require_led_attack(state, guns)
@@ -735,7 +737,7 @@ mine_shift_at <- function(state, hex, from, defender) {
 
 group_size <- function(state, ids) {
   units <- state$units
-  tops <- pick_rows(units, which(units$unit_id %in% ids & (is.na(units$attached_to) | !units$attached_to %in% ids)))
+  tops <- pick_rows(units, which(units$unit_id %in% ids & !units$unit_id[parent_beside(units)] %in% ids))
   whole <- !tops$headquarters | leads_combat_units(state, tops$unit_id)
   size <- if_else(whole, unit_size(tops$stacking), "company")
   size <- effective_size(size, whole & map_lgl(match(tops$unit_id, units$unit_id), \(row) shell_at(state, row)))
@@ -747,7 +749,7 @@ unit_morale <- function(state, id) {
   units <- state$units
   row <- match(find_unit(state, id), units$unit_id)
   # 17.1, F124: a battalion attached to a force it is not assigned to uses its own rating; under reading B that of the force.
-  parent <- which(units$active & units$unit_id %in% units$attached_to[row] & (ruling("F124") == "B" | units$unit_id %in% units$assigned_to[row]))
+  parent <- which(units$active & seq_along(units$unit_id) %in% parent_beside(units)[row] & (ruling("F124") == "B" | units$unit_id %in% units$assigned_to[row]))
   if (length(parent) == 1 && units$stacking[row] < 5) units$morale[parent] else units$morale[row]
 }
 
@@ -820,6 +822,7 @@ close_assault <- function(state, attackers, hex, toe = NULL, defender_toe = NULL
                           attacker_losses = NULL, defender_losses = NULL, elsewhere = 0) {
   local_rulings(state)
   require_step(state, "assault")
+  units_in_play(state, attackers)
   state <- resolve_anti_armor(state)
   party <- assault_party(state, attackers, hex_id(hex), toe)
   state <- party$state
