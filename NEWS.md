@@ -58,6 +58,9 @@
 * A truck unit that sets out for a far hex takes the next nearest hex on its way when it cannot pay for the nearest (8.98, 9.33); one with 64
   points stood in Alexandria through January 1941. A large formation that is to march within eight stages keeps the supply units with the
   fuel for two marches beside it (32.16, 32.24).
+* A supply unit sets out for a large formation four stages before its long march and goes ahead of it two stages before, and closes up when the
+  script has a storm for the next stage (32.16, 29.6). A formation takes along the truck points for the units that are to go on alone (8.96).
+* The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
 * A row that waits for a march or a surrender begins in the stage in which that is done.

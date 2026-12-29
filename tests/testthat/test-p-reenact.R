@@ -811,7 +811,7 @@ test_that("32.16: a supply unit that can move leaves a formation that a standing
   expect_length(supply_follows(game, journal, "commonwealth"), 0)
 })
 
-test_that("32.16, 32.23: a large formation that sets out on a long way in the next stage sends one supply unit ahead when the others hold fuel for a forced march", {
+test_that("32.16, 32.23: a large formation that sets out on a long way within two stages sends one supply unit ahead when the others hold fuel for a forced march", {
   game <- supply_board() |>
     add_custom_unit("Column", "Commonwealth", "B4922", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
     add_supply_unit("B4922", "commonwealth", name = "First", ammunition = 40, fuel = 60) |>
@@ -835,7 +835,47 @@ test_that("32.16, 32.23: a large formation that sets out on a long way in the ne
   poor$supplies$fuel[match("Second", poor$supplies$holder)] <- 2 * fuel_to_move(game, find_unit(game, "Column")) - 1
   expect_length(supply_ahead(poor, journal, "commonwealth"), 0)
   journal$script$index <- journal$script$index + 1
+  expect_length(supply_ahead(game, journal, "commonwealth"), 1)
+  journal$script$index <- journal$script$index + 1
   expect_length(supply_ahead(game, journal, "commonwealth"), 0)
+})
+
+test_that("29.6, 32.16: a supply unit closes up when the script has a storm for the next stage that cuts the reach of the units", {
+  game <- supply_board() |>
+    add_custom_unit("Brigade", "Commonwealth", "C3830", strength_of("m", 3, "Commonwealth")) |>
+    add_supply_unit("C3631", "commonwealth", name = "Near", ammunition = 40, fuel = 40) |>
+    with_points("Near") |>
+    at_step("truck convoy")
+  game$weather <- list(kind = "normal", sections = LETTERS[1:5])
+  journal <- script_with_row("Brigade", "Sidi Barrani")
+  expect_length(supply_follows(game, journal, "commonwealth"), 0)
+  storm <- mutate(journal$script, id = 900, action = "weather", unit = NA, outcome = "sandstorm", status = "waiting", index = script_stage(game$clock$turn, game$clock$stage) + 1)
+  journal$script <- bind_rows(journal$script, storm)
+  expect_equal(weather_ahead(game, journal)$weather$kind, "sandstorm")
+  order <- supply_follows(game, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "Near")
+  journal$script$index[2] <- journal$script$index[2] + 1
+  expect_length(supply_follows(game, journal, "commonwealth"), 0)
+})
+
+test_that("32.16: a supply unit sets out for a large formation four stages before its long march", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Commonwealth", "B4922", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_supply_unit("C4803", "commonwealth", name = "Rear", ammunition = 40, fuel = 60) |>
+    with_points("Rear") |>
+    at_step("truck convoy")
+  for (i in 1:4) {
+    game <- add_custom_unit(game, paste("Part", i), "Commonwealth", "B4922", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+      edit_unit(paste("Part", i), attached_to = find_unit(game, "Column"))
+  }
+  journal <- script_with_row("Column", "Msus")
+  journal$script$status <- "waiting"
+  journal$script$index <- script_stage(game$clock$turn, game$clock$stage) + 4
+  order <- supply_follows(game, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "Rear")
+  expect_lt(hex_distance(tail(order$arguments[[2]], 1), "B4922"), hex_distance("C4803", "B4922"))
+  journal$script$index <- journal$script$index + 1
+  expect_length(supply_follows(game, journal, "commonwealth"), 0)
 })
 
 test_that("15.34: an assault row keeps vehicles from a hex below an escarpment, and infantry on foot may stand there", {
@@ -1258,6 +1298,31 @@ test_that("10.29: a formation that takes the lorries in its way goes on in the s
   expect_true(all(bind_rows(journal$orders)$result == "played"))
   expect_true(road_opened(game, done, "C3923", "commonwealth"))
   expect_false(road_opened(done, done, "C3923", "commonwealth"))
+})
+
+test_that("8.96: a formation takes along the truck points for a unit that is to go on alone, and two more", {
+  game <- supply_board() |>
+    add_custom_unit("Division", "Commonwealth", "B4922", category = "headquarters", trucks = c(0, 1, 0)) |>
+    add_custom_unit("Leaving", "Commonwealth", "B4922", strength_of("m", 3, "Commonwealth")) |>
+    add_custom_unit("Column", "Commonwealth", "B4922", category = "truck", trucks = c(0, 20, 0)) |>
+    at_step("organization")
+  game <- edit_unit(game, "Leaving", attached_to = find_unit(game, "Division"))
+  journal <- script_with_row("Leaving", "Msus")
+  journal$script$status <- "waiting"
+  journal$script$index <- script_stage(game$clock$turn, game$clock$stage) + 5
+  expect_equal(parting_lack(game, journal, c("Division", "Column")), c(5, 0))
+  carried <- edit_unit(game, "Leaving", medium = 3)
+  expect_equal(parting_lack(carried, journal, "Division"), 0)
+  journal$script$unit <- "Division; Leaving"
+  expect_equal(parting_lack(game, journal, "Division"), 0)
+  journal$script <- bind_rows(mutate(journal$script, id = 900, unit = "Leaving"), mutate(journal$script, id = 901, unit = "Division"))
+  given <- \(journal) {
+    orders <- keep(script_trucks(game, journal), \(order) order$action == "split_trucks" && order$arguments[[1]] == find_unit(game, "Division"))
+    sum(map_dbl(orders, \(order) order$arguments[[3]][2]))
+  }
+  with <- given(journal)
+  journal$script <- journal$script[2, ]
+  expect_equal(with - given(journal), 5)
 })
 
 test_that("8.96, 8.97: a unit that leaves its formation takes the truck points it lacks from the headquarters, if the formation can spare them", {
