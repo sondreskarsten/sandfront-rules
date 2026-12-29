@@ -65,7 +65,7 @@
 * A supply unit that went ahead of a formation belongs to it until its marches are done (32.16); one was called back to Tobruk while
   19th Australian Brigade stood without fuel before Derna. The fuel of all units that set out together counts, and a part that leaves a
   formation counts without it (32.24), so that the full supply unit goes along and not the half-empty one.
-* The Axis moves first at the end of January 1941 (7.15): 60th Sabratha Division leaves Derna ahead of the Australians and no longer
+* The Axis moves first from 29 January to 5 February 1941 (7.15): 60th Sabratha Division leaves Derna ahead of the Australians and no longer
   holds the road between them and their supply unit. A formation without a way round a full road goes beside it (9.33).
 * A formation that leaves another behind takes along a truck point for each two hexes of its way against breakdown (8.97, 21.0).
 * A few points do not attack a camp alone when the units beside them have no ammunition in reach (32.21).
