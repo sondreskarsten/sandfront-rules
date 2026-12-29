@@ -82,7 +82,10 @@ formation_is_shell <- function(size = "division", allowed = 3, present = 3, shel
 #' five (20.43, 20.45); and no trucks, except that convoys count half a point
 #' for five truck points on a road or track (9.29). `stack_ok()` compares the
 #' total with the limit of the terrain and the units worth 0 with their limit of
-#' five outside major cities (9.14, 9.25, 9.31). Units pass through each other
+#' five outside major cities (9.14, 9.25, 9.31). Units that leave a hex are weighed
+#' as they count in the hex they go to: a garrison and the anti-aircraft units of a
+#' city stack free only in their own place (9.16, 9.35), in retreats, moves, reactions
+#' and rail and sea moves alike. Units pass through each other
 #' freely; the limit holds when movement has stopped (9.32) and at the end of a
 #' stage (9.3). `unit_is_shell()` tells whether a unit of a game is a shell
 #' (9.26, 9.27): anti-tank points in an infantry battalion are left out of the
