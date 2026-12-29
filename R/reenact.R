@@ -167,7 +167,7 @@ reenact_game <- function(script = history_script(), dice = c("scripted", "live")
   reader <- dice_box$read
   dice_box$read <- dice_reader(journal)
   on.exit(dice_box$read <- reader, add = TRUE)
-  last <- max(script_stage(script$orders$turn, script$orders$stage) + script$orders$stages - 1, script_stage(script$checkpoints$turn, script$checkpoints$stage))
+  last <- max(script_stage(script$orders$turn, script$orders$stage) + script$orders$stages - 1 + script$orders$patience, script_stage(script$checkpoints$turn, script$checkpoints$stage))
   for (i in seq_len(min(stages, last))) {
     played <- tryCatch(simulate_game(resume = run, stages = 1, player = player), error = \(e) e)
     if (inherits(played, "error")) {
@@ -409,14 +409,17 @@ supply_stores <- function(state, side) {
 }
 
 # 32.15, 32.33: a supply unit that has used up its fuel drives back to the nearest store, is filled there and comes forward again.
-# While it is the last with fuel in its hex it stays until it holds less than five points.
+# While it is the last with fuel in its hex it stays until it holds less than five points, unless no unit stands within two hexes.
 supply_returns <- function(state, side) {
   limits <- supply_unit_limits("supply unit")
   all <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", on_map(.data$hex))
   stores <- supply_stores(state, side)
   units <- all[all$motorization >= limits$motorization & get_mark(state, all$name, "moved in") == 0 & all$fuel < 12 & !all$hex %in% stores$hex, ]
   other <- map_dbl(seq_len(nrow(units)), \(i) sum(all$fuel[all$hex == units$hex[i] & all$name != units$name[i]]))
-  units <- units[(units$fuel < 5 | other >= 12) & units$fuel + other >= 1, ]
+  near <- unique(combat_units(state, side)$hex)
+  near <- near[on_map(near)]
+  alone <- !map_lgl(units$hex, \(hex) any(hex_distance(rep(hex, length(near)), near) <= 2))
+  units <- units[(units$fuel < 5 | other >= 12 | alone) & units$fuel + other >= 1, ]
   if (nrow(units) == 0 || nrow(stores) == 0) return(list())
   mines <- minefields_for(state, side)
   foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
@@ -452,10 +455,21 @@ drive_supply <- function(state, me, goal, foes, mines) {
   found <- reachable_hexes(state$map, me$hex, cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
   found <- found[hex_distance(found$hex, rep(goal, nrow(found))) < hex_distance(me$hex, goal), ]
   found <- found[map_lgl(found$hex, \(hex) supply_stack_ok(state, hex, "supply unit", me$name)), ]
-  if (nrow(found) == 0) return(NULL)
+  if (nrow(found) == 0) return(drive_round(state, me, goal, foes, mines))
   to <- found$hex[order(hex_distance(found$hex, rep(goal, nrow(found))), found$cp)][1]
   path <- cheapest_path(state$map, me$hex, to, cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
   if (length(path) >= 2) order_of("move_supply_unit", me$name, path) else NULL
+}
+
+# Where no hex in reach is nearer, as below an escarpment, the supply unit sets out on the cheapest way there and stops where its allowance ends.
+drive_round <- function(state, me, goal, foes, mines) {
+  cpa <- supply_unit_limits("supply unit")$cpa
+  path <- cheapest_path(state$map, me$hex, goal, 20 * cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
+  if (length(path) < 2) return(NULL)
+  spent <- cumsum(path_cost(state$map, path, "truck", state$weather, mines, cpa = cpa)$cp)
+  ends <- which(spent <= cpa)
+  ends <- ends[map_lgl(path[ends + 1], \(hex) supply_stack_ok(state, hex, "supply unit", me$name))]
+  if (length(ends) == 0) NULL else order_of("move_supply_unit", me$name, path[seq_len(max(ends) + 1)])
 }
 
 # 32.16, 32.33: a supply unit that may move goes towards the nearest unit of an open row that has no fuel or, with an assault before it, no
@@ -476,9 +490,11 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   # 32.21: the units of a hex draw on the same supply units, and what follows them comes up only after the combat of the stage; they
   # need ammunition for the assault that misses its outcome and for the next one.
   wants$ammunition[together] <- 2 * map_dbl(wants$hex[together], \(hex) sum(wants$ammunition[together & wants$hex == hex]))
+  later <- rows
+  if (side == "commonwealth") later <- journal$script[journal$script$status %in% c("open", "waiting") & journal$script$index <= script_stage(state$clock$turn, state$clock$stage) + 8 & journal$script$side == side & journal$script$action == "move", ]
   left <- map_dbl(state$units$name[match(wants$id, state$units$unit_id)], \(name) {
-    mine <- map_lgl(seq_len(nrow(rows)), \(i) name %in% map_chr(in_play(state, row_units(rows[i, ])), \(unit) leader_of(state, unit)))
-    max(0, map_dbl(rows$target[mine], \(place) hex_distance(state$units$hex[match(name, state$units$name)], place_hex(journal, place, state))))
+    mine <- map_lgl(seq_len(nrow(later)), \(i) name %in% map_chr(in_play(state, row_units(later[i, ])), \(unit) leader_of(state, unit)))
+    max(0, map_dbl(later$target[mine], \(place) hex_distance(state$units$hex[match(name, state$units$name)], place_hex(journal, place, state))))
   })
   # 32.24: a formation with more than one march ahead of it needs the fuel for two.
   wants$large <- wants$fuel >= 4
@@ -501,6 +517,18 @@ supply_follows <- function(state, journal, side, ahead = 2) {
     if (length(first) == 0) return(character())
     units$name[first[seq_len(min(which(cumsum(units$ammunition[first]) >= max(wants$ammunition[wants$hex == hex]) & cumsum(units$fuel[first]) >= max(wants$fuel[wants$hex == hex])), length(first)))]]
   }))
+  # A large formation with a long way ahead comes first, once in a stage: the supply unit that feeds it from afar would else follow another.
+  key <- paste(state$clock$turn, state$clock$stage)
+  if (!identical(journal$supplied$key, key)) journal$supplied <- list(key = key, hexes = character())
+  if (side == "commonwealth") {
+    near <- supply_units(state, side) |> filter(.data$kind == "supply unit", .data$fuel >= 12, on_map(.data$hex))
+    long <- which(wants$large & left > 15 & !map_lgl(wants$hex, \(hex) any(hex_distance(near$hex, rep(hex, nrow(near))) <= 2)))
+    for (hex in setdiff(wants$hex[long[order(-wants$fuel[long])]], journal$supplied$hexes)) {
+      order <- nearest_supply(state, units[!units$name %in% kept, ], hex, foes, mines)
+      journal$supplied$hexes <- c(journal$supplied$hexes, hex)
+      if (!is.null(order)) return(list(order))
+    }
+  }
   order <- nearest_supply(state, units[!units$name %in% kept, ], needy, foes, mines)
   if (!is.null(order)) return(list(order))
   # An Axis formation with a few hexes to go and no assault before it does with the supply it has: a supply unit that drives up to it
@@ -624,6 +652,8 @@ script_orders <- function(state, journal, part, side) {
     for (name in setdiff(c(names, behind), if (part == "move") spare)) {
       if (ask_key(state, line$id, name, part) %in% journal$asked) next
       at <- state$units$hex[match(name, state$units$name)]
+      # The barrage step of the enemy's phase may come before the guns have marched; they are asked again in their own.
+      if (part == "barrage" && !(on_map(at) && hexes_adjacent(at, goal))) next
       if (part == "move" && side == "commonwealth" && !state$options$logistics) {
         if (name %in% rail_queue(state, journal)$name) next
         join <- join_hex(state, journal, name, goal)

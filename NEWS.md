@@ -67,6 +67,11 @@
 * In a pause between two operations the supply units of the Commonwealth close up on the formations that march next, up to eight stages
   ahead. An empty one beside a store that is full gives its motorization points to a truck unit, which takes them to a supply unit
   there (32.14, 32.32). A unit does not join its headquarters where the hex has no room for both (9.31).
+* The search for the dice of an assault that is to destroy a garrison rates driving it out above any loss; before, Nibeiwa fell
+  two stages late. The guns of a `barrage` row are asked again in the phase of their own side when they stand too far off in the other.
+  The supply unit of a large formation with a long way ahead no longer follows another one, a supply unit with little fuel that
+  no unit draws on goes back to a store (32.33), and one that finds no nearer hex sets out on the cheapest way round. By default the
+  game goes on until the patience of the last row has run out.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
