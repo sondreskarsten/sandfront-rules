@@ -78,6 +78,21 @@
   fuel for two marches beside it (32.16, 32.24).
 * A supply unit sets out for a large formation four stages before its long march and goes ahead of it two stages before, and closes up when the
   script has a storm for the next stage (32.16, 29.6). A formation takes along the truck points for the units that are to go on alone (8.96).
+* A truck unit takes the way round when the road out of Cairo is full over many hexes (9.33); 65 lorry points stood in the delta from
+  5 January 1941 on while full supply units waited at the railhead for the points to move them (32.32).
+* A supply unit that went ahead of a formation belongs to it until its marches are done (32.16); one was called back to Tobruk while
+  19th Australian Brigade stood without fuel before Derna. The fuel of all units that set out together counts, and a part that leaves a
+  formation counts without it (32.24), so that the full supply unit goes along and not the half-empty one.
+* The Axis moves first from 29 January to 5 February 1941 (7.15): 60th Sabratha Division leaves Derna ahead of the Australians and no longer
+  holds the road between them and their supply unit. A formation without a way round a full road goes beside it (9.33).
+* A formation that leaves another behind takes along a truck point for each two hexes of its way against breakdown (8.97, 21.0).
+* The strength table holds the 28 Matildas of 7th Royal Tank Regiment at Nibeiwa (21.38); breakdown rolls left it half of them.
+  The garrison of Nibeiwa gives itself up on 9 December (17.5), as those of Sidi Barrani, Bardia and Tobruk do; surrounded, it had held for three stages.
+* Where the way of a formation is too long for its supply unit, that goes with another unit from the same hex to a place within reach (32.16, 32.33);
+  a formation with parts in two assaults goes up to the nearer enemy (10.2). The attack on Sidi Barrani in the dust storm had stood without ammunition.
+  The garrison of the Tummar camps gives itself up on 10 December (17.5).
+* A few points do not attack a camp alone when the units beside them have no ammunition in reach (32.21).
+* Weather rows (29.61) from the sources: dry on 21 and 25 January and on 2 and 5 February 1941, heavy rain from 26 to 28 January.
 * A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
   ammunition for the assaults at hand (32.21). Near the enemy it stops beside a unit of its own side, or in the hex farthest from the enemy
   (32.13): one was taken on the road by which 60th Sabratha Division left Derna, and 19th Australian Brigade stood without fuel.
