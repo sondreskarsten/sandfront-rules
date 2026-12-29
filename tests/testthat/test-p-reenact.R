@@ -1690,3 +1690,46 @@ test_that("19.1, 32.16: a brigade that leaves its division gets the fullest supp
   whole <- edit_unit(game, "Brigade", attached_to = NA)
   expect_length(supply_ahead(whole, journal, "commonwealth", parts = TRUE), 0)
 })
+
+test_that("32.16, 32.33: where the way of a formation is too long for its supply unit, that goes with another unit to a hex within reach", {
+  game <- supply_board() |>
+    add_custom_unit("Leader", "Commonwealth", "C4804", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+    add_custom_unit("Second", "Commonwealth", "C4804", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+    add_supply_unit("C4804", "commonwealth", name = "First", ammunition = 40, fuel = 60) |>
+    with_points("First") |>
+    at_step("movement")
+  mines <- minefields_for(game, "commonwealth")
+  path <- cheapest_path(game$map, "C4804", "C3804", 60, character(), character(), "truck", game$weather, mines, cpa = 15)
+  spent <- cumsum(path_cost(game$map, path, "truck", game$weather, mines, cpa = 15)$cp)
+  far <- min(which(spent > 15)) + 1
+  path <- path[seq_len(far)]
+  id <- find_unit(game, "Leader")
+  away <- game
+  away$units$hex[match(id, away$units$unit_id)] <- tail(path, 1)
+  away$units$hex[match(find_unit(game, "Second"), away$units$unit_id)] <- path[far - 1]
+  journal <- script_with_row("Leader", "C3804")
+  alone <- supply_comes(away, journal$script[1, ], "Leader", id, path, journal)
+  expect_equal(alone$supplies$hex[match("First", alone$supplies$holder)], "C4804")
+  journal$departed <- tibble(key = paste(game$clock$turn, game$clock$stage), unit = "Second", hex = "C4804")
+  done <- supply_comes(away, journal$script[1, ], "Leader", id, path, journal)
+  expect_equal(done$supplies$hex[match("First", done$supplies$holder)], path[far - 1])
+  expect_equal(tail(bind_rows(journal$orders)$result, 1), "played")
+})
+
+test_that("9.2, 10.2: a formation with parts in two assaults goes up to the nearer enemy", {
+  game <- supply_board() |>
+    add_custom_unit("Near", "Italian", "C4030", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Far", "Italian", "C4131", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Division", "Commonwealth", "C3830", category = "headquarters") |>
+    add_custom_unit("One", "Commonwealth", "C3830", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Two", "Commonwealth", "C3830", strength_of("m", 6, "Commonwealth")) |>
+    at_step("movement")
+  for (part in c("One", "Two")) game <- edit_unit(game, part, attached_to = find_unit(game, "Division"))
+  journal <- script_with_row("One", "unit:Far")
+  journal$script$action <- "assault"
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = 900, unit = "Two", target = "unit:Near"))
+  asked <- map(script_orders(game, journal, "move", "commonwealth"), \(order) order$arguments[1:2])
+  expect_equal(asked, list(list(900, "Division")))
+  journal$script <- journal$script[1, ]
+  expect_length(script_orders(game, journal, "move", "commonwealth"), 1)
+})

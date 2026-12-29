@@ -857,6 +857,14 @@ script_orders <- function(state, journal, part, side) {
     names <- if (part == "bombard") afloat(state, row_units(line)) else in_play(state, row_units(line))
     if (part == "assault") names <- names[1]
     if (part == "move" && line$action != "move") names <- unique(map_chr(names, \(name) leader_of(state, name)))
+    # 9.2, 10.2: a formation with parts in two assaults takes its place before the nearer enemy, from where it could not go on.
+    if (part == "move" && line$action == "assault") {
+      names <- names[!map_lgl(names, \(name) any(map_lgl(which(rows$action == "assault" & rows$id != line$id), \(j) {
+        at <- state$units$hex[match(name, state$units$name)]
+        name %in% map_chr(in_play(state, row_units(rows[j, ])), \(unit) leader_of(state, unit)) && !name %in% row_units(line) &&
+          on_map(at) && hex_distance(at, place_hex(journal, rows$target[j], state)) < hex_distance(at, goal)
+      })))]
+    }
     if (part == "move" && line$action == "move") names <- names[map_lgl(names, \(name) leader_of(state, name) == name || !leader_of(state, name) %in% names)]
     # A unit that has done a row of its own no earlier than this one stays where that row sent it.
     sent <- journal$script[journal$script$status == "done" & journal$script$action == "move" & journal$script$index >= line$index, ]
@@ -1075,6 +1083,8 @@ reenact_move <- function(state, line, unit, journal, gone = character()) {
   if (hex_distance(end, goal) > line$within && road_opened(state, done$state, end, line$side) && !is.null(way_towards(done$state, id, goal, within = line$within)$path)) {
     return(reenact_move(done$state, line, unit, journal, gone = c(gone, head(way$path, -1))))
   }
+  key <- paste(state$clock$turn, state$clock$stage)
+  journal$departed <- bind_rows(journal$departed[journal$departed$key == key, ], tibble(key = key, unit = unit, hex = c(gone, way$path)[1]))
   supply_comes(done$state, line, unit, id, c(gone, way$path), journal)
 }
 
@@ -1695,6 +1705,23 @@ supply_comes <- function(state, line, unit, id, path, journal) {
   if (nrow(free) == 0 || nrow(here) < 2 && path[1] %in% combat_units(state, side)$hex) return(state)
   free <- free[order(-free$fuel), ]
   done <- carry_out(state, order_of("move_supply_unit", free$name[1], path, with = id))
+  # 32.16, 32.33: where the way of the formation is too long for it, it goes with another unit that left the hex in this stage and stands
+  # within two hexes of the formation.
+  others <- in_play(state, setdiff(journal$departed$unit[journal$departed$key == paste(state$clock$turn, state$clock$stage) & journal$departed$hex == path[1]], unit))
+  stand <- state$units$hex[match(others, state$units$name)]
+  near <- which(on_map(stand) & stand != path[1])
+  gap <- hex_distance(stand[near], rep(tail(path, 1), length(near)))
+  near <- near[order(gap)][sort(gap) <= 2]
+  for (other in near[!is.na(done$case) & done$case %in% "32.58"]) {
+    way <- cheapest_path(state$map, path[1], stand[other], supply_unit_limits("supply unit")$cpa, character(), character(), "truck", state$weather, minefields_for(state, side),
+                         cpa = supply_unit_limits("supply unit")$cpa)
+    if (length(way) < 2) next
+    went <- carry_out(state, order_of("move_supply_unit", free$name[1], way, with = find_unit(state, others[other])))
+    if (!is.na(went$case)) next
+    done <- went
+    path <- way
+    break
+  }
   # 32.24: it waits for the convoy phase when a unit of the row that moves later draws its fuel here.
   after <- row_units(line)
   after <- in_play(state, after[seq_along(after) > max(match(unit, after), 0, na.rm = TRUE)])
