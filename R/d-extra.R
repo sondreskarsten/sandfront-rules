@@ -710,7 +710,8 @@ fly_supply_unit <- function(state, supply_unit, to = "C2006", planes = 0) {
 #' use without the air game (32.8, 32.81, 32.82, 32.83, 32.84).
 #' `monthly_truck_losses()` takes the abstract losses of the month before, in the
 #' first convoy stage of a month: of motorization points on map E for the
-#' Commonwealth and on map A and off the map for the Axis (32.57), or, with the
+#' Commonwealth and on map A and off the map for the Axis, from truck units
+#' before units that carry their own (32.57), or, with the
 #' logistics game and without the air game, of trucks in proportion to type and to
 #' convoys and units (58.4, 58.42). With the air and abstract logistics games
 #' there is no such loss (47.51).
@@ -965,7 +966,8 @@ monthly_truck_losses <- function(state, side = "axis") {
   if (abstract) {
     left <- min(truck_losses(turn, side, total), sum((mine$light + mine$medium + mine$heavy)[home]))
     lost <- left
-    for (i in which(home)) {
+    # 32.57: the owner takes them from where he likes; truck units go first, off the map before on it, and units that ride last.
+    for (i in which(home)[order(mine$category[home] != "truck", on_map(mine$hex[home]))]) {
       for (type in types) {
         part <- min(left, mine[[type]][i])
         state$units[[type]][match(mine$unit_id[i], state$units$unit_id)] <- mine[[type]][i] - part

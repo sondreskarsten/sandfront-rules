@@ -148,6 +148,21 @@ test_that("32.57: motorization points are lost in the first convoy stage of a mo
   expect_error(monthly_truck_losses(late, "commonwealth"), class = "rule_violation")
 })
 
+test_that("32.57: the monthly loss comes from truck units off the map, then from those on map A, and last from units that ride", {
+  turn <- date_turn(1940, 11, 1)
+  game <- function(away, near) {
+    game_new(example_map(), turn = turn, strict = FALSE) |>
+      add_custom_unit("Riders", "Italian", "A2002", strength_of("m", 5, "Italian"), trucks = c(0, 200 - away - near, 0)) |>
+      add_custom_unit("Near", "Italian", "A2003", category = "truck", trucks = c(0, near, 0)) |>
+      add_custom_unit("Away", "Italian", "Tripoli", category = "truck", trucks = c(0, away, 0))
+  }
+  loss <- truck_losses(turn, "axis", 200)
+  expect_gt(loss, 3)
+  expect_equal(monthly_truck_losses(game(20, 20), "axis")$units$medium, c(160, 20, 20 - loss))
+  expect_equal(monthly_truck_losses(game(1, 20), "axis")$units$medium, c(179, 21 - loss, 0))
+  expect_equal(monthly_truck_losses(game(1, 1), "axis")$units$medium, c(200 - loss, 0, 0))
+})
+
 test_that("47.51: with the air game there is no monthly loss of motorization points", {
   game <- game_new(example_map(), turn = date_turn(1940, 11, 1), air = TRUE, strict = FALSE)
   condition <- expect_error(monthly_truck_losses(game, "axis"), class = "rule_violation")

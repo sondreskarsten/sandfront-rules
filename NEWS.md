@@ -88,6 +88,9 @@
 
 ## Abstract supply
 
+* The monthly loss of motorization points (32.57) comes from truck units first, those off the map before those on it, and only then from
+  units that carry their own. The owner may take it from anywhere in the area; it was taken in the order of the unit numbers, which
+  put battalions on foot in the middle of a march while loose points stood in Tripoli.
 * In a close assault each counter takes its ammunition once (32.21). A headquarters took the points of all units attached to it and
   each of them took its own again, so a division needed about twice its share and was refused with a supply unit beside it.
   `spend_abstract_ammunition()` has the argument `attached` for it.

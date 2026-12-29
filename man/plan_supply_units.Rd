@@ -107,7 +107,8 @@ game the fleet is bombed by planes instead (47.7, 58.2).
 use without the air game (32.8, 32.81, 32.82, 32.83, 32.84).
 \code{monthly_truck_losses()} takes the abstract losses of the month before, in the
 first convoy stage of a month: of motorization points on map E for the
-Commonwealth and on map A and off the map for the Axis (32.57), or, with the
+Commonwealth and on map A and off the map for the Axis, from truck units
+before units that carry their own (32.57), or, with the
 logistics game and without the air game, of trucks in proportion to type and to
 convoys and units (58.4, 58.42). With the air and abstract logistics games
 there is no such loss (47.51).
