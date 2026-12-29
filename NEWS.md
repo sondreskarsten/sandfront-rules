@@ -48,6 +48,33 @@
 
 ## Historical reenactment
 
+* A script can name the side that moves first in a stage (`first.csv`); the holder of the initiative chooses it (7.15). On 16 September 1940
+  the Commonwealth moves first, so that Sidi Barrani is empty when the 1st Blackshirt Division comes, and on 7 February 1941 the Axis, so
+  that the columns at Beda Fomm give up before the march on El Agheila. The holder always moved first before.
+* A formation that stands where another is sent in the stage leaves first, and none stops in a hex that another is to reach where it has another
+  as near (9.2). A formation that takes lorries of the enemy in its way goes on with the points it has left (10.29).
+* A unit that leaves its formation for a row of its own takes the truck points it lacks from the headquarters, where the formation can
+  spare them (8.96, 8.97).
+* A truck unit that sets out for a far hex takes the next nearest hex on its way when it cannot pay for the nearest (8.98, 9.33); one with 64
+  points stood in Alexandria through January 1941. A large formation that is to march within eight stages keeps the supply units with the
+  fuel for two marches beside it (32.16, 32.24).
+* A supply unit sets out for a large formation four stages before its long march and goes ahead of it two stages before, and closes up when the
+  script has a storm for the next stage (32.16, 29.6). A formation takes along the truck points for the units that are to go on alone (8.96).
+* A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
+  ammunition for the assaults at hand (32.21). Near the enemy it stops beside a unit of its own side, or in the hex farthest from the enemy
+  (32.13): one was taken on the road by which 60th Sabratha Division left Derna, and 19th Australian Brigade stood without fuel.
+* A supply unit no longer goes along with one unit of a row (32.33) while another that moves later draws its fuel there (32.24).
+* The breakdown rolls (21.38) leave the 11th Hussars the armored cars with which they fought at Msus, on the way to Barce and at El Agheila
+  (Long XI, Playfair XIX). The sources give no number, so the script holds the least that a unit in combat needs, one point.
+* The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
+* 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
+  attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
+* A unit that sets out is not attached to a formation that has the same goal but still waits (19.12).
+* A formation that the script lets give itself up later in the stage is not assaulted before, which could drive it off (15.82, 17.5). A unit that
+  has marched off on a row of its own is not called back by an older row of its formation.
+* A row that waits for a march or a surrender begins in the stage in which that is done.
+* An assault row is done in the stage in which the place stands empty, also when the garrison gave itself up after an assault that was held.
+  The assault on Bardia lasts to 5 January, and the 1st Libyan Division is attacked up to the stage in which it surrenders (Playfair).
 * The continued script of `reenact_game()` runs from the approach march of December 1940 to El Agheila. The scripted
   player uses more of the game for it: supply units that move are filled from those that stand in their hex (32.15) and drive
   back to a store when they are empty (32.33); attackers keep ammunition for two assaults (32.21); lorries set out for a
@@ -982,6 +1009,8 @@ merged onto 0.3.0. Details: `video-review/HANDOVER.md` beside the package files.
 
 ## Simulated games
 
+* The holder of the initiative may let the other side move first in a stage (`choose_player_a()`, 7.15); the simulated player now does so at
+  times. It never did before.
 * `simulate_game()` plays on `printed_map()` and places the units whose hex the
   scenario leaves to the player. `map = NULL` and `place_free = FALSE` give the
   0.2.0 behaviour.

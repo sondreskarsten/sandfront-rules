@@ -32,6 +32,7 @@ step_plan <- tribble(
   "convoy resolution", "axis", "fire_flak",
   "convoy resolution", "commonwealth", "bomb_convoy",
   "convoy resolution", "commonwealth", "attack_abstract_convoy",
+  "declaration", "both", "choose_player_a",
   "water", "both", "draw_from_well",
   "reorganization", "both", "detach_unit",
   "reorganization", "both", "attach_unit",
@@ -1603,6 +1604,9 @@ random_orders <- list(
     if (nrow(pair) == 0) return(list())
     ids <- near$unit_id[near$hex == pair$hex & near$foe_hex == pair$foe_hex]
     list(order_of("close_assault", ids, pair$foe_hex))
+  },
+  choose_player_a = function(state, side) {
+    if (!side %in% state$clock$initiative || !is.na(state$clock$player_a) || stats::runif(1) > 0.3) list() else list(order_of("choose_player_a", other_side(side)))
   },
   repeat_movement = function(state, side) {
     held <- filter(active_units(state, side), .data$reserve > 0 | .data$released)

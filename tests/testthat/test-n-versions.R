@@ -29,14 +29,14 @@ test_that("11.32 as the edition of 2021 reads it multiplies raw points", {
 })
 
 test_that("the same seed plays differently under the Vassal version", {
-  base <- simulate_game(stages = 2, seed = 4, logistics = FALSE, air = FALSE)
-  other <- simulate_game(stages = 2, seed = 4, logistics = FALSE, air = FALSE, version = "vassal-2.1.0")
+  base <- simulate_game(stages = 2, seed = 2, logistics = FALSE, air = FALSE)
+  other <- simulate_game(stages = 2, seed = 2, logistics = FALSE, air = FALSE, version = "vassal-2.1.0")
   expect_identical(base$settings$version, "spi-1979")
   expect_identical(other$settings$version, "vassal-2.1.0")
   expect_false(identical(base$settings$rules_hash, other$settings$rules_hash))
   shots <- \(run) grep("raw points on .* damage", run$game$log$text, value = TRUE)
   expect_false(identical(shots(base), shots(other)))
-  alone <- simulate_game(stages = 2, seed = 4, logistics = FALSE, air = FALSE, rulings = list(F130 = "B"))
+  alone <- simulate_game(stages = 2, seed = 2, logistics = FALSE, air = FALSE, rulings = list(F130 = "B"))
   expect_identical(shots(alone), shots(other))
   expect_false(identical(alone$settings$rules_hash, other$settings$rules_hash))
 })
