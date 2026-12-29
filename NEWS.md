@@ -48,6 +48,19 @@
 
 ## Historical reenactment
 
+* A script can name the side that moves first in a stage (`first.csv`); the holder of the initiative chooses it (7.15). On 16 September 1940
+  the Commonwealth moves first, so that Sidi Barrani is empty when the 1st Blackshirt Division comes, and on 7 February 1941 the Axis, so
+  that the columns at Beda Fomm give up before the march on El Agheila. The holder always moved first before.
+* A formation that stands where another is sent in the stage leaves first, and none stops in a hex that another is to reach where it has another
+  as near (9.2). A formation that takes lorries of the enemy in its way goes on with the points it has left (10.29).
+* A unit that leaves its formation for a row of its own takes the truck points it lacks from the headquarters, where the formation can
+  spare them (8.96, 8.97).
+* A truck unit that sets out for a far hex takes the next nearest hex on its way when it cannot pay for the nearest (8.98, 9.33); one with 64
+  points stood in Alexandria through January 1941. A large formation that is to march within eight stages keeps the supply units with the
+  fuel for two marches beside it (32.16, 32.24).
+* A row that waits for a march or a surrender begins in the stage in which that is done.
+* An assault row is done in the stage in which the place stands empty, also when the garrison gave itself up after an assault that was held.
+  The assault on Bardia lasts to 5 January, and the 1st Libyan Division is attacked up to the stage in which it surrenders (Playfair).
 * The continued script of `reenact_game()` runs from the approach march of December 1940 to El Agheila. The scripted
   player uses more of the game for it: supply units that move are filled from those that stand in their hex (32.15) and drive
   back to a store when they are empty (32.33); attackers keep ammunition for two assaults (32.21); lorries set out for a
@@ -971,6 +984,8 @@ merged onto 0.3.0. Details: `video-review/HANDOVER.md` beside the package files.
 
 ## Simulated games
 
+* The holder of the initiative may let the other side move first in a stage (`choose_player_a()`, 7.15); the simulated player now does so at
+  times. It never did before.
 * `simulate_game()` plays on `printed_map()` and places the units whose hex the
   scenario leaves to the player. `map = NULL` and `place_free = FALSE` give the
   0.2.0 behaviour.
