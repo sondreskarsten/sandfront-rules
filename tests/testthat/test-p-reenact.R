@@ -1436,7 +1436,7 @@ test_that("21.3: the armored cars that fought in a source keep a point through t
 test_that("17.5: the garrisons that surrendered in the sources have a surrender row after the assault on them", {
   script <- history_script(continued = TRUE)$orders
   given <- script[script$action == "surrender", ]
-  expect_setequal(given$requires, c("34", "35", "45", "50", "60"))
+  expect_setequal(given$requires, c("29", "30", "34", "35", "45", "50", "60"))
   expect_true(all(script$action[match(given$requires, script$id)] == "assault"))
   expect_true(all(given$side == "axis" & !is.na(given$source)))
 })
