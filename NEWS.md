@@ -133,6 +133,11 @@
 * The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
+* The Support Group holds the way out of Tobruk to the west from 14 to 22 January 1941 (Long IX, Playfair XV): 1st King's Royal Rifle Corps
+  and 4th Royal Horse Artillery stand there with a zone of control (10.11). 61st Sirte Division had left the port around the open side.
+  From 25 January they go to Mechili, as ordered then (Long X).
+* 19th Australian Brigade stands on the heights above Derna, east of the wadi (Long X). From the hex on the far bank its zone of control
+  (10.21) shut the coast road by which the garrison left on 29 January.
 * A unit that sets out is not attached to a formation that has the same goal but still waits (19.12).
 * A formation that the script lets give itself up later in the stage is not assaulted before, which could drive it off (15.82, 17.5). A unit that
   has marched off on a row of its own is not called back by an older row of its formation.

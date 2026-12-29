@@ -1733,3 +1733,31 @@ test_that("9.2, 10.2: a formation with parts in two assaults goes up to the near
   journal$script <- journal$script[1, ]
   expect_length(script_orders(game, journal, "move", "commonwealth"), 1)
 })
+
+test_that("10.11: the Support Group holds the way out of Tobruk to the west with a zone of control from 14 to 22 January", {
+  orders <- history_script(continued = TRUE)$orders
+  line <- orders[orders$target %in% "West of Tobruk", ]
+  expect_equal(line$date, c("1941-01-14", "1941-01-21"))
+  expect_equal(unique(line$unit), "1st KRRC; 4th Ryl Horse Arty")
+  expect_equal(orders$date[orders$unit %in% line$unit[1] & orders$target %in% "Mechili"], "1941-01-25")
+  expect_true(str_detect(orders$unit[orders$target %in% "unit:61st Sirte Div HQ"], line$unit[1]))
+  state <- reenact_game(stages = 0)$run$game
+  names <- row_units(line[1, ])
+  hex <- place_hex(list(places = history_script()$places), "West of Tobruk")
+  state$units <- mutate(state$units, attached_to = if_else(.data$name %in% names, NA, .data$attached_to), hex = if_else(.data$name %in% names, .env$hex, .data$hex))
+  expect_true(all(c("C4704", "C4706") %in% enemy_controlled(state, "axis")))
+  state$units$active[state$units$name == names[2]] <- FALSE
+  expect_false(any(c("C4704", "C4706") %in% enemy_controlled(state, "axis")))
+})
+
+test_that("10.21: 19th Brigade on the heights above Derna leaves the coast road to the west open", {
+  orders <- history_script(continued = TRUE)$orders
+  expect_equal(sum(orders$target %in% "Heights above Derna"), 1)
+  state <- reenact_game(stages = 0)$run$game
+  shut <- \(hex) {
+    state <- add_custom_unit(state, "Battalion", "Commonwealth", hex, strength_of("m", 6, "Commonwealth"))
+    enemy_controlled(add_custom_unit(state, "Second Battalion", "Commonwealth", hex, strength_of("m", 6, "Commonwealth")), "axis")
+  }
+  expect_false("B5924" %in% shut(place_hex(list(places = history_script()$places), "Heights above Derna")))
+  expect_true("B5924" %in% shut("B5824"))
+})
