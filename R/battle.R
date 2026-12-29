@@ -213,7 +213,7 @@ is_phasing <- function(state, side) {
 
 spend_ammunition <- function(state, unit, amount, action = "assault") {
   if (on_own_supplies(state, unit$unit_id)) return(state)
-  if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action))
+  if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action, attached = FALSE))
   if (amount <= 0) return(state)
   take_supplies(state, unit$hex, unit$side, ammunition = amount, holder = unit$unit_id, case = "50.15")
 }
@@ -255,9 +255,8 @@ armed_defence <- function(state, active, defence) {
 
 draws_ammunition <- function(state, me) {
   if (!abstract_supply_on(state)) return(TRUE)
-  counters <- sum(map_lgl(with_attached(state, me$unit_id), \(id) sum(strength_in(state, id)$toe) > 0))
   phasing <- (phasing_side(state) %|NA|% me$side) == me$side
-  sum(state$supplies$ammunition[unit_sources(state, me)]) >= abstract_ammunition("assault", phasing, max(1, counters))
+  sum(state$supplies$ammunition[unit_sources(state, me)]) >= abstract_ammunition("assault", phasing)
 }
 
 # 50.12 with its erratum, 15.15: units without ammunition surrender under anti-armor fire and close

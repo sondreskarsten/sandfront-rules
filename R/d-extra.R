@@ -39,6 +39,8 @@
 #' @param action `"assault"`, `"barrage"`, `"anti-air"` or `"anti-armor"`; the last
 #'   needs none.
 #' @param phasing Whether the unit is phasing; taken from the game if left out.
+#' @param attached Whether the unit pays for the units attached to it too; a fight
+#'   that lists every counter takes the points of each one alone.
 #' @param base Hex of the air facility.
 #' @param fighters Whether the squadron flies fighters or fighter-bombers.
 #' @param squadrons Number of squadrons.
@@ -236,7 +238,7 @@ spend_abstract_fuel <- function(state, unit, exceeding = FALSE) {
 
 #' @rdname add_supply_unit
 #' @export
-spend_abstract_ammunition <- function(state, unit, action = c("assault", "barrage", "anti-air", "anti-armor"), phasing = NULL) {
+spend_abstract_ammunition <- function(state, unit, action = c("assault", "barrage", "anti-air", "anti-armor"), phasing = NULL, attached = TRUE) {
   local_rulings(state)
   action <- match.arg(action)
   if (!abstract_supply_on(state)) return(state)
@@ -245,9 +247,10 @@ spend_abstract_ammunition <- function(state, unit, action = c("assault", "barrag
   guns <- me$category %in% c("artillery", "anti-tank", "anti-air")
   if (action == "anti-air" && (!state$options$air || !guns)) return(state)
   ids <- with_attached(state, me$unit_id)
-  counters <- sum(map_lgl(ids, \(id) sum(strength_in(state, id)$toe) > 0))
+  if (!attached) ids <- c(me$unit_id, units_above(state, me$unit_id))
+  counters <- sum(map_lgl(if (attached) ids else me$unit_id, \(id) sum(strength_in(state, id)$toe) > 0))
   phasing <- phasing %||% ((phasing_side(state) %|NA|% me$side) == me$side)
-  need <- abstract_ammunition(action, phasing, max(1, counters))
+  need <- abstract_ammunition(action, phasing, if (attached) max(1, counters) else counters)
   case <- if (action == "anti-air") "47.21" else "32.21"
   own <- use_starting_load(state, ids, "ammunition", need)
   state <- own$state

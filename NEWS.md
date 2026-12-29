@@ -40,6 +40,12 @@
   (9.35). Only hexes with units of the side were counted before, so eight stacking points could go from a major city into a
   clear hex and stop the next movement phase (9.31). Such a stack now goes in parts, as before a full hex.
 
+## Abstract supply
+
+* In a close assault each counter takes its ammunition once (32.21). A headquarters took the points of all units attached to it and
+  each of them took its own again, so a division needed about twice its share and was refused with a supply unit beside it.
+  `spend_abstract_ammunition()` has the argument `attached` for it.
+
 ## Historical reenactment
 
 * The continued script of `reenact_game()` runs from the approach march of December 1940 to El Agheila. The scripted
