@@ -905,7 +905,7 @@ test_that("6.21, 8.17: a formation that is due goes over its allowance when that
   forced <- forced_march(game, line, id, goal, way, TRUE)
   expect_equal(tail(forced$path, 1), goal)
   expect_equal(forced_march(game, mutate(line, stages = 3), id, goal, way, TRUE), way)
-  expect_equal(forced_march(edit_unit(game, "Column", cohesion = -12), line, id, goal, way, TRUE), way)
+  expect_equal(forced_march(edit_unit(game, "Column", cohesion = -15), line, id, goal, way, TRUE), way)
   gone <- carry_out(game, order_of("move_unit", id, forced$path, off_road = forced$off_road))
   expect_true(is.na(gone$case))
   expect_lt(unit_of(gone$state, id)$cohesion, 0)

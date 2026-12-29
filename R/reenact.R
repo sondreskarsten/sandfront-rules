@@ -947,14 +947,14 @@ past_helpless <- function(state, id, goal) {
 }
 
 # 6.21, 8.17: a unit may spend more than its allowance and loses a point of cohesion for each point over it. A formation of a row that is due
-# does so when that brings it to its place in the stage, for twelve points at most and only as long as its cohesion does not fall below -12;
+# does so when that brings it to its place in the stage, for fifteen points at most and only as long as its cohesion does not fall below -15;
 # on the way to an assault or a barrage for five.
 forced_march <- function(state, line, id, goal, way, named) {
   due <- script_stage(state$clock$turn, state$clock$stage) >= line$index + line$stages - 1
   near <- if (line$action == "move") line$within else 1
   here <- tail(way$path %||% unit_of(state, id)$hex, 1)
   if (!due || !named || hex_distance(here, goal) <= near) return(way)
-  extra <- min(if (line$action == "move") 12 else 5, unit_of(state, id)$cohesion + 12)
+  extra <- min(if (line$action == "move") 15 else 5, unit_of(state, id)$cohesion + 15)
   # 8.17: what the assault itself costs is kept.
   if (line$action == "assault") {
     carried <- carried_with(state, id)
