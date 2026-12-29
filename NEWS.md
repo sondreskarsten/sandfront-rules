@@ -86,6 +86,9 @@
 * An assault row does not send vehicles to a hex from which they may not assault (15.34), and units without ammunition stay out of an
   assault that the others can make (32.21).
 * The script has a row for Combe's Force at Sidi Saleh and one for the weather of 4 February.
+* A supply unit beside the units that draw on it is no longer sent to a large formation without one (32.16, 32.33); the Australian
+  field guns stood without fuel for it and missed the barrage of Bardia.
+* A formation shut in by enemy zones of control steps back to go round them (8.3, 10.2), where it stood still before.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from

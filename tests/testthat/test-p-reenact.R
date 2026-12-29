@@ -1111,3 +1111,34 @@ test_that("17.5, 17.52: units of a surrender row give themselves up to an enemy 
   journal$asked <- character()
   expect_length(script_surrenders(away, journal, "axis"), 0)
 })
+
+test_that("32.16, 32.33: a supply unit in the hex beside the units that draw on it is not sent to a large formation far off", {
+  game <- supply_board() |>
+    add_custom_unit("Guns", "Commonwealth", "C4132", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_custom_unit("Far", "Commonwealth", "C3428", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_supply_unit("C4131", "commonwealth", name = "Beside", ammunition = 40, fuel = 60) |>
+    with_points("Beside") |>
+    at_step("truck convoy")
+  for (i in 1:4) {
+    game <- add_custom_unit(game, paste("Far", i), "Commonwealth", "C3428", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+      edit_unit(paste("Far", i), attached_to = find_unit(game, "Far"))
+  }
+  expect_gte(fuel_to_move(game, find_unit(game, "Far")), 4)
+  expect_length(supply_follows(game, script_with_row("Guns; Far", "Bardia"), "commonwealth"), 0)
+  expect_length(supply_follows(game, script_with_row("Far", "Bardia"), "commonwealth"), 1)
+})
+
+test_that("8.3, 10.2: a formation shut in by enemy zones of control steps back to go round them", {
+  game <- supply_board() |>
+    add_custom_unit("Garrison", "Italian", "C4321", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Second", "Italian", "C4320", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Brigade", "Commonwealth", "C4420", strength_of("m", 6, "Commonwealth")) |>
+    at_step("movement")
+  brigade <- find_unit(game, "Brigade")
+  zones <- controlled_hexes(game, "axis")
+  expect_true("C4420" %in% zones)
+  way <- way_towards(game, brigade, "C3926")
+  expect_null(way$why)
+  expect_false(way$path[2] %in% zones)
+  expect_gte(hex_distance(tail(way$path, 1), "C3926"), hex_distance("C4420", "C3926"))
+})

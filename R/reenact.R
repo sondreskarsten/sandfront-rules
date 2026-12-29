@@ -367,6 +367,8 @@ way_towards <- function(state, id, goal, beside = FALSE, within = 0, extra = 0) 
   # 10.2: the way left does not lead through enemy zones of control away from the goal, where the formation could not go on.
   shut <- hostile[hex_distance(hostile, rep(goal, length(hostile))) > (goal %in% foes)]
   left <- way_left(state, goal, c(me$hex, reach$hex), c(setdiff(foes, goal), shut), mover, mines, cpa)
+  # 10.2: a formation shut in by enemy zones of control may have to step back first; the hexes to the goal do not show that, the whole way does.
+  if (left[1] >= 1000 && all(left[-1] >= left[1])) left <- way_left(state, goal, c(me$hex, reach$hex), c(setdiff(foes, goal), shut), mover, mines, cpa, moves = 4)
   nearer <- reach$hex[order(left[-1], reach$cp)][sort(left[-1]) < left[1]]
   # 9.2: a unit that follows its formation leaves the hex the formation is sent to free for it.
   # Where the enemy holds that hex, the hexes beside it are left free too, for from there it is attacked, and a formation that is
@@ -414,12 +416,12 @@ way_towards <- function(state, id, goal, beside = FALSE, within = 0, extra = 0) 
 }
 
 # 8.3: how far each hex is from the goal, in capability points along the cheapest way where one is found within two
-# moves of the goal, so that a formation goes round an escarpment or a held hex. Farther off it is the distance in hexes.
-way_left <- function(state, goal, hexes, foes, mover, mines, cpa) {
-  key <- paste(state$clock$turn, state$clock$stage, goal, paste(mover, collapse = "+"), cpa, paste(sort(foes), collapse = " "))
+# moves of the goal (or as many as asked for), so that a formation goes round an escarpment or a held hex. Farther off it is the distance in hexes.
+way_left <- function(state, goal, hexes, foes, mover, mines, cpa, moves = 2) {
+  key <- paste(state$clock$turn, state$clock$stage, goal, paste(mover, collapse = "+"), cpa, moves, paste(sort(foes), collapse = " "))
   if (!identical(route_box$key, key)) {
     route_box$key <- key
-    route_box$cost <- spread(state$map, goal, 2 * cpa, NULL, foes, character(), mover = mover, weather = state$weather, minefields = mines, cpa = cpa)$cost
+    route_box$cost <- spread(state$map, goal, moves * cpa, NULL, foes, character(), mover = mover, weather = state$weather, minefields = mines, cpa = cpa)$cost
   }
   found <- unname(route_box$cost[hexes])
   if_else(is.na(found), 1000 + hex_distance(hexes, rep(goal, length(hexes))), found)
@@ -572,7 +574,7 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   fed <- filter(supply_units(state, side), .data$kind == "supply unit", .data$motorization >= supply_unit_limits("supply unit")$motorization, .data$fuel >= 12)
   bare <- setdiff(unique(wants$hex[wants$large]), c(units$hex, fed$hex))
   own <- units$name[units$hex %in% wants$hex & !duplicated(units$hex)]
-  order <- nearest_supply(state, units[!units$name %in% own, ], bare, foes, mines)
+  order <- nearest_supply(state, units[!units$name %in% c(own, kept), ], bare, foes, mines)
   if (!is.null(order)) return(list(order))
   all <- unique(wants$hex)
   far <- units[map_lgl(units$hex, \(hex) min(hex_distance(rep(hex, length(all)), all)) > 2), ]
