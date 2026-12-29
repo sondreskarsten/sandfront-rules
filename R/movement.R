@@ -239,12 +239,14 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F127: Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
+#' * F127 (inferred): Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
 #'   A: yes: they move with the CPA of their chart; anti-aircraft units printed 0+ need trucks
 #'   (46.13#2, 6.17#5). Reading B: no: they need truck points to move, like infantry.
-#' * F153: Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
+#' * F153 (inferred): Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
 #'   reading A: a unit that was in the zone when it was pinned (41.91#5). Reading B: every
 #'   pinned unit that is in an enemy zone when it wants to move.
 #' @param state A game.
@@ -1004,9 +1006,11 @@ crowded_roads <- function(state, unit, hexes) {
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F45: What may be done with an eliminated unit of at most one or two strength points
+#' * F45 (inferred): What may be done with an eliminated unit of at most one or two strength points
 #'   (addendum to 19.62)? Played, reading A: it may be rebuilt with replacements. Reading B:
 #'   nothing, as for other units.
 #' @param state A game.
@@ -1477,9 +1481,11 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F135: May a rail move pass friendly units that stand on the line? Played, reading A: yes:
+#' * F135 (verified): May a rail move pass friendly units that stand on the line? Played, reading A: yes:
 #'   8.74 and 8.75 set no such limit. Reading B: no.
 #' @param state A game.
 #' @param units,unit Unit numbers or names.

@@ -106,9 +106,11 @@ points in one anti-tank battalion or one tank point in a headquarters (4.46).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F128: How far ahead does the Commonwealth plan its production, where the sequence outlines
+\item F128 (verified): How far ahead does the Commonwealth plan its production, where the sequence outlines
 differ? Played, reading A: one month, four game-turns (erratum to 20.72, 20.21#4,
 33.0#53). Reading B: two months (48.0#46). Reading C: two game-turns (5.2#11).
 }

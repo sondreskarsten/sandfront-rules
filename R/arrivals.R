@@ -39,9 +39,11 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F155: Do gun replacement points need an instruction battalion for their stage of training?
+#' * F155 (ruling needed): Do gun replacement points need an instruction battalion for their stage of training?
 #'   Played, reading A: no. Reading B: yes (20.43#3, 17.35#1).
 #' @param state A game.
 #' @param commonwealth,axis Hex or box of arrival.

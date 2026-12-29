@@ -75,9 +75,11 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F161: What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
+#' * F161 (inferred): What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
 #'   does not count (17.33#1). Reading B: the count of training stages starts again.
 #' @param type `"infantry"`, `"tank"`, `"recce"`, `"gun"`, `"commando"` or `"morale"`.
 #' @param arrival,basic Morale on arrival and basic morale.

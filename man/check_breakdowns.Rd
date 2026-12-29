@@ -124,9 +124,11 @@ names. Trained infantry points attached to a truck unit ride on its trucks
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F45: What may be done with an eliminated unit of at most one or two strength points
+\item F45 (inferred): What may be done with an eliminated unit of at most one or two strength points
 (addendum to 19.62)? Played, reading A: it may be rebuilt with replacements. Reading B:
 nothing, as for other units.
 }

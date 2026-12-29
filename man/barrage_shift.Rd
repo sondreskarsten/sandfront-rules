@@ -74,9 +74,11 @@ rules the attack out (8.44, 14.34, 15.34).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F103: How far does a level 2 fortification shift close assault? Played, reading A: three
+\item F103 (inferred): How far does a level 2 fortification shift close assault? Played, reading A: three
 columns (chart 8.37). Reading B: two columns (example in 15.35).
 }
 }

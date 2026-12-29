@@ -39,9 +39,11 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F62: From which trucks may units draw supplies directly? Played, reading B: first line
+#' * F62 (inferred): From which trucks may units draw supplies directly? Played, reading B: first line
 #'   trucks only. Reading A: all trucks in the hex.
 #' @param state A game.
 #' @param hex Hex name.
@@ -1195,9 +1197,11 @@ repair_distance <- function(state, hex, side) {
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F129: In which phase are the arrivals of replacement points planned? Played, reading A: as
+#' * F129 (inferred): In which phase are the arrivals of replacement points planned? Played, reading A: as
 #'   each sequence prints it: in the naval convoy schedule phase of the land game (5.2#10,
 #'   #11), in the naval convoy arrival phase with the air or logistics game (33.0#52, #53,
 #'   48.0#45, #46). Reading B: always in the naval convoy schedule phase (20.72#2). Reading C:

@@ -86,9 +86,11 @@ on it (8.34, 9.33): such hexes are given in \code{off_road}.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F205: What does a step cost a formation of men on foot and vehicles? Played, reading A: the
+\item F205 (inferred): What does a step cost a formation of men on foot and vehicles? Played, reading A: the
 dearer of the two costs. Reading B: the cost for men on foot.
 }
 }

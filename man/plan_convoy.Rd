@@ -117,9 +117,11 @@ needs is in Cairo (57.0), see \code{\link[=open_cairo]{open_cairo()}}; along the
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F129: In which phase are the arrivals of replacement points planned? Played, reading A: as
+\item F129 (inferred): In which phase are the arrivals of replacement points planned? Played, reading A: as
 each sequence prints it: in the naval convoy schedule phase of the land game (5.2#10,
 #11), in the naval convoy arrival phase with the air or logistics game (33.0#52, #53,
 48.0#45, #46). Reading B: always in the naval convoy schedule phase (20.72#2). Reading C:

@@ -25,11 +25,13 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F73: When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
+#' * F73 (inferred): When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
 #'   with game-turn 111, stage 1.
-#' * F202: Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
+#' * F202 (inferred): Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
 #'   the listed dumps and loaded trucks hold supplies. Reading B: yes, their full capacity
 #'   (49.14).
 #' @param name Name of a scenario.

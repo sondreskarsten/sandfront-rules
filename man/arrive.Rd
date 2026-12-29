@@ -92,9 +92,11 @@ the old one; it arrives as a reinforcement if the old one is out of play.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F155: Do gun replacement points need an instruction battalion for their stage of training?
+\item F155 (ruling needed): Do gun replacement points need an instruction battalion for their stage of training?
 Played, reading A: no. Reading B: yes (20.43#3, 17.35#1).
 }
 }

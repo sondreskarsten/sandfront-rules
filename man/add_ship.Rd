@@ -88,9 +88,11 @@ Elizabeth (6 and 12) and the guns of the Ajax (4).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F148: Do the two stages in Alexandria after a bombardment (30.25) count towards the stages
+\item F148 (ruling needed): Do the two stages in Alexandria after a bombardment (30.25) count towards the stages
 in port that 30.16 asks for the time in action? Played, reading A: yes: the same stages
 in port serve both. Reading B: no: they come on top.
 }

@@ -915,6 +915,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* The sections "Open points" give the status of each point, so a page shows which readings are settled from the
+  documentation and which are fills that await a ruling.
 * `?setup_pools` tells of the supply unit of an air facility without logistics (62.63) and of the front line
   supply units of The Last Chance (63.82); found by following changed internal functions to their callers.
 * Every open point that a function reads is named on a help page: 25 pages have a section "Open points" with the

@@ -54,9 +54,11 @@ step of a stage, before the capability points are cleared.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F161: What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
+\item F161 (inferred): What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
 does not count (17.33#1). Reading B: the count of training stages starts again.
 }
 }

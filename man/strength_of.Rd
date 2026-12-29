@@ -44,9 +44,11 @@ which count only when no friendly combat unit with a plain rating shares the hex
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F94: Which gun is the '15cm Med Gun'? Played, reading A: 15cm (sFH18) Medium Field
+\item F94 (inferred): Which gun is the '15cm Med Gun'? Played, reading A: 15cm (sFH18) Medium Field
 Howitzer. Reading B: 15cm (sIG33) Medium Infantry Gun. Reading C: 15cm (K18) Gun.
 }
 }

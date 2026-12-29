@@ -28,9 +28,11 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F128: How far ahead does the Commonwealth plan its production, where the sequence outlines
+#' * F128 (verified): How far ahead does the Commonwealth plan its production, where the sequence outlines
 #'   differ? Played, reading A: one month, four game-turns (erratum to 20.72, 20.21#4,
 #'   33.0#53). Reading B: two months (48.0#46). Reading C: two game-turns (5.2#11).
 #' @param nation `"Commonwealth"`, `"German"`, `"Italian"` or `"trucks"` for Axis
