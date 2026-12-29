@@ -225,7 +225,7 @@ only for its planes, at the distance of the air distance chart (41.82, 41.83,
 refuses a night mission while planes of a regular one have still to bomb or strafe the hex.
 A strafe-and-bomb mission bombs the target it strafes (34.34, 39.2): units for infantry, armor
 and flak, trucks for a convoy and first line trucks, the air facility for planes.
-Which planes of a group \code{fire_flak()} shoots down is drawn at random; under reading B of
+Which planes of a group \code{fire_flak()} shoots down is drawn at random (46.0); under reading B of
 open point F150 those without a rated pilot go first, then the pilots of the lowest rating (45.66).
 \code{return_planes()} brings all planes home, no longer fuelled
 or refitted (37.23). Bombs are spent on every flight (38.45); the TacAir only in air combat, strafing or flak

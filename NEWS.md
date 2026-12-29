@@ -1,5 +1,23 @@
 # sandfront (development version)
 
+## Open points
+
+* Fourteen open points that functions read were taken up again: read on the page images of the
+  rulebook, searched in the play-through video, the forum threads and the Vassal module, and
+  each reading played on built states and scenario set-ups to see whether it leaves a part of
+  the game dead or contradicted. `rulings()` gives the basis of each.
+* F150 is settled by the print (46.0: the planes flak destroys are determined at random) and
+  F120 by the printed combat example (forward guns that did not assault lose all the same);
+  both are `verified`, reading A.
+* The default of F122 is now B: the loss for lack of stores (51.22) is rounded for the units of
+  a hex together. Rounded for each unit the printed steps of 2% and 4% could take a point
+  from no unit of the order of battle.
+* The default of F132 is now B: `prisoner_care()` charges one stores point for every five
+  prisoner points or part of five (28.15). With full fives only, prisoners held in groups of
+  one to four were never fed.
+* F75 keeps reading A and is `inferred`. The other eight stay open, with what was searched and
+  played added to their basis.
+
 ## Set-up
 
 * `place_setup()` attaches the two tank battalions of Operation Crusader only to an Italian infantry division (62.41). A hex with

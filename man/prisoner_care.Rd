@@ -70,8 +70,8 @@ chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists t
 \link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
 marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F132 (ruling needed): How many stores do fewer than five prisoner points cost? Played, reading A: none: one
-point for every full five (28.15#1). Reading B: one point for every five or part of five.
+\item F132 (inferred): How many stores do fewer than five prisoner points cost? Played, reading B: one point
+for every five or part of five. Reading A: none: one point for every full five (28.15#1).
 }
 }
 

@@ -125,8 +125,8 @@ test_that("8.53: a headquarters with attached battalions does not keep others fr
   expect_equal(react(game, "Mover", "C2105", "HQ")$units$hex[1], "C2105")
 })
 
-test_that("28.15, F132: prisoners cost one stores point for every full five", {
-  expect_equal(prisoner_care(c(3, 5, 12))$stores, c(0, 1, 2))
+test_that("28.15, F132: prisoners cost one stores point for every five or part of five", {
+  expect_equal(prisoner_care(c(3, 5, 12))$stores, c(1, 1, 3))
 })
 
 test_that("32.66: the second westernmost complete division gives the bomb points", {
