@@ -1091,14 +1091,14 @@ transport_notes <- function(journal, side) {
 script_trucks <- function(state, journal, side = "commonwealth") {
   movers <- script_movers(state, journal, side, soon = 12)
   notes <- transport_notes(journal, side)
-  kept <- set_names(2 * (movers$far > 3), movers$unit_id)
+  movers$parting <- if (side == "commonwealth") parting_lack(state, journal, movers$name) else rep(0, nrow(movers))
+  kept <- set_names(2 * (movers$far > 3) + movers$parting, movers$unit_id)
   busy <- movers$name[movers$far > 3]
   movers <- movers[movers$far > 10, ]
   movers$short <- ceiling(map_dbl(movers$unit_id, \(id) trucks_lacking(state, id)))
   # 21.0: truck points break down on the way, and one point too few puts the whole formation on foot; two go along for that on a long march
   # and stay with the formation until it has arrived.
-  movers$lack <- movers$short + 2 * (movers$far > 20)
-  if (side == "commonwealth") movers$lack <- movers$lack + parting_lack(state, journal, movers$name)
+  movers$lack <- movers$short + 2 * (movers$far > 20) + movers$parting
   foot <- filter(state$units, .data$active, .data$side == .env$side, .data$category == "infantry", on_map(.data$hex), .data$light + .data$medium + .data$heavy == 0)
   foot <- foot[historically_motorized(foot), ]
   first <- tibble(name = foot$name, goal = foot$hex, unit_id = foot$unit_id, hex = foot$hex, far = rep(0, nrow(foot)),

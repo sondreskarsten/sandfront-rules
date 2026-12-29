@@ -1321,8 +1321,14 @@ test_that("8.96: a formation takes along the truck points for a unit that is to 
     sum(map_dbl(orders, \(order) order$arguments[[3]][2]))
   }
   with <- given(journal)
+  # The points it holds for them stay with it when a truck unit stands beside it.
+  rich <- edit_unit(game, "Division", medium = 10) |>
+    add_supply_unit("C4708", "commonwealth", name = "Standing", ammunition = 40, fuel = 60)
+  back <- \(journal) sum(map_dbl(keep(script_trucks(rich, journal), \(order) any(unlist(order$arguments[[3]]) < 0)), \(order) order$arguments[[3]][2]))
+  held <- back(journal)
   journal$script <- journal$script[2, ]
   expect_equal(with - given(journal), 5)
+  expect_equal(held - back(journal), 5)
 })
 
 test_that("8.96, 8.97: a unit that leaves its formation takes the truck points it lacks from the headquarters, if the formation can spare them", {
