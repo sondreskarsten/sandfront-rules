@@ -80,7 +80,8 @@ ammunition_use <- function(toe = 1, action = c("barrage", "anti-armor", "assault
 #' engineer unit (51.13) and two for each guard point (51.17). A stores point
 #' weighs a ton and is used in the hex, unloaded (51.15). Prisoners eat each operations stage, see
 #' [prisoner_care()]. `starvation()` gives the points infantry loses after every two
-#' game-turns in a row without stores (51.22).
+#' game-turns in a row without stores (51.22). In a game the loss is rounded for each unit;
+#' under reading B of open point F122 it is rounded for the units of a hex together.
 #'
 #' @param toe Strength points.
 #' @param kind `"unit"`, `"headquarters"`, `"engineer"` or `"guard"`.

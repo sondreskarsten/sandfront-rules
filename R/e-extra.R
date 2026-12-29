@@ -195,14 +195,17 @@ fire_at_ships <- function(state, units, ship, roll = roll_d66()) {
 #' before the roll, for the whole game-turn (33.0, 41.0, 39.16): Malta, its defence
 #' and the convoy lanes. A strict game asks for it, and a squadron set aside flies
 #' no land support even if it never took off. `rebuild_air_facility()` rolls on chart 44.5 once a game-turn for
-#' a field on Malta, up to its standard level and without supplies (44.12, 44.13);
+#' a field on Malta, up to its standard level and without supplies (44.12, 44.13),
+#' from the date the scenario allows it ([scenario_rules()], 60.46, 61.34);
 #' with `facility = "off-map"` the one roll for all Commonwealth off-map fields
 #' is recorded (36.5). `move_on_malta()` shifts planes between the fields of Malta
 #' without a flight, before missions are given (44.11, 44.15, 44.17).
 #' `send_malta_flak()` turns a flak replacement point into flak points of a field,
 #' one point a month and 48 at most on the island (44.18).
 #' `reconnoitre_lane()` resolves the search of a convoy lane in the naval convoy
-#' stage (42.5, 42.51 to 42.56, 42.55)
+#' stage (42.5, 42.51 to 42.56, 42.55); with abstract supply a search that succeeds learns the
+#' supply units, depots, motorization points and replacement points of the cargo, not its
+#' tonnage (47.63),
 #' and `bomb_convoy()` the attack on a convoy that was found (41.6, 41.64 to 41.68,
 #' 41.7, 41.71, 41.73); the planes must reach the lane (41.61 to 41.63). Bombers,
 #' fighters and flak suppression are sent to a lane after a convoy was located there

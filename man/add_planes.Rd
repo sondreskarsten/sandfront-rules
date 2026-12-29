@@ -197,6 +197,8 @@ logistics game is played. Each part of the work is a choice (38.25, 38.36,
 44.14, 44.16). \code{fly_mission()} sends planes to a hex (37.0, 39.0): it checks the
 mission against the plane (34.18, 39.15, 39.18), range (37.11, 37.21), weather
 (37.22), fuel and refit (37.15, 38.31), bombs for a bombing mission (41.14), the
+number of planes, which is whole here and in \code{assign_scramble()}, \code{abort_mission()} and
+\code{reassign_planes()} (37.15, 35.22, 39.34), the
 ready capacity of the squadron (35.26, 37.24), a captured plane's wait (35.27),
 an enemy next to the base
 (39.11), the split between strategic and land support work (39.16, 39.19) and
@@ -219,7 +221,13 @@ an air facility loses costs a tenth of the planes on its ground (41.36). In the
 Tripoli and Tunisia boxes the port is bombed as any other and the air facility
 only for its planes, at the distance of the air distance chart (41.82, 41.83,
 41.84). Truck losses are spread by taking each point from the largest holding
-(40.62). Regular missions over a hex are resolved before night ones (41.44). \code{return_planes()} brings all planes home, no longer fuelled
+(40.62). Regular missions over a hex are resolved before night ones (41.44): \code{drop_bombs()}
+refuses a night mission while planes of a regular one have still to bomb or strafe the hex.
+A strafe-and-bomb mission bombs the target it strafes (34.34, 39.2): units for infantry, armor
+and flak, trucks for a convoy and first line trucks, the air facility for planes.
+Which planes of a group \code{fire_flak()} shoots down is drawn at random; under reading B of
+open point F150 those without a rated pilot go first, then the pilots of the lowest rating (45.66).
+\code{return_planes()} brings all planes home, no longer fuelled
 or refitted (37.23). Bombs are spent on every flight (38.45); the TacAir only in air combat, strafing or flak
 suppression (38.43, 40.75, 50.2).
 }
