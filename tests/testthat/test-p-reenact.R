@@ -811,6 +811,63 @@ test_that("32.16: a supply unit that can move leaves a formation that a standing
   expect_length(supply_follows(game, journal, "commonwealth"), 0)
 })
 
+test_that("32.16, 32.23: a large formation that sets out on a long way in the next stage sends one supply unit ahead when the others hold fuel for a forced march", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Commonwealth", "B4922", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_supply_unit("B4922", "commonwealth", name = "First", ammunition = 40, fuel = 60) |>
+    add_supply_unit("B4922", "commonwealth", name = "Second", ammunition = 40, fuel = 40) |>
+    with_points("First") |>
+    with_points("Second") |>
+    at_step("truck convoy")
+  for (i in 1:4) {
+    game <- add_custom_unit(game, paste("Part", i), "Commonwealth", "B4922", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+      edit_unit(paste("Part", i), attached_to = find_unit(game, "Column"))
+  }
+  journal <- script_with_row("Column", "Msus")
+  journal$script$status <- "waiting"
+  journal$script$index <- script_stage(game$clock$turn, game$clock$stage) + 1
+  order <- supply_ahead(game, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "First")
+  expect_true(is.na(carry_out(game, order)$case))
+  goal <- place_hex(journal, "Msus", game)
+  expect_lt(hex_distance(tail(order$arguments[[2]], 1), goal), hex_distance("B4922", goal))
+  poor <- game
+  poor$supplies$fuel[match("Second", poor$supplies$holder)] <- 2 * fuel_to_move(game, find_unit(game, "Column")) - 1
+  expect_length(supply_ahead(poor, journal, "commonwealth"), 0)
+  journal$script$index <- journal$script$index + 1
+  expect_length(supply_ahead(game, journal, "commonwealth"), 0)
+})
+
+test_that("15.34: an assault row keeps vehicles from a hex below an escarpment, and infantry on foot may stand there", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Italian", "A2628", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Tanks", "Commonwealth", "A2528", strength_of("Matilda Mk.II", 4)) |>
+    add_custom_unit("Foot", "Commonwealth", "A2528", strength_of("m", 6, "Commonwealth"))
+  hexes <- hex_neighbours("A2628")
+  closed <- hexes[no_attack_from(game, find_unit(game, "Tanks"), hexes, "A2628")]
+  expect_setequal(closed, hexes[map_lgl(hexes, \(hex) assault_barred(hex_terrain(game$map, "A2628"), hexside(game$map, hex, "A2628")$feature, TRUE, hex_terrain(game$map, hex)))])
+  expect_true("A2528" %in% closed)
+  expect_false(any(no_attack_from(game, find_unit(game, "Foot"), hexes, "A2628")))
+  expect_false(any(no_attack_from(game, find_unit(game, "Tanks"), hexes, "A2529")))
+})
+
+test_that("32.21: a unit without ammunition in reach stays out of an assault, and the others attack", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Italian", "C2020", strength_of("m", 1, "Italian")) |>
+    add_custom_unit("Fed", "Commonwealth", "C2021", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Bare", "Commonwealth", "C2019", strength_of("m", 6, "Commonwealth")) |>
+    at_step("assault")
+  journal <- script_with_row("Fed; Bare", "unit:Column")
+  journal$script$action <- "assault"
+  journal$script$outcome <- "held"
+  journal$dice <- "live"
+  game <- set_mark(game, find_unit(game, "Fed"), "starting ammunition", 20, "game")
+  reenact_assault(game, journal$script, journal)
+  played <- bind_rows(journal$orders)
+  expect_equal(played$result, "played")
+  expect_equal(played$unit, "Fed")
+})
+
 test_that("32.33: a large formation that was brought a supply unit earlier in the phase does not draw a second one from another", {
   sent <- \(game, journal) tail(supply_follows(game, journal, "commonwealth")[[1]]$arguments[[2]], 1)
   game <- supply_board() |>

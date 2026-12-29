@@ -81,6 +81,11 @@
 * A supply unit with motorization points is kept beside a formation only when the supply units that stay there hold too little (32.16).
 * Units that several open rows send against different formations take the nearest one first, and a unit that was detached for a goal of its
   own (19.12) is not attached again to its headquarters in the same phase.
+* A formation that waits for a long march gathers fuel for four moves (32.23), and one of its supply units goes ahead on the way when it
+  sets out in the next stage (32.16). 7th Armoured Division reaches Msus and Antelat on 4 and 5 February with it.
+* An assault row does not send vehicles to a hex from which they may not assault (15.34), and units without ammunition stay out of an
+  assault that the others can make (32.21).
+* The script has a row for Combe's Force at Sidi Saleh and one for the weather of 4 February.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from

@@ -201,6 +201,7 @@ history_player <- function(script = history_script(), journal = reenactment_jour
     if (action == "move_supply_unit" && !state$options$logistics && journal$step == "truck convoy") {
       orders <- supply_follows(state, journal, side)
       # In a pause between two operations the supply units close up on the formations that march next.
+      if (length(orders) == 0 && side == "commonwealth") orders <- supply_ahead(state, journal, side)
       if (length(orders) == 0 && side == "commonwealth") orders <- supply_follows(state, journal, side, ahead = 8)
       orders <- c(orders, script_convoys(state, journal, side))
       if (length(orders) > 0) journal$defaults[["move_supply_unit, towards units of the script"]] <- (journal$defaults[["move_supply_unit, towards units of the script"]] %||% 0) + 1
@@ -332,6 +333,17 @@ place_hex <- function(journal, place, state = NULL) {
   if (is.na(listed)) hexes_of(place)[1] else listed
 }
 
+# 15.34: the hexes beside an enemy hex from which vehicles of the formation may not assault it, up an escarpment or through a salt marsh.
+no_attack_from <- function(state, id, hexes, goal) {
+  side <- unit_of(state, id)$side
+  if (!goal %in% active_units(state, other_side(side))$hex) return(rep(FALSE, length(hexes)))
+  inside <- with_attached(state, id)
+  vehicles <- any(map_lgl(inside, \(one) unit_mover(state, one) != "foot" && !unit_of(state, one)$category %in% "infantry"))
+  beside <- hexes %in% hex_neighbours(goal)
+  beside[beside] <- map_lgl(hexes[beside], \(hex) assault_barred(hex_terrain(state$map, goal), hexside(state$map, hex, goal)$feature, vehicles, hex_terrain(state$map, hex)))
+  beside
+}
+
 # The way of a formation towards a hex: the hex in reach with the cheapest way left to it (way_left) and room (9.2), by the cheapest path;
 # a headquarters leads its units into an enemy zone of control as any unit may (10.2). It stops in an enemy zone of
 # control only where it is going, as it could not go on from there to another hex of a zone (10.2).
@@ -347,7 +359,7 @@ way_towards <- function(state, id, goal, beside = FALSE, within = 0, extra = 0) 
   hostile <- setdiff(zones, unique(combat_units(state, me$side)$hex))
   reach <- filter(legal_moves(state, id, points), .data$hex != me$hex, !.data$hex %in% foes)
   far <- hex_distance(reach$hex, rep(goal, nrow(reach)))
-  open <- !reach$hex %in% hostile | far <= (goal %in% foes)
+  open <- (!reach$hex %in% hostile | far <= (goal %in% foes)) & !no_attack_from(state, id, reach$hex, goal)
   reach <- reach[open, ]
   far <- far[open]
   mover <- step_movers(state, id)
@@ -511,7 +523,10 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   })
   # 32.24: a formation with more than one march ahead of it needs the fuel for two.
   wants$large <- wants$fuel >= 4
-  if (side == "commonwealth") wants$fuel <- wants$fuel * if_else(left > 15, 2, 1)
+  # 32.23: going over the allowance on the way costs the payment again, so one that waits for its next march gathers fuel for four.
+  names <- state$units$name[match(wants$id, state$units$unit_id)]
+  waits <- !names %in% script_movers(state, journal, side)$name
+  if (side == "commonwealth") wants$fuel <- wants$fuel * case_when(left > 15 & waits ~ 4, left > 15 ~ 2, .default = 1)
   lacks <- !map_lgl(seq_len(nrow(wants)), \(i) in_supply(state, wants$id[i], ammunition = wants$ammunition[i], fuel = max(1, wants$fuel[i])))
   needy <- unique(wants$hex[lacks])
   units <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", on_map(.data$hex))
@@ -563,6 +578,34 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   far <- units[map_lgl(units$hex, \(hex) min(hex_distance(rep(hex, length(all)), all)) > 2), ]
   order <- nearest_supply(state, far, all, foes, mines)
   if (is.null(order)) list() else list(order)
+}
+
+# 32.16, 32.33: a large formation marches farther in a stage than the supply units that follow it. When it sets out in the next stage on a way of
+# more than fifteen hexes, one of the supply units beside it goes ahead on that way, as long as the others there hold the fuel it needs.
+# So it was before the march on Msus, for which a field supply depot was formed 25 miles south-west of Mechili (Playfair XIX p. 355).
+supply_ahead <- function(state, journal, side) {
+  now <- script_stage(state$clock$turn, state$clock$stage)
+  rows <- journal$script[journal$script$status == "waiting" & journal$script$index == now + 1 & journal$script$side == side & journal$script$action == "move", ]
+  all <- filter(supply_units(state, side), !is.na(.data$name), .data$kind == "supply unit", on_map(.data$hex))
+  ready <- all$motorization >= supply_unit_limits("supply unit")$motorization & get_mark(state, all$name, "moved in") == 0
+  mines <- minefields_for(state, side)
+  foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
+  for (i in seq_len(nrow(rows))) {
+    goal <- place_hex(journal, rows$target[i], state)
+    for (name in unique(map_chr(in_play(state, row_units(rows[i, ])), \(name) leader_of(state, name)))) {
+      id <- find_unit(state, name)
+      from <- unit_of(state, id)$hex
+      need <- 2 * fuel_to_move(state, id)
+      if (!on_map(from) || need < 8 || hex_distance(from, goal) <= 15) next
+      near <- hex_distance(all$hex, rep(from, nrow(all))) <= 2
+      go <- which(near & ready & all$fuel >= 24)
+      go <- go[map_lgl(go, \(row) sum(all$fuel[near]) - all$fuel[row] >= need)]
+      if (length(go) == 0) next
+      order <- drive_round(state, all[go[which.max(all$fuel[go])], ], goal, foes, mines)
+      if (!is.null(order)) return(list(order))
+    }
+  }
+  list()
 }
 
 # 32.24: the fuel points that a formation draws for one move.
@@ -694,7 +737,8 @@ script_orders <- function(state, journal, part, side) {
           next
         }
       }
-      if (part == "move" && on_map(at) && hex_distance(at, goal) <= max(line$within, line$action != "move") + name %in% behind) next
+      if (part == "move" && on_map(at) && hex_distance(at, goal) <= max(line$within, line$action != "move") + name %in% behind &&
+          !(line$action == "assault" && no_attack_from(state, find_unit(state, name), at, goal))) next
       orders[[length(orders) + 1]] <- order_of("reenact_order", line$id, name, part, journal)
     }
   }
@@ -1517,8 +1561,10 @@ reenact_assault <- function(state, line, journal) {
   bare <- state$units$headquarters[match(near, state$units$unit_id)] & !leads_combat_units(state, near)
   near <- near[!bare]
   near <- near[!map_lgl(near, \(id) any(setdiff(near, id) %in% units_above(state, id)))]
-  # 8.17: a unit that has marched too far to pay for an assault stays out of it, and the others attack without it.
-  spent <- !map_lgl(near, \(id) all(map_lgl(with_attached(state, id), \(one) may_fight(state, one, assault = TRUE))))
+  # 8.17, 32.21: a unit that has marched too far to pay for an assault, or has no ammunition in reach, stays out of it, and the others
+  # attack without it.
+  spent <- !map_lgl(near, \(id) all(map_lgl(with_attached(state, id), \(one) may_fight(state, one, assault = TRUE))) &&
+                      nrow(with_ammunition(state, unit_of(state, id), "assault")) > 0)
   if (!all(spent)) near <- near[!spent]
   side <- line$side
   defenders <- combat_units(state, other_side(side), hex)$unit_id
