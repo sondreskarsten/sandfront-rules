@@ -310,8 +310,8 @@ sas_raid_allowed <- function(axis_combat_units = FALSE, air_facility = TRUE, sta
 #' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
 #' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F132 (ruling needed): How many stores do fewer than five prisoner points cost? Played, reading A: none: one
-#'   point for every full five (28.15#1). Reading B: one point for every five or part of five.
+#' * F132 (inferred): How many stores do fewer than five prisoner points cost? Played, reading B: one point
+#'   for every five or part of five. Reading A: none: one point for every full five (28.15#1).
 #' @param points Prisoner points.
 #' @param guards Guard points.
 #' @param moving Whether the prisoners move.

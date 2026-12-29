@@ -186,7 +186,7 @@ marked \verb{ruling needed} or \code{unverifiable} is not, and its reading playe
 \itemize{
 \item F119 (inferred): Do forward anti-tank guns take the vulnerability losses of 15.84(b)? Played, reading
 A: yes. Reading B: no, artillery only.
-\item F120 (ruling needed): Do forward guns of the phasing player that took no part in the assault take the
+\item F120 (verified): Do forward guns of the phasing player that took no part in the assault take the
 losses of 15.84(b)? Played, reading A: yes: 15.84#4 and #5 name forward guns without a
 limit. Reading B: no: only guns that took part; 12.17#1 charges guns that take no part on
 the non-phasing side only.

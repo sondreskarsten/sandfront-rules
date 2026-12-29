@@ -90,15 +90,15 @@ open points by how well the documentation settles them:
 
 ``` r
 mean(coverage()$n_functions > 0)
-#> [1] 0.9395735
+#> [1] 0.9413507
 dplyr::count(open_points, status)
 #> # A tibble: 5 x 2
 #>   status            n
 #>   <chr>         <int>
-#> 1 inferred        125
-#> 2 ruling needed    17
-#> 3 unverifiable      3
-#> 4 verified         11
+#> 1 inferred        128
+#> 2 ruling needed    13
+#> 3 unverifiable      2
+#> 4 verified         13
 #> 5 <NA>             18
 ```
 
@@ -137,7 +137,7 @@ defensible the choice is a ruling: `rulings()` lists them,
 - A function that names a case does not have to be reached by a played
   game: `coverage()` counts names. Some exported rule functions are for
   players to look up and are called by no other function.
-- 3 points could not be settled from the scan and are marked
+- 2 points could not be settled from the scan and are marked
   `unverifiable` in `open_points`; a point without a status is a note,
   not a choice. Chart 20.67 is missing from the scan.
 - The Qattara Depression (63.33) is not named on the hexes read, so its

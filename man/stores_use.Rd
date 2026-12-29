@@ -31,8 +31,9 @@ point (51.11), two on half rations (51.2, 51.23), one for a headquarters or
 engineer unit (51.13) and two for each guard point (51.17). A stores point
 weighs a ton and is used in the hex, unloaded (51.15). Prisoners eat each operations stage, see
 \code{\link[=prisoner_care]{prisoner_care()}}. \code{starvation()} gives the points infantry loses after every two
-game-turns in a row without stores (51.22). In a game the loss is rounded for each unit;
-under reading B of open point F122 it is rounded for the units of a hex together.
+game-turns in a row without stores (51.22). In a game the loss is rounded for the units of a
+hex together (open point F122, reading B, which lets every printed step take points);
+under reading A it is rounded for each unit.
 }
 \examples{
 stores_use(6)
