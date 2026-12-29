@@ -65,11 +65,13 @@ section 61 from game-turn 26.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F73: When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
+\item F73 (inferred): When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
 with game-turn 111, stage 1.
-\item F202: Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
+\item F202 (inferred): Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
 the listed dumps and loaded trucks hold supplies. Reading B: yes, their full capacity
 (49.14).
 }

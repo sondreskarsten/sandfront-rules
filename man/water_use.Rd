@@ -58,9 +58,11 @@ points infantry loses after the first stage without water (52.53).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F134: May the Commonwealth use the Barce-Benghazi railway as a pipeline? Played, reading A:
+\item F134 (inferred): May the Commonwealth use the Barce-Benghazi railway as a pipeline? Played, reading A:
 no: it is not a working railway (52.22#2, #3). Reading B: yes: 52.22#3 bars the Axis
 only.
 }

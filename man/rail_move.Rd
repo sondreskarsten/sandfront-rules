@@ -63,9 +63,11 @@ whole way when it starts, and one that turns back uses the rest of it.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F135: May a rail move pass friendly units that stand on the line? Played, reading A: yes:
+\item F135 (verified): May a rail move pass friendly units that stand on the line? Played, reading A: yes:
 8.74 and 8.75 set no such limit. Reading B: no.
 }
 }

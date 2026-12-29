@@ -53,9 +53,11 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F72: How long does initiative last in the Crusader and Alamein scenarios? Played, reading
+#' * F72 (inferred): How long does initiative last in the Crusader and Alamein scenarios? Played, reading
 #'   B: one operations stage (62.7, 63.6). Reading A: a whole game-turn (7.12).
 #' @param logistics,air Whether these games are played.
 #' @param state A game.

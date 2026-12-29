@@ -112,9 +112,11 @@ note, and \code{advance_to()} stops there (59.0).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F72: How long does initiative last in the Crusader and Alamein scenarios? Played, reading
+\item F72 (inferred): How long does initiative last in the Crusader and Alamein scenarios? Played, reading
 B: one operations stage (62.7, 63.6). Reading A: a whole game-turn (7.12).
 }
 }

@@ -139,9 +139,11 @@ destroys a pipeline (52.25).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F62: From which trucks may units draw supplies directly? Played, reading B: first line
+\item F62 (inferred): From which trucks may units draw supplies directly? Played, reading B: first line
 trucks only. Reading A: all trucks in the hex.
 }
 }

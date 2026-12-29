@@ -93,13 +93,15 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F51: May planes strafe a port that is a major city? Played, reading B: yes, as part of the
+#' * F51 (inferred): May planes strafe a port that is a major city? Played, reading B: yes, as part of the
 #'   raid on the port. Reading A: no.
-#' * F55: Does a transfer use up the refit of a plane? Played, reading A: yes, it must be
+#' * F55 (inferred): Does a transfer use up the refit of a plane? Played, reading A: yes, it must be
 #'   refitted before another mission (42.14). Reading B: no (38.31).
-#' * F116: Whose nation sets the modifier of the refit die? Played, reading A: that of the
+#' * F116 (inferred): Whose nation sets the modifier of the refit die? Played, reading A: that of the
 #'   planes (38.35#2, #3). Reading B: that of the ground unit that refits them (note to chart
 #'   38.37).
 #' @param state A game.
@@ -2281,9 +2283,11 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F148: Do the two stages in Alexandria after a bombardment (30.25) count towards the stages
+#' * F148 (ruling needed): Do the two stages in Alexandria after a bombardment (30.25) count towards the stages
 #'   in port that 30.16 asks for the time in action? Played, reading A: yes: the same stages
 #'   in port serve both. Reading B: no: they come on top.
 #' @param state A game.

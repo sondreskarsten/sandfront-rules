@@ -99,9 +99,11 @@ supplies, see \code{\link[=rail_supplies]{rail_supplies()}}).
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F126: Which patrol points count as recce for the -1 on the patrol survival table? Played,
+\item F126 (inferred): Which patrol points count as recce for the -1 on the patrol survival table? Played,
 reading A: points of recce units only (16.33#2, note to chart 16.6). Reading B: also the
 light tanks of 16.11 (CV 33, Mark VI Light, Panzer I).
 }

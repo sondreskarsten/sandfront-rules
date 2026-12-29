@@ -102,9 +102,11 @@ count all that the attacking units use in this or another attack of the segment.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F22: What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
+\item F22 (inferred): What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
 A: 10\%. Reading B: 5\%.
 }
 }

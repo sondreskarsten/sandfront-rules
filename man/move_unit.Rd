@@ -160,12 +160,14 @@ segment.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F127: Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
+\item F127 (inferred): Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
 A: yes: they move with the CPA of their chart; anti-aircraft units printed 0+ need trucks
 (46.13#2, 6.17#5). Reading B: no: they need truck points to move, like infantry.
-\item F153: Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
+\item F153 (inferred): Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
 reading A: a unit that was in the zone when it was pinned (41.91#5). Reading B: every
 pinned unit that is in an enemy zone when it wants to move.
 }

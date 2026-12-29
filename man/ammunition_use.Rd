@@ -35,9 +35,11 @@ is used from the hex, from first line trucks or from a dump, not from convoys
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F154: How much ammunition does a TOE point carry without trucks when it has several kinds
+\item F154 (ruling needed): How much ammunition does a TOE point carry without trucks when it has several kinds
 of fire? Played, reading A: enough for one fire of its costliest kind. Reading B: enough
 for one fire of each kind.
 }

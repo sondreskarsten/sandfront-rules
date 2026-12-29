@@ -199,9 +199,11 @@ size_shift <- function(attacker = "battalion", defender = "battalion") {
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F22: What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
+#' * F22 (inferred): What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
 #'   A: 10%. Reading B: 5%.
 #' @param attacker_raw,defender_raw Raw points committed.
 #' @param attacker_tanks,attacker_infantry,defender_tanks,defender_infantry Strength

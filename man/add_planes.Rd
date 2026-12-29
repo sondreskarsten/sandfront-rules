@@ -278,13 +278,15 @@ losses, take light and ship points out of the fire, also over ships (40.72,
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F51: May planes strafe a port that is a major city? Played, reading B: yes, as part of the
+\item F51 (inferred): May planes strafe a port that is a major city? Played, reading B: yes, as part of the
 raid on the port. Reading A: no.
-\item F55: Does a transfer use up the refit of a plane? Played, reading A: yes, it must be
+\item F55 (inferred): Does a transfer use up the refit of a plane? Played, reading A: yes, it must be
 refitted before another mission (42.14). Reading B: no (38.31).
-\item F116: Whose nation sets the modifier of the refit die? Played, reading A: that of the
+\item F116 (inferred): Whose nation sets the modifier of the refit die? Played, reading A: that of the
 planes (38.35#2, #3). Reading B: that of the ground unit that refits them (note to chart
 38.37).
 }

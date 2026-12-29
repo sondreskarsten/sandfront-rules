@@ -27,12 +27,14 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F152: Is a light truck point that moves along a track 'off-road' for the extra breakdown
+#' * F152 (verified): Is a light truck point that moves along a track 'off-road' for the extra breakdown
 #'   point of chart 54.2? Played, reading B: yes: only a road is a road. Reading A: no:
 #'   off-road is movement along neither road nor track.
-#' * F163: What does a road through swamp cost in a rainstorm? Played, reading A: as a track
+#' * F163 (inferred): What does a road through swamp cost in a rainstorm? Played, reading A: as a track
 #'   through clear terrain. Reading B: it is closed.
 #' @param terrain Terrain of the hex entered.
 #' @param sides Features of the hexside crossed, as [hexside()] names them.
@@ -132,9 +134,11 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F205: What does a step cost a formation of men on foot and vehicles? Played, reading A: the
+#' * F205 (inferred): What does a step cost a formation of men on foot and vehicles? Played, reading A: the
 #'   dearer of the two costs. Reading B: the cost for men on foot.
 #' @param map A map, see [campaign_map()].
 #' @param path Hex names in order, the starting hex first.
@@ -322,9 +326,11 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F103: How far does a level 2 fortification shift close assault? Played, reading A: three
+#' * F103 (inferred): How far does a level 2 fortification shift close assault? Played, reading A: three
 #'   columns (chart 8.37). Reading B: two columns (example in 15.35).
 #' @param terrain Terrain of the defender's hex.
 #' @param fortification Fortification level, or city level.

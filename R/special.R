@@ -30,9 +30,11 @@
 #'
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
-#' chooses another reading for a game and [rulings()] lists them all.
+#' chooses another reading for a game and [rulings()] lists them all. The status is that of
+#' [open_points]: `verified` and `inferred` points are settled from the documentation, a point
+#' marked `ruling needed` or `unverifiable` is not, and its reading played is a fill.
 #'
-#' * F126: Which patrol points count as recce for the -1 on the patrol survival table? Played,
+#' * F126 (inferred): Which patrol points count as recce for the -1 on the patrol survival table? Played,
 #'   reading A: points of recce units only (16.33#2, note to chart 16.6). Reading B: also the
 #'   light tanks of 16.11 (CV 33, Mark VI Light, Panzer I).
 #' @param state A game.

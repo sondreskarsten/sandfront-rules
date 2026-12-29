@@ -42,9 +42,11 @@ or 9\% for the Commonwealth to the end of August 1941, and 5\% in hot weather
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F133: Does fuel in the boxes off the map and aboard coastal ships evaporate? Played,
+\item F133 (inferred): Does fuel in the boxes off the map and aboard coastal ships evaporate? Played,
 reading B: no: only fuel on the map (49.3#3). Reading A: yes: fuel is lost wherever it is
 kept (49.3#2); only convoys at sea are exempt (49.3#3).
 }

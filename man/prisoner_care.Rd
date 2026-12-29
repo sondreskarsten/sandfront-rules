@@ -66,9 +66,11 @@ enemy unit that enters a hex where they are alone. Prisoners may ride in trucks
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F132: How many stores do fewer than five prisoner points cost? Played, reading A: none: one
+\item F132 (ruling needed): How many stores do fewer than five prisoner points cost? Played, reading A: none: one
 point for every full five (28.15#1). Reading B: one point for every five or part of five.
 }
 }

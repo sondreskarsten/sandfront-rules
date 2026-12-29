@@ -69,9 +69,11 @@ extracted, so they are arguments here.
 \section{Open points}{
 
 The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
-chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all. The status is that of
+\link{open_points}: \code{verified} and \code{inferred} points are settled from the documentation, a point
+marked \verb{ruling needed} or \code{unverifiable} is not, and its reading played is a fill.
 \itemize{
-\item F131: May a ship that fell below half of its gun rating sail when repaired to exactly half?
+\item F131 (inferred): May a ship that fell below half of its gun rating sail when repaired to exactly half?
 Played, reading A: no: only when repaired to above 50\% (30.36#1). Reading B: yes: at 50\%
 it is no longer below.
 }
