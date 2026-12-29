@@ -83,6 +83,14 @@ infantry points in the hex, if at least half of the units assigned to it exist
 and are not attached to others (\code{\link[=revive_headquarters]{revive_headquarters()}}, 19.63). It returns
 where the points are, as a cadre without strength points (19.67).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Bde HQ", "Commonwealth", "C2002", category = "headquarters", stacking = 2) |>

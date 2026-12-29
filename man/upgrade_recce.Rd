@@ -126,6 +126,14 @@ Layforce and the tanks of the Tiger convoy in Alexandria, returning units and
 points of the production in Cairo or Alexandria (20.14, 20.76), Axis units in
 Tripoli (20.15).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 upgrade_recce("German")
 recce_upgrade_ok("German", "gg", tank = "Pz II", turn = 40)

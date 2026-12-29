@@ -109,6 +109,14 @@ light tanks of 16.11 (CV 33, Mark VI Light, Panzer I).
 }
 }
 
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),

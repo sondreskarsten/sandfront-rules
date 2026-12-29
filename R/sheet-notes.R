@@ -263,6 +263,7 @@ fixed_guns <- function(state, table) {
 #' `begin_refit()` and `finish_refit()` are called in the reorganization step. A
 #' refit ends without result when the regiment, or the Deacon points, leave Cairo.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param unit Unit number or name of the regiment.
 #' @param replacement Unit number or name of the Deacon points, for the 102nd only.

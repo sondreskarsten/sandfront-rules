@@ -347,6 +347,7 @@ rebuild_cp <- function(points = 2) ceiling(points / 2)
 #' points of the production in Cairo or Alexandria (20.14, 20.76), Axis units in
 #' Tripoli (20.15).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param nation Nation.
 #' @param toe,max_toe Strength and maximum strength.
 #' @param turn Game-turn.

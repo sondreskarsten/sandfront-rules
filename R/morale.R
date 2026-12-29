@@ -73,6 +73,7 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #' does not qualify stops the game with a `rule_violation`. It belongs to the last
 #' step of a stage, before the capability points are cleared.
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

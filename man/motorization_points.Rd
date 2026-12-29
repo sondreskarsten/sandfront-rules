@@ -72,6 +72,14 @@ while loaded: only to stay with another combat unit of the same parent.
 \code{setup_motorization()} counts the points of a game hex by hex, with the trucks
 of air facilities left out when the air game is not played (59.63, 59.64).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 motorization_points(10, 25, 10)
 motorization_rate(medium = 40, heavy = 10, air = FALSE)

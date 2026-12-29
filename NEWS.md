@@ -976,6 +976,11 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* Help pages of the 74 order functions that refuse a unit out of play since the fix of 19.62 say so: 32 pages have a
+  section "Units out of play". `?set_position` tells that a unit whose parent stands in another hex counts and is rated
+  by itself. Found by listing every function changed since the last documentation run.
+* `?stack_points` tells that units leaving a hex are weighed as they count in the next one (9.16, 9.35).
+* The records of F113 and F114 hold what the replays after the fixes showed; both stay open.
 * The sections "Open points" give the status of each point, so a page shows which readings are settled from the
   documentation and which are fills that await a ruling.
 * `?setup_pools` tells of the supply unit of an air facility without logistics (62.63) and of the front line

@@ -39,6 +39,14 @@ whether units are still held and \code{require_released()} stops a move of a uni
 that is. \code{stage_events()} does what a scenario fixes for the start of a stage:
 the tanks that join 42 RTR in game-turn 58 (62.32).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- scenario_game("The Race for Tobruk")
 sum(held_in_base(game, game$units$unit_id))

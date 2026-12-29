@@ -37,6 +37,7 @@
 #' Brigade (68/2). The new counter keeps the hex, the state, the units and the stores of
 #' the old one; it arrives as a reinforcement if the old one is out of play.
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

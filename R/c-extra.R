@@ -455,6 +455,7 @@ minefield_combat_shift <- function(combat = c("close assault", "anti-armor", "ba
 #' units spent in the stage, so they are called in the last step before the stage
 #' ends.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param hex Hex.
 #' @param side Side that repairs.

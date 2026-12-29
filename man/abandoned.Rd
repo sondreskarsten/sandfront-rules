@@ -33,6 +33,14 @@ trucks and reconnaissance units may go there anyway (8.44). The men pay what the
 hex costs on foot and go no further in the segment. What becomes of them and
 their guns is settled when the movement segment ends, or at once in a retreat.
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 abandoned(enemy_within_3 = TRUE)
 map <- example_map()

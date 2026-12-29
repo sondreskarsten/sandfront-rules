@@ -37,6 +37,7 @@
 #' ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 #' destroys a pipeline (52.25).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of
@@ -674,6 +675,7 @@ feed_captives <- function(state, hex, side, stores, case) {
 #' `pasta_cohesion()` gives the cohesion an Italian battalion acts at without its
 #' pasta point (52.6); the stores stage issues the point and marks `"no pasta"`.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param unit Unit number or name.
 #' @param cohesion Cohesion level.
@@ -936,6 +938,7 @@ spend_water <- function(state) {
 #' way in the place the log names. When the side has no facility the direction is free. Cargo left with broken down trucks moves and
 #' comes back with them.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param project A name in [construction_projects()].
 #' @param units Crew, as unit numbers or names.
@@ -1583,6 +1586,7 @@ arrivals <- function(state) {
 #' spent (53.25); [load_supplies()] applies this. A hex takes what chart 54.12
 #' allows (54.13); dumps should lie within a stage of truck travel (54.16).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param from,to Units for `siphon_fuel()`, or `from = "vehicles"`; hexes for `rail_supplies()`.
 #' @param fuel Points of fuel.

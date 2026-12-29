@@ -233,6 +233,7 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' and are not attached to others ([revive_headquarters()], 19.63). It returns
 #' where the points are, as a cadre without strength points (19.67).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param unit,parent Unit numbers or names.
 #' @param swap A battalion of the new brigade that goes to the old one, or `NULL`.
