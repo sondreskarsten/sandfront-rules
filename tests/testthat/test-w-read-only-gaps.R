@@ -232,6 +232,31 @@ test_that("9.35: a retreating stack that finds no room as a whole goes in parts"
   expect_equal(nrow(overstacked(fought)), 0)
 })
 
+test_that("9.16, 9.35: a garrison that is driven out of its place counts in the hex it retreats to", {
+  men <- function(side, n) strength_of("m", n, side)
+  game <- game_new(example_map(), strict = FALSE)
+  for (i in 1:4) game <- add_custom_unit(game, paste("Fort", i), "Italian", "C2003", men("Italian", 6), stacking = 3)
+  game$units$garrison <- "C2003"
+  for (hex in setdiff(hex_neighbours("C2003"), "C2004")) game <- add_custom_unit(game, paste("Full", hex), "Italian", hex, men("Italian", 1), stacking = 5)
+  expect_equal(stack_points(game, "C2003"), 0)
+  expect_equal(sandfront:::points_away(game, game$units$unit_id[1:4]), 12)
+  game <- add_custom_unit(game, "Riflemen", "Commonwealth", "C2004", men("Commonwealth", 60), stacking = 3)
+  fought <- close_assault(game, "Riflemen", "C2003", attacker_roll = 11, defender_roll = 33, morale_rolls = c(33, 33))
+  expect_true("15.82" %in% game_log(fought)$case)
+  expect_equal(nrow(overstacked(fought)), 0)
+})
+
+test_that("9.16, 9.35: a garrison may not fall back into a hex without room for it", {
+  game <- game_new(example_map(), strict = FALSE) |>
+    add_custom_unit("Fort", "Italian", "C2003", strength_of("m", 6, "Italian"), stacking = 3) |>
+    add_custom_unit("Full", "Italian", "C2002", strength_of("m", 6, "Italian"), stacking = 5)
+  weight <- function(game) sandfront:::points_away(game, game$units$unit_id[1])
+  expect_equal(weight(game), 3)
+  game$units$garrison[1] <- "C2003"
+  expect_equal(weight(game), 3)
+  expect_false(stack_ok(game, "C2002", weight(game)))
+})
+
 test_that("19.12, 19.43: an attached unit leaves its parent only when it is detached", {
   game <- game_new(example_map(), strict = TRUE) |>
     add_custom_unit("HQ", "German", "C2003", strength_of("m", 1, "German"), category = "headquarters", stacking = 2) |>

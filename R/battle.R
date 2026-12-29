@@ -1240,7 +1240,7 @@ force_retreat <- function(state, ids, hex, hexes, path = NULL, from = hex) {
   path <- if (path[1] == hex) hex_id(path) else c(hex, hex_id(path))
   if (named) {
     # 9.35: stacking limits hold in a forced retreat; a hex without room is not entered and counts as short.
-    load <- stack_points(state, hex, units = ids)
+    load <- points_away(state, ids)
     whole <- path
     if (!stack_ok(state, tail(path, 1), load) && length(retreat_parts(state, ids)) > 1) return(retreat_in_parts(state, ids, hex, hexes, path, from))
     while (length(path) > 1 && !stack_ok(state, tail(path, 1), load)) path <- head(path, -1)
@@ -1271,8 +1271,7 @@ retreat_parts <- function(state, ids) {
   over <- state$units$attached_to[match(ids, state$units$unit_id)]
   tops <- ids[!over %in% ids]
   parts <- map(tops, \(id) intersect(with_attached(state, id), ids))
-  hex <- state$units$hex[match(ids[1], state$units$unit_id)]
-  parts[order(-map_dbl(parts, \(part) stack_points(state, hex, units = part)))]
+  parts[order(-map_dbl(parts, \(part) points_away(state, part)))]
 }
 
 retreat_in_parts <- function(state, ids, hex, hexes, path, from) {
@@ -1293,7 +1292,7 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   foes <- unique(filter(state$units, .data$active, .data$side != .env$side)$hex)
   mover <- if (all(map_chr(ids, \(id) unit_mover(state, id)) == "foot")) unique(unlist(map(ids, \(id) step_movers(state, id)))) else "motorized"
   closed <- c(foes, enemy_controlled(state, side))
-  load <- stack_points(state, hex, side, units = ids)
+  load <- points_away(state, ids)
   held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)
   full <- held[!map_lgl(held, \(h) stack_ok(state, h, load))]
   # 9.35: a hex that is empty of the side's units still holds no more than its limit.

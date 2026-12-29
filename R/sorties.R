@@ -2592,7 +2592,7 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   require_rule(me$hex %in% c(home, from), "30.55", paste(me$name, "is not in", from))
   level <- \(port) coalesce(state$ports$level[match(port, state$ports$port)], port_spec(port)$level)
   ids <- with_attached(state, me$unit_id)
-  own <- stack_points(state, me$hex, units = me$unit_id)
+  own <- points_away(state, ids)
   # 30.52, 30.54: one transfer a stage through a port, by as many units as the smaller port takes. 54.5, 55.3: a
   # unit without stacking points counts a half and takes the one place of a small port.
   way <- paste("sea transfer from", from, "to", to)
