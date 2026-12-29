@@ -76,6 +76,9 @@
   the assault in `requires` has been made (17.5, 17.52). The columns at Beda Fomm use it, where Combe's Force now stands across the road.
 * The scripted player sends the truck units of the Axis to the formations of its script that lack truck points as well (8.92, 8.98, 32.54);
   before, only those of the Commonwealth went, and the 60th Sabratha Division walked while 300 points stood at Nofilia.
+* Two light truck points of a headquarters motorize the infantry attached to it that was motorized historically (8.96, 32.54), where no truck
+  unit gets to it. A company in the salt marsh south of Giarabub had kept every other Italian formation on foot.
+* A supply unit with motorization points is kept beside a formation only when the supply units that stay there hold too little (32.16).
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from

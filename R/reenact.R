@@ -523,8 +523,12 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   if (nrow(wants) == 0 || nrow(units) == 0) return(list())
   mines <- minefields_for(state, side)
   foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
-  # 32.16: units of the script that draw on a supply unit within two hexes keep one, the fullest; the others go to those in need.
+  # 32.16: units of the script that draw on a supply unit within two hexes keep one, the fullest; the others go to those in need. Where
+  # supply units that stay there hold enough, none is kept.
+  still <- filter(supply_units(state, side), .data$kind == "supply unit", on_map(.data$hex), !.data$name %in% units$name)
   kept <- unlist(map(setdiff(unique(wants$hex), needy), \(hex) {
+    beside <- still[hex_distance(still$hex, rep(hex, nrow(still))) <= 2, ]
+    if (sum(beside$ammunition) >= max(wants$ammunition[wants$hex == hex]) && sum(beside$fuel) >= max(wants$fuel[wants$hex == hex])) return(character())
     gap <- hex_distance(units$hex, rep(hex, nrow(units)))
     first <- order(gap > 2, gap > 0, -units$fuel, -units$ammunition)[sort(gap > 2) == 0]
     if (length(first) == 0) return(character())
@@ -535,7 +539,7 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   if (!identical(journal$supplied$key, key)) journal$supplied <- list(key = key, hexes = character())
   if (side == "commonwealth") {
     near <- supply_units(state, side) |> filter(.data$kind == "supply unit", .data$fuel >= 12, on_map(.data$hex))
-    long <- which(wants$large & left > 15 & !map_lgl(wants$hex, \(hex) any(hex_distance(near$hex, rep(hex, nrow(near))) <= 2)))
+    long <- which(wants$large & left > 10 & !map_lgl(wants$hex, \(hex) any(hex_distance(near$hex, rep(hex, nrow(near))) <= 2)))
     for (hex in setdiff(wants$hex[long[order(-wants$fuel[long])]], journal$supplied$hexes)) {
       order <- nearest_supply(state, units[!units$name %in% kept, ], hex, foes, mines)
       journal$supplied$hexes <- c(journal$supplied$hexes, hex)
@@ -955,6 +959,12 @@ script_trucks <- function(state, journal, side = "commonwealth") {
   foot <- foot[historically_motorized(foot), ]
   first <- tibble(name = foot$name, goal = foot$hex, unit_id = foot$unit_id, hex = foot$hex, far = rep(0, nrow(foot)),
                   lack = pmax(1, ceiling(map_dbl(foot$unit_id, \(id) trucks_lacking(state, id)))))
+  # 8.96: two light points of the headquarters it is attached to carry as much as a medium one, where no truck unit gets to them.
+  over <- state$units[match(foot$attached_to, state$units$unit_id), ]
+  light <- which(over$hex == foot$hex & over$light >= 2 * first$lack)
+  light <- light[!duplicated(over$unit_id[light])]
+  orders <- map(light, \(i) order_of("split_trucks", first$unit_id[i], over$unit_id[i], c(2 * first$lack[i], 0, 0)))
+  if (length(light) > 0) first <- first[-light, ]
   first$short <- first$lack
   movers <- movers[movers$lack > 0 & !movers$unit_id %in% first$unit_id, ]
   notes$on_foot <- character()
@@ -978,7 +988,6 @@ script_trucks <- function(state, journal, side = "commonwealth") {
   lenders <- lenders[!lenders$unit_id %in% givers$unit_id & !historically_motorized(lenders) & !map_lgl(lenders$name, \(name) leader_of(state, name) %in% busy), ]
   sources <- bind_rows(mutate(convoys, own = FALSE), mutate(givers[givers$medium > 0, ], own = TRUE))
   sources <- mutate(sources[sources$medium > 0, ], lent = FALSE) |> bind_rows(mutate(lenders, own = TRUE, lent = TRUE))
-  orders <- list()
   barred <- FALSE
   without <- integer()
   for (i in seq_len(nrow(movers))) {

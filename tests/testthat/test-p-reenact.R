@@ -337,6 +337,23 @@ test_that("8.92, 8.97, 32.53: a scripted formation on foot takes the truck point
   expect_length(journal$on_foot, 0)
 })
 
+test_that("8.96, 32.54: infantry that was motorized historically takes two light points of its headquarters for each medium one, where no truck unit gets to it", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Comando", "Italian", "C0818", strength_of("b", 1, "Italian"), category = "headquarters", trucks = c(5, 0, 0)) |>
+    add_custom_unit("Compagnia", "Italian", "C0818", strength_of("hh", 1, "Italian")) |>
+    edit_unit("Compagnia", id_code = "hh")
+  game <- edit_unit(game, "Compagnia", attached_to = find_unit(game, "Comando"))
+  journal <- script_with_row("Nessuno")
+  journal$script$side <- "axis"
+  expect_true(historically_motorized(unit_of(game, "Compagnia")))
+  orders <- script_trucks(at_step(game, "reorganization"), journal, "axis")
+  expect_equal(orders, list(order_of("split_trucks", find_unit(game, "Compagnia"), find_unit(game, "Comando"), c(2, 0, 0))))
+  done <- carry_out(at_step(game, "reorganization"), orders[[1]])
+  expect_true(is.na(done$case))
+  expect_equal(unit_of(done$state, "Comando")$light, 3)
+  expect_length(script_trucks(at_step(done$state, "reorganization"), journal, "axis"), 0)
+})
+
 test_that("8.92, 8.98: the truck units of the Axis serve the formations of its script, and the notes of the two sides are kept apart", {
   game <- game_new(printed_map(), strict = FALSE) |>
     add_custom_unit("Battaglione", "Italian", "E2123", strength_of("m", 6, "Italian")) |>
