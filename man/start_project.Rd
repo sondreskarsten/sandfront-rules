@@ -63,7 +63,8 @@ A game.
 }
 \description{
 \code{start_project()} checks the site and crew, takes the supplies and opens a project
-(24.1). \code{work_projects()} counts the stage for every project whose crew stayed in
+(24.1); only the Commonwealth lays new track (54.42) and nothing is built in an enemy zone of control, also when a friendly unit stands in
+the hex (24.36, chart 24.17). \code{work_projects()} counts the stage for every project whose crew stayed in
 the hex and spent no points, and finishes those that are ready.
 \code{repair_vehicles()} tries to repair marked vehicles in a hex (22.0), each type
 once in a repair phase (22.23 to 22.25, 22.34) and at a facility only where there

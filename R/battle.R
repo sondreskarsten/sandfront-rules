@@ -26,7 +26,9 @@
 #' 15.22), with the defender's retreat. Units with a rating add it (15.11, 15.14);
 #' pinned units, units that retreated into the hex and points held back add nothing
 #' but count for the losses (15.12, 15.16); guns that are back are touched only by
-#' an overrun (12.17, 15.13). Attackers from several hexes join in one assault
+#' an overrun (12.17, 15.13). The vulnerability points that forward guns lose are lost on top
+#' of the raw points; under reading B of open point F118 they are part of them (15.84).
+#' Attackers from several hexes join in one assault
 #' (15.24). Attacking units whose assault makes the defender leave the hex, by a
 #' retreat, by its losses or by a surrender, earn three reorganization points (6.24);
 #' a unit that committed no strength point earns none. A headquarters named as attacker without `toe` brings the units attached
@@ -1263,7 +1265,8 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
 #'
 #' `surrender_units()` takes units out of a game by surrender (17.5): infantry
 #' points become prisoners, tanks and guns are captured (17.51, 28.11) and the
-#' units are no longer active. `destroy_first` lets the owner destroy materiel with a die for tanks
+#' units are no longer active. A construction unit that takes no replacement points comes
+#' back as a reinforcement in the sixth operations stage after (chart 20.3, key f). `destroy_first` lets the owner destroy materiel with a die for tanks
 #' and guns and one for trucks (17.56); truck convoys, which move only in their own
 #' phase, cannot be destroyed (17.55). The captor gets the load of the trucks: a third
 #' of the ammunition, half of the stores and all the fuel (50.16, 51.16). See [voluntary_surrender()] for the

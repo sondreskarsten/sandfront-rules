@@ -888,6 +888,13 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* Help pages of functions that existed before and changed in PRs 89 to 139 follow the code again: whole planes
+  only, the target of a strafe-and-bomb mission, night missions after regular ones, the plane flak takes (F150) on
+  `?add_planes`; column `now` of `scenario_setup()`; the host of 62.41 and the labels of 63.82 (F75) on
+  `?setup_pools`; no work in an enemy zone of control and no new Axis track on `?start_project` and
+  `?begin_construction`; forward guns (F118) on `?set_position`; hunger by unit or hex (F122) on `?stores_use`;
+  the return of construction units on `?surrender_units`; the scenario date of building on Malta and what a
+  search learns with abstract supply on `?malta_raid`; the half-month limit on `?plan_convoy`.
 * No example is in `\donttest{}` any more: every example of every help page runs in every check.
 * `?sequence_of_play` runs `rommel_returns_to()` in its examples. `README.md` is knit again and `rule_coverage`
   rebuilt after PRs 126 to 139.

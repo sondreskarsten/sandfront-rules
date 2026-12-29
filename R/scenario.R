@@ -5,7 +5,9 @@
 #' 64.2). `scenario_setup()` reads the land set-up of a scenario as 59.2 tells: one
 #' row for each entry, with the units of [order_of_battle] it stands for after the
 #' parts marked det and less are taken out and those marked assg and att are added,
-#' the place or area it may stand in and its first line trucks (59.42).
+#' the place or area it may stand in and its first line trucks (59.42). Column `now`
+#' holds the formation a line says the units are assigned to by then, 0 for
+#' independent (62.31, 63.41); `scenario_game()` and `place_setup()` assign them so.
 #' `scenario_game()` starts a game at the first stage of the scenario. It places
 #' every entry that the set-up fixes in one hex or box, the dumps with a place
 #' (59.51), the works, ports and repair facilities of the scenario
@@ -1506,7 +1508,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' some of its units, in a hex of its area; units given several hexes may be
 #' divided among them within the stacking limits (59.2), divisions that must keep
 #' apart do (61.41), and a unit that starts attached to a formation goes to its
-#' hex (62.41). With `parent` the units start attached to a unit of their side
+#' hex (62.41), which is that of an Italian infantry division, not an armored one. With `parent` the units start attached to a unit of their side
 #' that already stands in the hex, before the stacking limit is checked (59.2).
 #' A unit placed this way starts with the strength the scenario prints for it
 #' (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42).
@@ -1528,7 +1530,8 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' and Axis dumps of 60.34 not within four hexes of the Commonwealth.
 #' Without the logistics rules `place_setup_supply_unit()` places supply units,
 #' depots and dummies instead of dumps, those that stand together in one order
-#' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
+#' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go
+#' where the print puts them; under reading B of open point F75 their two areas are swapped.
 #' `place_setup_work()` places fortifications, air facilities, repair facilities
 #' and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 #' 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not

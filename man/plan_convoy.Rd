@@ -98,7 +98,7 @@ sea share the losses of the convoy they are booked in (41.67) and land with it;
 points booked in no convoy go in the largest one of the game-turn. Bizerta takes convoys
 only after it opened (55.17). \code{sail_convoys()} applies a loss from bombing to
 the convoys of the turn (56.13, 56.26). \code{plan_replacements()} books points of
-the pool or of production (20.6, 20.7), within the limits per turn, month and
+the pool or of production (20.6, 20.7), within the limits per turn, half month, month and
 game, in the convoy schedule phase, or before play the points of November 1941 in Crusader (62.47) and the
 Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). \code{arrivals()} lists the reinforcements, withdrawals and replacement points
 due now. Convoys that sailed unload when the arrival step is reached (56.28), as
