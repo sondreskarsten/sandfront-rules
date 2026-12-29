@@ -68,6 +68,8 @@
 * The Axis moves first from 29 January to 5 February 1941 (7.15): 60th Sabratha Division leaves Derna ahead of the Australians and no longer
   holds the road between them and their supply unit. A formation without a way round a full road goes beside it (9.33).
 * A formation that leaves another behind takes along a truck point for each two hexes of its way against breakdown (8.97, 21.0).
+* The strength table holds the 28 Matildas of 7th Royal Tank Regiment at Nibeiwa (21.38); breakdown rolls left it half of them.
+  The garrison of Nibeiwa gives itself up on 9 December (17.5), as those of Sidi Barrani, Bardia and Tobruk do; surrounded, it had held for three stages.
 * A few points do not attack a camp alone when the units beside them have no ammunition in reach (32.21).
 * Weather rows (29.61) from the sources: dry on 21 and 25 January and on 2 and 5 February 1941, heavy rain from 26 to 28 January.
 * A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
