@@ -1331,4 +1331,17 @@ test_that("32.16, 32.24: a large formation keeps the fuel for its coming march b
   expect_equal(march_keeps(game, journal, "commonwealth", units[-2, ]), c("Second", "Empty"))
   journal$script$index <- journal$script$index + 5
   expect_length(march_keeps(game, journal, "commonwealth", units), 0)
+  # A row that is open elsewhere does not draw the supply unit off either.
+  game <- game |>
+    add_custom_unit("Other", "Commonwealth", "C4131", strength_of("m", 3, "Commonwealth"), trucks = c(0, 3, 0)) |>
+    add_supply_unit("C4708", "commonwealth", name = "Keeps", ammunition = 40, fuel = 60) |>
+    with_points("Keeps")
+  other <- journal$script
+  other$unit <- "Other"
+  other$status <- "open"
+  other$index <- script_stage(game$clock$turn, game$clock$stage)
+  journal$script <- bind_rows(mutate(journal$script, id = 999), other)
+  expect_equal(supply_follows(game, journal, "commonwealth")[[1]]$arguments[[1]], "Keeps")
+  journal$script$index[1] <- journal$script$index[1] - 5
+  expect_length(supply_follows(game, journal, "commonwealth"), 0)
 })

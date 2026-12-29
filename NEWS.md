@@ -58,6 +58,8 @@
 * A truck unit that sets out for a far hex takes the next nearest hex on its way when it cannot pay for the nearest (8.98, 9.33); one with 64
   points stood in Alexandria through January 1941. A large formation that is to march within eight stages keeps the supply units with the
   fuel for two marches beside it (32.16, 32.24).
+* 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
+  attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.
 * A row that waits for a march or a surrender begins in the stage in which that is done.
 * An assault row is done in the stage in which the place stands empty, also when the garrison gave itself up after an assault that was held.
   The assault on Bardia lasts to 5 January, and the 1st Libyan Division is attacked up to the stage in which it surrenders (Playfair).

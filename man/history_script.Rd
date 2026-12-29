@@ -96,8 +96,9 @@ campaign. The script is data: \code{history_script()} reads a folder with
 operations stage, side, units, target, outcome, source and confidence),
 \code{places.csv} (the hex of each place the orders name and how it was found),
 \code{setup.csv} (where the truck points go that the set-up leaves to the player),
-\code{checkpoints.csv} (who held a place at the end of a stage) and \code{front.csv}
-(the place the Axis front had reached). Every order goes through the same
+\code{checkpoints.csv} (who held a place at the end of a stage), \code{front.csv}
+(the place the Axis front had reached) and \code{first.csv} (the side that moves
+first in a stage, which the holder of the initiative names, 7.15). Every order goes through the same
 functions as an order of a player (\code{\link[=move_unit]{move_unit()}}, \code{\link[=fire_barrage]{fire_barrage()}},
 \code{\link[=close_assault]{close_assault()}}), so the rules refuse what they refuse in any game, and
 the result notes each refusal with its case. Nothing is written into the

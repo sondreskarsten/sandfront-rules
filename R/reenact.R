@@ -563,7 +563,8 @@ supply_follows <- function(state, journal, side, ahead = 2) {
     if (length(first) == 0) return(character())
     units$name[first[seq_len(min(which(cumsum(units$ammunition[first]) >= max(wants$ammunition[wants$hex == hex]) & cumsum(units$fuel[first]) >= max(wants$fuel[wants$hex == hex])), length(first)))]]
   }))
-  kept <- union(kept, march_keeps(state, journal, side, units))
+  stays <- march_keeps(state, journal, side, units)
+  kept <- union(kept, stays)
   # A large formation with a long way ahead comes first, once in a stage: the supply unit that feeds it from afar would else follow another.
   key <- paste(state$clock$turn, state$clock$stage)
   if (!identical(journal$supplied$key, key)) journal$supplied <- list(key = key, hexes = character())
@@ -578,6 +579,7 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   }
   order <- nearest_supply(state, units[!units$name %in% kept, ], needy, foes, mines)
   if (!is.null(order)) return(list(order))
+  units <- units[!units$name %in% stays, ]
   # An Axis formation with a few hexes to go and no assault before it does with the supply it has: a supply unit that drives up to it
   # would feed the camps beside it.
   if (side == "axis") wants <- wants[which(together | left > 10), ]
