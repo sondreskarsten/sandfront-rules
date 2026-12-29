@@ -213,7 +213,7 @@ is_phasing <- function(state, side) {
 
 spend_ammunition <- function(state, unit, amount, action = "assault") {
   if (on_own_supplies(state, unit$unit_id)) return(state)
-  if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action))
+  if (!state$options$logistics) return(spend_abstract_ammunition(state, unit$unit_id, action, attached = FALSE))
   if (amount <= 0) return(state)
   take_supplies(state, unit$hex, unit$side, ammunition = amount, holder = unit$unit_id, case = "50.15")
 }
@@ -255,9 +255,8 @@ armed_defence <- function(state, active, defence) {
 
 draws_ammunition <- function(state, me) {
   if (!abstract_supply_on(state)) return(TRUE)
-  counters <- sum(map_lgl(with_attached(state, me$unit_id), \(id) sum(strength_in(state, id)$toe) > 0))
   phasing <- (phasing_side(state) %|NA|% me$side) == me$side
-  sum(state$supplies$ammunition[unit_sources(state, me)]) >= abstract_ammunition("assault", phasing, max(1, counters))
+  sum(state$supplies$ammunition[unit_sources(state, me)]) >= abstract_ammunition("assault", phasing)
 }
 
 # 50.12 with its erratum, 15.15: units without ammunition surrender under anti-armor fire and close
@@ -1243,16 +1242,19 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   load <- stack_points(state, hex, side, units = ids)
   held <- setdiff(unique(filter(state$units, .data$active, .data$side == .env$side, on_map(.data$hex))$hex), hex)
   full <- held[!map_lgl(held, \(h) stack_ok(state, h, load))]
+  # 9.35: a hex that is empty of the side's units still holds no more than its limit.
+  full <- union(full, setdiff(state$map$hexes$hex[which(stacking_limit(state$map$hexes$terrain) < load)], hex))
   found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)
-  found <- mutate(found, distance = map_dbl(.data$hex, \(h) min(hex_distance(c(.env$hex, .env$from), h)))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
+  found$distance <- reduce(map(c(hex, from), \(at) hex_distance(found$hex, rep(at, nrow(found)))), pmin)
+  found <- filter(found, .data$distance >= 1, !.data$hex %in% .env$full)
   if (nrow(found) == 0) return(character())
   cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
   goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)
   goals <- goals[on_map(goals)]
-  found$goal <- map_dbl(found$hex, \(h) if (length(goals) == 0) 0 else min(map_dbl(goals, \(g) hex_distance(h, g))))
   far <- min(hexes, max(found$distance))
   best <- found |>
     filter(.data$distance == .env$far | .data$distance < .env$far & .data$hex %in% .env$cities) |>
+    mutate(goal = map_dbl(.data$hex, \(h) if (length(.env$goals) == 0) 0 else min(hex_distance(rep(h, length(.env$goals)), .env$goals)))) |>
     arrange(.data$goal, .data$cp)
   cheapest_path(state$map, hex, best$hex[1], avoid = c(closed, full), mover = mover, weather = state$weather)
 }

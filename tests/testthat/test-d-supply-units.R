@@ -405,3 +405,21 @@ test_that("32.12: a supply unit is a supply dump for raiders (27.55) and bombers
   decoy <- add_supply_unit(decoy, "C2002", "axis", "dummy supply unit", name = "D1")
   expect_false("D1" %in% raid_hex(decoy, "LRDG 1", "C2002", "dump", roll = 1)$supplies$holder)
 })
+
+test_that("32.21: in an assault each counter of a formation pays once, and its headquarters does not pay for it again", {
+  game <- abstract_game() |>
+    add_custom_unit("Bde HQ", "Commonwealth", "C2002", strength_of("m", 1, "Commonwealth")) |>
+    edit_unit("Bde HQ", headquarters = TRUE) |>
+    add_custom_unit("1 Bn", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("2 Bn", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>
+    add_custom_unit("Foe", "Italian", "C2003", strength_of("m", 2, "Italian")) |>
+    add_supply_unit("C2003", "axis") |>
+    at_step("assault", "commonwealth")
+  game$units$attached_to[match(c("1 Bn", "2 Bn"), game$units$name)] <- find_unit(game, "Bde HQ")
+  fought <- close_assault(game, c("Bde HQ", "1 Bn", "2 Bn"), "C2003", attacker_roll = 34, defender_roll = 34, morale_rolls = c(34, 34))
+  expect_equal(supply_units(fought, "commonwealth")$ammunition, 40 - 3 * abstract_ammunition("assault", phasing = TRUE))
+  expect_equal(supply_units(spend_abstract_ammunition(game, "Bde HQ", "assault", phasing = TRUE), "commonwealth")$ammunition, 40 - 3 * abstract_ammunition("assault", phasing = TRUE))
+  loaded <- set_mark(game, find_unit(game, "Bde HQ"), "starting ammunition", 2, "game")
+  expect_equal(supply_units(close_assault(loaded, c("Bde HQ", "1 Bn", "2 Bn"), "C2003", attacker_roll = 34, defender_roll = 34, morale_rolls = c(34, 34)), "commonwealth")$ammunition,
+               42 - 3 * abstract_ammunition("assault", phasing = TRUE))
+})

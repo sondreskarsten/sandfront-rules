@@ -32,7 +32,8 @@ spend_abstract_ammunition(
   state,
   unit,
   action = c("assault", "barrage", "anti-air", "anti-armor"),
-  phasing = NULL
+  phasing = NULL,
+  attached = TRUE
 )
 
 supply_squadron(
@@ -70,6 +71,9 @@ destroy_supply_units(state, hex = "C2002", side = "commonwealth", rolls = NULL)
 needs none.}
 
 \item{phasing}{Whether the unit is phasing; taken from the game if left out.}
+
+\item{attached}{Whether the unit pays for the units attached to it too; a fight
+that lists every counter takes the points of each one alone.}
 
 \item{base}{Hex of the air facility.}
 

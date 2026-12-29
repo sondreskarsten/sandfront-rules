@@ -34,8 +34,74 @@
   points (27.37, 27.41, 27.43); before, neither limit held there.
 * `move_unit()` refuses a place that is no hex of the map (8.13) and names `off_map_move()` for the boxes.
 
+## Retreats
+
+* A defender's retreat that the player leaves to the game no longer ends in an empty hex that holds less than the stack
+  (9.35). Only hexes with units of the side were counted before, so eight stacking points could go from a major city into a
+  clear hex and stop the next movement phase (9.31). Such a stack now goes in parts, as before a full hex.
+
+## Abstract supply
+
+* In a close assault each counter takes its ammunition once (32.21). A headquarters took the points of all units attached to it and
+  each of them took its own again, so a division needed about twice its share and was refused with a supply unit beside it.
+  `spend_abstract_ammunition()` has the argument `attached` for it.
+
 ## Historical reenactment
 
+* The continued script of `reenact_game()` runs from the approach march of December 1940 to El Agheila. The scripted
+  player uses more of the game for it: supply units that move are filled from those that stand in their hex (32.15) and drive
+  back to a store when they are empty (32.33); attackers keep ammunition for two assaults (32.21); lorries set out for a
+  formation up to twelve stages before its row, from units that have points to spare and from the battalions of a formation that
+  stays (8.96 to 8.98), and bring two points more than it lacks against breakdown, or up to ten where a formation that stays lends
+  them (21.0); a formation that is due makes a forced
+  march of up to fifteen points when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
+  an assault stays out of it, where the whole assault was refused before (8.17); a formation beside a town that only lorries of the
+  enemy hold goes round it, captures them and enters (10.29); units that find no room beside a place clear and take the unguarded
+  supply units that feed its garrison (32.13, 32.16); a formation with a long way ahead keeps the fuel for two marches (32.24); a unit with a march of its own is detached
+  from its formation (19.12, 19.43), and one that is slower than its formation joins it only near the goal (6.15); marches come
+  before approaches, the longest first (9.31, 9.33).
+* A script has a new action `bombard`: the ships of the row stay in port until its stage, sail to the target and
+  bombard it (30.15, 30.21, 30.25). A `barrage` row is done only when its guns fired; before, a march of the guns was enough.
+* The continued script has rows for the return of the British 16th Brigade to Buq Buq, the bombardment of Bardia by Valiant and
+  Barham, the artillery at Bardia and Tobruk, the entry into Cyrene on 3 February, the Italian retreat from Derna and Barce
+  to Agedabia, and the occupation of Tobruk on 22 January; a march to a place that the enemy has taken ends; the 1st Libyan
+  Division leaves Maktila in the night of 9 December
+  (Playfair, Long). A superseded move whose units all went through its hex counts as done.
+* An assault that takes a place may only drive its garrison out, and five Italian divisions lived on after the day history
+  destroys them. Rows with a formation as target finish off the Maletti Group, the 64th Catanzaro Division and, at Bardia, the 62nd
+  Marmarica, 63rd Cirene and 2nd Blackshirt Divisions (Playfair, Long); such a row is done at once when nothing is left of the formation.
+* In a pause between two operations the supply units of the Commonwealth close up on the formations that march next, up to eight stages
+  ahead. An empty one beside a store that is full gives its motorization points to a truck unit, which takes them to a supply unit
+  there (32.14, 32.32). A unit does not join its headquarters where the hex has no room for both (9.31).
+* The search for the dice of an assault that is to destroy a garrison rates driving it out above any loss; before, Nibeiwa fell
+  two stages late. The guns of a `barrage` row are asked again in the phase of their own side when they stand too far off in the other.
+  The supply unit of a large formation with a long way ahead no longer follows another one, a supply unit with little fuel that
+  no unit draws on goes back to a store (32.33), and one that finds no nearer hex sets out on the cheapest way round. By default the
+  game goes on until the patience of the last row has run out.
+* A script has a new action `surrender`: units that gave themselves up in history are surrendered to an enemy unit beside them once
+  the assault in `requires` has been made (17.5, 17.52). The columns at Beda Fomm use it, where Combe's Force now stands across the road.
+* The scripted player sends the truck units of the Axis to the formations of its script that lack truck points as well (8.92, 8.98, 32.54);
+  before, only those of the Commonwealth went, and the 60th Sabratha Division walked while 300 points stood at Nofilia.
+* Two light truck points of a headquarters motorize the infantry attached to it that was motorized historically (8.96, 32.54), where no truck
+  unit gets to it. A company in the salt marsh south of Giarabub had kept every other Italian formation on foot.
+* A supply unit with motorization points is kept beside a formation only when the supply units that stay there hold too little (32.16).
+* Units that several open rows send against different formations take the nearest one first, and a unit that was detached for a goal of its
+  own (19.12) is not attached again to its headquarters in the same phase.
+* A formation that waits for a long march gathers fuel for four moves (32.23), and one of its supply units goes ahead on the way when it
+  sets out in the next stage (32.16). 7th Armoured Division reaches Msus and Antelat on 4 and 5 February with it.
+* An assault row does not send vehicles to a hex from which they may not assault (15.34), and units without ammunition stay out of an
+  assault that the others can make (32.21).
+* The script has a row for Combe's Force at Sidi Saleh and one for the weather of 4 February.
+* A supply unit beside the units that draw on it is no longer sent to a large formation without one (32.16, 32.33); the Australian
+  field guns stood without fuel for it and missed the barrage of Bardia.
+* A formation shut in by enemy zones of control steps back to go round them (8.3, 10.2), where it stood still before.
+* The continued script holds the tanks that Playfair gives 7th Royal Tank Regiment and 7th Armoured Division on some days. A breakdown
+  roll (21.3) does not take them below the next figure, at five tanks a point (3.5); before, chance left the regiment one point of ten.
+* 1st Libyan and 4th Blackshirt Division, the garrison of Bardia and 61st Sirte Division give themselves up on the days of the sources
+  (17.5), once they have been attacked. Until the correction of 32.21 the camps fell because their ammunition ran out too early.
+* Row 74 has the Catanzaro Division driven off and not destroyed, since Long finds it at Bardia later.
+* 2nd Royal Tank Regiment and 3rd Hussars march with 7th Armoured Division to El Adem, Mechili, Msus and Beda Fomm.
+* The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
   units there that hold more than their own men need (8.92, 8.96, 8.97, 32.53); infantry that was motorized historically
