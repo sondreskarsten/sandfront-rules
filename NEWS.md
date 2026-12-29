@@ -54,6 +54,9 @@
 
 ## Retreats
 
+* Units that leave a hex are weighed as they count in the next one. A garrison, or an anti-aircraft unit of a city, stacks free only in its
+  own place (9.16), and its weight was taken there, so the garrison of Tobruk retreated with 15 points into a clear hex that holds 6
+  (9.35). The same weight is now used in retreats, moves on a road (9.33), reactions, rail and sea moves and by the simulated player.
 * A defender's retreat that the player leaves to the game no longer ends in an empty hex that holds less than the stack
   (9.35). Only hexes with units of the side were counted before, so eight stacking points could go from a major city into a
   clear hex and stop the next movement phase (9.31). Such a stack now goes in parts, as before a full hex.

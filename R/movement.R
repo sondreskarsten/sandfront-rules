@@ -478,7 +478,7 @@ walk_path <- function(state, me, path, mover, cpa, breaking = 0, limit = Inf, en
   # 9.34: the parts of a formation that split up in this stage count together on a road.
   whole <- split_from(state, me$unit_id)
   if (mover != "foot" && any(state$marks$mark == "split from" & state$marks$value == whole)) {
-    own <- stack_points(state, me$hex, road = TRUE, units = with_attached(state, me$unit_id))
+    own <- points_away(state, with_attached(state, me$unit_id), road = TRUE)
     for (there in tail(path, -1)[routes %in% c("road", "track")]) state <- add_mark(state, whole, paste("parts through", there), own)
   }
   mines <- minefields_for(state, me$side)
@@ -865,7 +865,7 @@ fall_back <- function(state, unit, path = NULL, barred = FALSE) {
   clear <- all(map_lgl(pressing, \(h) hex_distance(tail(path, 1), h) >= hexes))
   require_rule(clear, "10.36", paste("The retreat must end", hexes, "hexes from the enemy."))
   require_rule(!any(path[-1] %in% enemy_controlled(state, me$side)), "10.36", "The retreat may not pass through an enemy zone of control.")
-  require_rule(stack_ok(state, tail(path, 1), stack_points(state, me$hex, units = ids)), "9.35", paste(tail(path, 1), "has no room for", me$name))
+  require_rule(stack_ok(state, tail(path, 1), points_away(state, ids)), "9.35", paste(tail(path, 1), "has no room for", me$name))
   breaking <- if (me$engaged) 4 else if (me$hex %in% enemy_controlled_from(state, me)) 2 else 0
   state <- walk_path(state, me, path, unit_mover(state, me$unit_id), unit_cpa(state, me$unit_id), breaking, case = "10.36", chosen = FALSE)
   if (hexes < 3) return(state)
@@ -937,7 +937,7 @@ split_from <- function(state, id) {
 crowded_roads <- function(state, unit, hexes) {
   me <- unit_of(state, unit)
   ids <- with_attached(state, me$unit_id)
-  own <- stack_points(state, me$hex, road = TRUE, units = ids)
+  own <- points_away(state, ids, road = TRUE)
   whole <- split_from(state, me$unit_id)
   builders <- unlist(state$projects$units)
   keep(hexes, \(there) {
@@ -1595,7 +1595,7 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
   state$units$moved_now[rows] <- TRUE
   place <- if (done >= needed) goal else if (done <= 0) from else paste("in transit from", from, "to", goal)
   if (place == "Nofilia") {
-    own <- stack_points(state, me$hex, units = ids)
+    own <- points_away(state, ids)
     road <- road_from(state$map, "A2802", 100)
     held <- road %in% state$units$hex[state$units$active & state$units$side != me$side]
     # 8.85, 9.25: five stacking points and five units without points to a hex of the road.
