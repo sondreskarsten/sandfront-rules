@@ -101,8 +101,11 @@ test_that("46.27, 46.0, F114: all points fire at each group, or each point at on
   split <- rule_v2(flak_v2(), F114 = "B")
   expect_equal(case_of(fire_flak(split, "C2005", "axis", rolls = rep(c(56, 11), 3))), "46.0")
   expect_equal(case_of(fire_flak(split, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other bomb", "day fighter"), allocation = c(total, 1))), "46.0")
-  shared <- fire_flak(split, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other bomb", "day fighter"), allocation = c(total - 1, 1))
-  expect_equal(points(shared), c(total - 1, 1))
+  # 46.0#13: whole strength points are told off, and a group of 1 point less takes the last of the four guns too
+  each <- total / 4
+  shared <- fire_flak(split, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other bomb", "day fighter"), allocation = c(total - each, each))
+  expect_equal(points(shared), c(total - each, each))
+  expect_equal(case_of(fire_flak(split, "C2005", "axis", rolls = rep(c(56, 11), 2), groups = c("day other bomb", "day fighter"), allocation = c(total - 1, 1))), "46.0")
   expect_equal(points(fire_flak(split, "C2005", "axis", rolls = c(56, 11), groups = "day other bomb")), total)
 })
 

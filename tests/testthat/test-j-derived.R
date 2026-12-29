@@ -1,6 +1,15 @@
+# 9.21, 19.12, 19.13: attached is what shares the hex of its parent
+row_beside <- function(state) {
+  purrr::map_lgl(seq_len(nrow(state$units)), \(i) {
+    over <- match(state$units$attached_to[i], state$units$unit_id)
+    !is.na(over) && state$units$hex[over] == state$units$hex[i]
+  })
+}
+
 row_attached <- function(state, id) {
+  beside <- row_beside(state)
   repeat {
-    more <- state$units$unit_id[state$units$active & state$units$attached_to %in% id]
+    more <- state$units$unit_id[state$units$active & beside & state$units$attached_to %in% id]
     all <- union(id, more)
     if (length(all) == length(id)) return(id)
     id <- all
@@ -94,7 +103,7 @@ row_leads <- function(state, id) {
 row_points <- function(state, hex = "C2002", side = NULL, road = FALSE, units = NULL) {
 
   hex <- sandfront:::hex_id(hex)
-  here <- dplyr::filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to) | !.data$attached_to %in% state$units$unit_id[state$units$active])
+  here <- dplyr::filter(state$units, .data$active, .data$hex == .env$hex, !row_beside(state) | !.data$attached_to %in% state$units$unit_id[state$units$active])
   if (!is.null(side)) here <- dplyr::filter(here, .data$side == .env$side)
   if (!is.null(units)) here <- dplyr::filter(here, .data$unit_id %in% .env$units)
   if (nrow(here) == 0) return(0)
@@ -120,7 +129,7 @@ row_ok <- function(state, hex = "C2002", extra = 0) {
   hex <- sandfront:::hex_id(hex)
   spot <- state$map$hexes[match(hex, state$map$hexes$hex), ]
   if (is.na(spot$hex)) return(TRUE)
-  here <- dplyr::filter(state$units, .data$active, .data$hex == .env$hex, is.na(.data$attached_to))
+  here <- dplyr::filter(state$units, .data$active, .data$hex == .env$hex, !row_beside(state) | !.data$attached_to %in% state$units$unit_id[state$units$active])
   small <- sum(here$stacking == 0 & !here$headquarters & !here$category %in% c("truck", "sgsu", "replacement") & is.na(here$assigned_to))
   row_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
 }

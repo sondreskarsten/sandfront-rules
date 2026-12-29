@@ -130,7 +130,7 @@ named hex, and those in the rear stand more than two hexes from the front (63.82
 Without the logistics rules \code{place_setup_supply_unit()} places supply units,
 depots and dummies instead of dumps, those that stand together in one order
 (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go
-where the print puts them; under reading B of open point F75 their two areas are swapped.
+where the print puts them; under reading B of open point F75 their two names are swapped.
 \code{place_setup_work()} places fortifications, air facilities, repair facilities
 and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not

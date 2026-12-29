@@ -335,7 +335,7 @@ tiger_convoy <- c(`Mark VI Light` = 4, `Crusader Mk.I` = 13, `Matilda Mk.II` = 2
 #' @export
 withdraw_unit <- function(state, unit, voluntary = FALSE) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   base <- hex_id(unlist(locations$hex[locations$place %in% c("Cairo", "Alexandria")]))
   gone <- with_attached(state, me$unit_id)
   ok <- withdrawal_ok(formation_share(state, gone), 1, me$hex %in% c(base, "Cairo", "Alexandria"))
@@ -458,6 +458,7 @@ land_ships <- function(state, turn, stage) {
 }
 
 land_planes <- function(state, turn, stage, planes = NULL) {
+  local_rulings(state)
   if (!planes_wait(state, turn, stage) || !scenario_allows(state, "reinforcements")) return(state)
   state <- set_mark(state, "planes", paste("arrived", turn), 1, "turn")
   based <- axis_basing_ok(state)

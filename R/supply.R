@@ -409,7 +409,7 @@ abandoned <- function(enemy_within_3 = FALSE, friendly_within_3 = FALSE) {
 #' @export
 leave_vehicles <- function(state, unit, to) {
   local_rulings(state)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   to <- hex_id(to)
   retreating <- current_step(state)$key == "retreat"
   require_step(state, if (retreating) "retreat" else c("movement", "truck convoy"), if (!retreating) me$side)

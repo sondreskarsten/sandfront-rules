@@ -33,7 +33,7 @@
 withhold_units <- function(state, units) {
   local_rulings(state)
   require_step(state, "assignment")
-  rows <- units_of(state, units)
+  rows <- units_in_play(state, units)
   classes <- map(seq_len(nrow(rows)), \(i) class_as_target(state, pick_rows(rows, i)))
   require_rule(all(map_lgl(classes, \(class) any(class %in% c("armor", "gun")))), "11.0", "Only armor and gun units are withheld from combat.")
   require_rule(!any(rows$pinned), "11.0", "Pinned units are out of combat already.")
@@ -89,7 +89,7 @@ barrage_facility <- function(state, firing, hex, facility = c("fortification", "
   require_step(state, "barrage")
   facility <- match.arg(facility)
   hex <- hex_id(hex)
-  guns <- units_of(state, firing)
+  guns <- units_in_play(state, firing)
   side <- guns$side[1]
   require_rule(all(map_lgl(guns$hex, \(h) hexes_adjacent(h, hex))), "12.31", "Artillery fires at adjacent hexes.")
   require_facility(state, hex, facility, side)
@@ -151,7 +151,7 @@ shell_facility <- function(state, hex, facility, raw, side, roll) {
 claim_destroyed_tanks <- function(state, unit, action = c("capture", "eliminate"), move_to = NULL) {
   local_rulings(state)
   action <- match.arg(action)
-  me <- unit_of(state, unit)
+  me <- unit_in_play(state, unit)
   foe <- other_side(me$side)
   owner <- held_by(state$vehicles)
   tank <- is_tank(coalesce(weapons$class[match(state$vehicles$model, weapons$weapon)], ""))

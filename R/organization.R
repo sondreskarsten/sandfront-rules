@@ -281,8 +281,8 @@ revive_headquarters <- function(surviving = 0, assigned = 1, infantry_points = 2
 #' unit_cpa(guns, "KG Test")
 assign_unit <- function(state, unit, parent, swap = NULL, limit = NULL) {
   local_rulings(state)
-  me <- unit_of(state, unit)
-  over <- unit_of(state, parent)
+  me <- unit_in_play(state, unit)
+  over <- unit_in_play(state, parent)
   require_step(state, "reorganization", me$side)
   require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
   sheet <- order_of_battle$sheet[match(me$unit_id, order_of_battle$unit_id)]
@@ -525,7 +525,7 @@ disband_battle_group <- function(state, group) {
 #' @export
 form_battle_group <- function(state, units, name = "Kampfgruppe") {
   local_rulings(state)
-  ids <- find_unit(state, units)
+  ids <- ids_in_play(state, units)
   rows <- state$units[match(ids, state$units$unit_id), ]
   require_step(state, "reorganization", "axis")
   one <- all(rows$side == "axis") && length(unique(rows$hex)) == 1
@@ -578,7 +578,7 @@ parent_regiments_full <- function(state, unit) {
 rebuild_headquarters <- function(state, headquarters, replacement) {
   local_rulings(state)
   me <- unit_of(state, headquarters)
-  from <- unit_of(state, replacement)
+  from <- unit_in_play(state, replacement)
   require_step(state, "reorganization", me$side)
   away <- get_mark(state, me$unit_id, "sent away") + get_mark(state, me$unit_id, "withdrawn in game-turn")
   require_rule(me$headquarters && !me$active && away == 0, "19.63", paste(me$name, "is not an eliminated headquarters."))
@@ -601,7 +601,7 @@ rebuild_headquarters <- function(state, headquarters, replacement) {
 augment_anti_tank <- function(state, unit, replacement, points = 3) {
   local_rulings(state)
   me <- unit_of(state, unit)
-  from <- unit_of(state, replacement)
+  from <- unit_in_play(state, replacement)
   require_step(state, "reorganization")
   require_rule(me$active, "19.62", paste(me$name, "was eliminated."))
   require_rule(me$hex == from$hex, "20.41", "The points must be in the hex of the unit.")
