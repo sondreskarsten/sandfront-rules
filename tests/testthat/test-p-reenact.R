@@ -44,7 +44,7 @@ test_that("59.2: the script names units of the scenario and hexes of the map", {
   known <- c(game$units$name, arrival_dates(script$scenario)$name)
   expect_equal(setdiff(named, known), character())
   expect_true(all(script$places$hex %in% printed_map()$hexes$hex))
-  places <- c(script$orders$target, script$checkpoints$place, script$front$place)
+  places <- c(script$orders$target[script$orders$action != "surrender"], script$checkpoints$place, script$front$place)
   expect_equal(setdiff(places[!startsWith(places, "unit:")], script$places$place), character())
   expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "bombard", "surrender", "weather")))
   expect_true(all(script$orders$outcome[script$orders$action == "assault"] %in% c("destroyed", "taken", "held")))
@@ -1164,4 +1164,12 @@ test_that("21.3: a breakdown roll leaves a unit the tanks that a source gives it
   expect_lt(min(map_dbl(1:20, \(seed) left("7th Royal Tank Regt", seed, live))), 5)
   expect_equal(map_dbl(1:20, \(seed) left("Other", seed, journal)), map_dbl(1:20, \(seed) left("Other", seed, live)))
   expect_true(all(bind_rows(journal$overrides)$chart[bind_rows(journal$overrides)$event == "breakdown, 7th Royal Tank Regt"] == "21.38"))
+})
+
+test_that("17.5: the garrisons that surrendered in the sources have a surrender row after the assault on them", {
+  script <- history_script(continued = TRUE)$orders
+  given <- script[script$action == "surrender", ]
+  expect_setequal(given$requires, c("34", "35", "45", "50", "60"))
+  expect_true(all(script$action[match(given$requires, script$id)] == "assault"))
+  expect_true(all(given$side == "axis" & !is.na(given$source)))
 })

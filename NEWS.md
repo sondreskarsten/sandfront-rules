@@ -97,6 +97,9 @@
 * A formation shut in by enemy zones of control steps back to go round them (8.3, 10.2), where it stood still before.
 * The continued script holds the tanks that Playfair gives 7th Royal Tank Regiment and 7th Armoured Division on some days. A breakdown
   roll (21.3) does not take them below the next figure, at five tanks a point (3.5); before, chance left the regiment one point of ten.
+* 1st Libyan and 4th Blackshirt Division, the garrison of Bardia and 61st Sirte Division give themselves up on the days of the sources
+  (17.5), once they have been attacked. Until the correction of 32.21 the camps fell because their ammunition ran out too early.
+* Row 74 has the Catanzaro Division driven off and not destroyed, since Long finds it at Bardia later.
 * 2nd Royal Tank Regiment and 3rd Hussars march with 7th Armoured Division to El Adem, Mechili, Msus and Beda Fomm.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
