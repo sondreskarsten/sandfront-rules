@@ -1520,6 +1520,27 @@ test_that("8.98, 9.33: a truck unit that cannot pay for the nearest hex on its w
   expect_false(tail(round$path, 1) == nearest)
 })
 
+test_that("9.33: truck units take the way by Alexandria when the road west of Cairo is full over many hexes", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Lorries", "Commonwealth", "E1931", category = "truck", trucks = c(0, 40, 0)) |>
+    at_step("truck convoy")
+  id <- find_unit(game, "Lorries")
+  shut <- c("E1830", "E1829", "E1729")
+  expect_true(any(shut %in% convoy_way(game, id, "D3714", toward = TRUE)$path))
+  local_mocked_bindings(crowded_roads = function(state, id, path) intersect(path, shut), .package = "sandfront")
+  way <- convoy_way(game, id, "D3714", toward = TRUE)
+  expect_false(any(shut %in% way$path))
+  expect_lt(hex_distance(tail(way$path, 1), "D3714"), hex_distance("E1931", "D3714"))
+  expect_true(is.na(carry_out(game, order_of("move_unit", id, way$path, off_road = way$off_road))$case))
+})
+
+test_that("29.6: the weather rows of the script name a kind of weather and a source, one a stage", {
+  orders <- history_script(continued = TRUE)$orders
+  rows <- orders[orders$action == "weather", ]
+  expect_true(all(rows$outcome %in% c("normal", "hot", "sandstorm", "rainstorm") & !is.na(rows$source)))
+  expect_false(any(duplicated(script_stage(rows$turn, rows$stage))))
+})
+
 test_that("32.16, 32.24: a large formation keeps the fuel for its coming march beside it while it waits", {
   game <- supply_board() |>
     add_custom_unit("Division", "Commonwealth", "C4708", category = "headquarters", trucks = c(0, 30, 0)) |>

@@ -60,6 +60,9 @@
   fuel for two marches beside it (32.16, 32.24).
 * A supply unit sets out for a large formation four stages before its long march and goes ahead of it two stages before, and closes up when the
   script has a storm for the next stage (32.16, 29.6). A formation takes along the truck points for the units that are to go on alone (8.96).
+* A truck unit takes the way round when the road out of Cairo is full over many hexes (9.33); 65 lorry points stood in the delta from
+  5 January 1941 on while full supply units waited at the railhead for the points to move them (32.32).
+* Weather rows (29.61) from the sources: dry on 21 and 25 January and on 2 and 5 February 1941, heavy rain from 26 to 28 January.
 * A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
   ammunition for the assaults at hand (32.21). Near the enemy it stops beside a unit of its own side, or in the hex farthest from the enemy
   (32.13): one was taken on the road by which 60th Sabratha Division left Derna, and 19th Australian Brigade stood without fuel.

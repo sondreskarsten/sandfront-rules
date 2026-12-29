@@ -1254,25 +1254,33 @@ parting_trucks <- function(state, movers) {
 # The way of a truck unit to a hex it reaches within the phase, outside enemy zones of control (10.29) and off the road where
 # that is full (9.33), round the full hexes when the ground beside them costs too much; NULL when there is none. With `toward`
 # the hex may be farther off, and the way leads as near to it as the truck unit gets in the phase.
-convoy_way <- function(state, id, goal, toward = FALSE) {
+convoy_way <- function(state, id, goal, toward = FALSE, full = character()) {
   me <- unit_of(state, id)
   cpa <- unit_cpa(state, id)
   mover <- step_movers(state, id)
   mines <- minefields_for(state, me$side)
   shut <- unique(c(active_units(state, other_side(me$side))$hex, controlled_hexes(state, other_side(me$side))))
   if (toward) {
-    found <- reachable_hexes(state$map, me$hex, cpa, shut, character(), mover, state$weather, mines, cpa = cpa)
-    gap <- hex_distance(found$hex, rep(goal, nrow(found)))
-    found <- found[order(gap, found$cp), ][sort(gap) < hex_distance(me$hex, goal), ]
-    # The nearest hex may cost more than the allowance where the road is full; then the next nearest will do.
-    for (hex in head(found$hex, 12)) {
-      way <- convoy_way(state, id, hex)
-      if (!is.null(way)) return(way)
+    full <- character()
+    for (try in 1:4) {
+      found <- reachable_hexes(state$map, me$hex, cpa, c(shut, full), character(), mover, state$weather, mines, cpa = cpa)
+      gap <- hex_distance(found$hex, rep(goal, nrow(found)))
+      found <- found[order(gap, found$cp), ][sort(gap) < hex_distance(me$hex, goal), ]
+      # The nearest hex may cost more than the allowance where the road is full; then the next nearest will do.
+      for (hex in head(found$hex, if (try == 1) 12 else 4)) {
+        way <- convoy_way(state, id, hex, full = full)
+        if (!is.null(way)) return(way)
+      }
+      if (nrow(found) == 0) return(NULL)
+      # Where the road out is full over many hexes, the way round it is taken (9.33), as from Cairo by Alexandria.
+      path <- cheapest_path(state$map, me$hex, found$hex[1], cpa, c(shut, full), character(), mover, state$weather, mines, cpa = cpa)
+      aside <- setdiff(crowded_roads(state, id, path[-1]), full)
+      if (length(aside) == 0) return(NULL)
+      full <- union(full, aside)
     }
     return(NULL)
   }
   if (!stack_ok(state, goal, stack_points(state, me$hex, units = id))) return(NULL)
-  full <- character()
   for (try in 1:3) {
     path <- cheapest_path(state$map, me$hex, goal, cpa, c(shut, full), character(), mover, state$weather, mines, cpa = cpa)
     if (is.null(path) || length(path) < 2) return(NULL)
