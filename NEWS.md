@@ -63,6 +63,9 @@
 * A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
   ammunition for the assaults at hand (32.21). Near the enemy it stops beside a unit of its own side, or in the hex farthest from the enemy
   (32.13): one was taken on the road by which 60th Sabratha Division left Derna, and 19th Australian Brigade stood without fuel.
+* A supply unit no longer goes along with one unit of a row (32.33) while another that moves later draws its fuel there (32.24).
+* The breakdown rolls (21.38) leave the 11th Hussars the armored cars with which they fought at Msus, on the way to Barce and at El Agheila
+  (Long XI, Playfair XIX). The sources give no number, so the script holds the least that a unit in combat needs, one point.
 * The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.

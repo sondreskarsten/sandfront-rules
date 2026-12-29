@@ -859,12 +859,15 @@ test_that("10.29, 32.16, 32.21: a supply unit sets out for a goal that the enemy
   order <- supply_ahead(game, journal, "commonwealth")[[1]]
   expect_true(is.na(carry_out(game, order)$case))
   expect_lt(hex_distance(tail(order$arguments[[2]], 1), "B5925"), hex_distance("C4804", "B5925"))
-  journal$script <- bind_rows(journal$script, mutate(journal$script, id = max(.data$id) + 1, action = "assault", index = script_stage(game$clock$turn, game$clock$stage)))
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = max(.data$id) + 1, action = "assault", target = "C4801", index = script_stage(game$clock$turn, game$clock$stage)))
   expect_length(supply_ahead(game, journal, "commonwealth"), 1)
   due <- journal$script$index
   journal$script$index <- max(due)
   expect_length(supply_ahead(game, journal, "commonwealth"), 0)
-  journal$script$index <- due
+  near <- journal$script$target
+  journal$script$target <- "B5925"
+  expect_length(supply_ahead(game, journal, "commonwealth"), 1)
+  journal$script <- mutate(journal$script, index = due, target = near)
   game$supplies$ammunition <- abstract_need(game, find_unit(game, "Column"), "assault") - 1
   expect_length(supply_ahead(game, journal, "commonwealth"), 0)
 })
@@ -885,6 +888,27 @@ test_that("32.13: a supply unit near the enemy stops beside a unit of its own si
   expect_gt(hex_distance(stop_at(risky), threat), 5)
   guarded <- add_custom_unit(risky, "Escort", "Commonwealth", goal, strength_of("m", 1, "Commonwealth"))
   expect_equal(stop_at(guarded), goal)
+})
+
+test_that("32.24, 32.33: a supply unit does not go along while a unit of the row that moves later draws its fuel there", {
+  game <- supply_board() |>
+    add_custom_unit("Leader", "Commonwealth", "C4804", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+    add_custom_unit("Rear", "Commonwealth", "C4805", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+    add_supply_unit("C4804", "commonwealth", name = "First", ammunition = 40, fuel = 60) |>
+    with_points("First") |>
+    at_step("movement")
+  path <- drive_round(game, filter(supply_units(game, "commonwealth"), .data$name == "First"), "C3804", character(), minefields_for(game, "commonwealth"))$arguments[[2]]
+  id <- find_unit(game, "Leader")
+  away <- game
+  away$units$hex[match(id, away$units$unit_id)] <- tail(path, 1)
+  goes <- function(unit) {
+    journal <- script_with_row(unit, "C3804")
+    done <- supply_comes(away, journal$script[1, ], "Leader", id, path, journal)
+    done$supplies$hex[match("First", done$supplies$holder)]
+  }
+  expect_equal(goes("Leader"), tail(path, 1))
+  expect_equal(goes("Leader; Rear"), "C4804")
+  expect_equal(goes("Rear; Leader"), tail(path, 1))
 })
 
 test_that("29.6, 32.16: a supply unit closes up when the script has a storm for the next stage that cuts the reach of the units", {
@@ -1299,6 +1323,23 @@ test_that("21.3: a breakdown roll leaves a unit the tanks that a source gives it
   expect_lt(min(map_dbl(1:20, \(seed) left("7th Royal Tank Regt", seed, live))), 5)
   expect_equal(map_dbl(1:20, \(seed) left("Other", seed, journal)), map_dbl(1:20, \(seed) left("Other", seed, live)))
   expect_true(all(bind_rows(journal$overrides)$chart[bind_rows(journal$overrides)$event == "breakdown, 7th Royal Tank Regt"] == "21.38"))
+})
+
+test_that("21.3: the armored cars that fought in a source keep a point through the breakdown rolls before it", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("11th Hussars", "Commonwealth", "C3923", strength_of("ll", 1, "Commonwealth"), category = "recce") |>
+    edit_unit("11th Hussars", bp = 60, bp_checked = 0) |>
+    at_step("breakdown")
+  game$clock$turn <- 19
+  reader <- dice_box$read
+  on.exit(dice_box$read <- reader)
+  left <- \(journal) map_dbl(1:40, \(seed) {
+    dice_box$read <- dice_reader(journal)
+    set.seed(seed)
+    sum(strength_in(roll_breakdowns(game, find_unit(game, "11th Hussars")), find_unit(game, "11th Hussars"))$toe)
+  })
+  expect_equal(min(left(reenactment_journal(history_script(continued = TRUE), "live"))), 0)
+  expect_equal(min(left(reenactment_journal(history_script(continued = TRUE), "scripted"))), 1)
 })
 
 test_that("17.5: the garrisons that surrendered in the sources have a surrender row after the assault on them", {

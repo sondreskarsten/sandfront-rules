@@ -644,13 +644,17 @@ supply_ahead <- function(state, journal, side) {
   ready <- all$motorization >= supply_unit_limits("supply unit")$motorization & get_mark(state, all$name, "moved in") == 0
   mines <- minefields_for(state, side)
   foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
-  # 32.21: none leaves the units of an assault that comes within two stages; what stays behind holds the ammunition for one that is due already.
-  fights <- journal$script[journal$script$status %in% c("open", "waiting") & journal$script$index <= script_stage(state$clock$turn, state$clock$stage) + 2 & journal$script$side == side & journal$script$action == "assault", ]
-  storm <- unique(map_chr(in_play(state, unlist(map(seq_len(nrow(fights)), \(i) row_units(fights[i, ])))), \(name) leader_of(state, name)))
-  storm <- filter(state$units, .data$name %in% storm, on_map(.data$hex))
-  storm$rounds <- map_dbl(storm$unit_id, \(id) abstract_need(state, id, "assault"))
-  next_up <- fights[fights$index > script_stage(state$clock$turn, state$clock$stage), ]
-  storm$rounds[storm$name %in% map_chr(in_play(state, unlist(map(seq_len(nrow(next_up)), \(i) row_units(next_up[i, ])))), \(name) leader_of(state, name))] <- Inf
+  # 32.21: none leaves units that stand before the goal of an assault that comes within two stages; what stays behind holds the ammunition
+  # for one that is due already.
+  now <- script_stage(state$clock$turn, state$clock$stage)
+  fights <- journal$script[journal$script$status %in% c("open", "waiting") & journal$script$index <= now + 2 & journal$script$side == side & journal$script$action == "assault", ]
+  storm <- bind_rows(tibble(hex = character(), rounds = numeric()), map(seq_len(nrow(fights)), \(i) {
+    ids <- find_unit(state, unique(map_chr(in_play(state, row_units(fights[i, ])), \(name) leader_of(state, name))))
+    hexes <- state$units$hex[match(ids, state$units$unit_id)]
+    before <- on_map(hexes)
+    before[before] <- hex_distance(hexes[before], rep(place_hex(journal, fights$target[i], state), sum(before))) %in% 0:5
+    tibble(hex = hexes[before], rounds = if (fights$index[i] > now) rep(Inf, sum(before)) else map_dbl(ids[before], \(id) abstract_need(state, id, "assault")))
+  }))
   # 10.29: a goal that the enemy holds or controls is closed to it, so it makes for the nearest open hex.
   marches$goal <- map2_chr(marches$goal, marches$from, \(goal, from) {
     if (!goal %in% foes) return(goal)
@@ -1630,6 +1634,11 @@ supply_comes <- function(state, line, unit, id, path, journal) {
   if (nrow(free) == 0 || nrow(here) < 2 && path[1] %in% combat_units(state, side)$hex) return(state)
   free <- free[order(-free$fuel), ]
   done <- carry_out(state, order_of("move_supply_unit", free$name[1], path, with = id))
+  # 32.24: it waits for the convoy phase when a unit of the row that moves later draws its fuel here.
+  after <- row_units(line)
+  after <- in_play(state, after[seq_along(after) > max(match(unit, after), 0, na.rm = TRUE)])
+  needs <- \(state) map_lgl(find_unit(state, after), \(other) in_supply(state, other, ammunition = 0, fuel = max(1, fuel_to_move(state, other))))
+  if (is.na(done$case) && any(needs(state) & !needs(done$state))) return(state)
   note_order(journal, state, line, unit, "move_supply_unit", if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
              paste(free$name[1], "with", unit, "to", tail(path, 1)))
   if (is.na(done$case)) done$state else state
@@ -1975,10 +1984,11 @@ dice_site <- function() {
 }
 
 # 3.5, 21.3: the sources tell how many tanks a unit had fit on some days. A breakdown roll that would take it below the next of these
-# figures, at five tanks a point, falls on the face that comes nearest to it; every other roll stands.
+# figures, at five tanks a point, falls on the face that comes nearest to it; every other roll stands. For armored cars of which a source
+# only tells that they fought, the figure is the one point that a unit in combat needs (15.29).
 strength_roll <- function(journal, site, value) {
   stack <- site$frame$stack[site$frame$rows, ]
-  stack <- stack[stack$type == "tank", ]
+  stack <- stack[stack$type %in% c("tank", "recce"), ]
   units <- site$state$units
   now <- script_stage(site$state$clock$turn, site$state$clock$stage)
   lines <- journal$strength[script_stage(journal$strength$turn, journal$strength$stage) >= now, ]
@@ -2023,7 +2033,7 @@ dice_reader <- function(journal) {
       scripted <- !is.null(kept$line)
       value <- kept$value
       if (scripted) {
-        note_override(journal, played_at(site$state), mutate(kept$line, id = NA_real_, outcome = paste(.data$tanks, "tanks")), paste("breakdown,", kept$line$unit), "21.38", value,
+        note_override(journal, played_at(site$state), mutate(kept$line, id = NA_real_, outcome = paste(.data$tanks, if_else(.data$model == "ll", "point", "tanks"))), paste("breakdown,", kept$line$unit), "21.38", value,
                       paste(kept$lost, "points break down"), TRUE)
       }
     }
