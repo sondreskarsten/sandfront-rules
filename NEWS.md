@@ -138,6 +138,8 @@
   From 25 January they go to Mechili, as ordered then (Long X).
 * 19th Australian Brigade stands on the heights above Derna, east of the wadi (Long X). From the hex on the far bank its zone of control
   (10.21) shut the coast road by which the garrison left on 29 January.
+* The simulated player names the units that absorb the losses of an assault (15.83) where one stands at its last strength point and another
+  row still needs it: the last armored cars of the 11th Hussars fell at Beda Fomm beside a full battalion.
 * A unit that sets out is not attached to a formation that has the same goal but still waits (19.12).
 * A formation that the script lets give itself up later in the stage is not assaulted before, which could drive it off (15.82, 17.5). A unit that
   has marched off on a row of its own is not called back by an older row of its formation.

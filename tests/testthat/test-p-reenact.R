@@ -1761,3 +1761,23 @@ test_that("10.21: 19th Brigade on the heights above Derna leaves the coast road 
   expect_false("B5924" %in% shut(place_hex(list(places = history_script()$places), "Heights above Derna")))
   expect_true("B5924" %in% shut("B5824"))
 })
+
+test_that("15.83: the last strength point of a unit that another row needs is not named for the losses of an assault", {
+  game <- supply_board() |>
+    add_custom_unit("Cars", "Commonwealth", "C4131", strength_of("m", 1, "Commonwealth")) |>
+    add_custom_unit("Battalion", "Commonwealth", "C4131", strength_of("m", 6, "Commonwealth")) |>
+    add_supply_unit("C4131", "commonwealth", name = "Near", ammunition = 40, fuel = 60) |>
+    add_supply_unit("C4132", "axis", name = "Far", ammunition = 40, fuel = 60) |>
+    add_custom_unit("Column", "Italian", "C4132", strength_of("m", 6, "Italian")) |>
+    at_step("assault")
+  journal <- script_with_row("Cars; Battalion", "unit:Column")
+  near <- find_unit(game, c("Cars", "Battalion"))
+  expect_null(spare_last(game, journal, journal$script, near))
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = 99, unit = "Cars", status = "waiting"))
+  named <- spare_last(game, journal, journal$script[1, ], near)
+  expect_equal(named, set_names(5, near[2]))
+  left <- \(losses) map_dbl(near, \(id) toe_in(close_assault(game, near, "C4132", attacker_roll = 26, defender_roll = 11, morale_rolls = c(34, 34), attacker_losses = losses), id))
+  expect_equal(left(named)[1], 1)
+  expect_lt(sum(left(named)), 7)
+  expect_equal(left(NULL)[1], 0)
+})

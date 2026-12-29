@@ -1759,13 +1759,13 @@ try_order <- function(state, order) {
 
 d66_faces <- as.vector(outer(1:6, 10 * 1:6, "+"))
 
-search_assault <- function(state, ids, hex, wanted, defenders, journal) {
+search_assault <- function(state, ids, hex, wanted, defenders, journal, losses = NULL) {
   journal$trial <- TRUE
   on.exit(journal$trial <- FALSE)
   rolls <- c(attacker = 34, defender = 34, attacker_morale = 34, defender_morale = 34)
   judge <- function(rolls) {
     done <- try_order(state, order_of("close_assault", ids, hex, attacker_roll = rolls[["attacker"]], defender_roll = rolls[["defender"]],
-                                      morale_rolls = unname(rolls[c("attacker_morale", "defender_morale")])))
+                                      morale_rolls = unname(rolls[c("attacker_morale", "defender_morale")]), attacker_losses = losses))
     if (!is.na(done$case)) return(list(score = -Inf, refused = TRUE))
     found <- assault_outcome(state, done$state, hex, ids, defenders)
     c(found, score = outcome_score(found, wanted), refused = FALSE)
@@ -1850,10 +1850,11 @@ reenact_assault <- function(state, line, journal) {
     journal$script$attempts[journal$script$id == line$id] <- line$attempts + 1
     return(state)
   }
-  order <- order_of("close_assault", near, hex)
+  losses <- spare_last(state, journal, line, near)
+  order <- order_of("close_assault", near, hex, attacker_losses = losses)
   found <- NULL
   if (journal$dice == "scripted") {
-    found <- search_assault(state, near, hex, line$outcome, defenders, journal)
+    found <- search_assault(state, near, hex, line$outcome, defenders, journal, losses)
     order$arguments <- c(order$arguments, list(attacker_roll = found$rolls[["attacker"]], defender_roll = found$rolls[["defender"]],
                                                morale_rolls = unname(found$rolls[c("attacker_morale", "defender_morale")])))
   }
@@ -1875,6 +1876,19 @@ reenact_assault <- function(state, line, journal) {
   journal$script$result[journal$script$id == line$id] <- result$class
   if (met) close_row(journal, line$id, "done", result$class, done$state)
   done$state
+}
+
+# 15.83: the owner names the units that absorb the losses. A unit at its last strength point that another row still needs is spared
+# where stronger units attack beside it.
+spare_last <- function(state, journal, line, near) {
+  rows <- journal$script[journal$script$status %in% c("open", "waiting") & journal$script$id != line$id, ]
+  needed <- unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ])))
+  size <- map_dbl(near, \(id) toe_in(state, id))
+  at <- match(near, state$units$unit_id)
+  if (!any(size == 1 & state$units$name[at] %in% needed & !state$units$headquarters[at])) return(NULL)
+  strong <- size > 1 & map_lgl(near, \(id) any(plain_only(strength_in(state, id), "close_assault_attack", FALSE)$close_assault_attack %in% 1:99))
+  if (!any(strong)) return(NULL)
+  set_names(size[strong] - 1, near[strong])
 }
 
 gives_up <- function(state, journal, line) {
