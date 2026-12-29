@@ -1246,15 +1246,15 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   # 9.35: a hex that is empty of the side's units still holds no more than its limit.
   full <- union(full, setdiff(state$map$hexes$hex[which(stacking_limit(state$map$hexes$terrain) < load)], hex))
   found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)
-  found <- mutate(found, distance = map_dbl(.data$hex, \(h) min(hex_distance(c(.env$hex, .env$from), h)))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
+  found <- mutate(found, distance = pmin(hex_distance(.data$hex, rep(.env$hex, n())), hex_distance(.data$hex, rep(.env$from, n())))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
   if (nrow(found) == 0) return(character())
   cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
   goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)
   goals <- goals[on_map(goals)]
-  found$goal <- map_dbl(found$hex, \(h) if (length(goals) == 0) 0 else min(map_dbl(goals, \(g) hex_distance(h, g))))
   far <- min(hexes, max(found$distance))
   best <- found |>
     filter(.data$distance == .env$far | .data$distance < .env$far & .data$hex %in% .env$cities) |>
+    mutate(goal = map_dbl(.data$hex, \(h) if (length(.env$goals) == 0) 0 else min(hex_distance(rep(h, length(.env$goals)), .env$goals)))) |>
     arrange(.data$goal, .data$cp)
   cheapest_path(state$map, hex, best$hex[1], avoid = c(closed, full), mover = mover, weather = state$weather)
 }

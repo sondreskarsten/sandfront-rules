@@ -57,9 +57,16 @@
 * A script has a new action `bombard`: the ships of the row stay in port until its stage, sail to the target and
   bombard it (30.15, 30.21, 30.25). A `barrage` row is done only when its guns fired; before, a march of the guns was enough.
 * The continued script has rows for the return of the British 16th Brigade to Buq Buq, the bombardment of Bardia by Valiant and
-  Barham, the artillery at Bardia and Tobruk, the entry into Cyrene on 3 February, and the Italian retreat from Derna and Barce
-  to Agedabia, and the occupation of Tobruk on 22 January; a march to a place that the enemy has taken ends; the 1st Libyan Division leaves Maktila in the night of 9 December
+  Barham, the artillery at Bardia and Tobruk, the entry into Cyrene on 3 February, the Italian retreat from Derna and Barce
+  to Agedabia, and the occupation of Tobruk on 22 January; a march to a place that the enemy has taken ends; the 1st Libyan
+  Division leaves Maktila in the night of 9 December
   (Playfair, Long). A superseded move whose units all went through its hex counts as done.
+* An assault that takes a place may only drive its garrison out, and five Italian divisions lived on after the day history
+  destroys them. Rows with a formation as target finish off the Maletti Group, the 64th Catanzaro Division and, at Bardia, the 62nd
+  Marmarica, 63rd Cirene and 2nd Blackshirt Divisions (Playfair, Long); such a row is done at once when nothing is left of the formation.
+* In a pause between two operations the supply units of the Commonwealth close up on the formations that march next, up to eight stages
+  ahead. An empty one beside a store that is full gives its motorization points to a truck unit, which takes them to a supply unit
+  there (32.14, 32.32). A unit does not join its headquarters where the hex has no room for both (9.31).
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from
