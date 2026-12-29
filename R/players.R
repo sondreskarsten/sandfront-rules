@@ -355,7 +355,7 @@ way_to <- function(state, id, goals = NULL, budget = 4, reach = legal_moves(stat
   }
   if (me$hex %in% zones && path[2] %in% hostile) return(NULL)
   if (side == "commonwealth" && any(hex_xy(path)$x < west)) return(NULL)
-  weight <- stack_points(state, me$hex, units = with_attached(state, id))
+  weight <- points_away(state, with_attached(state, id))
   if (!stack_ok(state, target, weight)) return(NULL)
   list(path = path, off_road = aside)
 }
@@ -1296,7 +1296,7 @@ random_orders <- list(
     if (nrow(pair) == 0) return(list())
     zones <- enemy_controlled(state, side)
     open <- setdiff(intersect(hex_neighbours(pair$hex), state$map$hexes$hex), c(zones, active_units(state, other_side(side))$hex))
-    open <- open[map_lgl(open, \(hex) stack_ok(state, hex, stack_points(state, pair$hex, units = with_attached(state, pair$unit_id))))]
+    open <- open[map_lgl(open, \(hex) stack_ok(state, hex, points_away(state, with_attached(state, pair$unit_id))))]
     if (length(open) == 0) return(list())
     list(order_of("react", pair$unit_id, pick_some(open), came$unit_id[came$hex == pair$foe_hex][1]))
   },
@@ -1572,7 +1572,7 @@ random_orders <- list(
     if (nrow(near) == 0 || stats::runif(1) > 0.5) return(list())
     id <- pick_some(near$unit_id)
     open <- retreat_before_assault_moves(state, id)
-    weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
+    weight <- points_away(state, with_attached(state, id))
     open <- filter(open, .data$hex %in% hex_neighbours(unit_of(state, .env$id)$hex))
     open <- open[map_lgl(open$hex, \(hex) stack_ok(state, hex, weight)), ]
     map(pick_some(open$hex), \(hex) order_of("retreat_before_assault", id, hex))
@@ -1791,7 +1791,7 @@ random_orders <- list(
       if (length(ahead) == 0) break
       path <- c(path, ahead[1])
     }
-    if (length(path) < 2 || !stack_ok(state, tail(path, 1), stack_points(state, me$hex, units = me$unit_id))) list() else list(order_of("rail_move", me$unit_id, path))
+    if (length(path) < 2 || !stack_ok(state, tail(path, 1), points_away(state, with_attached(state, me$unit_id)))) list() else list(order_of("rail_move", me$unit_id, path))
   },
   rail_supply_units = function(state, side) {
     if (state$options$logistics || side != "commonwealth" || railway_closed(state)) return(list())
@@ -2187,7 +2187,7 @@ way_out <- function(state, id, closed = NULL) {
   points <- detect(seq(floor(unit_cpa(state, id)), 0), \(cp) can_run(state, id, cp))
   if (is.null(points)) return(NULL)
   reach <- filter(legal_moves(state, id, points), !.data$hex %in% closed)
-  weight <- stack_points(state, unit_of(state, id)$hex, units = with_attached(state, id))
+  weight <- points_away(state, with_attached(state, id))
   room <- keep(reach$hex[order(reach$cp)], \(hex) stack_ok(state, hex, weight))
   if (weight == 0) room <- keep(room, \(hex) !hex %in% state$units$hex || stack_ok(set_units(state, id, hex = hex), hex))
   for (hex in unique(c(pick_some(room, 5), head(room, 40)))) {

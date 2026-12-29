@@ -169,6 +169,12 @@ stack_ok <- function(state, hex = "C2002", extra = 0) {
   stack_points(state, hex) + extra <= stacking_limit(spot$terrain) && small <= zero_point_limit(spot$place %in% "major city")
 }
 
+# 9.16, 9.32: what these units count in a hex they go to. A garrison and the anti-aircraft units of a city
+# are free only in their own place.
+points_away <- function(state, ids, road = FALSE) {
+  stack_points(set_units(state, ids, hex = "away"), "away", road = road, units = ids)
+}
+
 #' @rdname stack_points
 #' @export
 unit_is_shell <- function(state, unit) {

@@ -396,7 +396,7 @@ way_towards <- function(state, id, goal, beside = FALSE, within = 0, extra = 0, 
   # 9.2: a hex that another formation is to reach in this stage is the last choice for a stop.
   nearer <- c(setdiff(nearer, setdiff(leave, goal)), intersect(nearer, setdiff(leave, goal)))
   if (length(nearer) == 0) return(list(why = "has no hex in reach that is nearer (8.3, 10.2)"))
-  weight <- stack_points(state, me$hex, units = with_attached(state, id))
+  weight <- points_away(state, with_attached(state, id))
   why <- "finds no room in the hexes nearer (9.2)"
   full <- character()
   ways <- list()
@@ -1344,7 +1344,7 @@ convoy_way <- function(state, id, goal, toward = FALSE, full = character()) {
     }
     return(NULL)
   }
-  if (!stack_ok(state, goal, stack_points(state, me$hex, units = id))) return(NULL)
+  if (!stack_ok(state, goal, points_away(state, with_attached(state, id)))) return(NULL)
   for (try in 1:3) {
     path <- cheapest_path(state$map, me$hex, goal, cpa, c(shut, full), character(), mover, state$weather, mines, cpa = cpa)
     if (is.null(path) || length(path) < 2) return(NULL)
