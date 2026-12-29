@@ -8,6 +8,13 @@
 #' or 9% for the Commonwealth to the end of August 1941, and 5% in hot weather
 #' (49.3, 52.44).
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F133: Does fuel in the boxes off the map and aboard coastal ships evaporate? Played,
+#'   reading B: no: only fuel on the map (49.3#3). Reading A: yes: fuel is lost wherever it is
+#'   kept (49.3#2); only convoys at sea are exempt (49.3#3).
 #' @param strength A strength table, see [strength_of()].
 #' @param cp Capability points spent on movement.
 #' @param trucks Truck points that move along, at rate 1.
@@ -50,6 +57,13 @@ evaporate <- function(amount = 100, nation = "German", turn = 1, hot = FALSE) {
 #' is used from the hex, from first line trucks or from a dump, not from convoys
 #' (50.15, 50.17).
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F154: How much ammunition does a TOE point carry without trucks when it has several kinds
+#'   of fire? Played, reading A: enough for one fire of its costliest kind. Reading B: enough
+#'   for one fire of each kind.
 #' @param toe Strength points used.
 #' @param action `"barrage"`, `"anti-armor"`, `"assault"` or `"anti-air"`, the last
 #'   for each target group.
@@ -122,6 +136,13 @@ starvation <- function(toe = 10, turns = 0) {
 #' is an attempt to poison or sweeten one (52.16, 52.17). `thirst_losses()` are the
 #' points infantry loses after the first stage without water (52.53).
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F134: May the Commonwealth use the Barce-Benghazi railway as a pipeline? Played, reading A:
+#'   no: it is not a working railway (52.22#2, #3). Reading B: yes: 52.22#3 bars the Axis
+#'   only.
 #' @param infantry_units Infantry battalions and companies.
 #' @param vehicles Strength points and truck points that spent capability points.
 #' @param weather Weather in the hex.

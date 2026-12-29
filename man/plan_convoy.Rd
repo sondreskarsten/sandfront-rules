@@ -114,6 +114,19 @@ then follow section 32 (58.1, 58.2). The Commonwealth ships nothing in: all it
 needs is in Cairo (57.0), see \code{\link[=open_cairo]{open_cairo()}}; along the coast it ships with
 \code{\link[=ship_supplies]{ship_supplies()}}.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F129: In which phase are the arrivals of replacement points planned? Played, reading A: as
+each sequence prints it: in the naval convoy schedule phase of the land game (5.2#10,
+#11), in the naval convoy arrival phase with the air or logistics game (33.0#52, #53,
+48.0#45, #46). Reading B: always in the naval convoy schedule phase (20.72#2). Reading C:
+always in the naval convoy arrival phase.
+}
+}
+
 \examples{
 game <- game_new(turn = 40, logistics = TRUE, strict = FALSE) |>
   plan_convoy(2, ammunition = 500, fuel = 8000, stores = 1000, limit = 12000) |>

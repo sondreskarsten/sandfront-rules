@@ -85,6 +85,17 @@ supplies the ports handle that stage (30.57, 30.59).
 Ratings are arguments because the counters were extracted only for the Queen
 Elizabeth (6 and 12) and the guns of the Ajax (4).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F148: Do the two stages in Alexandria after a bombardment (30.25) count towards the stages
+in port that 30.16 asks for the time in action? Played, reading A: yes: the same stages
+in port serve both. Reading B: no: they come on top.
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Foot", "Italian", "C2004", strength_of("s", 6, "Italian")) |>

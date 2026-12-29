@@ -11,6 +11,12 @@
 #' `unit_strength()` builds the table for units of the order of battle.
 #' `strength_of()` builds one from a weapon name or a unit characteristics code.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F94: Which gun is the '15cm Med Gun'? Played, reading A: 15cm (sFH18) Medium Field
+#'   Howitzer. Reading B: 15cm (sIG33) Medium Infantry Gun. Reading C: 15cm (K18) Gun.
 #' @param unit_id Unit numbers in [order_of_battle].
 #' @param turn Game-turn, for ratings that change with time.
 #' @param model Weapon name in [weapons], or a unit code with `nation`.

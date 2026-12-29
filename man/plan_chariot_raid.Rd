@@ -61,6 +61,20 @@ stages in port after the first order count without another order. The
 damage goes to the ships in Alexandria in the order given, or as \code{damage}
 spreads it (chart 30.46).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F117: Does 'from July 1941' in 30.41 bind the attempt of a chariot raid or its planning?
+Played, reading A: the attempt: the raid may take place from July 1941 and is planned six
+stages before (30.42). Reading B: the planning: no raid is planned before July 1941.
+\item F147: May a chariot raid that was planned and not made in its seventh stage be planned
+again? Played, reading A: no: the raid is lost. Reading B: yes: only a raid that was
+attempted uses up the one attempt of the game (30.45#2).
+}
+}
+
 \examples{
 game <- game_new(example_map(), turn = 45, strict = FALSE) |>
   add_ship("Queen Elizabeth", "BB", 6, 12) |>

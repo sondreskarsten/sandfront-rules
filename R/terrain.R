@@ -25,6 +25,15 @@
 #' Whether a road lifts the ban on vehicles crossing an escarpment is open point
 #' F102, and the cost of an enemy minefield with engineers is F36.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F152: Is a light truck point that moves along a track 'off-road' for the extra breakdown
+#'   point of chart 54.2? Played, reading B: yes: only a road is a road. Reading A: no:
+#'   off-road is movement along neither road nor track.
+#' * F163: What does a road through swamp cost in a rainstorm? Played, reading A: as a track
+#'   through clear terrain. Reading B: it is closed.
 #' @param terrain Terrain of the hex entered.
 #' @param sides Features of the hexside crossed, as [hexside()] names them.
 #' @param route `"road"`, `"track"`, `"railroad"` or `"none"`.
@@ -121,6 +130,12 @@ step_cost <- function(terrain = "clear", sides = character(), route = "none", mo
 #' may leave the road and go through the terrain of a hex, to pass friendly units
 #' on it (8.34, 9.33): such hexes are given in `off_road`.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F205: What does a step cost a formation of men on foot and vehicles? Played, reading A: the
+#'   dearer of the two costs. Reading B: the cost for men on foot.
 #' @param map A map, see [campaign_map()].
 #' @param path Hex names in order, the starting hex first.
 #' @param from,to Hex names.
@@ -305,6 +320,12 @@ reachable_hexes <- function(map = example_map(), from = "C2001", budget = 5, avo
 #' `assault_barred()` and `anti_armor_barred()` tell whether the hexside or hex
 #' rules the attack out (8.44, 14.34, 15.34).
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F103: How far does a level 2 fortification shift close assault? Played, reading A: three
+#'   columns (chart 8.37). Reading B: two columns (example in 15.35).
 #' @param terrain Terrain of the defender's hex.
 #' @param fortification Fortification level, or city level.
 #' @param sides Hexside features seen from the attacker, one entry for each path.

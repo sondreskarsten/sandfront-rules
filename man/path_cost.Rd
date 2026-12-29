@@ -83,6 +83,16 @@ built is a track and a railroad that is not built is nothing (8.47). A unit
 may leave the road and go through the terrain of a hex, to pass friendly units
 on it (8.34, 9.33): such hexes are given in \code{off_road}.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F205: What does a step cost a formation of men on foot and vehicles? Played, reading A: the
+dearer of the two costs. Reading B: the cost for men on foot.
+}
+}
+
 \examples{
 map <- example_map()
 path_cost(map, c("C2001", "C2002", "C2003"))

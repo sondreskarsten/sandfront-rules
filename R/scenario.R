@@ -23,6 +23,15 @@
 #' The campaign of 64.3 uses the set-up of section 60 from game-turn 1 and that of
 #' section 61 from game-turn 26.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F73: When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
+#'   with game-turn 111, stage 1.
+#' * F202: Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
+#'   the listed dumps and loaded trucks hold supplies. Reading B: yes, their full capacity
+#'   (49.14).
 #' @param name Name of a scenario.
 #' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
 #' @param map A map, see [campaign_map()].
@@ -1528,6 +1537,9 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' at El Alamein ten Axis dumps in all, three of them dummies and at most five on
 #' map D, none with more than a third of its pool (63.45, ruling F215),
 #' and Axis dumps of 60.34 not within four hexes of the Commonwealth.
+#' An air facility placed at set-up gets its supply unit also without the logistics rules
+#' (62.63). In The Last Chance the Commonwealth supply units of the front line go one to each
+#' named hex, and those in the rear stand more than two hexes from the front (63.82).
 #' Without the logistics rules `place_setup_supply_unit()` places supply units,
 #' depots and dummies instead of dumps, those that stand together in one order
 #' (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go

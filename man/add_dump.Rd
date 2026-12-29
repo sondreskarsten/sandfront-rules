@@ -136,6 +136,16 @@ enemy combat unit that enters a hex captures its dump with a third of the
 ammunition and half of the stores (50.16, 51.16), removes a dummy (54.12) and
 destroys a pipeline (52.25).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F62: From which trucks may units draw supplies directly? Played, reading B: first line
+trucks only. Reading A: all trucks in the hex.
+}
+}
+
 \examples{
 game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>

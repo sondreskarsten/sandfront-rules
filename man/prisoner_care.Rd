@@ -63,6 +63,16 @@ escapees have no combat value, are never attacked and are taken again by an
 enemy unit that enters a hex where they are alone. Prisoners may ride in trucks
 (28.18). The escape rules are meant in fun (28.26).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F132: How many stores do fewer than five prisoner points cost? Played, reading A: none: one
+point for every full five (28.15#1). Reading B: one point for every five or part of five.
+}
+}
+
 \examples{
 prisoner_care(12, guards = 2, moving = TRUE)
 prisoner_points(c("infantry", "tank"), c(6, 4))

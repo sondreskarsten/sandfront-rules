@@ -96,6 +96,17 @@ fire (16.46). \code{move_by_rail()} carries Commonwealth units along the railroa
 under the rail movement rules (8.71 to 8.78; 54.3 is the same railway carrying
 supplies, see \code{\link[=rail_supplies]{rail_supplies()}}).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F126: Which patrol points count as recce for the -1 on the patrol survival table? Played,
+reading A: points of recce units only (16.33#2, note to chart 16.6). Reading B: also the
+light tanks of 16.11 (CV 33, Mark VI Light, Panzer I).
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),

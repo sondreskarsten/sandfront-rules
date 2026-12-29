@@ -32,6 +32,17 @@ its own rate, and a player saves ammunition by using fewer points. Ammunition
 is used from the hex, from first line trucks or from a dump, not from convoys
 (50.15, 50.17).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F154: How much ammunition does a TOE point carry without trucks when it has several kinds
+of fire? Played, reading A: enough for one fire of its costliest kind. Reading B: enough
+for one fire of each kind.
+}
+}
+
 \examples{
 ammunition_use(4, "barrage")
 ammunition_use(5, "assault", "infantry")

@@ -66,6 +66,19 @@ bridge. By rail through a swamp the other hexsides still count.
 Whether a road lifts the ban on vehicles crossing an escarpment is open point
 F102, and the cost of an enemy minefield with engineers is F36.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F152: Is a light truck point that moves along a track 'off-road' for the extra breakdown
+point of chart 54.2? Played, reading B: yes: only a road is a road. Reading A: no:
+off-road is movement along neither road nor track.
+\item F163: What does a road through swamp cost in a rainstorm? Played, reading A: as a track
+through clear terrain. Reading B: it is closed.
+}
+}
+
 \examples{
 step_cost("rough", "ridge", mover = "motorized")
 step_cost("rough", "ridge", route = "track", mover = "motorized")

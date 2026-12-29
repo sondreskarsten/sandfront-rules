@@ -73,6 +73,12 @@ morale_shift <- function(attacker = 0, defender = 0) attacker - defender
 #' does not qualify stops the game with a `rule_violation`. It belongs to the last
 #' step of a stage, before the capability points are cleared.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F161: What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
+#'   does not count (17.33#1). Reading B: the count of training stages starts again.
 #' @param type `"infantry"`, `"tank"`, `"recce"`, `"gun"`, `"commando"` or `"morale"`.
 #' @param arrival,basic Morale on arrival and basic morale.
 #' @param stages Stages trained without spending capability points.

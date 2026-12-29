@@ -89,6 +89,16 @@ Army Tank Brigade (51/1), the 21st Panzer Division (58/2) and the 7th Motor
 Brigade (68/2). The new counter keeps the hex, the state, the units and the stores of
 the old one; it arrives as a reinforcement if the old one is out of play.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F155: Do gun replacement points need an instruction battalion for their stage of training?
+Played, reading A: no. Reading B: yes (20.43#3, 17.35#1).
+}
+}
+
 \examples{
 game <- game_new(example_map(), turn = 28, stage = 2, strict = FALSE) |>
   arrive()

@@ -197,6 +197,12 @@ size_shift <- function(attacker = "battalion", defender = "battalion") {
 #' count all that the attacking units use in this or another attack of the segment.
 #' `parenthesized_defence()` gives the two effects of 15.18.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F22: What does defender column +2 of chart 15.79 show for rolls 34 to 36? Played, reading
+#'   A: 10%. Reading B: 5%.
 #' @param attacker_raw,defender_raw Raw points committed.
 #' @param attacker_tanks,attacker_infantry,defender_tanks,defender_infantry Strength
 #'   points for combined arms. Give a vector with an entry for each hex.
