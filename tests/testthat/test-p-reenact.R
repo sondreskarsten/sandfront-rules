@@ -1028,6 +1028,7 @@ test_that("32.21: a few points do not attack alone when the units beside them ha
   after <- reenact_assault(game, journal$script, journal)
   expect_equal(bind_rows(journal$orders)$result, "no order")
   expect_equal(unit_of(after, "Fed")$active, TRUE)
+  expect_equal(journal$script$attempts, 1)
   game <- edit_unit(game, "Bare", hex = "C2321")
   reenact_assault(game, journal$script, journal)
   expect_equal(bind_rows(journal$orders)$result, c("no order", "played"))

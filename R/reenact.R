@@ -1818,6 +1818,8 @@ reenact_assault <- function(state, line, journal) {
   # 15.15, 32.21: a few points do not attack a camp alone when the rest of the force beside it has no ammunition in reach.
   if (any(spent) && !all(spent) && 10 * toe_in(state, unlist(map(near, \(id) with_attached(state, id)))) < toe_in(state, defenders)) {
     note_order(journal, state, line, line$unit, "close_assault", "no order", detail = "the units with ammunition are too weak to attack alone")
+    # 17.5: the enemy that is held here may give itself up in the next stage, as after an assault.
+    journal$script$attempts[journal$script$id == line$id] <- line$attempts + 1
     return(state)
   }
   order <- order_of("close_assault", near, hex)
