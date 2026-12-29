@@ -917,3 +917,10 @@ test_that("32.33: in a pause between two operations supply units close up on the
   expect_length(supply_follows(state, journal, "commonwealth"), 0)
   expect_gt(length(supply_follows(state, journal, "commonwealth", ahead = 8)), 0)
 })
+
+test_that("the search for dice rates a garrison driven out above any loss, and a destroyed one above both", {
+  found <- \(class, lost) list(class = class, attacker_lost = 0, attacker_toe = 20, defender_lost = lost, defender_toe = 40)
+  expect_gt(outcome_score(found("taken", 2), "destroyed"), outcome_score(found("held", 30), "destroyed"))
+  expect_gt(outcome_score(found("destroyed", 40), "destroyed"), outcome_score(found("taken", 30), "destroyed"))
+  expect_gt(outcome_score(found("held", 0), "held"), outcome_score(found("taken", 0), "held"))
+})

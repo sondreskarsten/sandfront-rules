@@ -1335,7 +1335,8 @@ outcome_met <- function(class, wanted) class == wanted || (wanted == "taken" && 
 
 outcome_score <- function(found, wanted) {
   share <- c(found$attacker_lost / max(found$attacker_toe, 1), found$defender_lost / max(found$defender_toe, 1))
-  1000 * outcome_met(found$class, wanted) + 100 * (if (wanted == "held") share[1] - share[2] else share[2] - share[1]) + 10 * (found$class == "destroyed" && wanted != "held")
+  # Where the defenders cannot be destroyed, driving them out of the hex is nearer to it than any loss.
+  1000 * outcome_met(found$class, wanted) + 500 * (wanted == "destroyed" && found$class == "taken") + 100 * (if (wanted == "held") share[1] - share[2] else share[2] - share[1]) + 10 * (found$class == "destroyed" && wanted != "held")
 }
 
 try_order <- function(state, order) {
