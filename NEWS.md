@@ -72,6 +72,8 @@
   The supply unit of a large formation with a long way ahead no longer follows another one, a supply unit with little fuel that
   no unit draws on goes back to a store (32.33), and one that finds no nearer hex sets out on the cheapest way round. By default the
   game goes on until the patience of the last row has run out.
+* A script has a new action `surrender`: units that gave themselves up in history are surrendered to an enemy unit beside them once
+  the assault in `requires` has been made (17.5, 17.52). The columns at Beda Fomm use it, where Combe's Force now stands across the road.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from

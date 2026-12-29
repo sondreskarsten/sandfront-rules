@@ -75,7 +75,7 @@ force, see \code{\link[=simulate_game]{simulate_game()}}.}
 
 \item{unit}{Name of one unit of the row.}
 
-\item{part}{\code{"move"}, \code{"assault"}, \code{"barrage"} or \code{"bombard"}.}
+\item{part}{\code{"move"}, \code{"assault"}, \code{"barrage"}, \code{"bombard"} or \code{"surrender"}.}
 }
 \value{
 \code{history_script()} a list of five tibbles and the name of the
@@ -110,7 +110,9 @@ the movement segment and assaults it in the close assault segment (15.2);
 its \code{outcome} is \code{destroyed} (no defender is left in play), \code{taken} (no
 defender is left in the hex) or \code{held}. \code{barrage} fires the named guns at
 the hex (12.3). \code{bombard} sends the named ships to sea and has them shell the
-hex (30.15, 30.21). \code{weather} names the weather of a stage (29.6).
+hex (30.15, 30.21). \code{surrender} gives the named units up to an enemy combat
+unit beside them (17.5, 17.52) once the assault in \code{requires} has been made.
+\code{weather} names the weather of a stage (29.6).
 
 With \code{dice = "scripted"} the dice of a scripted order are chosen: for an
 assault the two rolls of chart 15.79 and the two morale rolls of chart 17.4

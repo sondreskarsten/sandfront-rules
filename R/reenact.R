@@ -21,7 +21,9 @@
 #' its `outcome` is `destroyed` (no defender is left in play), `taken` (no
 #' defender is left in the hex) or `held`. `barrage` fires the named guns at
 #' the hex (12.3). `bombard` sends the named ships to sea and has them shell the
-#' hex (30.15, 30.21). `weather` names the weather of a stage (29.6).
+#' hex (30.15, 30.21). `surrender` gives the named units up to an enemy combat
+#' unit beside them (17.5, 17.52) once the assault in `requires` has been made.
+#' `weather` names the weather of a stage (29.6).
 #'
 #' With `dice = "scripted"` the dice of a scripted order are chosen: for an
 #' assault the two rolls of chart 15.79 and the two morale rolls of chart 17.4
@@ -105,7 +107,7 @@
 #' @param state A game.
 #' @param row Number of a row of the script.
 #' @param unit Name of one unit of the row.
-#' @param part `"move"`, `"assault"`, `"barrage"` or `"bombard"`.
+#' @param part `"move"`, `"assault"`, `"barrage"`, `"bombard"` or `"surrender"`.
 #'
 #' @returns `history_script()` a list of five tibbles and the name of the
 #'   scenario; `reenact_game()` a list with `run` (as [simulate_game()] gives
@@ -190,6 +192,10 @@ history_player <- function(script = history_script(), journal = reenactment_jour
   function(state, action, side) {
     journal$now <- list(turn = state$clock$turn, stage = state$clock$stage)
     journal$step <- current_step(state)$key
+    if (action == "move_unit") {
+      given_up <- script_surrenders(state, journal, side)
+      if (length(given_up) > 0) return(given_up)
+    }
     if (action %in% names(scripted_parts)) return(script_orders(state, journal, scripted_parts[[action]], side))
     if (action == "move_supply_unit" && !state$options$logistics && journal$step == "truck convoy") {
       orders <- supply_follows(state, journal, side)
@@ -271,7 +277,8 @@ reenact_order <- function(state, row = 1, unit = NULL, part = "move", journal = 
   journal$event <- row
   on.exit(journal$event <- NULL)
   switch(part, move = reenact_move(state, line, unit, journal), assault = reenact_assault(state, line, journal), barrage = reenact_barrage(state, line, unit, journal),
-         bombard = reenact_bombard(state, line, unit, journal), store = reenact_store(state, line, unit, journal))
+         bombard = reenact_bombard(state, line, unit, journal), store = reenact_store(state, line, unit, journal),
+         surrender = reenact_surrender(state, line, unit, journal))
 }
 
 # 59.43, 59.66: the truck points that the set-up leaves to the player go where the script puts them, and each 30 of them start
@@ -479,7 +486,7 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   back <- supply_returns(state, side)
   if (length(back) > 0) return(back)
   soon <- journal$script$status == "waiting" & journal$script$index <= script_stage(state$clock$turn, state$clock$stage) + ahead
-  rows <- journal$script[(journal$script$status == "open" | soon) & journal$script$side == side & journal$script$action != "weather", ]
+  rows <- journal$script[(journal$script$status == "open" | soon) & journal$script$side == side & !journal$script$action %in% c("weather", "surrender"), ]
   named <- unlist(map(seq_len(nrow(rows)), \(i) row_units(rows[i, ])))
   fights <- unlist(map(which(rows$action != "move"), \(i) row_units(rows[i, ])))
   at <- match(unique(map_chr(in_play(state, unique(named)), \(name) leader_of(state, name))), state$units$name)
@@ -669,6 +676,34 @@ script_orders <- function(state, journal, part, side) {
   orders
 }
 
+# 17.5, 17.52: units that gave themselves up in history are surrendered in the movement step of their own side to an enemy combat unit
+# beside them; everything in the hex goes with them.
+script_surrenders <- function(state, journal, side) {
+  open_rows(journal, state)
+  rows <- journal$script[journal$script$status == "open" & journal$script$side == side & journal$script$action == "surrender", ]
+  near <- combat_units(state, other_side(side))$hex
+  orders <- list()
+  for (i in seq_len(nrow(rows))) for (name in in_play(state, row_units(rows[i, ]))) {
+    at <- state$units$hex[match(name, state$units$name)]
+    if (ask_key(state, rows$id[i], name, "surrender") %in% journal$asked || !on_map(at) || !any(near %in% hex_neighbours(at))) next
+    orders[[length(orders) + 1]] <- order_of("reenact_order", rows$id[i], name, "surrender", journal)
+  }
+  orders
+}
+
+reenact_surrender <- function(state, line, unit, journal) {
+  if (!unit %in% in_play(state, unit)) return(state)
+  hex <- unit_of(state, unit)$hex
+  takers <- combat_units(state, other_side(line$side))
+  for (id in takers$unit_id[takers$hex %in% hex_neighbours(hex)]) {
+    done <- carry_out(state, order_of("voluntary_surrender", hex, id))
+    if (is.na(done$case)) break
+  }
+  note_order(journal, state, line, unit, "voluntary_surrender", if (is.na(done$case)) "played" else "refused", done$case, done$why %||% NA_character_,
+             paste("in", hex, "to", unit_of(state, id)$name))
+  done$state %||% state
+}
+
 # 32.13, 32.16: supply units of the enemy near the place feed its garrison, and a combat unit that enters their hex captures them. The units
 # of a formation that find no room beside the place see to those that no combat unit guards. Lorries and replacement points that stand
 # with them are attacked first (8.13, 20.42).
@@ -724,7 +759,9 @@ open_rows <- function(journal, state) {
   script <- journal$script
   for (i in which(script$status == "waiting" & script$index <= now & script$action != "weather")) {
     needs <- as.numeric(str_split_1(script$requires[i] %|NA|% "", ";"))
-    needs <- script$status[match(needs[!is.na(needs)], script$id)]
+    at <- match(needs[!is.na(needs)], script$id)
+    # A surrender follows the first assault, whether that has given its outcome or not.
+    needs <- if_else(script$action[i] == "surrender" & script$attempts[at] > 0, "done", script$status[at])
     if (any(needs %in% c("waiting", "open"))) next
     blocked <- any(needs != "done")
     if (blocked) branch(journal, script$id[i], "a required row failed", script$on_blocked[i])
@@ -1553,7 +1590,9 @@ settle_script <- function(journal, state) {
     line <- journal$script[journal$script$id == row, ]
     names <- if (line$action == "bombard") afloat(state, row_units(line)) else in_play(state, row_units(line))
     over <- now >= line$index + line$stages - 1 + line$patience
-    if (length(names) == 0) {
+    if (length(names) == 0 && line$action == "surrender") {
+      close_row(journal, row, "done", "out of play", state)
+    } else if (length(names) == 0) {
       branch(journal, row, "the units of the row are out of play", "void")
       close_row(journal, row, "void", "units out of play", state)
     } else if (line$action == "move") {
@@ -1590,6 +1629,8 @@ settle_script <- function(journal, state) {
         branch(journal, row, if (missed) paste("assault gave", line$result) else "no assault made when patience ran out", "given up")
         close_row(journal, row, "failed", line$result %|NA|% "never in contact", state)
       }
+    } else if (line$action == "surrender" && over) {
+      close_row(journal, row, "failed", "never given up", state)
     } else if (line$action %in% c("barrage", "bombard") && now >= line$index + line$stages - 1) {
       fired <- any(map_lgl(journal$orders, \(order) order$row == row && order$action %in% c("fire_barrage", "bombard_from_sea") && order$result == "played"))
       close_row(journal, row, if (fired) "done" else "failed", if (fired) "fired" else "not fired", state)

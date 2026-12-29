@@ -46,7 +46,7 @@ test_that("59.2: the script names units of the scenario and hexes of the map", {
   expect_true(all(script$places$hex %in% printed_map()$hexes$hex))
   places <- c(script$orders$target, script$checkpoints$place, script$front$place)
   expect_equal(setdiff(places[!startsWith(places, "unit:")], script$places$place), character())
-  expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "bombard", "weather")))
+  expect_true(all(script$orders$action %in% c("move", "assault", "barrage", "bombard", "surrender", "weather")))
   expect_true(all(script$orders$outcome[script$orders$action == "assault"] %in% c("destroyed", "taken", "held")))
   expect_false(anyNA(script$orders$source))
   expect_false(anyDuplicated(script$orders$id) > 0)
@@ -925,4 +925,33 @@ test_that("the search for dice rates a garrison driven out above any loss, and a
   expect_gt(outcome_score(found("taken", 2), "destroyed"), outcome_score(found("held", 30), "destroyed"))
   expect_gt(outcome_score(found("destroyed", 40), "destroyed"), outcome_score(found("taken", 30), "destroyed"))
   expect_gt(outcome_score(found("held", 0), "held"), outcome_score(found("taken", 0), "held"))
+})
+
+test_that("17.5, 17.52: units of a surrender row give themselves up to an enemy unit beside them once the assault has been made", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Column", "Italian", "A2629", strength_of("s", 6, "Italian")) |>
+    add_custom_unit("Beside it", "Italian", "A2629", strength_of("s", 6, "Italian")) |>
+    add_custom_unit("Force", "Commonwealth", "A2529", strength_of("m", 6, "Commonwealth")) |>
+    at_step("movement")
+  game$clock$player_a <- "axis"
+  journal <- reenactment_journal(history_script(continued = TRUE), "scripted")
+  journal$script <- filter(journal$script, .data$id %in% c(60, 82))
+  journal$script$index <- 0
+  journal$script$unit <- c("Force", "Column")
+  journal$script$target[1] <- "unit:Column"
+  journal$script$status <- c("open", "waiting")
+  expect_length(script_surrenders(game, journal, "axis"), 0)
+  journal$script$attempts[1] <- 1
+  orders <- history_player(journal = journal)(game, "move_unit", "axis")
+  expect_length(orders, 1)
+  done <- carry_out(game, orders[[1]])
+  expect_true(is.na(done$case))
+  expect_length(in_play(done$state, c("Column", "Beside it")), 0)
+  settle_script(journal, done$state)
+  expect_equal(journal$script$status, c("done", "done"))
+  away <- game
+  away$units$hex[match("Force", away$units$name)] <- "A2229"
+  journal$script$status <- c("open", "open")
+  journal$asked <- character()
+  expect_length(script_surrenders(away, journal, "axis"), 0)
 })
