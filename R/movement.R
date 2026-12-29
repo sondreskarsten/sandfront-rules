@@ -232,6 +232,7 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' surrenders (10.36). `legal_moves()` lists the hexes within reach in one
 #' segment.
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of
@@ -995,6 +996,7 @@ crowded_roads <- function(state, unit, hexes) {
 #' names. Trained infantry points attached to a truck unit ride on its trucks
 #' (20.44) and take room from the supplies.
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of
@@ -1470,6 +1472,7 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
 #' whole way when it starts, and one that turns back uses the rest of it.
 #' `in_transit()` tells where a unit off the map is.
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

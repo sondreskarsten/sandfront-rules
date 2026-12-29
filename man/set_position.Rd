@@ -140,6 +140,7 @@ treated by 15.29: a \code{toe} of 0 makes no assault, and units that have no poi
 of both sides are not in contact (15.93): the mark \verb{no contact} waives the points for breaking contact once. Strengths are those
 left after anti-armor fire (11.0). Morale is that of the largest units (15.63,
 15.64, 17.27), one better for Axis units stacked with Rommel (31.0 item 3), a battalion or brigade with its parent using the parent's (17.1).
+A unit whose parent stands in another hex counts and is rated by itself, for the size of the units in an assault (15.53) as for morale (19.13).
 Units with ratings in parentheses that defend alone come under 15.18. Engaged
 units are marked (15.81) and a unit at cohesion -17 or out of ammunition
 surrenders (15.88). In the logistics game a unit without water does not assault
@@ -226,6 +227,14 @@ hex (15.17, key of chart 4.46)? Played, reading A: yes: the rating counts only w
 unit in the hex has the rating without parentheses (erratum to 3.4, 15.17). Reading B:
 no: only units that have ammunition stop it (key of charts 4.46 to 4.49).
 }
+}
+
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
 }
 
 \examples{

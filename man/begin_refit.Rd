@@ -35,6 +35,14 @@ earliest, any other regiment in the third stage of game-turn 94.
 \code{begin_refit()} and \code{finish_refit()} are called in the reorganization step. A
 refit ends without result when the regiment, or the Deacon points, leave Cairo.
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 regiment <- order_of_battle$unit_id[order_of_battle$name == "102nd Anti-tank Regt"]
 game <- game_new(example_map(), turn = 88, strict = FALSE) |>

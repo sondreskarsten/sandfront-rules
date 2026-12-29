@@ -157,6 +157,14 @@ tells whether the free supply of the landing still holds (27.74, 27.84),
 \code{reembark_commandos()} takes Layforce back to Alexandria (27.77) and
 \code{sas_raid()} destroys planes on the ground (27.82, 27.85, 27.86, 27.87).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("Cars", "Commonwealth", "C2003", strength_of("Stuart M3", 6),

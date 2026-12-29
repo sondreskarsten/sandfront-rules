@@ -36,6 +36,14 @@ in the hex and unloaded (51.15); construction takes its own (51.14).
 \code{pasta_cohesion()} gives the cohesion an Italian battalion acts at without its
 pasta point (52.6); the stores stage issues the point and marks \code{"no pasta"}.
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), logistics = TRUE, strict = FALSE) |>
   add_custom_unit("1 Foot", "Commonwealth", "C2002", strength_of("m", 6, "Commonwealth")) |>

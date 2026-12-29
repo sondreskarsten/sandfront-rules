@@ -14,6 +14,7 @@
 #' A dummy tank formation is listed as an armored unit; fire at it takes nothing
 #' off (12.22, 16.41).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param units Unit numbers or names.
 #' @param hex Hex name.
@@ -67,6 +68,7 @@ barrage_targets <- function(state, hex = "C2003", known = integer()) {
 #' with actual points (12.53); dumps and air facilities use its bomb line with raw
 #' points (12.54).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param firing Unit numbers or names.
 #' @param hex Hex of the facility.
@@ -134,6 +136,7 @@ shell_facility <- function(state, hex, facility, raw, side, roll) {
 #' impassable terrain (14.53). After that they are markers like any other and may
 #' be towed and repaired by the side that holds them (14.54, 14.55).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param unit Unit number or name of the unit in the hex.
 #' @param action `"capture"` or `"eliminate"`.

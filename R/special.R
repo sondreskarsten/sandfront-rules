@@ -28,6 +28,7 @@
 #' under the rail movement rules (8.71 to 8.78; 54.3 is the same railway carrying
 #' supplies, see [rail_supplies()]).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of
@@ -291,6 +292,7 @@ move_by_rail <- function(state, units, path) rail_move(state, units, path)
 #' `reembark_commandos()` takes Layforce back to Alexandria (27.77) and
 #' `sas_raid()` destroys planes on the ground (27.82, 27.85, 27.86, 27.87).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param unit Unit number or name.
 #' @param kind `"LRDG"` or `"Almasy"`.
@@ -855,6 +857,7 @@ sas_raid <- function(state, unit, roll = roll_d6()) {
 #' friendly unit or major city (28.24). `recapture_escapees()` gives them back to
 #' an enemy unit that stands alone with them (28.25).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param from,to Hex names.
 #' @param guards Guard points; the guard units in the hex if `NULL`.

@@ -392,6 +392,7 @@ capture_in_hex <- function(state, ids, hex) {
 #' friendly division or brigade headquarters; with the air game it takes the
 #' transport planes of 47.35. It does not move again in the stage.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param supply_unit,supply_units Names of supply units.
 #' @param convoy Truck counter that gives or takes the motorization points.

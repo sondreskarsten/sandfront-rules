@@ -91,6 +91,7 @@
 #' losses, take light and ship points out of the fire, also over ships (40.72,
 #' 40.77), and planes that the fire turns back abort against their will (39.38).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of
@@ -1460,6 +1461,7 @@ return_planes <- function(state, rolls = NULL) {
 #' `deliver_by_air()` lands or drops a unit or supplies (42.3, 42.32 to 42.37, 42.4,
 #' 42.41 to 42.48).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param squadron,from,to Names of squadrons; for `land_elsewhere()` and
 #'   `emergency_flight_from()` `to` is a base.
@@ -2337,6 +2339,7 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
 #' Ratings are arguments because the counters were extracted only for the Queen
 #' Elizabeth (6 and 12) and the guns of the Ajax (4).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

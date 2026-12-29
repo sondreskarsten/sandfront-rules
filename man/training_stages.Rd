@@ -63,6 +63,14 @@ does not count (17.33#1). Reading B: the count of training stages starts again.
 }
 }
 
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 training_stages("tank")
 train_morale(arrival = 0, basic = 2, stages = 13)

@@ -383,6 +383,7 @@ rolling_stock_cost <- function(stock = 1) tibble(stores = 250 * stock, fuel = 10
 #' hex costs on foot and go no further in the segment. What becomes of them and
 #' their guns is settled when the movement segment ends, or at once in a retreat.
 #'
+#' @inheritSection game_actions Units out of play
 #' @param enemy_within_3,friendly_within_3 Whether combat units are that near.
 #' @param state A game.
 #' @param unit Unit number or name.

@@ -37,6 +37,7 @@
 #' of both sides are not in contact (15.93): the mark `no contact` waives the points for breaking contact once. Strengths are those
 #' left after anti-armor fire (11.0). Morale is that of the largest units (15.63,
 #' 15.64, 17.27), one better for Axis units stacked with Rommel (31.0 item 3), a battalion or brigade with its parent using the parent's (17.1).
+#' A unit whose parent stands in another hex counts and is rated by itself, for the size of the units in an assault (15.53) as for morale (19.13).
 #' Units with ratings in parentheses that defend alone come under 15.18. Engaged
 #' units are marked (15.81) and a unit at cohesion -17 or out of ammunition
 #' surrenders (15.88). In the logistics game a unit without water does not assault
@@ -74,6 +75,7 @@
 #' those of headquarters last.
 #' Destroyed tanks are left as markers after anti-armor fire (14.46).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

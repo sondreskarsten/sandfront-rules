@@ -22,6 +22,7 @@
 #' damage goes to the ships in Alexandria in the order given, or as `damage`
 #' spreads it (chart 30.46).
 #'
+#' @inheritSection game_actions Units out of play
 #' @section Open points:
 #' The functions of this page read these open points of the rulebook; [set_rulings()]
 #' chooses another reading for a game and [rulings()] lists them all. The status is that of

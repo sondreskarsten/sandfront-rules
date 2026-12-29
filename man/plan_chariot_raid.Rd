@@ -79,6 +79,14 @@ attempted uses up the one attempt of the game (30.45#2).
 }
 }
 
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), turn = 45, strict = FALSE) |>
   add_ship("Queen Elizabeth", "BB", 6, 12) |>

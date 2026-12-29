@@ -2103,6 +2103,12 @@ setup_orders <- list(
 #' players and [place_setup()] does not cover: dumps, supplies at air facilities,
 #' trucks and their loads, works, planes and ships (59.2 to 59.5).
 #'
+#' @section Units out of play:
+#' An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+#' (19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+#' (12.22). The functions that bring a unit back, `return_unit()`, `return_squadron()`,
+#' `rebuild_headquarters()` and `absorb_replacements()`, take the units they bring back.
+#'
 #' @param state A game; for `setup_player()` one started with [scenario_game()].
 #' @param player A function such as `random_player()`.
 #' @param tries How often the orders that may repeat are asked for; with `Inf` until

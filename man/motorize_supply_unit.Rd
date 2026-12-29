@@ -90,6 +90,14 @@ five hexes of it, not beyond the foremost friendly division, to a hex with a
 friendly division or brigade headquarters; with the air game it takes the
 transport planes of 47.35. It does not move again in the stage.
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_supply_unit("C2002", "commonwealth", motorization = 30, name = "S1") |>

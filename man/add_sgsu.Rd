@@ -217,6 +217,14 @@ home and their missions are cancelled (45.14).
 \code{deliver_by_air()} lands or drops a unit or supplies (42.3, 42.32 to 42.37, 42.4,
 42.41 to 42.48).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game <- game_new(example_map(), air = TRUE, strict = FALSE) |>
   add_planes("Hurricane Mk. I", 12, "C2002", "Commonwealth", "33 Sqn") |>

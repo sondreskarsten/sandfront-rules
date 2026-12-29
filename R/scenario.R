@@ -1016,6 +1016,7 @@ start_squadrons <- function(state) {
 #' artillery of 63.31 is read as every unit with such guns, because only
 #' anti-tank regiments of the set-up have 18-pounders (open point F208).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param toe Strength points.
 #' @param fraction Fraction kept.
 #' @param side `"commonwealth"` or `"axis"`.
@@ -1552,6 +1553,7 @@ setup_pool_table <- function(group, logistics = TRUE, air = TRUE) {
 #' and `require_setup_complete()` stops play until all dumps are placed (61.36).
 #' All of them stop with a rule violation once play has begun (59.2).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game started with [scenario_game()].
 #' @param entry Row number of `state$setup`.
 #' @param hex Hex name or box.
@@ -2007,6 +2009,7 @@ require_setup_complete <- function(state) {
 #' `setup_motorization()` counts the points of a game hex by hex, with the trucks
 #' of air facilities left out when the air game is not played (59.63, 59.64).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param light,medium,heavy Truck points.
 #' @param air Whether the air game is played.
 #' @param points Motorization points.
@@ -2476,6 +2479,7 @@ scenario_extras <- function(name = "Graziani's Offensive") {
 #' that is. `stage_events()` does what a scenario fixes for the start of a stage:
 #' the tanks that join 42 RTR in game-turn 58 (62.32).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game started with [scenario_game()].
 #' @param unit Unit number or name.
 #' @param units Unit numbers.

@@ -356,6 +356,7 @@ minefield_losses <- function(rolls = roll_d6()) as.numeric(rolls >= 5)
 #' phases before it. A stage does not count when a
 #' storm lies on the hex of the crew or on the hex worked on (24.22).
 #'
+#' @inheritSection game_actions Units out of play
 #' @param state A game.
 #' @param project A name in [construction_projects()].
 #' @param units Crew, as unit numbers or names.

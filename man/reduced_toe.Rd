@@ -54,6 +54,14 @@ or The Long Retreat before play begins, as often as the case allows it. The
 artillery of 63.31 is read as every unit with such guns, because only
 anti-tank regiments of the set-up have 18-pounders (open point F208).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 reduced_toe(c(6, 7, 10))
 infantry_six_pounders(c(10, 20))

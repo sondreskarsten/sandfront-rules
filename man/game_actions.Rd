@@ -57,6 +57,14 @@ rules and not well: it has no aim beyond the step.
 players and \code{\link[=place_setup]{place_setup()}} does not cover: dumps, supplies at air facilities,
 trucks and their loads, works, planes and ships (59.2 to 59.5).
 }
+\section{Units out of play}{
+
+An order that names a unit that is eliminated, withdrawn or not yet in play is refused
+(19.62), and so is such a unit as the target of a barrage or of a bombardment from the sea
+(12.22). The functions that bring a unit back, \code{return_unit()}, \code{return_squadron()},
+\code{rebuild_headquarters()} and \code{absorb_replacements()}, take the units they bring back.
+}
+
 \examples{
 game_actions()
 game <- game_new(example_map(), strict = FALSE) |>
