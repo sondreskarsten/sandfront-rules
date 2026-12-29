@@ -54,7 +54,7 @@
   formation up to twelve stages before its row, from units that have points to spare and from the battalions of a formation that
   stays (8.96 to 8.98), and bring two points more than it lacks against breakdown, or up to ten where a formation that stays lends
   them (21.0); a formation that is due makes a forced
-  march when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
+  march of up to fifteen points when that brings it to its place in the stage, at the cost in cohesion (6.21, 8.17); a unit that has marched too far to pay for
   an assault stays out of it, where the whole assault was refused before (8.17); a formation beside a town that only lorries of the
   enemy hold goes round it, captures them and enters (10.29); units that find no room beside a place clear and take the unguarded
   supply units that feed its garrison (32.13, 32.16); a formation with a long way ahead keeps the fuel for two marches (32.24); a unit with a march of its own is detached
