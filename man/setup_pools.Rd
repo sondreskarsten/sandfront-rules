@@ -124,6 +124,9 @@ only at an air facility on the map (59.52, 60.34, 60.44, 62.35, 62.45, 63.45),
 at El Alamein ten Axis dumps in all, three of them dummies and at most five on
 map D, none with more than a third of its pool (63.45, ruling F215),
 and Axis dumps of 60.34 not within four hexes of the Commonwealth.
+An air facility placed at set-up gets its supply unit also without the logistics rules
+(62.63). In The Last Chance the Commonwealth supply units of the front line go one to each
+named hex, and those in the rear stand more than two hexes from the front (63.82).
 Without the logistics rules \code{place_setup_supply_unit()} places supply units,
 depots and dummies instead of dumps, those that stand together in one order
 (32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go
