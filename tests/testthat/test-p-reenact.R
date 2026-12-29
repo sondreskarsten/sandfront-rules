@@ -582,6 +582,8 @@ test_that("32.33: a supply unit that has used up its fuel drives back to a store
   expect_equal(done$state$supplies$hex[match("Empty", done$state$supplies$holder)], "E1829")
   last <- game
   last$supplies$fuel[match("Empty", last$supplies$holder)] <- 8
+  expect_equal(supply_returns(last, "commonwealth")[[1]]$arguments[[1]], "Empty")
+  last <- add_custom_unit(last, "Battalion", "Commonwealth", "E2123", strength_of("m", 6, "Commonwealth"))
   expect_length(supply_returns(last, "commonwealth"), 0)
   low <- game
   low$supplies$fuel[match("Store", low$supplies$holder)] <- 30

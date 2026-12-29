@@ -59,6 +59,9 @@ test_that("9.35: a stack of more than an empty hex holds retreats in parts", {
   ids <- find_unit(game, c("First", "Second"))
   expect_length(find_retreat(game, ids, "C2004", 1), 0)
   expect_length(find_retreat(game, ids[1], "C2004", 1), 2)
+  away <- find_retreat(game, ids[1], "C2004", 1, from = c("C2003", "C2005"))
+  expect_length(away, 3)
+  expect_equal(min(hex_distance(rep(tail(away, 1), 3), c("C2003", "C2004", "C2005"))), 1)
   back <- force_retreat(game, ids, "C2004", 1)
   went <- back$state$units$hex[match(ids, back$state$units$unit_id)]
   expect_equal(back$short, 0)

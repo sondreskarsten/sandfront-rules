@@ -1246,7 +1246,8 @@ find_retreat <- function(state, ids, hex, hexes, from = hex) {
   # 9.35: a hex that is empty of the side's units still holds no more than its limit.
   full <- union(full, setdiff(state$map$hexes$hex[which(stacking_limit(state$map$hexes$terrain) < load)], hex))
   found <- reachable_hexes(state$map, hex, 30, c(closed, full), mover = mover, weather = state$weather)
-  found <- mutate(found, distance = pmin(hex_distance(.data$hex, rep(.env$hex, n())), hex_distance(.data$hex, rep(.env$from, n())))) |> filter(.data$distance >= 1, !.data$hex %in% .env$full)
+  found$distance <- reduce(map(c(hex, from), \(at) hex_distance(found$hex, rep(at, nrow(found)))), pmin)
+  found <- filter(found, .data$distance >= 1, !.data$hex %in% .env$full)
   if (nrow(found) == 0) return(character())
   cities <- filter(state$map$hexes, .data$place %in% "major city")$hex
   goals <- c(filter(state$supplies, .data$side == .env$side, .data$kind == "dump")$hex, cities)
