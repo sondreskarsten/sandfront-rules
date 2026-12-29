@@ -1142,3 +1142,26 @@ test_that("8.3, 10.2: a formation shut in by enemy zones of control steps back t
   expect_false(way$path[2] %in% zones)
   expect_gte(hex_distance(tail(way$path, 1), "C3926"), hex_distance("C4420", "C3926"))
 })
+
+test_that("21.3: a breakdown roll leaves a unit the tanks that a source gives it, and stands where none is given", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("7th Royal Tank Regt", "Commonwealth", "C3923", strength_of("Matilda Mk.II", 6)) |>
+    add_custom_unit("Other", "Commonwealth", "C2020", strength_of("Matilda Mk.II", 6)) |>
+    edit_unit("7th Royal Tank Regt", bp = 30, bp_checked = 0) |>
+    edit_unit("Other", bp = 30, bp_checked = 0) |>
+    at_step("breakdown")
+  game$clock$turn <- 14
+  journal <- reenactment_journal(history_script(continued = TRUE), "scripted")
+  reader <- dice_box$read
+  on.exit(dice_box$read <- reader)
+  left <- \(name, seed, journal) {
+    dice_box$read <- dice_reader(journal)
+    set.seed(seed)
+    sum(strength_in(roll_breakdowns(game, find_unit(game, name)), find_unit(game, name))$toe)
+  }
+  live <- reenactment_journal(history_script(continued = TRUE), "live")
+  expect_true(all(map_dbl(1:20, \(seed) left("7th Royal Tank Regt", seed, journal)) >= 5))
+  expect_lt(min(map_dbl(1:20, \(seed) left("7th Royal Tank Regt", seed, live))), 5)
+  expect_equal(map_dbl(1:20, \(seed) left("Other", seed, journal)), map_dbl(1:20, \(seed) left("Other", seed, live)))
+  expect_true(all(bind_rows(journal$overrides)$chart[bind_rows(journal$overrides)$event == "breakdown, 7th Royal Tank Regt"] == "21.38"))
+})

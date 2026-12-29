@@ -89,6 +89,9 @@
 * A supply unit beside the units that draw on it is no longer sent to a large formation without one (32.16, 32.33); the Australian
   field guns stood without fuel for it and missed the barrage of Bardia.
 * A formation shut in by enemy zones of control steps back to go round them (8.3, 10.2), where it stood still before.
+* The continued script holds the tanks that Playfair gives 7th Royal Tank Regiment and 7th Armoured Division on some days. A breakdown
+  roll (21.3) does not take them below the next figure, at five tanks a point (3.5); before, chance left the regiment one point of ten.
+* 2nd Royal Tank Regiment and 3rd Hussars march with 7th Armoured Division to El Adem, Mechili, Msus and Beda Fomm.
 * The random player no longer destroys supply units, closes the railway or blocks a port in a reenactment; history has no such order.
 * The scripted Commonwealth player of `reenact_game()` uses the transport of the game for the units of its open rows.
   A formation on foot with more than ten hexes to go takes the truck points it lacks from truck units in its hex and from

@@ -30,7 +30,8 @@
 #' are searched, one after the other over all 36 faces, for the outcome of the
 #' script with the fewest losses of the side that won; for a barrage the roll
 #' of chart 12.6; for the weather the roll of chart 29.61 and the die of chart
-#' 29.7. Only faces the dice can show are tried, each by carrying the order
+#' 29.7; for a breakdown of a unit whose tanks a source counts, that of chart
+#' 21.38. Only faces the dice can show are tried, each by carrying the order
 #' out on the game as it stands, and `overrides` lists every roll chosen with
 #' its result. Where no face tried gives the outcome, the best result found is
 #' played and the row says `reachable` `FALSE`; the search does not try every
@@ -91,7 +92,9 @@
 #' @param path Folder of a script.
 #' @param continued `TRUE` adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
 #'   Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
-#'   front. They are sourced like the others.
+#'   front. They are sourced like the others. It also adds the tanks that some
+#'   units had fit on some days: with scripted dice a breakdown roll (21.3) does
+#'   not take a unit below the next of these figures, at five tanks a point (3.5).
 #' @param script A script as `history_script()` reads it.
 #' @param dice `"scripted"` to choose the dice of scripted orders, `"live"` to
 #'   roll them.
@@ -110,8 +113,8 @@
 #' @param unit Name of one unit of the row.
 #' @param part `"move"`, `"assault"`, `"barrage"`, `"bombard"` or `"surrender"`.
 #'
-#' @returns `history_script()` a list of five tibbles and the name of the
-#'   scenario; `reenact_game()` a list with `run` (as [simulate_game()] gives
+#' @returns `history_script()` a list of five tibbles, with `continued` also
+#'   the tank strengths the sources give, and the name of the scenario; `reenact_game()` a list with `run` (as [simulate_game()] gives
 #'   it), `script` (the rows with how they ended), `setup` (the set-up choices
 #'   of the script and whether the rules took them), `orders` (one row for each
 #'   scripted order tried, with the case that refused it), `rolls` (every roll
@@ -148,7 +151,8 @@ history_script <- function(path = system.file("history", "italian-campaign", pac
   list(scenario = readLines(file.path(path, "scenario.txt"))[1], orders = orders, places = read("places.csv"),
        setup = mutate(read("setup.csv"), across(c("light", "medium", "heavy"), as.numeric)),
        checkpoints = mutate(read("checkpoints.csv"), across(c("turn", "stage"), as.numeric)),
-       front = mutate(read("front.csv"), across(c("turn", "stage"), as.numeric)))
+       front = mutate(read("front.csv"), across(c("turn", "stage"), as.numeric)),
+       strength = if (continued) mutate(table(further, "strength.csv"), across(c("turn", "stage", "tanks"), as.numeric)))
 }
 
 #' @rdname history_script
@@ -265,6 +269,7 @@ reenactment_journal <- function(script = history_script(), dice = "scripted") {
   journal$places <- script$places
   journal$checkpoints <- script$checkpoints
   journal$front <- script$front
+  journal$strength <- if (dice == "scripted") script$strength
   journal$dice <- dice
   journal$asked <- character()
   journal$now <- list(turn = min(script$orders$turn), stage = 1)
@@ -574,7 +579,9 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   fed <- filter(supply_units(state, side), .data$kind == "supply unit", .data$motorization >= supply_unit_limits("supply unit")$motorization, .data$fuel >= 12)
   bare <- setdiff(unique(wants$hex[wants$large]), c(units$hex, fed$hex))
   own <- units$name[units$hex %in% wants$hex & !duplicated(units$hex)]
-  order <- nearest_supply(state, units[!units$name %in% c(own, kept), ], bare, foes, mines)
+  # 32.16: one that is kept beside other units goes only where it is within reach already.
+  own <- c(own, kept[map_lgl(units$hex[match(kept, units$name)], \(hex) !any(hex_distance(rep(hex, length(bare)), bare) <= 2))])
+  order <- nearest_supply(state, units[!units$name %in% own, ], bare, foes, mines)
   if (!is.null(order)) return(list(order))
   all <- unique(wants$hex)
   far <- units[map_lgl(units$hex, \(hex) min(hex_distance(rep(hex, length(all)), all)) > 2), ]
@@ -1779,7 +1786,35 @@ dice_site <- function() {
   if (frame == 0) return(list(name = "top level", state = NULL))
   name <- as.character(sys.call(frame)[[1]])
   if (name == "carry_out") name <- sys.frame(frame)$order$action
-  list(name = name, state = get0("state", envir = sys.frame(frame), inherits = FALSE))
+  list(name = name, state = get0("state", envir = sys.frame(frame), inherits = FALSE), frame = sys.frame(frame))
+}
+
+# 3.5, 21.3: the sources tell how many tanks a unit had fit on some days. A breakdown roll that would take it below the next of these
+# figures, at five tanks a point, falls on the face that comes nearest to it; every other roll stands.
+strength_roll <- function(journal, site, value) {
+  stack <- site$frame$stack[site$frame$rows, ]
+  stack <- stack[stack$type == "tank", ]
+  units <- site$state$units
+  now <- script_stage(site$state$clock$turn, site$state$clock$stage)
+  lines <- journal$strength[script_stage(journal$strength$turn, journal$strength$stage) >= now, ]
+  room <- Inf
+  for (i in seq_len(nrow(lines))) {
+    ids <- units$unit_id[units$name %in% row_units(lines[i, ]) & units$active]
+    if (!any(stack$unit_id %in% ids & str_detect(stack$model, lines$model[i]))) next
+    held <- strength_in(site$state, ids)
+    lost <- site$frame$stack$down[site$frame$stack$unit_id %in% ids & str_detect(site$frame$stack$model, lines$model[i])]
+    left <- sum(held$toe[str_detect(held$model, lines$model[i])]) - sum(lost) - ceiling(lines$tanks[i] / 5)
+    if (left < room) {
+      room <- left
+      line <- lines[i, ]
+    }
+  }
+  if (is.infinite(room)) return(list(value = value))
+  loss <- map_dbl(d66_faces, \(face) breakdown_check(stack$points[1], stack$shift[1], sum(stack$toe), face)$lost)
+  if (loss[match(value, d66_faces)] <= max(room, 0)) return(list(value = value))
+  below <- which(loss <= max(room, 0))
+  best <- if (length(below) > 0) below[which.max(loss[below])] else which.min(loss)
+  list(value = d66_faces[best], line = line, lost = loss[best])
 }
 
 draw_dice <- function(kind, n) {
@@ -1798,6 +1833,15 @@ dice_reader <- function(journal) {
     scripted <- length(fixed) > 0 && n == 1
     value <- if (scripted) journal$fixed$value[fixed[1]] else draw_dice(kind, n)
     if (scripted) journal$fixed$used[fixed[1]] <- TRUE
+    if (!journal$trial && site$name == "roll_breakdowns" && NROW(journal$strength) > 0) {
+      kept <- strength_roll(journal, site, value)
+      scripted <- !is.null(kept$line)
+      value <- kept$value
+      if (scripted) {
+        note_override(journal, played_at(site$state), mutate(kept$line, id = NA_real_, outcome = paste(.data$tanks, "tanks")), paste("breakdown,", kept$line$unit), "21.38", value,
+                      paste(kept$lost, "points break down"), TRUE)
+      }
+    }
     if (!journal$trial) {
       journal$rolls[[length(journal$rolls) + 1]] <- list(turn = clock$turn, stage = clock$stage, row = journal$event %||% NA_real_, site = site$name, kind = kind,
                                                          dice = n, value = paste(value, collapse = " "), scripted = scripted)

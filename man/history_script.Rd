@@ -45,7 +45,9 @@ reenact_order(
 
 \item{continued}{\code{TRUE} adds the rows for game-turns 13 to 20 (Bardia, Tobruk,
 Mechili, Derna, Benghazi, Beda Fomm) to the orders, the checkpoints and the
-front. They are sourced like the others.}
+front. They are sourced like the others. It also adds the tanks that some
+units had fit on some days: with scripted dice a breakdown roll (21.3) does
+not take a unit below the next of these figures, at five tanks a point (3.5).}
 
 \item{script}{A script as \code{history_script()} reads it.}
 
@@ -78,8 +80,8 @@ force, see \code{\link[=simulate_game]{simulate_game()}}.}
 \item{part}{\code{"move"}, \code{"assault"}, \code{"barrage"}, \code{"bombard"} or \code{"surrender"}.}
 }
 \value{
-\code{history_script()} a list of five tibbles and the name of the
-scenario; \code{reenact_game()} a list with \code{run} (as \code{\link[=simulate_game]{simulate_game()}} gives
+\code{history_script()} a list of five tibbles, with \code{continued} also
+the tank strengths the sources give, and the name of the scenario; \code{reenact_game()} a list with \code{run} (as \code{\link[=simulate_game]{simulate_game()}} gives
 it), \code{script} (the rows with how they ended), \code{setup} (the set-up choices
 of the script and whether the rules took them), \code{orders} (one row for each
 scripted order tried, with the case that refused it), \code{rolls} (every roll
@@ -119,7 +121,8 @@ assault the two rolls of chart 15.79 and the two morale rolls of chart 17.4
 are searched, one after the other over all 36 faces, for the outcome of the
 script with the fewest losses of the side that won; for a barrage the roll
 of chart 12.6; for the weather the roll of chart 29.61 and the die of chart
-29.7. Only faces the dice can show are tried, each by carrying the order
+29.7; for a breakdown of a unit whose tanks a source counts, that of chart
+21.38. Only faces the dice can show are tried, each by carrying the order
 out on the game as it stands, and \code{overrides} lists every roll chosen with
 its result. Where no face tried gives the outcome, the best result found is
 played and the row says \code{reachable} \code{FALSE}; the search does not try every
