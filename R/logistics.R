@@ -912,7 +912,8 @@ spend_water <- function(state) {
 #' Construction and repair in a game
 #'
 #' `start_project()` checks the site and crew, takes the supplies and opens a project
-#' (24.1). `work_projects()` counts the stage for every project whose crew stayed in
+#' (24.1); only the Commonwealth lays new track (54.42) and nothing is built in an enemy zone of control, also when a friendly unit stands in
+#' the hex (24.36, chart 24.17). `work_projects()` counts the stage for every project whose crew stayed in
 #' the hex and spent no points, and finishes those that are ready.
 #' `repair_vehicles()` tries to repair marked vehicles in a hex (22.0), each type
 #' once in a repair phase (22.23 to 22.25, 22.34) and at a facility only where there
@@ -1170,7 +1171,7 @@ repair_distance <- function(state, hex, side) {
 #' points booked in no convoy go in the largest one of the game-turn. Bizerta takes convoys
 #' only after it opened (55.17). `sail_convoys()` applies a loss from bombing to
 #' the convoys of the turn (56.13, 56.26). `plan_replacements()` books points of
-#' the pool or of production (20.6, 20.7), within the limits per turn, month and
+#' the pool or of production (20.6, 20.7), within the limits per turn, half month, month and
 #' game, in the convoy schedule phase, or before play the points of November 1941 in Crusader (62.47) and the
 #' Commonwealth points of game-turns 105 and 106 in The Long Retreat (63.38). `arrivals()` lists the reinforcements, withdrawals and replacement points
 #' due now. Convoys that sailed unload when the arrival step is reached (56.28), as

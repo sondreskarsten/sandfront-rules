@@ -104,7 +104,7 @@ Before the first step is played the owner places what the set-up leaves open.
 some of its units, in a hex of its area; units given several hexes may be
 divided among them within the stacking limits (59.2), divisions that must keep
 apart do (61.41), and a unit that starts attached to a formation goes to its
-hex (62.41). With \code{parent} the units start attached to a unit of their side
+hex (62.41), which is that of an Italian infantry division, not an armored one. With \code{parent} the units start attached to a unit of their side
 that already stands in the hex, before the stacking limit is checked (59.2).
 A unit placed this way starts with the strength the scenario prints for it
 (61.32, 62.31, 62.32, 62.42, 63.31, 63.32, 63.41, 63.42).
@@ -126,7 +126,8 @@ map D, none with more than a third of its pool (63.45, ruling F215),
 and Axis dumps of 60.34 not within four hexes of the Commonwealth.
 Without the logistics rules \code{place_setup_supply_unit()} places supply units,
 depots and dummies instead of dumps, those that stand together in one order
-(32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83).
+(32.18, 60.34, 60.44, 61.72, 61.73, 62.62, 63.82, 63.83). The two Axis groups of 63.82 go
+where the print puts them; under reading B of open point F75 their two areas are swapped.
 \code{place_setup_work()} places fortifications, air facilities, repair facilities
 and minefields the scenario grants (61.33, 61.42, 61.6, 62.33, 62.43, 62.5,
 63.33, 63.43, 63.75, 63.76, 63.77); a minefield hex that the scenario does not

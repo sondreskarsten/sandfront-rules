@@ -41,7 +41,7 @@ from the hex at once in the logistics game (24.13, 24.33, 24.43, 24.54, 24.64,
 finishes those that are ready: a fortification level (24.42), a real or dummy
 minefield (24.32, 24.34), road and railroad hexes, air facilities, a temporary
 repair facility or its dismantling for 120 stores and 25 fuel points (24.86),
-a destroyed railroad hex (24.66). \code{stop_construction()} ends the work of units
+a destroyed railroad hex (24.66). Only the Commonwealth lays new track (54.42). \code{stop_construction()} ends the work of units
 by choice (24.16). Dumps are built with \code{\link[=build_dump]{build_dump()}} (24.9). A friendly unit in
 the hex does not lift the enemy zone of control for the work: 10.26 does so for
 movement only (24.36, 24.44, 24.55, 24.65, 24.73, 24.87, chart 24.17).

@@ -43,7 +43,9 @@ last stage (59.11, 59.12, 60.21, 60.22, 60.23, 61.1, 61.2, 62.2, 63.1, 63.2,
 64.2). \code{scenario_setup()} reads the land set-up of a scenario as 59.2 tells: one
 row for each entry, with the units of \link{order_of_battle} it stands for after the
 parts marked det and less are taken out and those marked assg and att are added,
-the place or area it may stand in and its first line trucks (59.42).
+the place or area it may stand in and its first line trucks (59.42). Column \code{now}
+holds the formation a line says the units are assigned to by then, 0 for
+independent (62.31, 63.41); \code{scenario_game()} and \code{place_setup()} assign them so.
 \code{scenario_game()} starts a game at the first stage of the scenario. It places
 every entry that the set-up fixes in one hex or box, the dumps with a place
 (59.51), the works, ports and repair facilities of the scenario
