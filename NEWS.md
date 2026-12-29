@@ -888,6 +888,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* `?setup_pools` tells of the supply unit of an air facility without logistics (62.63) and of the front line
+  supply units of The Last Chance (63.82); found by following changed internal functions to their callers.
 * Every open point that a function reads is named on a help page: 25 pages have a section "Open points" with the
   question, the reading played and the other readings, for the 42 that no page named.
 * Help pages of functions that existed before and changed in PRs 89 to 139 follow the code again: whole planes
