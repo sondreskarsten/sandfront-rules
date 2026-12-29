@@ -141,13 +141,14 @@ units; these are choices the set-up leaves to the players and no source
 gives them. In play a supply unit with motorization points follows the
 units of the rows that are open (32.33), which no source orders either;
 without it the units of the script stop for want of fuel (32.23). The
-Commonwealth units of the open rows also use the transport of the game, for
-which no source gives orders either: a formation on foot takes the truck
+units of the open rows also use the transport of the game, for which no
+source gives orders either: a formation on foot takes the truck
 points it lacks from truck units in its hex and from units there that hold
 more than their own men need (8.92, 8.97, 32.53), after the infantry that
-was motorized historically (32.54); supply units go by rail to units near
-the line that are out of supply (32.34); truck units drive to
-a formation that lacks them, up to twelve stages before its row (8.98); and units
+was motorized historically (32.54), and truck units drive to
+a formation that lacks them, up to twelve stages before its row (8.98). For the
+Commonwealth supply units go by rail to units near
+the line that are out of supply (32.34), and units
 left on foot on the railway ride it west, two stacking points a stage, a
 larger formation broken down for it and joined again (8.72 to 8.75,
 19.41, 19.43). The supply unit that either side may fly in a game-turn goes

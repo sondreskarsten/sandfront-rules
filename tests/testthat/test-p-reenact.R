@@ -337,6 +337,23 @@ test_that("8.92, 8.97, 32.53: a scripted formation on foot takes the truck point
   expect_length(journal$on_foot, 0)
 })
 
+test_that("8.92, 8.98: the truck units of the Axis serve the formations of its script, and the notes of the two sides are kept apart", {
+  game <- game_new(printed_map(), strict = FALSE) |>
+    add_custom_unit("Battaglione", "Italian", "E2123", strength_of("m", 6, "Italian")) |>
+    add_custom_unit("Autocarri", "Italian", "E1829", category = "truck", trucks = c(0, 8, 0))
+  journal <- script_with_row("Battaglione")
+  journal$script$side <- "axis"
+  journal$fetch <- "commonwealth"
+  expect_length(script_trucks(at_step(game, "reorganization"), journal, "axis"), 0)
+  expect_equal(transport_notes(journal, "axis")$fetch$name, "Battaglione")
+  expect_equal(journal$fetch, "commonwealth")
+  orders <- script_convoys(at_step(game, "truck convoy"), journal, "axis")
+  expect_equal(orders[[1]]$arguments[[1]], find_unit(game, "Autocarri"))
+  done <- carry_out(at_step(game, "truck convoy"), orders[[1]])
+  expect_true(is.na(done$case))
+  expect_length(script_trucks(at_step(done$state, "reorganization"), journal, "axis"), 1)
+})
+
 test_that("8.98, 9.29: truck units drive in the truck convoy phase to a scripted formation that lacks truck points, and one too small is left", {
   game <- game_new(printed_map(), strict = FALSE) |>
     add_custom_unit("Battalion", "Commonwealth", "E2123", strength_of("m", 6, "Commonwealth")) |>

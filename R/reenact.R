@@ -52,13 +52,14 @@
 #' gives them. In play a supply unit with motorization points follows the
 #' units of the rows that are open (32.33), which no source orders either;
 #' without it the units of the script stop for want of fuel (32.23). The
-#' Commonwealth units of the open rows also use the transport of the game, for
-#' which no source gives orders either: a formation on foot takes the truck
+#' units of the open rows also use the transport of the game, for which no
+#' source gives orders either: a formation on foot takes the truck
 #' points it lacks from truck units in its hex and from units there that hold
 #' more than their own men need (8.92, 8.97, 32.53), after the infantry that
-#' was motorized historically (32.54); supply units go by rail to units near
-#' the line that are out of supply (32.34); truck units drive to
-#' a formation that lacks them, up to twelve stages before its row (8.98); and units
+#' was motorized historically (32.54), and truck units drive to
+#' a formation that lacks them, up to twelve stages before its row (8.98). For the
+#' Commonwealth supply units go by rail to units near
+#' the line that are out of supply (32.34), and units
 #' left on foot on the railway ride it west, two stacking points a stage, a
 #' larger formation broken down for it and joined again (8.72 to 8.75,
 #' 19.41, 19.43). The supply unit that either side may fly in a game-turn goes
@@ -201,7 +202,7 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       orders <- supply_follows(state, journal, side)
       # In a pause between two operations the supply units close up on the formations that march next.
       if (length(orders) == 0 && side == "commonwealth") orders <- supply_follows(state, journal, side, ahead = 8)
-      orders <- c(orders, if (side == "commonwealth") script_convoys(state, journal))
+      orders <- c(orders, script_convoys(state, journal, side))
       if (length(orders) > 0) journal$defaults[["move_supply_unit, towards units of the script"]] <- (journal$defaults[["move_supply_unit, towards units of the script"]] %||% 0) + 1
       return(orders)
     }
@@ -230,6 +231,11 @@ history_player <- function(script = history_script(), journal = reenactment_jour
       orders <- transport_parts[[action]](state, journal)
       label <- paste0(action, ", for the units of the script")
       if (length(orders) > 0) journal$defaults[[label]] <- (journal$defaults[[label]] %||% 0) + length(orders)
+      return(orders)
+    }
+    if (action == "split_trucks" && side == "axis" && !state$options$logistics) {
+      orders <- script_trucks(state, journal, side)
+      if (length(orders) > 0) journal$defaults[["split_trucks, for the units of the script"]] <- (journal$defaults[["split_trucks, for the units of the script"]] %||% 0) + length(orders)
       return(orders)
     }
     if (action == "attach_unit" && side == "axis" && !state$options$logistics) {
@@ -919,6 +925,13 @@ trucks_lacking <- function(state, id) {
   sum(state$strength$toe[slow]) - sum(0.5 * held$light + held$medium + 2 * held$heavy)
 }
 
+# What script_trucks() finds out for script_convoys() is kept for each side by itself.
+transport_notes <- function(journal, side) {
+  if (side == "commonwealth") return(journal)
+  if (is.null(journal$axis)) journal$axis <- new.env(parent = emptyenv())
+  journal$axis
+}
+
 # 8.92, 8.96, 8.97, 32.53: truck points carry infantry that has none of its own, and they are attached and detached in the
 # organization phase. A formation of the script with more than ten hexes to go takes the medium points it lacks from the truck
 # units in its hex and from units there that hold more than their own men need. Infantry that was motorized historically
@@ -928,8 +941,9 @@ trucks_lacking <- function(state, id) {
 # the truck units elsewhere have enough (script_convoys); it is noted in `on_foot` when they have not or when 32.54 bars it.
 # History gives no order for it: the divisions came up by lorry and by rail, and the game lands the lorries with whoever
 # arrives with them (4.43).
-script_trucks <- function(state, journal) {
-  movers <- script_movers(state, journal, soon = 12)
+script_trucks <- function(state, journal, side = "commonwealth") {
+  movers <- script_movers(state, journal, side, soon = 12)
+  notes <- transport_notes(journal, side)
   kept <- set_names(2 * (movers$far > 3), movers$unit_id)
   busy <- movers$name[movers$far > 3]
   movers <- movers[movers$far > 10, ]
@@ -937,30 +951,30 @@ script_trucks <- function(state, journal) {
   # 21.0: truck points break down on the way, and one point too few puts the whole formation on foot; two go along for that on a long march
   # and stay with the formation until it has arrived.
   movers$lack <- movers$short + 2 * (movers$far > 20)
-  foot <- filter(state$units, .data$active, .data$side == "commonwealth", .data$category == "infantry", on_map(.data$hex), .data$light + .data$medium + .data$heavy == 0)
+  foot <- filter(state$units, .data$active, .data$side == .env$side, .data$category == "infantry", on_map(.data$hex), .data$light + .data$medium + .data$heavy == 0)
   foot <- foot[historically_motorized(foot), ]
   first <- tibble(name = foot$name, goal = foot$hex, unit_id = foot$unit_id, hex = foot$hex, far = rep(0, nrow(foot)),
                   lack = pmax(1, ceiling(map_dbl(foot$unit_id, \(id) trucks_lacking(state, id)))))
   first$short <- first$lack
   movers <- movers[movers$lack > 0 & !movers$unit_id %in% first$unit_id, ]
-  journal$on_foot <- character()
-  journal$fetch <- movers[0, ]
-  journal$stores <- NULL
-  stores <- filter(supply_units(state, "commonwealth"), .data$kind == "supply unit", .data$fuel > 0, .data$motorization < supply_unit_limits("supply unit")$motorization)
-  stores <- stores[on_map(stores$hex) & stores$fuel > supply_unit_limits("supply unit")$fuel / 2, ]
-  under_way <- script_movers(state, journal, soon = 8)
+  notes$on_foot <- character()
+  notes$fetch <- movers[0, ]
+  notes$stores <- NULL
+  stores <- filter(supply_units(state, side), .data$kind == "supply unit", .data$fuel > 0, .data$motorization < supply_unit_limits("supply unit")$motorization)
+  stores <- stores[side == "commonwealth" & on_map(stores$hex) & stores$fuel > supply_unit_limits("supply unit")$fuel / 2, ]
+  under_way <- script_movers(state, journal, side, soon = 8)
   if (nrow(under_way) > 0 && nrow(stores) > 0) {
     gap <- map_dbl(stores$hex, \(hex) min(hex_distance(rep(hex, nrow(under_way)), under_way$hex)))
-    journal$stores <- head(stores[order(gap), ], 2)
+    notes$stores <- head(stores[order(gap), ], 2)
   }
   if (nrow(movers) > 0) movers <- bind_rows(first, movers)
-  convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex))
-  givers <- filter(active_units(state, "commonwealth"), on_map(.data$hex), is.na(.data$attached_to), .data$category != "truck", .data$medium > 0, .data$cohesion > -5)
+  convoys <- filter(convoy_units(state, side), on_map(.data$hex))
+  givers <- filter(active_units(state, side), on_map(.data$hex), is.na(.data$attached_to), .data$category != "truck", .data$medium > 0, .data$cohesion > -5)
   # 59.66: motorization points that still carry the starting supplies of their unit are not detached.
   givers <- givers[get_mark(state, givers$unit_id, "starting ammunition") + get_mark(state, givers$unit_id, "starting fuel") == 0, ]
   givers$medium <- pmin(givers$medium, floor(-map_dbl(givers$unit_id, \(id) trucks_lacking(state, id))) - coalesce(unname(kept[as.character(givers$unit_id)]), 0))
   # 8.97: the battalions of a formation that stays where it is lend their points as well, but only to a formation in their hex.
-  lenders <- filter(active_units(state, "commonwealth"), on_map(.data$hex), .data$category == "infantry", .data$medium > 0, .data$hex %in% movers$hex[movers$short > 0])
+  lenders <- filter(active_units(state, side), on_map(.data$hex), .data$category == "infantry", .data$medium > 0, .data$hex %in% movers$hex[movers$short > 0])
   lenders <- lenders[!lenders$unit_id %in% givers$unit_id & !historically_motorized(lenders) & !map_lgl(lenders$name, \(name) leader_of(state, name) %in% busy), ]
   sources <- bind_rows(mutate(convoys, own = FALSE), mutate(givers[givers$medium > 0, ], own = TRUE))
   sources <- mutate(sources[sources$medium > 0, ], lent = FALSE) |> bind_rows(mutate(lenders, own = TRUE, lent = TRUE))
@@ -991,7 +1005,7 @@ script_trucks <- function(state, journal) {
   sources <- sources[!sources$lent, ]
   idle <- sources[sources$own & sources$medium > 0 & !sources$hex %in% convoys$hex, ]
   idle <- tapply(idle$medium, idle$hex, sum)
-  journal$collect <- if (length(without) > 0 || nrow(stores) > 0) names(idle)[order(-idle)][sort(-idle) <= -10] else character()
+  notes$collect <- if (length(without) > 0 || nrow(stores) > 0) names(idle)[order(-idle)][sort(-idle) <= -10] else character()
   for (row in which(sources$own & sources$medium > 0 & (length(without) > 0 | nrow(stores) > 0))) {
     to <- convoys$unit_id[match(sources$hex[row], convoys$hex)]
     if (is.na(to)) next
@@ -1003,10 +1017,10 @@ script_trucks <- function(state, journal) {
   for (i in without) {
     enough <- pool >= movers$lack[i]
     if (enough) {
-      journal$fetch <- bind_rows(journal$fetch, movers[i, ])
+      notes$fetch <- bind_rows(notes$fetch, movers[i, ])
       pool <- pool - movers$lack[i]
     }
-    if (movers$far[i] > 0 && movers$short[i] > 0 && (!enough || barred)) journal$on_foot <- c(journal$on_foot, movers$name[i])
+    if (movers$far[i] > 0 && movers$short[i] > 0 && (!enough || barred)) notes$on_foot <- c(notes$on_foot, movers$name[i])
   }
   orders
 }
@@ -1045,20 +1059,21 @@ convoy_way <- function(state, id, goal, toward = FALSE) {
 # then to the two supply units more than half full of fuel that lack the points to move and are nearest to the units under way (32.32): the
 # smallest that holds what is lacking, or else the largest, four at most. Where none gets there in the phase, the nearest one that
 # holds enough sets out.
-script_convoys <- function(state, journal) {
+script_convoys <- function(state, journal, side = "commonwealth") {
+  notes <- transport_notes(journal, side)
   key <- paste(state$clock$turn, state$clock$stage)
-  if (identical(journal$convoyed, key)) return(list())
-  journal$convoyed <- key
-  fetch <- journal$fetch %||% tibble(lack = numeric())
+  if (identical(notes$convoyed, key)) return(list())
+  notes$convoyed <- key
+  fetch <- notes$fetch %||% tibble(lack = numeric())
   fetch$at <- state$units$hex[match(fetch$unit_id, state$units$unit_id)]
-  if (!is.null(journal$stores)) {
-    fetch <- bind_rows(fetch, tibble(at = journal$stores$hex, lack = supply_unit_limits("supply unit")$motorization - journal$stores$motorization))
+  if (!is.null(notes$stores)) {
+    fetch <- bind_rows(fetch, tibble(at = notes$stores$hex, lack = supply_unit_limits("supply unit")$motorization - notes$stores$motorization))
   }
-  convoys <- filter(convoy_units(state, "commonwealth"), on_map(.data$hex), .data$medium > 0, .data$cp_spent == 0, !.data$moved_now)
+  convoys <- filter(convoy_units(state, side), on_map(.data$hex), .data$medium > 0, .data$cp_spent == 0, !.data$moved_now)
   convoys$gone <- rep(FALSE, nrow(convoys))
   orders <- list()
   # A supply unit without fuel beside a full store gives up its motorization points to the truck unit that comes (supply_lends).
-  for (at in setdiff(supply_stranded(state, "commonwealth")$hex, convoys$hex)) {
+  for (at in setdiff(if (side == "commonwealth") supply_stranded(state, side)$hex, convoys$hex)) {
     away <- which(!convoys$gone & convoys$medium < supply_unit_limits("supply unit")$motorization)
     for (row in head(away[order(hex_distance(convoys$hex[away], rep(at, length(away))))], 1)) {
       way <- convoy_way(state, convoys$unit_id[row], at)
@@ -1089,7 +1104,7 @@ script_convoys <- function(state, journal) {
       convoys$gone[row] <- TRUE
     }
   }
-  for (at in journal$collect) {
+  for (at in notes$collect) {
     away <- which(!convoys$gone & convoys$hex != at)
     for (row in head(away[order(hex_distance(convoys$hex[away], rep(at, length(away))), convoys$medium[away])], 1)) {
       way <- convoy_way(state, convoys$unit_id[row], at)
