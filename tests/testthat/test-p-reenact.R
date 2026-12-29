@@ -768,6 +768,44 @@ test_that("32.21: supply units come up until the attackers have ammunition for t
   expect_equal(goes(game), "D3714")
 })
 
+test_that("32.16: a supply unit that can move leaves a formation that a standing one feeds, and stays where there is no other", {
+  game <- supply_board() |>
+    add_custom_unit("Fed", "Commonwealth", "D3714", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_custom_unit("Hungry", "Commonwealth", "C4320", strength_of("m", 6, "Commonwealth"), trucks = c(0, 6, 0)) |>
+    add_supply_unit("D3714", "commonwealth", name = "Standing", ammunition = 40, fuel = 60) |>
+    add_supply_unit("D3714", "commonwealth", name = "Mobile", ammunition = 40, fuel = 60) |>
+    with_points("Mobile") |>
+    at_step("truck convoy")
+  journal <- script_with_row("Fed; Hungry", "Bardia")
+  order <- supply_follows(game, journal, "commonwealth")[[1]]
+  expect_equal(order$arguments[[1]], "Mobile")
+  expect_lt(hex_distance(tail(order$arguments[[2]], 1), "C4320"), hex_distance("D3714", "C4320"))
+  game$supplies$fuel[match("Standing", game$supplies$holder)] <- 0
+  expect_length(supply_follows(game, journal, "commonwealth"), 0)
+})
+
+test_that("32.33: a large formation that was brought a supply unit earlier in the phase does not draw a second one from another", {
+  sent <- \(game, journal) tail(supply_follows(game, journal, "commonwealth")[[1]]$arguments[[2]], 1)
+  game <- supply_board() |>
+    add_custom_unit("Served", "Commonwealth", "C3830", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_custom_unit("Waiting", "Commonwealth", "C4027", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_supply_unit("C3830", "commonwealth", name = "Arrived", ammunition = 40, fuel = 60) |>
+    add_supply_unit("C4029", "commonwealth", name = "Next", ammunition = 40, fuel = 60) |>
+    with_points("Arrived") |>
+    with_points("Next") |>
+    at_step("truck convoy")
+  for (place in c("Served", "Waiting")) {
+    for (i in 1:4) {
+      name <- paste(place, i)
+      game <- add_custom_unit(game, name, "Commonwealth", unit_of(game, place)$hex, strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+        edit_unit(name, attached_to = find_unit(game, place))
+    }
+  }
+  game <- set_mark(game, "Arrived", "moved in", 2)
+  expect_gte(fuel_to_move(game, find_unit(game, "Served")), 4)
+  expect_equal(sent(game, script_with_row("Served; Waiting", "Bardia")), "C4027")
+})
+
 test_that("6.21, 8.17: a formation that is due goes over its allowance when that brings it to its place, and pays in cohesion", {
   game <- supply_board() |>
     add_custom_unit("Column", "Commonwealth", "C4131", strength_of("m", 1, "Commonwealth"), trucks = c(0, 1, 0)) |>

@@ -553,7 +553,9 @@ supply_follows <- function(state, journal, side, ahead = 2) {
   if (side == "axis") wants <- wants[which(together | left > 10), ]
   if (nrow(wants) == 0) return(list())
   # 32.33: a supply unit goes with a formation in the movement phase only from the hex they share; each large one gets its own.
-  bare <- setdiff(unique(wants$hex[wants$large]), units$hex)
+  # One that came up earlier in the phase counts as well.
+  fed <- filter(supply_units(state, side), .data$kind == "supply unit", .data$motorization >= supply_unit_limits("supply unit")$motorization, .data$fuel >= 12)
+  bare <- setdiff(unique(wants$hex[wants$large]), c(units$hex, fed$hex))
   own <- units$name[units$hex %in% wants$hex & !duplicated(units$hex)]
   order <- nearest_supply(state, units[!units$name %in% own, ], bare, foes, mines)
   if (!is.null(order)) return(list(order))
