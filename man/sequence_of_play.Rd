@@ -109,6 +109,16 @@ training (17.33); ships that bombarded go to Alexandria (30.25). Once the last
 stage of a scenario is over \code{advance()} returns the game as it is, with a
 note, and \code{advance_to()} stops there (59.0).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F72: How long does initiative last in the Crusader and Alamein scenarios? Played, reading
+B: one operations stage (62.7, 63.6). Reading A: a whole game-turn (7.12).
+}
+}
+
 \examples{
 sequence_of_play(logistics = TRUE)
 game <- game_new(turn = 30) |>

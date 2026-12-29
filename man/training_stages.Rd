@@ -51,6 +51,16 @@ Training is not compulsory (17.36), so nothing trains unless this is called; wit
 does not qualify stops the game with a \code{rule_violation}. It belongs to the last
 step of a stage, before the capability points are cleared.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F161: What does an interrupted training stage cost (17.33#2)? Played, reading A: that stage
+does not count (17.33#1). Reading B: the count of training stages starts again.
+}
+}
+
 \examples{
 training_stages("tank")
 train_morale(arrival = 0, basic = 2, stages = 13)

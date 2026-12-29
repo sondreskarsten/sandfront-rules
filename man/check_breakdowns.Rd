@@ -121,6 +121,17 @@ Trucks that change hands take their share of the load along, or what \code{cargo
 names. Trained infantry points attached to a truck unit ride on its trucks
 (20.44) and take room from the supplies.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F45: What may be done with an eliminated unit of at most one or two strength points
+(addendum to 19.62)? Played, reading A: it may be rebuilt with replacements. Reading B:
+nothing, as for other units.
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>

@@ -60,6 +60,16 @@ limit (8.88), so the fuel comes from what lies there. The unit pays for the
 whole way when it starts, and one that turns back uses the rest of it.
 \code{in_transit()} tells where a unit off the map is.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F135: May a rail move pass friendly units that stand on the line? Played, reading A: yes:
+8.74 and 8.75 set no such limit. Reading B: no.
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4)) |>

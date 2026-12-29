@@ -157,6 +157,20 @@ the terrain bars the assault, as ruling F13 says; with no path given the unit
 surrenders (10.36). \code{legal_moves()} lists the hexes within reach in one
 segment.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F127: Do anti-tank and anti-aircraft guns move by transport of their own? Played, reading
+A: yes: they move with the CPA of their chart; anti-aircraft units printed 0+ need trucks
+(46.13#2, 6.17#5). Reading B: no: they need truck points to move, like infantry.
+\item F153: Which pinned unit may not leave an enemy zone of control (41.91, point 3)? Played,
+reading A: a unit that was in the zone when it was pinned (41.91#5). Reading B: every
+pinned unit that is in an enemy zone when it wants to move.
+}
+}
+
 \examples{
 game <- game_new(example_map(), strict = FALSE) |>
   add_custom_unit("1 Test", "Commonwealth", "C2002", strength_of("Matilda Mk.II", 4))

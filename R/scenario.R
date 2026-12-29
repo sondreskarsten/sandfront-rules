@@ -23,6 +23,15 @@
 #' The campaign of 64.3 uses the set-up of section 60 from game-turn 1 and that of
 #' section 61 from game-turn 26.
 #'
+#' @section Open points:
+#' The functions of this page read these open points of the rulebook; [set_rulings()]
+#' chooses another reading for a game and [rulings()] lists them all.
+#'
+#' * F73: When does the Long Retreat end? Played, reading A: with December IV 1942. Reading B:
+#'   with game-turn 111, stage 1.
+#' * F202: Do units start a scenario with fuel in their own tanks? Played, reading A: no: only
+#'   the listed dumps and loaded trucks hold supplies. Reading B: yes, their full capacity
+#'   (49.14).
 #' @param name Name of a scenario.
 #' @param side `"axis"`, `"commonwealth"` or `NULL` for both.
 #' @param map A map, see [campaign_map()].

@@ -103,6 +103,17 @@ points in one anti-tank battalion or one tank point in a headquarters (4.46).
 \code{rebuild_cp()} is the cost of absorbing points for the unit and its parent
 (19.68, 20.48).
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F128: How far ahead does the Commonwealth plan its production, where the sequence outlines
+differ? Played, reading A: one month, four game-turns (erratum to 20.72, 20.21#4,
+33.0#53). Reading B: two months (48.0#46). Reading C: two game-turns (5.2#11).
+}
+}
+
 \examples{
 replacement_limits("German", turn = 60)
 replacement_tons("Italian", "Infantry", 10, turn = 10)

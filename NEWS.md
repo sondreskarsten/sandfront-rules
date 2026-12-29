@@ -888,6 +888,8 @@ Corrections found by comparing the package with sandfront-cna and with SPI's 197
 
 ## Documentation
 
+* Every open point that a function reads is named on a help page: 25 pages have a section "Open points" with the
+  question, the reading played and the other readings, for the 42 that no page named.
 * Help pages of functions that existed before and changed in PRs 89 to 139 follow the code again: whole planes
   only, the target of a strafe-and-bomb mission, night missions after regular ones, the plane flak takes (F150) on
   `?add_planes`; column `now` of `scenario_setup()`; the host of 62.41 and the labels of 63.82 (F75) on

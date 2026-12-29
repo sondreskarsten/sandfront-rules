@@ -41,6 +41,16 @@ which count only when no friendly combat unit with a plain rating shares the hex
 \code{unit_strength()} builds the table for units of the order of battle.
 \code{strength_of()} builds one from a weapon name or a unit characteristics code.
 }
+\section{Open points}{
+
+The functions of this page read these open points of the rulebook; \code{\link[=set_rulings]{set_rulings()}}
+chooses another reading for a game and \code{\link[=rulings]{rulings()}} lists them all.
+\itemize{
+\item F94: Which gun is the '15cm Med Gun'? Played, reading A: 15cm (sFH18) Medium Field
+Howitzer. Reading B: 15cm (sIG33) Medium Infantry Gun. Reading C: 15cm (K18) Gun.
+}
+}
+
 \examples{
 strength_of("Matilda Mk.II", 4)
 strength_of("h", 5, nation = "Commonwealth")
