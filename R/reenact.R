@@ -495,7 +495,15 @@ drive_supply <- function(state, me, goal, foes, mines) {
   found <- found[hex_distance(found$hex, rep(goal, nrow(found))) < hex_distance(me$hex, goal), ]
   found <- found[map_lgl(found$hex, \(hex) supply_stack_ok(state, hex, "supply unit", me$name)), ]
   if (nrow(found) == 0) return(drive_round(state, me, goal, foes, mines))
-  to <- found$hex[order(hex_distance(found$hex, rep(goal, nrow(found))), found$cp)][1]
+  # 32.13: a supply unit is taken by a combat unit that enters its hex, so it stops within five hexes of one only where a combat unit of
+  # its own side is within two, unless no other hex is nearer; then the hex farthest from the enemy comes first among equals.
+  near <- unique(combat_units(state, other_side(me$side))$hex)
+  near <- near[on_map(near)]
+  own <- unique(combat_units(state, me$side)$hex)
+  own <- own[on_map(own)]
+  gap <- map_dbl(found$hex, \(hex) min(hex_distance(near, rep(hex, length(near))), 6))
+  alone <- gap <= 5 & !map_lgl(found$hex, \(hex) any(hex_distance(own, rep(hex, length(own))) <= 2))
+  to <- found$hex[order(alone, hex_distance(found$hex, rep(goal, nrow(found))), if_else(alone, -gap, 0), found$cp)][1]
   path <- cheapest_path(state$map, me$hex, to, cpa, foes, character(), "truck", state$weather, mines, cpa = cpa)
   if (length(path) >= 2) order_of("move_supply_unit", me$name, path) else NULL
 }
@@ -636,10 +644,30 @@ supply_ahead <- function(state, journal, side) {
   ready <- all$motorization >= supply_unit_limits("supply unit")$motorization & get_mark(state, all$name, "moved in") == 0
   mines <- minefields_for(state, side)
   foes <- c(active_units(state, other_side(side))$hex, setdiff(controlled_hexes(state, other_side(side)), active_units(state, side)$hex))
+  # 32.21: none leaves the units of an assault that comes within two stages; what stays behind holds the ammunition for one that is due already.
+  fights <- journal$script[journal$script$status %in% c("open", "waiting") & journal$script$index <= script_stage(state$clock$turn, state$clock$stage) + 2 & journal$script$side == side & journal$script$action == "assault", ]
+  storm <- unique(map_chr(in_play(state, unlist(map(seq_len(nrow(fights)), \(i) row_units(fights[i, ])))), \(name) leader_of(state, name)))
+  storm <- filter(state$units, .data$name %in% storm, on_map(.data$hex))
+  storm$rounds <- map_dbl(storm$unit_id, \(id) abstract_need(state, id, "assault"))
+  next_up <- fights[fights$index > script_stage(state$clock$turn, state$clock$stage), ]
+  storm$rounds[storm$name %in% map_chr(in_play(state, unlist(map(seq_len(nrow(next_up)), \(i) row_units(next_up[i, ])))), \(name) leader_of(state, name))] <- Inf
+  # 10.29: a goal that the enemy holds or controls is closed to it, so it makes for the nearest open hex.
+  marches$goal <- map2_chr(marches$goal, marches$from, \(goal, from) {
+    if (!goal %in% foes) return(goal)
+    open <- setdiff(state$map$hexes$hex, foes)
+    open[order(hex_distance(open, rep(goal, length(open))), hex_distance(open, rep(from, length(open))))][1]
+  })
+  about <- \(hexes, hex) hex_distance(hexes, rep(hex, length(hexes))) <= 2
+  spared <- \(row) {
+    rest <- all[-row, ]
+    fuel <- map_lgl(which(about(marches$from, all$hex[row])), \(i) sum(rest$fuel[about(rest$hex, marches$from[i])]) >= marches$need[i])
+    rounds <- map_lgl(unique(storm$hex[about(storm$hex, all$hex[row])]), \(hex) sum(rest$ammunition[about(rest$hex, hex)]) >= sum(storm$rounds[about(storm$hex, hex)]))
+    all(fuel, rounds)
+  }
   for (i in seq_len(nrow(marches))) {
     near <- hex_distance(all$hex, rep(marches$from[i], nrow(all))) <= 2
     go <- which(near & ready & all$fuel >= 24)
-    go <- go[map_lgl(go, \(row) sum(all$fuel[near]) - all$fuel[row] >= marches$need[i])]
+    go <- go[map_lgl(go, spared)]
     if (length(go) == 0) next
     order <- drive_round(state, all[go[which.max(all$fuel[go])], ], marches$goal[i], foes, mines)
     if (!is.null(order)) return(list(order))

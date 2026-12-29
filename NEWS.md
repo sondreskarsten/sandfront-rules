@@ -60,6 +60,9 @@
   fuel for two marches beside it (32.16, 32.24).
 * A supply unit sets out for a large formation four stages before its long march and goes ahead of it two stages before, and closes up when the
   script has a storm for the next stage (32.16, 29.6). A formation takes along the truck points for the units that are to go on alone (8.96).
+* A supply unit goes ahead also when the enemy still holds the goal, toward the nearest open hex (10.29), and only when those that stay hold the
+  ammunition for the assaults at hand (32.21). Near the enemy it stops beside a unit of its own side, or in the hex farthest from the enemy
+  (32.13): one was taken on the road by which 60th Sabratha Division left Derna, and 19th Australian Brigade stood without fuel.
 * The 11th Hussars have rows of their own for Sidi Saleh and for El Agheila on 8 February; the columns at Beda Fomm have until 7 February.
 * 9 December 1940 has rows for its weather (29.61), as 10 December has: the dice sent the dust storm a stage early and cut the supply of the
   attack on Tummar. 62nd Marmarica Division has a row of its own for Halfaya, so that it goes on when 63rd Cirene leaves for Sofafi.

@@ -840,6 +840,53 @@ test_that("32.16, 32.23: a large formation that sets out on a long way within tw
   expect_length(supply_ahead(game, journal, "commonwealth"), 0)
 })
 
+test_that("10.29, 32.16, 32.21: a supply unit sets out for a goal that the enemy holds, and the others keep the ammunition for an assault", {
+  game <- supply_board() |>
+    add_custom_unit("Column", "Commonwealth", "C4804", strength_of("m", 6, "Commonwealth"), trucks = c(0, 12, 0)) |>
+    add_custom_unit("Garrison", "Axis", "B5925", strength_of("m", 6, "Italian")) |>
+    add_supply_unit("C4804", "commonwealth", name = "First", ammunition = 40, fuel = 60) |>
+    add_supply_unit("C4804", "commonwealth", name = "Second", ammunition = 40, fuel = 60) |>
+    with_points("First") |>
+    with_points("Second") |>
+    at_step("truck convoy")
+  for (i in 1:4) {
+    game <- add_custom_unit(game, paste("Part", i), "Commonwealth", "C4804", strength_of("m", 2, "Commonwealth"), trucks = c(0, 2, 0)) |>
+      edit_unit(paste("Part", i), attached_to = find_unit(game, "Column"))
+  }
+  journal <- script_with_row("Column", "B5925")
+  journal$script$status <- "waiting"
+  journal$script$index <- script_stage(game$clock$turn, game$clock$stage) + 1
+  order <- supply_ahead(game, journal, "commonwealth")[[1]]
+  expect_true(is.na(carry_out(game, order)$case))
+  expect_lt(hex_distance(tail(order$arguments[[2]], 1), "B5925"), hex_distance("C4804", "B5925"))
+  journal$script <- bind_rows(journal$script, mutate(journal$script, id = max(.data$id) + 1, action = "assault", index = script_stage(game$clock$turn, game$clock$stage)))
+  expect_length(supply_ahead(game, journal, "commonwealth"), 1)
+  due <- journal$script$index
+  journal$script$index <- max(due)
+  expect_length(supply_ahead(game, journal, "commonwealth"), 0)
+  journal$script$index <- due
+  game$supplies$ammunition <- abstract_need(game, find_unit(game, "Column"), "assault") - 1
+  expect_length(supply_ahead(game, journal, "commonwealth"), 0)
+})
+
+test_that("32.13: a supply unit near the enemy stops beside a unit of its own side, or in the hex farthest from the enemy", {
+  board <- supply_board() |>
+    add_supply_unit("C4708", "commonwealth", name = "Lone", ammunition = 40, fuel = 60) |>
+    with_points("Lone") |>
+    at_step("truck convoy")
+  stop_at <- function(game) {
+    order <- drive_supply(game, filter(supply_units(game, "commonwealth"), .data$name == "Lone"), "B5130", character(), minefields_for(game, "commonwealth"))
+    tail(order$arguments[[2]], 1)
+  }
+  goal <- stop_at(board)
+  expect_lte(hex_distance(goal, "B5130"), 2)
+  threat <- setdiff(hex_ring(goal, 4), hex_ring(goal, 3))[1]
+  risky <- add_custom_unit(board, "Raider", "Axis", threat, strength_of("m", 1, "Italian"))
+  expect_gt(hex_distance(stop_at(risky), threat), 5)
+  guarded <- add_custom_unit(risky, "Escort", "Commonwealth", goal, strength_of("m", 1, "Commonwealth"))
+  expect_equal(stop_at(guarded), goal)
+})
+
 test_that("29.6, 32.16: a supply unit closes up when the script has a storm for the next stage that cuts the reach of the units", {
   game <- supply_board() |>
     add_custom_unit("Brigade", "Commonwealth", "C3830", strength_of("m", 3, "Commonwealth")) |>
