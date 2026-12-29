@@ -1207,8 +1207,10 @@ parting_trucks <- function(state, movers) {
     lead <- unit_of(state, find_unit(state, leader_of(state, unit_of(state, over)$name)))
     spare <- floor(-trucks_lacking(state, lead$unit_id))
     if (!lead$active || lead$hex != movers$hex[i] || spare < movers$short[i]) next
-    medium <- min(lead$medium, movers$short[i])
-    heavy <- min(lead$heavy, floor((spare - medium) / 2), ceiling((movers$short[i] - medium) / 2))
+    # 21.0: two more for the way, where there are as many.
+    wish <- min(spare, movers$short[i] + 2)
+    medium <- min(lead$medium, wish)
+    heavy <- min(lead$heavy, floor((spare - medium) / 2), ceiling((wish - medium) / 2))
     if (medium + 2 * heavy < movers$short[i]) next
     orders[[length(orders) + 1]] <- order_of("split_trucks", movers$unit_id[i], lead$unit_id, c(0, medium, heavy))
   }

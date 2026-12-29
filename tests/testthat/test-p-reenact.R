@@ -1338,7 +1338,8 @@ test_that("8.96, 8.97: a unit that leaves its formation takes the truck points i
   game$units$assigned_to[2] <- game$units$unit_id[1]
   movers <- tibble(name = "Leaving", unit_id = game$units$unit_id[2], hex = "C4131", short = 3)
   orders <- parting_trucks(game, movers)
-  expect_equal(orders[[1]]$arguments[[3]], c(0, 1, 1))
+  expect_equal(orders[[1]]$arguments[[3]], c(0, 1, 2))
+  expect_equal(parting_trucks(edit_unit(game, "Division", heavy = 1), movers)[[1]]$arguments[[3]], c(0, 1, 1))
   after <- carry_out(at_step(game, "reorganization"), orders[[1]])
   expect_true(is.na(after$case))
   expect_lte(trucks_lacking(after$state, movers$unit_id), 0)
