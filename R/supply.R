@@ -415,6 +415,7 @@ leave_vehicles <- function(state, unit, to) {
   retreating <- current_step(state)$key == "retreat"
   require_step(state, if (retreating) "retreat" else c("movement", "truck convoy"), if (!retreating) me$side)
   require_rule(!retreating || !me$side %in% phasing_side(state), "13.1", "Only non-phasing units retreat before assault.")
+  require_own_counter(state, me$unit_id)
   require_rule(on_map(me$hex) && hex_distance(me$hex, to) == 1, "8.11", paste(to, "is not next to", me$name))
   ids <- carried_with(state, me$unit_id)
   driven <- unique(c(unit_mover(state, me$unit_id), step_movers(state, me$unit_id)))

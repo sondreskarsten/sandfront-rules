@@ -442,6 +442,8 @@ motorize_supply_unit <- function(state, supply_unit, convoy, points = 30) {
   mine <- state$supplies[row, ]
   trucks <- unit_in_play(state, convoy)
   require_rule(trucks$hex == mine$hex && trucks$side == mine$side, "32.32", "Motorization points and supply unit must be in one hex.")
+  # 8.97, 59.66: a unit gives its trucks to a truck counter first, with split_trucks().
+  require_rule(trucks$category == "truck", "32.32", paste(trucks$name, "is no truck counter; its trucks are detached first (8.97)."))
   held <- get_mark(state, supply_unit, "motorization")
   require_rule(trucks$medium + trucks$heavy - points >= 0 && held + points >= 0, "32.32", "There are not that many motorization points.")
   # 59.63: each medium and each heavy truck point is a motorization point; medium points are taken first.

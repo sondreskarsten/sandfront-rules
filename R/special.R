@@ -433,6 +433,7 @@ move_raider <- function(state, unit, path, rolls = NULL, with = NULL) {
   sas <- if (!is.null(with)) unit_in_play(state, with)
   require_rule(me$category == "raider", "27.32", paste(me$name, "is no raider."))
   require_step(state, "movement", me$side)
+  require_own_counter(state, c(me$unit_id, sas$unit_id))
   walk_raider(state, me, path, rolls, sas)
 }
 
@@ -579,7 +580,8 @@ raid_target <- function(state, me, hex, target, roll, guard, guard_roll, replace
   allowed <- raid_allowed(target, nrow(guards) > 0, spot$place %in% "major city", if (length(fields) > 0) fields else "none", repeated, nrow(guards) > 0)
   require_rule(allowed, cases[[target]], paste(me$name, "may not raid the", target, "in", hex))
   dumps <- state$supplies$kind[state$supplies$hex == hex & state$supplies$side == foe & state$supplies$kind %in% c("dump", "dummy", supply_kinds)]
-  trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck"]
+  trucks <- state$units$unit_id[state$units$active & state$units$hex == hex & state$units$side == foe & state$units$category == "truck" &
+                                  is.na(parent_beside(state$units))]
   if (!is.null(convoy)) trucks <- intersect(trucks, unit_of(state, convoy)$unit_id)
   prey <- if (target == "convoy") paste(me$unit_id, "convoy", trucks[1])
   require_rule(is.null(prey) || get_mark(state, prey, "raided") == 0, "27.57", paste(me$name, "has raided this convoy this stage."))
@@ -654,6 +656,7 @@ intercept_convoy <- function(state, unit, convoy, roll = roll_d6(), replacements
   trucks <- unit_in_play(state, convoy)
   require_step(state, "truck convoy", trucks$side)
   require_rule(me$category == "raider" && trucks$category == "truck" && trucks$side != me$side, "27.59", "A raider intercepts an enemy truck convoy.")
+  require_rule(has_counter(state, trucks$unit_id), "27.59", paste(trucks$name, "is attached to a unit and is no truck convoy."))
   costs <- intercept_costs()
   way <- if (me$hex == trucks$hex) me$hex else cheapest_path(state$map, me$hex, trucks$hex, budget = costs$range_cp, mover = "recce", weather = state$weather)
   require_rule(!is.null(way) && convoy_interceptable(sum(path_cost(state$map, way, "recce", state$weather)$cp)), "27.59",
@@ -924,6 +927,7 @@ march_prisoners <- function(state, from, to, guards = NULL, convoy = NULL) {
     room <- 0.5 * trucks$light + trucks$medium + 2 * trucks$heavy
     require_rule(trucks$category == "truck" && trucks$side == group$side && trucks$hex == from && room >= group$points + watch, "28.18",
                  "The trucks cannot carry these prisoners and their guards.")
+    require_own_counter(state, trucks$unit_id)
     mover <- unit_mover(state, trucks$unit_id)
     budget <- unit_cpa(state, trucks$unit_id) - trucks$cp_spent
   }

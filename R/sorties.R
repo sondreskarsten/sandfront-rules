@@ -2261,6 +2261,7 @@ deliver_by_air <- function(state, squadron, unit = NULL, ammunition = 0, fuel = 
     me <- unit_in_play(state, unit)
     ids <- with_attached(state, me$unit_id)
     toe <- sum(strength_in(state, ids)$toe)
+    require_own_counter(state, me$unit_id)
     require_rule(me$hex == mine$base && me$cp_spent == 0, "42.32", paste(me$name, "must start the stage with the transports and spend nothing."))
     trucks <- sum(unlist(state$units[match(ids, state$units$unit_id), c("light", "medium", "heavy")]))
     special <- unit_symbol(me$unit_id) %in% c("mcinf", "mcrec") || str_detect(me$name, "(?i)motor ?cycle")
@@ -2507,6 +2508,7 @@ bombard_from_sea <- function(state, ship, target, roll = roll_d66(), facility = 
 # 30.36 (addendum), F213: commandos go aboard when the ship is assigned and are lost if it sinks before they land.
 board_commandos <- function(state, unit, ship) {
   me <- unit_of(state, unit)
+  require_own_counter(state, me$unit_id)
   who <- commando_kind(me$name)
   require_rule(!is.na(who), "27.7", paste(me$name, "is no commando unit."))
   require_rule(me$hex %in% c("Alexandria", port_hexes("Alexandria")), "27.72", paste(me$name, "goes aboard in Alexandria."))
@@ -2586,6 +2588,7 @@ move_by_sea <- function(state, unit, from = "Alexandria", to = "Tobruk") {
   me <- unit_in_play(state, unit)
   require_step(state, "truck convoy")
   require_rule(me$side == "commonwealth", "30.5", "Only the Commonwealth moves troops by sea.")
+  require_own_counter(state, me$unit_id)
   require_rule(me$cp_spent <= get_mark(state, me$unit_id, "barraged cp"), "30.55", paste(me$name, "has spent points this stage."))
   home <- hex_id(locations$hex[[match(from, locations$place)]])
   there <- hex_id(locations$hex[[match(to, locations$place)]])

@@ -103,7 +103,9 @@ missing assigned units do not count (19.42, 19.45). A unit has one parent it is
 attached to (19.12, 19.13), a division headquarters has none (19.0), and what
 is attached to a unit comes with it (19.14, 19.46). Detaching costs 1 point
 each (19.43), for a unit that is not assigned only in the reorganization or
-movement segment, where one of the two then stops (19.44).
+movement segment, where one of the two then stops (19.44). Truck units join
+and leave a unit in the reorganization segment only, and do not leave one at
+cohesion -5 or worse (8.97).
 \code{detach_together()} takes several units off a parent so that they end up
 attached to the first of them, for the points of the detachments alone
 (19.47). \code{absorb_replacements()} adds trained replacement points in the hex to
