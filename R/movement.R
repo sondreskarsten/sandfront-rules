@@ -143,7 +143,9 @@ duty_met <- function(barraged = FALSE, held_off = FALSE, assaulted = FALSE, prob
 #' that touch each other (8.0, 8.13). It charges capability points, breakdown
 #' points, disorganization and fuel, and stops the game with a `rule_violation` if
 #' a rule forbids the move. In a strict game an attached unit moves with
-#' its parent; [detach_unit()] lets it go alone (19.12, 19.43).
+#' its parent, by road, rail, sea or air; [detach_unit()] lets it go alone
+#' (19.12, 19.43). That holds for trucks too: attached to a unit they are no
+#' convoy and move with the unit (8.18, 8.98, 53.21).
 #'
 #' Units move by choice only in a movement segment, or as a retreat before
 #' assault (8.11); truck convoys and replacement points move in the truck convoy
@@ -311,9 +313,8 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
   require_ashore(state, me)
   cpa <- unit_cpa(state, me$unit_id)
   mover <- unit_mover(state, me$unit_id)
+  require_own_counter(state, me$unit_id)
   if (!convoy && state$options$strict) {
-    over <- me$attached_to
-    require_rule(is.na(over) || !unit_of(state, over)$hex %in% me$hex, "19.12", paste(me$name, "is attached and moves with its parent, or is detached first (19.43)."))
     require_rule(!me$halted, "19.44", paste(me$name, "stopped when the detachment was made."))
     segment <- movement_segment(state, me)
     free <- if (segment$later) FALSE else !me$moved_now || segment$moved_here
@@ -350,6 +351,18 @@ move_unit <- function(state, unit, path, engineers = FALSE, off_road = character
                      limit_case = if (!is.na(short$case)) short$case else if (pasta < limit) "52.6" else if (from_reserve == 1) "18.23" else if (from_reserve == 2) "18.24" else landed_case(state, carried[which.min(left)]), rolls = rolls)
   if (!convoy && state$options$strict) state <- count_movement_segment(require_room_in_zone(state, me, carried), me)
   clear_no_contact(state, me)
+}
+
+# 8.18, 8.98, 19.12: the counter of the parent stands for what is attached to it, and what is attached moves with it, trucks
+# too. A unit named together with a parent of its formation goes with that parent.
+require_own_counter <- function(state, ids) {
+  if (!state$options$strict) return(invisible(state))
+  own <- has_counter(state, ids)
+  held <- pick_rows(state$units, match(setdiff(ids[!own], with_attached(state, ids[own])), state$units$unit_id))
+  truck <- any(held$category == "truck")
+  require_rule(nrow(held) == 0, if (truck) "8.98" else "19.12",
+               paste(paste(held$name, collapse = ", "), "is attached and moves with its parent, or is detached first", if (truck) "(8.97)." else "(19.43)."))
+  invisible(state)
 }
 
 # 9.31, 10.23: a stack that enters an enemy zone of control ends its movement there, so it may not be over the
@@ -813,6 +826,7 @@ retreat_before_assault <- function(state, unit, path) {
   require_rule(!me$pinned, "13.1", paste(me$name, "is pinned."))
   require_rule(me$reserve < 2, "18.22", paste(me$name, "is in Reserve II and never moves."))
   state <- part_from_pinned(state, me)
+  require_own_counter(state, me$unit_id)
   me <- unit_of(state, me$unit_id)
   if (me$air_pinned) require_air_pin_allows(state, me)
   require_not_training(state, me)
@@ -978,7 +992,9 @@ crowded_roads <- function(state, unit, hexes) {
 #' attached to (19.12, 19.13), a division headquarters has none (19.0), and what
 #' is attached to a unit comes with it (19.14, 19.46). Detaching costs 1 point
 #' each (19.43), for a unit that is not assigned only in the reorganization or
-#' movement segment, where one of the two then stops (19.44).
+#' movement segment, where one of the two then stops (19.44). Truck units join
+#' and leave a unit in the reorganization segment only, and do not leave one at
+#' cohesion -5 or worse (8.97).
 #' `detach_together()` takes several units off a parent so that they end up
 #' attached to the first of them, for the points of the detachments alone
 #' (19.47). `absorb_replacements()` adds trained replacement points in the hex to
@@ -1224,6 +1240,7 @@ attach_unit <- function(state, unit, parent) {
   require_rule(!(me$headquarters && me$stacking >= 5), "19.0", "A division headquarters is always independent.")
   require_rule(!over$unit_id %in% recorded_under(state, me$unit_id), "19.14", paste(over$name, "is attached to", me$name))
   if (me$category == "replacement" && over$category == "truck") return(board_trucks(state, me, over))
+  if (me$category == "truck" && over$category != "truck") require_step(state, "reorganization")
   assigned <- me$assigned_to %in% over$unit_id
   require_rule(!is_training_brigade(state, over), "19.0", paste(over$name, "is a training unit until game-turn 72 and no headquarters."))
   require_rule(brigade_battalions_ok(state, me, over), "19.42", "The 15th Schutzen Brigade has at most six infantry battalions, three of them directly under it.")
@@ -1299,6 +1316,15 @@ detach_unit <- function(state, unit, halts = c("unit", "parent")) {
     require_rule(over$cp_spent + cost <= unit_cpa(state, over$unit_id), "53.24", paste(over$name, "has no points left to load or unload."))
     return(set_units(state, me$unit_id, attached_to = NA_integer_) |> spend_cp(over$unit_id, cost) |> note("20.44", me$name, " gets off the trucks of ", over$name))
   }
+  # 8.97: trucks leave a unit in the organization phase only, and never one at cohesion -5 or worse.
+  if (me$category == "truck" && over$category != "truck") {
+    require_step(state, "reorganization")
+    require_rule(over$cohesion > -5, "8.97", paste(over$name, "may not detach trucks at cohesion -5 or worse."))
+  }
+  leave_parent(state, me, over, halts)
+}
+
+leave_parent <- function(state, me, over, halts) {
   if (!me$assigned_to %in% over$unit_id) require_step(state, c("reorganization", "movement"))
   state <- state |>
     spend_cp(c(me$unit_id, over$unit_id), 1) |>
@@ -1324,7 +1350,9 @@ detach_together <- function(state, units, halts = c("unit", "parent")) {
   rows <- state$units[match(ids, state$units$unit_id), ]
   same <- length(ids) > 1 && !anyNA(rows$attached_to) && length(unique(rows$attached_to)) == 1
   require_rule(same, "19.47", "The units must be attached to the same parent.")
-  for (id in ids) state <- detach_unit(state, id, halts)
+  # 8.97: a unit that its parent detaches takes trucks of the parent with it, also during movement and combat.
+  trucks <- rows$unit_id[rows$category == "truck" & !all(rows$category == "truck")]
+  for (id in ids) state <- if (id %in% trucks) leave_parent(state, unit_of(state, id), unit_of(state, rows$attached_to[1]), halts) else detach_unit(state, id, halts)
   state |>
     set_units(ids[-1], attached_to = ids[1]) |>
     note("19.47", paste(rows$name[-1], collapse = ", "), " stay attached to ", rows$name[1])
@@ -1411,7 +1439,7 @@ split_trucks <- function(state, unit, convoy, points = c(0, 1, 0), cargo = NULL)
   from <- unit_in_play(state, convoy)
   parted <- get_mark(state, me$unit_id, "detached from") == from$unit_id || get_mark(state, from$unit_id, "detached from") == me$unit_id
   if (!parted) require_step(state, c("reorganization", "supply distribution", "construction", "training"))
-  require_rule(me$hex == from$hex, "8.97", "Trucks and unit must be in the same hex.")
+  require_rule(me$hex == from$hex && me$side == from$side, "8.97", "Trucks and unit must be of one side and in the same hex.")
   require_rule(!me$category %in% c("truck", "replacement"), "8.96", "Trucks are attached to units with a historical designation.")
   require_rule(all(points >= 0) || me$cohesion > -5, "8.97", paste(me$name, "may not detach trucks at cohesion -5 or worse."))
   types <- c("light", "medium", "heavy")
@@ -1507,6 +1535,7 @@ rail_move <- function(state, units, path) {
   require_rule(all(crew$side == side) && (!axis || get_mark(state, "axis", "rolling stock") > 0), "8.71", "The Axis moves units on this railroad only with rolling stock of its own (54.4).")
   if (axis) require_step(state, axis_rail_steps(), "axis") else require_step(state, "rail", "commonwealth")
   require_rule(!axis || !railway_closed(state), "54.34", "The railway is closed this stage: in one operations stage of each month it carries nothing.")
+  require_own_counter(state, ids)
   path <- hex_id(path)
   require_rule(length(path) >= 2 && all(crew$hex == path[1]), "8.73", "The units must start on the first rail hex of the path.")
   require_rule(all(crew$cp_spent == 0), "8.73", "Units that go by rail have spent no capability points in the stage.")
@@ -1567,6 +1596,7 @@ off_map_move <- function(state, unit, to = "Tripolitania") {
   convoy <- me$category %in% c("truck", "replacement", "sgsu")
   require_rule(me$side == "axis", "8.82", "Only Axis land units enter the boxes off the map.")
   require_step(state, if (convoy) "truck convoy" else "movement", me$side)
+  require_own_counter(state, me$unit_id)
   require_rule(to %in% off_map_places, "8.81", paste(to, "is not a box off the map."))
   ids <- carried_with(state, me$unit_id)
   require_tripoli_release(state, ids)

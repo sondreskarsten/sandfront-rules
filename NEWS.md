@@ -1,5 +1,20 @@
 # sandfront (development version)
 
+## Attached units move with their parent
+
+* A truck unit attached to a unit moves with that unit in the movement segment and no longer by itself in the truck convoy
+  phase (8.18, 8.98, 53.21). Before, `move_unit()` checked attachment only for combat units, so attached trucks, ground
+  support units and replacement points drove off alone and stayed recorded with a parent in another hex.
+* The same holds for every other way to move one unit: `rail_move()`, `off_map_move()`, `move_by_sea()`, `fly_mission()` with a
+  unit aboard, `sail()` with commandos, `move_raider()`, `squadron_tow()`, `leave_vehicles()`, `retreat_before_assault()` and the
+  trucks of `march_prisoners()` (19.12, 19.13). An attached unit is detached first; `rail_move()` still takes it when its
+  parent goes along.
+* `attach_unit()` and `detach_unit()` move truck units to and from a unit in the reorganization segment only, and none leaves a
+  unit at cohesion -5 or worse (8.97). `detach_together()` still takes trucks along with a unit that is detached in movement.
+* `intercept_convoy()` and `raid_hex()` do not take trucks attached to a unit for a truck convoy (27.57, 27.59).
+* `split_trucks()` refuses trucks of the other side, and `motorize_supply_unit()` takes points from a truck counter only: from
+  a unit it passed by the limits on detaching trucks (8.97, 59.66).
+
 ## Open points
 
 * Fourteen open points that functions read were taken up again: read on the page images of the

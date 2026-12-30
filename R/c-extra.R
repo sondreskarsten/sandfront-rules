@@ -652,6 +652,7 @@ squadron_tow <- function(state, unit, model, path, toe = NULL) {
   me <- unit_in_play(state, unit)
   require_step(state, "towing", me$side)
   require_rule(me$category == "tank recovery", "22.65", paste(me$name, "is no tank delivery squadron."))
+  require_own_counter(state, me$unit_id)
   path <- full_path(me, path)
   row <- which(state$vehicles$hex == me$hex & state$vehicles$model == model & state$vehicles$status %in% c("broken down", "captured", "destroyed") &
                  held_by(state$vehicles) == me$side)

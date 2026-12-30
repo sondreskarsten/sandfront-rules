@@ -67,7 +67,9 @@ A game, or a tibble for \code{legal_moves()}.
 that touch each other (8.0, 8.13). It charges capability points, breakdown
 points, disorganization and fuel, and stops the game with a \code{rule_violation} if
 a rule forbids the move. In a strict game an attached unit moves with
-its parent; \code{\link[=detach_unit]{detach_unit()}} lets it go alone (19.12, 19.43).
+its parent, by road, rail, sea or air; \code{\link[=detach_unit]{detach_unit()}} lets it go alone
+(19.12, 19.43). That holds for trucks too: attached to a unit they are no
+convoy and move with the unit (8.18, 8.98, 53.21).
 }
 \details{
 Units move by choice only in a movement segment, or as a retreat before
